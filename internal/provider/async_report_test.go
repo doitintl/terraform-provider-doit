@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/oapi-codegen/nullable"
 )
@@ -32,6 +33,31 @@ import (
 // makes this work at all — its in-memory network is durably blocking, where a
 // real TCP listener would not be.
 
+// awaitAsyncReport polls operationID to a terminal state and returns its result:
+// runAsyncReport without the submit step and the queue, for tests that start
+// from an operation the fake API already has.
+//
+//nolint:unparam // the fake API serves one operation, "op-1", in most tests
+func awaitAsyncReport(
+	ctx context.Context,
+	client *models.ClientWithResponses,
+	what, operationID string,
+	fileOutput *models.GetAsyncOperationResultsParamsFileOutput,
+) (*models.GetAsyncOperationResults200Response, diag.Diagnostics) {
+	if _, diags := pollAsyncOperation(ctx, client, what, operationID); diags.HasError() {
+		return nil, diags
+	}
+	return fetchAsyncReportResults(ctx, client, what, operationID, fileOutput)
+}
+
+// activeOperationsLimitBody is the 429 body the API sends when a caller already
+// has the maximum number of pending or running report operations (3).
+const activeOperationsLimitBody = `{"type":"https://developer.doit.com/errors/too_many_active_operations_for_user",` +
+	`"title":"Too Many Active Operations","status":429,` +
+	`"detail":"You have reached the limit of 3 active report operations. Wait for one of the listed operations to finish, or cancel it, then retry.",` +
+	`"code":"too_many_active_operations_for_user","scope":"actor","limit":3,` +
+	`"operationIds":["op-a","op-b","op-c"]}`
+
 // asyncTestServer is a scriptable stand-in for the async report API.
 type asyncTestServer struct {
 	*httptest.Server
@@ -47,10 +73,19 @@ type asyncTestServer struct {
 	resultsErrBody string // if set, returned (as problem+json) on a non-OK results status
 	submitStatus   int
 	submitEmpty    int           // number of initial submits answered with a 202 carrying no operation ID
+	submitLimited  int           // number of initial submits answered with the active-operations 429
 	submitDelay    time.Duration // how long the submit handler withholds its response
 	cancelStatus   int           // status returned by the cancel endpoint
 	cancelOpState  string        // operation status reported in the cancel response body
 	pollNotFound   bool          // poll returns 404
+
+	// opScripts switches the fake to one operation per submission: the Nth new
+	// Idempotency-Key creates "op-N", whose polls consume opScripts[N-1] (the
+	// last status repeats). Polling an operation that does not exist is a 404,
+	// and the results of an operation not last seen succeeded are refused, so a
+	// run that follows or fetches the wrong operation fails. pollStatuses is not
+	// used in this mode.
+	opScripts [][]string
 
 	// observations
 	submitKeys    []string
@@ -60,6 +95,14 @@ type asyncTestServer struct {
 	resultQueries []string
 	pollDelays    []time.Duration
 	lastPollAt    time.Time
+
+	// per-operation observations: the operation each call named, in call order
+	pollOps   []string
+	resultOps []string
+	cancelOps []string
+	opByKey   map[string]string // Idempotency-Key -> operation, in opScripts mode
+	opPolls   map[string]int    // polls so far, per operation
+	opStatus  map[string]string // last status polled, per operation
 }
 
 func newAsyncTestServer(t *testing.T, s *asyncTestServer) *asyncTestServer {
@@ -112,6 +155,17 @@ func newAsyncTestServer(t *testing.T, s *asyncTestServer) *asyncTestServer {
 			w.Header().Set("Idempotency-Replayed", "true")
 		}
 
+		// The per-caller cap on pending or running operations, as the API
+		// answers it (captured from the CI tenant): a problem+json body naming
+		// the caller's active operations, and a Retry-After of 30 seconds.
+		if len(s.submitKeys) <= s.submitLimited {
+			w.Header().Set("Content-Type", "application/problem+json")
+			w.Header().Set("Retry-After", "30")
+			w.WriteHeader(http.StatusTooManyRequests)
+			_, _ = w.Write([]byte(activeOperationsLimitBody))
+			return
+		}
+
 		if s.submitStatus != http.StatusAccepted {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(s.submitStatus)
@@ -128,18 +182,32 @@ func newAsyncTestServer(t *testing.T, s *asyncTestServer) *asyncTestServer {
 			return
 		}
 
+		opID := "op-1"
+		if s.opScripts != nil {
+			if s.opByKey == nil {
+				s.opByKey = map[string]string{}
+			}
+			if _, ok := s.opByKey[key]; !ok {
+				s.opByKey[key] = fmt.Sprintf("op-%d", len(s.opByKey)+1)
+			}
+			opID = s.opByKey[key]
+		}
+
 		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Location", "/analytics/v1/reports/operations/op-1")
+		w.Header().Set("Location", "/analytics/v1/reports/operations/"+opID)
 		w.WriteHeader(http.StatusAccepted)
-		_, _ = w.Write([]byte(`{"operationId":"op-1","status":"pending","createTime":"2000-01-01T00:00:00Z"}`))
+		_, _ = fmt.Fprintf(w, `{"operationId":%q,"status":"pending","createTime":"2000-01-01T00:00:00Z"}`, opID)
 	}
 
 	mux.HandleFunc("POST /analytics/v1/reports/actions/run", submit)
 	mux.HandleFunc("POST /analytics/v1/reports/{id}/actions/run", submit)
 
-	mux.HandleFunc("GET /analytics/v1/reports/operations/{operationId}", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("GET /analytics/v1/reports/operations/{operationId}", func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
+
+		opID := r.PathValue("operationId")
+		s.pollOps = append(s.pollOps, opID)
 
 		now := time.Now()
 		if !s.lastPollAt.IsZero() {
@@ -155,9 +223,26 @@ func newAsyncTestServer(t *testing.T, s *asyncTestServer) *asyncTestServer {
 			return
 		}
 
-		status := s.pollStatuses[min(s.pollCount-1, len(s.pollStatuses)-1)]
+		status := ""
+		if s.opScripts != nil {
+			var n int
+			if _, err := fmt.Sscanf(opID, "op-%d", &n); err != nil || n < 1 || n > len(s.opByKey) {
+				w.WriteHeader(http.StatusNotFound)
+				_, _ = w.Write([]byte(`{"error":"operation not found"}`))
+				return
+			}
+			if s.opPolls == nil {
+				s.opPolls, s.opStatus = map[string]int{}, map[string]string{}
+			}
+			s.opPolls[opID]++
+			script := s.opScripts[min(n-1, len(s.opScripts)-1)]
+			status = script[min(s.opPolls[opID]-1, len(script)-1)]
+			s.opStatus[opID] = status
+		} else {
+			status = s.pollStatuses[min(s.pollCount-1, len(s.pollStatuses)-1)]
+		}
 		body := map[string]any{
-			"operationId": "op-1",
+			"operationId": opID,
 			"status":      status,
 			"createTime":  "2000-01-01T00:00:00Z",
 			"expireBy":    "2000-01-08T00:00:00Z",
@@ -176,6 +261,14 @@ func newAsyncTestServer(t *testing.T, s *asyncTestServer) *asyncTestServer {
 	mux.HandleFunc("GET /analytics/v1/reports/operations/{operationId}/results", func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
+
+		s.resultOps = append(s.resultOps, r.PathValue("operationId"))
+		if s.opScripts != nil && s.opStatus[r.PathValue("operationId")] != "succeeded" {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"error":"no result: the operation did not succeed"}`))
+			return
+		}
 
 		s.resultCount++
 		s.resultQueries = append(s.resultQueries, r.URL.RawQuery)
@@ -209,9 +302,10 @@ func newAsyncTestServer(t *testing.T, s *asyncTestServer) *asyncTestServer {
 		defer s.mu.Unlock()
 
 		s.cancelKeys = append(s.cancelKeys, r.Header.Get("Idempotency-Key"))
+		s.cancelOps = append(s.cancelOps, r.PathValue("operationId"))
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(s.cancelStatus)
-		_, _ = fmt.Fprintf(w, `{"operationId":"op-1","status":%q}`, s.cancelOpState)
+		_, _ = fmt.Fprintf(w, `{"operationId":%q,"status":%q}`, r.PathValue("operationId"), s.cancelOpState)
 	})
 
 	s.Server = httptest.NewTestServer(t, mux)
@@ -225,6 +319,14 @@ func (s *asyncTestServer) snapshot() (submits, cancels []string, polls, results 
 		append([]string(nil), s.cancelKeys...),
 		s.pollCount, s.resultCount,
 		append([]time.Duration(nil), s.pollDelays...)
+}
+
+// operations returns the operation each poll, results fetch and cancel named,
+// in call order.
+func (s *asyncTestServer) operations() (polled, fetched, cancelled []string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.pollOps), slices.Clone(s.resultOps), slices.Clone(s.cancelOps)
 }
 
 // newAsyncTestClient builds a generated client that routes to the test server
@@ -1021,6 +1123,230 @@ func TestAwaitAsyncReport_OperationFailed(t *testing.T) {
 	})
 }
 
+// interruptedError is the failure the API gives an operation whose server run
+// went away. Every call builds a new one, so a test cannot change another's.
+func interruptedError() *models.AsyncOperationError {
+	detail := "Run the report again."
+	return &models.AsyncOperationError{
+		Title:  "Report run interrupted",
+		Code:   "operation_interrupted",
+		Status: http.StatusServiceUnavailable,
+		Detail: &detail,
+	}
+}
+
+// TestAwaitAsyncReport_OperationInterrupted pins what reaches the user when the
+// API fails an operation as interrupted: the code, status and the API's hint,
+// and no cancel, since the operation is already terminal.
+func TestAwaitAsyncReport_OperationInterrupted(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := newAsyncTestServer(t, &asyncTestServer{
+			pollStatuses: []string{"failed"},
+			failureError: interruptedError(),
+		})
+		client := newAsyncTestClient(t, srv.Server)
+
+		_, diags := awaitAsyncReport(t.Context(), client, "query", "op-1", nil)
+		if !diags.HasError() {
+			t.Fatal("expected an error")
+		}
+
+		got := diags.Errors()[0].Detail()
+		for _, want := range []string{"op-1", "Report run interrupted", "operation_interrupted", "503", "Run the report again."} {
+			if !strings.Contains(got, want) {
+				t.Errorf("detail missing %q:\n%s", want, got)
+			}
+		}
+		if _, cancels, _, _, _ := srv.snapshot(); len(cancels) != 0 {
+			t.Errorf("cancel calls = %d, want 0: the operation was already terminal", len(cancels))
+		}
+	})
+}
+
+// TestRunAsyncReport_RetriesAnInterruptedOperation covers the whole run: only an
+// operation the API failed as interrupted is submitted again, once, and the
+// second interruption is reported rather than retried again.
+//
+// The fake creates one operation per submission (op-1, op-2) with a script of
+// its own, so the rows also pin which operation each later call targets: after
+// a retry the run must poll, fetch from and cancel op-2, never the interrupted
+// op-1.
+func TestRunAsyncReport_RetriesAnInterruptedOperation(t *testing.T) {
+	notRetried := func(code string) *models.AsyncOperationError {
+		return &models.AsyncOperationError{Title: "Failed", Code: code, Status: 413}
+	}
+	for _, tc := range []struct {
+		name        string
+		scripts     [][]string // poll statuses of op-1, op-2
+		failure     *models.AsyncOperationError
+		wantSubmits int
+		wantPolled  []string // operation of each poll, in order, once collapsed to runs
+		wantFetched []string
+		wantCancels []string
+		wantErr     []string // all must be in the error detail; none expected when empty
+		wantNotErr  []string
+	}{
+		{
+			name:        "interrupted once then succeeds",
+			scripts:     [][]string{{"failed"}, {"succeeded"}},
+			failure:     interruptedError(),
+			wantSubmits: 2,
+			wantPolled:  []string{"op-1", "op-2"},
+			wantFetched: []string{"op-2"},
+		},
+		{
+			name:        "interrupted twice is reported, not retried again",
+			scripts:     [][]string{{"failed"}, {"failed"}},
+			failure:     interruptedError(),
+			wantSubmits: 2,
+			wantPolled:  []string{"op-1", "op-2"},
+			wantErr:     []string{"op-2", "operation_interrupted", "Run the report again.", "ran it again once"},
+		},
+		{
+			name:        "another failure is not retried",
+			scripts:     [][]string{{"failed"}, {"succeeded"}},
+			failure:     notRetried("result_too_large"),
+			wantSubmits: 1,
+			wantPolled:  []string{"op-1"},
+			wantErr:     []string{"op-1", "result_too_large"},
+			wantNotErr:  []string{"ran it again"},
+		},
+		{
+			name:        "failure without detail is not retried",
+			scripts:     [][]string{{"failed"}, {"succeeded"}},
+			failure:     nil,
+			wantSubmits: 1,
+			wantPolled:  []string{"op-1"},
+			wantErr:     []string{"no error detail"},
+			wantNotErr:  []string{"ran it again"},
+		},
+		{
+			name:        "canceled is not retried",
+			scripts:     [][]string{{"canceled"}, {"succeeded"}},
+			wantSubmits: 1,
+			wantPolled:  []string{"op-1"},
+			wantErr:     []string{"was canceled"},
+			wantNotErr:  []string{"ran it again"},
+		},
+		{
+			name:        "the retry is cancelled when the read timeout ends it",
+			scripts:     [][]string{{"failed"}, {"running"}},
+			failure:     interruptedError(),
+			wantSubmits: 2,
+			wantPolled:  []string{"op-1", "op-2"},
+			wantCancels: []string{"op-2"},
+			wantErr:     []string{"did not finish within the read timeout"},
+			wantNotErr:  []string{"ran it again"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				srv := newAsyncTestServer(t, &asyncTestServer{opScripts: tc.scripts, failureError: tc.failure})
+				client := newAsyncTestClient(t, srv.Server)
+
+				// Half a second past a whole number of seconds, so the deadline
+				// does not fall on the same virtual instant as a 1s poll wait ends.
+				result, diags := runAsyncReportWith(t.Context(), newReportRunLimiter(1), client, "query",
+					10*time.Minute+500*time.Millisecond, inlineSubmit(client), nil)
+
+				submits, _, _, _, _ := srv.snapshot()
+				if len(submits) != tc.wantSubmits {
+					t.Errorf("submits = %d, want %d", len(submits), tc.wantSubmits)
+				}
+				if len(submits) == 2 && submits[0] == submits[1] {
+					t.Errorf("the retry reused Idempotency-Key %q; a replay would hand back the failed operation", submits[0])
+				}
+				polled, fetched, cancelled := srv.operations()
+				// An operation is polled until it ends: compare the order the
+				// operations were followed in, not how often each was polled.
+				if got := slices.Compact(polled); !slices.Equal(got, tc.wantPolled) {
+					t.Errorf("operations polled = %v, want %v", got, tc.wantPolled)
+				}
+				if !slices.Equal(fetched, tc.wantFetched) {
+					t.Errorf("results fetched from %v, want %v", fetched, tc.wantFetched)
+				}
+				if !slices.Equal(cancelled, tc.wantCancels) {
+					t.Errorf("operations cancelled = %v, want %v", cancelled, tc.wantCancels)
+				}
+
+				if len(tc.wantErr) == 0 {
+					if diags.HasError() {
+						t.Fatalf("unexpected error: %v", diags)
+					}
+					if result == nil {
+						t.Fatal("no result after the retry succeeded")
+					}
+					return
+				}
+				if !diags.HasError() {
+					t.Fatal("expected an error")
+				}
+				if got := len(diags.Errors()); got != 1 {
+					t.Errorf("errors = %d, want 1: %v", got, diags)
+				}
+				got := diags.Errors()[0].Detail()
+				for _, want := range tc.wantErr {
+					if !strings.Contains(got, want) {
+						t.Errorf("detail missing %q:\n%s", want, got)
+					}
+				}
+				for _, notWant := range tc.wantNotErr {
+					if strings.Contains(got, notWant) {
+						t.Errorf("detail should not contain %q:\n%s", notWant, got)
+					}
+				}
+			})
+		})
+	}
+}
+
+// TestRunAsyncReport_RetryDoesNotRenewTheReadTimeout pins that the read timeout
+// bounds the whole run, not each attempt. The first attempt runs for 4 minutes
+// before the API interrupts it, so the retry has the rest of the budget: its
+// operation is cancelled when the original deadline passes, not 10 minutes
+// after the retry started.
+func TestRunAsyncReport_RetryDoesNotRenewTheReadTimeout(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		// Not a multiple of the 30s poll interval, so the deadline does not fall
+		// on the same virtual instant as a poll wait ends.
+		const readTimeout = 10*time.Minute + 500*time.Millisecond
+
+		// Polls 1-8 of op-1 find it running and each waits 30s, so poll 9 at
+		// 4 minutes is the interruption. op-2 then stays running.
+		srv := newAsyncTestServer(t, &asyncTestServer{
+			opScripts: [][]string{
+				append(slices.Repeat([]string{"running"}, 8), "failed"),
+				{"running"},
+			},
+			pollRetryHdr: "30",
+			failureError: interruptedError(),
+		})
+		client := newAsyncTestClient(t, srv.Server)
+
+		start := time.Now()
+		_, diags := runAsyncReportWith(t.Context(), newReportRunLimiter(1), client, "query",
+			readTimeout, inlineSubmit(client), nil)
+		elapsed := time.Since(start)
+
+		if !diags.HasError() {
+			t.Fatal("expected the read timeout to end the retry")
+		}
+		if got := diags.Errors()[0].Detail(); !strings.Contains(got, "did not finish within the read timeout") {
+			t.Errorf("detail = %q, want the read timeout error", got)
+		}
+		submits, _, _, _, _ := srv.snapshot()
+		if len(submits) != 2 {
+			t.Errorf("submits = %d, want 2: the interruption came before the deadline", len(submits))
+		}
+		if _, _, cancelled := srv.operations(); !slices.Equal(cancelled, []string{"op-2"}) {
+			t.Errorf("operations cancelled = %v, want [op-2]: the retry's operation", cancelled)
+		}
+		if elapsed != readTimeout {
+			t.Errorf("elapsed = %v, want %v: both attempts share one read timeout", elapsed, readTimeout)
+		}
+	})
+}
+
 func TestAwaitAsyncReport_TerminalStatesAndErrors(t *testing.T) {
 	pdf := models.GetAsyncOperationResultsParamsFileOutputPdf
 	// Pointers, not values: asyncTestServer carries a mutex and must not be copied.
@@ -1108,8 +1434,14 @@ func TestAwaitAsyncReport_UnrecognizedStatus(t *testing.T) {
 		if polls != 1 {
 			t.Errorf("polls = %d, want 1", polls)
 		}
-		if len(cancels) != 0 {
-			t.Errorf("cancel calls = %d, want 0 — nothing timed out", len(cancels))
+		// The operation is in a state the provider does not know, so it may
+		// still be running and counting against the API's cap. Giving up on it
+		// without cancelling would leave it there.
+		if len(cancels) != 1 {
+			t.Errorf("cancel calls = %d, want 1 — the abandoned operation must not keep running", len(cancels))
+		}
+		if detail := diags.Errors()[0].Detail(); !strings.Contains(detail, "was canceled") {
+			t.Errorf("error should say what became of the operation:\n%s", detail)
 		}
 	})
 }
@@ -1247,6 +1579,112 @@ func TestSubmitAsyncReport_NotFound(t *testing.T) {
 		for _, want := range []string{"404", "not found"} {
 			if !strings.Contains(err.Error(), want) {
 				t.Errorf("error missing %q: %v", want, err)
+			}
+		}
+	})
+}
+
+// TestSubmitAsyncReport_ActiveOperationLimitWaitsForASlot covers the per-caller
+// cap on pending or running operations. Terraform reads data sources in
+// parallel (-parallelism defaults to 10), so a configuration with more than
+// three report data sources trips the cap by itself. The API answers the
+// surplus runs with a 429 carrying Retry-After: 30; the submit must ride that
+// out and succeed once a slot frees, not fail the read.
+func TestSubmitAsyncReport_ActiveOperationLimitWaitsForASlot(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := newAsyncTestServer(t, &asyncTestServer{submitLimited: 2})
+		client := newAsyncTestClient(t, srv.Server)
+
+		ctx, stop := context.WithTimeout(t.Context(), DefaultReadTimeout)
+		defer stop()
+
+		start := time.Now()
+		operationID, err := submitViaInline(ctx, client)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if operationID != "op-1" {
+			t.Errorf("operationID = %q, want %q", operationID, "op-1")
+		}
+		// Two 429s, each honored at the API's own 30s Retry-After.
+		if elapsed := time.Since(start); elapsed != 60*time.Second {
+			t.Errorf("elapsed = %v, want 60s (two Retry-After waits)", elapsed)
+		}
+
+		submits, cancels, _, _, _ := srv.snapshot()
+		if len(submits) != 3 {
+			t.Fatalf("submits = %d, want 3 (two limited, one accepted)", len(submits))
+		}
+		// Every attempt is the same request, so one key covers all of them: a
+		// rejected run was never created, and the accepted one is created once.
+		if submits[0] != submits[1] || submits[1] != submits[2] {
+			t.Errorf("attempts used different Idempotency-Keys: %q", submits)
+		}
+		if len(cancels) != 0 {
+			t.Errorf("cancel calls = %d, want 0: nothing was created until the last attempt", len(cancels))
+		}
+	})
+}
+
+// TestSubmitAsyncReport_ActiveOperationLimitOutlastsReadTimeout covers a cap
+// that never frees within the read timeout (other callers hold the customer
+// cap, or operations orphaned by a killed run hold the caller's slots for up
+// to 30 minutes). The submit has to fail at the deadline, create nothing, and
+// tell the user why: a bare "context deadline exceeded" gives no hint that the
+// concurrency cap was the cause, and that something other than this Terraform
+// run holds the slots.
+func TestSubmitAsyncReport_ActiveOperationLimitOutlastsReadTimeout(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := newAsyncTestServer(t, &asyncTestServer{submitLimited: 1_000})
+		client := newAsyncTestClient(t, srv.Server)
+
+		// A second past the read timeout, so the deadline does not fall on the
+		// same virtual instant as a 30s Retry-After wait ends (the two would race).
+		ctx, stop := context.WithTimeout(t.Context(), DefaultReadTimeout+time.Second)
+		defer stop()
+
+		_, err := submitViaInline(ctx, client)
+		if err == nil {
+			t.Fatal("expected the submit to fail once the read timeout elapsed")
+		}
+
+		_, cancels, _, _, _ := srv.snapshot()
+		if len(cancels) != 0 {
+			t.Errorf("cancel calls = %d, want 0: no operation was ever created", len(cancels))
+		}
+		// The status and body the API sent (naming the caller's own active
+		// operations), the deadline that ended the wait, and what to do about it.
+		for _, want := range []string{
+			"context deadline exceeded", "status: 429", "too_many_active_operations_for_user",
+			"op-a", "other Terraform runs, other users",
+		} {
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("error should explain the cap, missing %q: %v", want, err)
+			}
+		}
+	})
+}
+
+// TestSubmitAsyncReport_InterruptedWhileWaitingOnTheLimit covers the user
+// stopping Terraform (Ctrl-C) during the wait on the active-operation cap. The
+// run was stopped on purpose, so the error must not say that the read timeout
+// elapsed or tell the user to raise it.
+func TestSubmitAsyncReport_InterruptedWhileWaitingOnTheLimit(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := newAsyncTestServer(t, &asyncTestServer{submitLimited: 1_000})
+		client := newAsyncTestClient(t, srv.Server)
+
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		time.AfterFunc(45*time.Second, cancel)
+
+		_, err := submitViaInline(ctx, client)
+		if err == nil {
+			t.Fatal("expected the submit to fail once the context was cancelled")
+		}
+		for _, notWant := range []string{"read timeout", "raise the read timeout"} {
+			if strings.Contains(err.Error(), notWant) {
+				t.Errorf("an interrupted run was told about the timeout (%q): %v", notWant, err)
 			}
 		}
 	})
