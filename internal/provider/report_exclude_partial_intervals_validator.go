@@ -223,9 +223,11 @@ func validateReportExcludePartialIntervalsRange(ctx context.Context, getter, pri
 	if !reportCurrentRangeHasNoCompleteInterval(unit, interval.ValueString()) {
 		return
 	}
-	// With a secondary range set, a month interval ends at the last complete day
-	// instead of the previous month (the API's "day" rule), so the current month
-	// has a complete interval after its first day.
+	// With a secondary range set, a month interval uses the API's "day" rule: the
+	// range is rejected only when it starts on or after the start of yesterday, so
+	// the current month fails on its first two days only (omni
+	// querytypes.isExclusionRangeIncorrect, reached through
+	// ProcessTimeRangesForQuery for queries and for report validation).
 	if unit == "month" && interval.ValueString() == "month" {
 		var secondary resource_report.SecondaryTimeRangeValue
 		d = getter.GetAttribute(ctx, path.Root("config").AtName("secondary_time_range"), &secondary)
@@ -272,9 +274,10 @@ func validateReportExcludePartialIntervalsRange(ctx context.Context, getter, pri
 // always starts inside the current time interval, so that no complete interval is
 // left once partial intervals are excluded. Only combinations that fail on every day
 // are listed, as measured against the API (inline query, with and without a
-// secondary range). month/month fails on every day only without a secondary range:
-// with one, the API ends a month interval at the last complete day (the caller
-// checks that):
+// secondary range), and in the API's code (omni querytypes.isExclusionRangeIncorrect:
+// a range fails when it starts on or after the start of the current interval).
+// month/month fails on every day only without a secondary range: with one, the
+// current interval of a month interval is the day (the caller checks that):
 //
 //   - a day, whatever the interval: the interval ends at the latest yesterday;
 //   - a period as long as the interval: week/week, month/month, quarter/quarter,
