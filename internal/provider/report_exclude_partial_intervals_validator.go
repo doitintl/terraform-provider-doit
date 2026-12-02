@@ -13,55 +13,57 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_report"
 )
 
-// reportExcludePartialIntervalsValidator fails early on the configurations the API
-// rejects when `config.exclude_partial_intervals` is true, and warns about the ones
-// where it has no effect.
+// With config.exclude_partial_intervals true, the API ends the time range at the last
+// complete interval of time_interval. A range that starts inside the current interval
+// has no complete interval left (omni querytypes.isExclusionRangeIncorrect). Measured
+// on the CI tenant (2026-12-02):
 //
-// With the flag on, the API ends the time range at the last complete interval of
-// `time_interval`. A range whose start lies inside the current interval has no
-// complete interval left: running the report or query returns 404
-// (`no_complete_interval_found`), and creating, updating or querying with a
-// `secondary_time_range` returns 400. Only the cases that fail on every day are
-// validated. Whether a `week` range fits into a `month`, `quarter` or `year`, or a
-// longer `last` range into its interval, depends on today's date and is left to the
-// API. Measured on the CI tenant in 2026-12 (see reportCurrentRangeHasNoCompleteInterval).
-type reportExcludePartialIntervalsValidator struct{}
+//   - running such a report or query returns 404 (no_complete_interval_found);
+//   - with a secondary_time_range, creating, updating or querying returns 400;
+//   - without one, creating and updating succeed: the API saves the report.
+//
+// Only the ranges that fail on every day are checked (reportCurrentRangeHasNoCompleteInterval);
+// the rest depends on today's date and is left to the API.
+//
+// doit_report_query always runs, so it gets an error. doit_report gets an error only
+// when the API rejects the write (a secondary range); otherwise a warning, because
+// the API saves the report and Read writes it back, which a validator must accept
+// (an import with generated configuration). The resource check runs in ModifyPlan on
+// the planned values: the plan holds what the update sends, including a value kept
+// by lifecycle.ignore_changes and a stored one the configuration omits.
 
-var _ resource.ConfigValidator = reportExcludePartialIntervalsValidator{}
+const reportNoCompleteIntervalSummary = "No Complete Interval In Time Range"
 
-func (v reportExcludePartialIntervalsValidator) Description(_ context.Context) string {
-	return "Validates that exclude_partial_intervals leaves a complete interval in the time range"
-}
-
-func (v reportExcludePartialIntervalsValidator) MarkdownDescription(_ context.Context) string {
-	return "Validates that `exclude_partial_intervals` leaves a complete interval in the time range"
-}
-
-func (v reportExcludePartialIntervalsValidator) ValidateResource(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
-	validateReportExcludePartialIntervalsLegacyInterval(ctx, req.Config, nil, &resp.Diagnostics)
-	// The configuration alone cannot tell whether an omitted secondary_time_range is
-	// stored (an update keeps it), so that check is left to ModifyPlan.
-	validateReportExcludePartialIntervalsRange(ctx, req.Config, nil, true, &resp.Diagnostics)
-}
-
-// reportExcludePartialIntervalsDataSourceValidator applies the same rules to the
-// report_query data source, whose config reuses the report resource types. An
-// inline query always runs, so every rejected configuration fails the read.
+// reportExcludePartialIntervalsDataSourceValidator applies the rules to the
+// report_query data source, whose config reuses the report resource types.
 type reportExcludePartialIntervalsDataSourceValidator struct{}
 
 var _ datasource.ConfigValidator = reportExcludePartialIntervalsDataSourceValidator{}
 
-func (v reportExcludePartialIntervalsDataSourceValidator) Description(ctx context.Context) string {
-	return reportExcludePartialIntervalsValidator{}.Description(ctx)
+func (v reportExcludePartialIntervalsDataSourceValidator) Description(_ context.Context) string {
+	return "Validates that exclude_partial_intervals leaves a complete interval in the time range"
 }
 
-func (v reportExcludePartialIntervalsDataSourceValidator) MarkdownDescription(ctx context.Context) string {
-	return reportExcludePartialIntervalsValidator{}.MarkdownDescription(ctx)
+func (v reportExcludePartialIntervalsDataSourceValidator) MarkdownDescription(_ context.Context) string {
+	return "Validates that `exclude_partial_intervals` leaves a complete interval in the time range"
 }
 
 func (v reportExcludePartialIntervalsDataSourceValidator) ValidateDataSource(ctx context.Context, req datasource.ValidateConfigRequest, resp *datasource.ValidateConfigResponse) {
-	validateReportExcludePartialIntervalsLegacyInterval(ctx, req.Config, nil, &resp.Diagnostics)
-	validateReportExcludePartialIntervalsRange(ctx, req.Config, nil, false, &resp.Diagnostics)
+	validateReportExcludePartialIntervalsLegacyInterval(ctx, req.Config, &resp.Diagnostics)
+	validateReportExcludePartialIntervalsRange(ctx, req.Config, false, &resp.Diagnostics)
+}
+
+// validateReportExcludePartialIntervalsPlan runs the checks for doit_report in
+// ModifyPlan on the planned values. On update, an attribute the plan holds as unknown
+// because the configuration omits it is the stored one (plannedOrStoredGetter): the
+// API keeps it.
+func validateReportExcludePartialIntervalsPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	var getter attributeGetter = resp.Plan
+	if !req.State.Raw.IsNull() {
+		getter = plannedOrStoredGetter{plan: resp.Plan, config: req.Config, state: req.State}
+	}
+	validateReportExcludePartialIntervalsLegacyInterval(ctx, getter, &resp.Diagnostics)
+	validateReportExcludePartialIntervalsRange(ctx, getter, true, &resp.Diagnostics)
 }
 
 // reportExcludePartialIntervalsPath is the attribute the diagnostics point at.
@@ -69,9 +71,9 @@ func reportExcludePartialIntervalsPath() path.Path {
 	return path.Root("config").AtName("exclude_partial_intervals")
 }
 
-// reportExcludePartialIntervalsEnabled reports whether the configuration turns the
-// option on. It is false when the configuration omits it (the schema default is false)
-// or leaves it unknown, and the second result carries the diagnostics of the read.
+// reportExcludePartialIntervalsEnabled reports whether the option is on. It is false
+// when the value is null or unknown, and the second result carries the diagnostics of
+// the read.
 func reportExcludePartialIntervalsEnabled(ctx context.Context, getter attributeGetter) (bool, diag.Diagnostics) {
 	var configWrapper resource_report.ConfigValue
 	diags := getter.GetAttribute(ctx, path.Root("config"), &configWrapper)
@@ -104,13 +106,8 @@ var reportLegacyTimeIntervals = map[string]struct{}{
 // validateReportExcludePartialIntervalsLegacyInterval warns that
 // `exclude_partial_intervals = true` does nothing with a legacy `time_interval`.
 // The result of such a query is the same with the option on and off (measured on the
-// CI tenant), so this is a warning, not an error.
-//
-// Without priorState (ValidateConfig) it checks a configured time_interval. With
-// priorState (ModifyPlan on update) it checks only a stored one that the
-// configuration omits, which the API keeps: a configured one was already checked,
-// and checking it twice would warn twice.
-func validateReportExcludePartialIntervalsLegacyInterval(ctx context.Context, getter, priorState attributeGetter, diags *diag.Diagnostics) {
+// CI tenant, and the API's code falls through for them), so this is a warning.
+func validateReportExcludePartialIntervalsLegacyInterval(ctx context.Context, getter attributeGetter, diags *diag.Diagnostics) {
 	enabled, d := reportExcludePartialIntervalsEnabled(ctx, getter)
 	diags.Append(d...)
 	if d.HasError() {
@@ -125,16 +122,6 @@ func validateReportExcludePartialIntervalsLegacyInterval(ctx context.Context, ge
 	diags.Append(d...)
 	if d.HasError() {
 		return
-	}
-	if priorState != nil {
-		if !interval.IsNull() {
-			return
-		}
-		d = priorState.GetAttribute(ctx, path.Root("config").AtName("time_interval"), &interval)
-		diags.Append(d...)
-		if d.HasError() {
-			return
-		}
 	}
 	if interval.IsNull() || interval.IsUnknown() {
 		return
@@ -150,19 +137,15 @@ func validateReportExcludePartialIntervalsLegacyInterval(ctx context.Context, ge
 	)
 }
 
-// validateReportExcludePartialIntervalsRange rejects `exclude_partial_intervals = true`
-// together with a time range that is always inside the current interval.
+// validateReportExcludePartialIntervalsRange reports `exclude_partial_intervals = true`
+// together with a time range that is always inside the current interval. A null or
+// unknown time_interval or time_range defers: on create a null one is the API default,
+// which is unknown here.
 //
-// priorState, when non-nil, supplies time_interval, time_range and
-// secondary_time_range when the config omits them: they are Optional+Computed and the
-// API keeps the stored value on update, then validates the merged config. A null
-// time_interval on create is the API default, which is unknown here, so the check
-// defers.
-//
-// secondaryMayBeStored is true for the resource's ConfigValidator, which has no state:
-// an omitted secondary_time_range may be a stored one there, so a check that needs it
-// absent defers to ModifyPlan. The query data source and ModifyPlan pass false.
-func validateReportExcludePartialIntervalsRange(ctx context.Context, getter, priorState attributeGetter, secondaryMayBeStored bool, diags *diag.Diagnostics) {
+// saved is true for doit_report: without a secondary_time_range the API saves such a
+// report, so the result is a warning; with one, the API rejects the write. For
+// doit_report_query (false) it is always an error, because the query runs.
+func validateReportExcludePartialIntervalsRange(ctx context.Context, getter attributeGetter, saved bool, diags *diag.Diagnostics) {
 	enabled, d := reportExcludePartialIntervalsEnabled(ctx, getter)
 	diags.Append(d...)
 	if d.HasError() {
@@ -178,26 +161,17 @@ func validateReportExcludePartialIntervalsRange(ctx context.Context, getter, pri
 	if d.HasError() {
 		return
 	}
-	if interval.IsNull() && priorState != nil {
-		d = priorState.GetAttribute(ctx, path.Root("config").AtName("time_interval"), &interval)
-		diags.Append(d...)
-		if d.HasError() {
-			return
-		}
-	}
-
 	var timeRange resource_report.TimeRangeValue
 	d = getter.GetAttribute(ctx, path.Root("config").AtName("time_range"), &timeRange)
 	diags.Append(d...)
 	if d.HasError() {
 		return
 	}
-	if timeRange.IsNull() && priorState != nil {
-		d = priorState.GetAttribute(ctx, path.Root("config").AtName("time_range"), &timeRange)
-		diags.Append(d...)
-		if d.HasError() {
-			return
-		}
+	var secondary resource_report.SecondaryTimeRangeValue
+	d = getter.GetAttribute(ctx, path.Root("config").AtName("secondary_time_range"), &secondary)
+	diags.Append(d...)
+	if d.HasError() {
+		return
 	}
 
 	if interval.IsNull() || interval.IsUnknown() {
@@ -206,13 +180,12 @@ func validateReportExcludePartialIntervalsRange(ctx context.Context, getter, pri
 	if timeRange.IsNull() || timeRange.IsUnknown() {
 		return
 	}
-	if timeRange.Mode.IsNull() || timeRange.Mode.IsUnknown() {
-		return
-	}
 	if timeRange.Unit.IsNull() || timeRange.Unit.IsUnknown() {
 		return
 	}
-
+	if secondary.IsUnknown() {
+		return
+	}
 	// Only the current period of `unit` is certain to start inside the current
 	// interval. "last 1 <unit>" with include_current is the same range.
 	if !reportTimeRangeIsCurrentPeriod(timeRange) {
@@ -225,48 +198,47 @@ func validateReportExcludePartialIntervalsRange(ctx context.Context, getter, pri
 	}
 	// With a secondary range set, a month interval uses the API's "day" rule: the
 	// range is rejected only when it starts on or after the start of yesterday, so
-	// the current month fails on its first two days only (omni
-	// querytypes.isExclusionRangeIncorrect, reached through
-	// ProcessTimeRangesForQuery for queries and for report validation).
+	// the current month fails on its first two days only.
 	if unit == "month" && interval.ValueString() == "month" {
-		var secondary resource_report.SecondaryTimeRangeValue
-		d = getter.GetAttribute(ctx, path.Root("config").AtName("secondary_time_range"), &secondary)
-		diags.Append(d...)
-		if d.HasError() {
-			return
-		}
-		if secondary.IsNull() && priorState != nil {
-			d = priorState.GetAttribute(ctx, path.Root("config").AtName("secondary_time_range"), &secondary)
-			diags.Append(d...)
-			if d.HasError() {
-				return
-			}
-		}
-		if !secondary.IsNull() {
-			return
-		}
-		if secondaryMayBeStored {
+		if !secondary.IsUnknown() && !secondary.IsNull() {
 			return
 		}
 	}
+
 	reason := fmt.Sprintf("the current %s starts inside the current %s", unit, interval.ValueString())
 	if unit == "day" {
-		reason = "the current day is never complete: the range ends at yesterday at the latest " +
-			"(the day before yesterday before 18:00 UTC for `hour` and `day` intervals, the end of the previous period for longer ones)"
+		reason = "the current day is never complete"
 	}
 	fixUnit := interval.ValueString()
 	if fixUnit == "hour" {
 		fixUnit = "day"
 	}
+	detail := fmt.Sprintf("`exclude_partial_intervals = true` ends the time range at the last complete `time_interval` (%q), "+
+		"but the time range is the current %s and %s, so no complete interval is left. ",
+		interval.ValueString(), unit, reason)
+	fix := fmt.Sprintf("Use `time_range = { mode = \"last\", unit = %q, amount = 1, include_current = false }` "+
+		"(the last complete %s), or set `exclude_partial_intervals = false`.", fixUnit, fixUnit)
+
+	if !secondary.IsUnknown() && !secondary.IsNull() {
+		diags.AddAttributeError(
+			reportExcludePartialIntervalsPath(),
+			reportNoCompleteIntervalSummary,
+			detail+"With a `secondary_time_range`, the API rejects this with a 400. "+fix,
+		)
+		return
+	}
+	if saved {
+		diags.AddAttributeWarning(
+			reportExcludePartialIntervalsPath(),
+			reportNoCompleteIntervalSummary,
+			detail+"The API saves the report, but running it (in the console or with `doit_report_result`) returns 404 (`no_complete_interval_found`). "+fix,
+		)
+		return
+	}
 	diags.AddAttributeError(
 		reportExcludePartialIntervalsPath(),
-		"No Complete Interval In Time Range",
-		fmt.Sprintf("`exclude_partial_intervals = true` ends the time range at the last complete `time_interval` (%q), "+
-			"but the time range is the current %s and %s, so no complete interval is left. "+
-			"The API rejects this: running the report or query returns 404 (`no_complete_interval_found`), and creating, "+
-			"updating or querying with a `secondary_time_range` returns 400. "+
-			"Use `time_range = { mode = \"last\", unit = %q, amount = 2, include_current = true }`, or set `exclude_partial_intervals = false`.",
-			interval.ValueString(), unit, reason, fixUnit),
+		reportNoCompleteIntervalSummary,
+		detail+"Running the query returns 404 (`no_complete_interval_found`). "+fix,
 	)
 }
 

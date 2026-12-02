@@ -180,8 +180,6 @@ func (d *reportQueryDataSource) ConfigValidators(_ context.Context) []datasource
 		reportTimeRangeRequiredFieldsDataSourceValidator{},
 		// exclude_partial_intervals needs a complete interval in the time range.
 		reportExcludePartialIntervalsDataSourceValidator{},
-		// a comparative display_values needs sort_dimensions = "a_to_z".
-		reportComparativeSortDataSourceValidator{},
 	}
 }
 

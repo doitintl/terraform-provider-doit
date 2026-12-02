@@ -298,10 +298,6 @@ func (r *reportResource) ConfigValidators(_ context.Context) []resource.ConfigVa
 		reportSecondaryTimeRangeValidator{},
 		// time_range and secondary_time_range must set every field the API requires.
 		reportTimeRangeRequiredFieldsValidator{},
-		// exclude_partial_intervals needs a complete interval in the time range.
-		reportExcludePartialIntervalsValidator{},
-		// a comparative display_values needs sort_dimensions = "a_to_z".
-		reportComparativeSortValidator{},
 	}
 }
 
@@ -312,6 +308,14 @@ func (r *reportResource) ConfigValidators(_ context.Context) []resource.ConfigVa
 func (r *reportResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	// Skip on destroy (no plan).
 	if req.Plan.Raw.IsNull() {
+		return
+	}
+
+	// A report declared without config keeps its stored config (Category B). Plan it
+	// first, so the checks below see the plan the update sends: the framework's plan
+	// differs from the state whenever a defaulted leaf below the omitted config does.
+	planStoredReportConfigWhenOmitted(ctx, req, resp)
+	if resp.Diagnostics.HasError() {
 		return
 	}
 
@@ -329,11 +333,11 @@ func (r *reportResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 	// omits dataSource, which the API resets to the tenant default instead of
 	// keeping the stored one. An omitted data_source therefore means the stored
 	// value, and an unknown configured one is decided at apply.
-	if !req.State.Raw.IsNull() && !req.Plan.Raw.Equal(req.State.Raw) {
+	if !req.State.Raw.IsNull() && !resp.Plan.Raw.Equal(req.State.Raw) {
 		dataSourcePath := path.Root("config").AtName("data_source")
 
 		var dataSource types.String
-		resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, dataSourcePath, &dataSource)...)
+		resp.Diagnostics.Append(resp.Plan.GetAttribute(ctx, dataSourcePath, &dataSource)...)
 		if resp.Diagnostics.HasError() {
 			return
 		}
@@ -409,13 +413,6 @@ func (r *reportResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	// A report declared without config keeps its stored config (Category B); the
-	// checks below need a configured config block.
-	planStoredReportConfigWhenOmitted(ctx, req, resp)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	validateReportComparativeSortOnUpdate(ctx, req, resp)
 	if configWrapper.IsNull() || configWrapper.IsUnknown() {
 		return
 	}
@@ -431,10 +428,7 @@ func (r *reportResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 	validateReportLimitByChangeCountSecondary(ctx, req.Config, priorState, &resp.Diagnostics)
 	validateReportLimitByChangeMetricListed(ctx, req.Config, priorState, &resp.Diagnostics)
 	validateReportSecondaryTimeRange(ctx, req.Config, priorState, &resp.Diagnostics)
-	validateReportExcludePartialIntervalsRange(ctx, req.Config, priorState, false, &resp.Diagnostics)
-	if priorState != nil {
-		validateReportExcludePartialIntervalsLegacyInterval(ctx, req.Config, priorState, &resp.Diagnostics)
-	}
+	validateReportExcludePartialIntervalsPlan(ctx, req, resp)
 }
 
 func (r *reportResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {

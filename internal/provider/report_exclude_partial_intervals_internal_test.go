@@ -7,6 +7,8 @@ import (
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_report"
+	"github.com/hashicorp/terraform-plugin-framework/datasource"
+	dsschema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -140,10 +142,79 @@ func TestExcludePartialIntervalsDescriptions(t *testing.T) {
 			t.Errorf("resource %s does not say what removing the attribute does: %q", name, description)
 		}
 	}
+	// The data sources: the report data source drops the sentence, the query data
+	// source replaces it with its own note.
+	var dsResp datasource.SchemaResponse
+	(&reportDataSource{}).Schema(ctx, datasource.SchemaRequest{}, &dsResp)
+	dsAttr := dsResp.Schema.Attributes["config"].(dsschema.SingleNestedAttribute).Attributes["exclude_partial_intervals"].(dsschema.BoolAttribute)
+	var queryResp datasource.SchemaResponse
+	(&reportQueryDataSource{}).Schema(ctx, datasource.SchemaRequest{}, &queryResp)
+	queryAttr := queryResp.Schema.Attributes["config"].(dsschema.SingleNestedAttribute).Attributes["exclude_partial_intervals"].(dsschema.BoolAttribute)
+	for name, description := range map[string]string{
+		"report data source description": dsAttr.Description, "report data source markdown": dsAttr.MarkdownDescription,
+		"query description": queryAttr.Description, "query markdown": queryAttr.MarkdownDescription,
+	} {
+		if strings.Contains(description, generatedSentence) {
+			t.Errorf("%s still has the generated default sentence: %q", name, description)
+		}
+		if description == "" {
+			t.Errorf("%s is empty", name)
+		}
+	}
+	if !strings.HasSuffix(queryAttr.MarkdownDescription, excludePartialIntervalsQueryNote) {
+		t.Errorf("query markdown does not end with the query note: %q", queryAttr.MarkdownDescription)
+	}
+	if want := strings.ReplaceAll(excludePartialIntervalsQueryNote, "`", ""); !strings.HasSuffix(queryAttr.Description, want) {
+		t.Errorf("query description does not end with the query note without markdown: %q", queryAttr.Description)
+	}
+
 	if want := strings.ReplaceAll(excludePartialIntervalsResourceNote, "`", ""); !strings.HasSuffix(resourceAttr.Description, want) {
 		t.Errorf("the plain description does not end with the note without markdown: %q", resourceAttr.Description)
 	}
 	if !strings.HasSuffix(resourceAttr.MarkdownDescription, excludePartialIntervalsResourceNote) {
 		t.Errorf("the markdown description does not end with the note: %q", resourceAttr.MarkdownDescription)
+	}
+}
+
+// Read maps a nil API value of a defaulted config attribute to its schema default, in
+// the resource and the data source mapper.
+func TestMapReportToModel_DefaultedAttributesNil(t *testing.T) {
+	ctx := t.Context()
+	resp := &models.ExternalReport{Config: &models.ExternalConfig{}}
+
+	state := &reportResourceModel{}
+	if diags := mapReportToModel(ctx, resp, state); diags.HasError() {
+		t.Fatalf("mapReportToModel: %v", diags)
+	}
+	dsState := &reportDataSourceModel{}
+	if diags := (&reportDataSource{}).populateState(ctx, dsState, resp); diags.HasError() {
+		t.Fatalf("populateState: %v", diags)
+	}
+
+	wantBool := map[string][2]types.Bool{
+		"include_subtotals":         {state.Config.IncludeSubtotals, dsState.Config.IncludeSubtotals},
+		"exclude_partial_intervals": {state.Config.ExcludePartialIntervals, dsState.Config.ExcludePartialIntervals},
+	}
+	for name, got := range wantBool {
+		for i, v := range got {
+			if !v.Equal(types.BoolValue(false)) {
+				t.Errorf("%s (mapper %d) = %v, want false", name, i, v)
+			}
+		}
+	}
+	wantString := map[string]struct {
+		got  [2]types.String
+		want string
+	}{
+		"sort_dimensions":   {[2]types.String{state.Config.SortDimensions, dsState.Config.SortDimensions}, "desc"},
+		"sort_groups":       {[2]types.String{state.Config.SortGroups, dsState.Config.SortGroups}, "asc"},
+		"limit_aggregation": {[2]types.String{state.Config.LimitAggregation, dsState.Config.LimitAggregation}, "none"},
+	}
+	for name, c := range wantString {
+		for i, v := range c.got {
+			if !v.Equal(types.StringValue(c.want)) {
+				t.Errorf("%s (mapper %d) = %v, want %q", name, i, v, c.want)
+			}
+		}
 	}
 }

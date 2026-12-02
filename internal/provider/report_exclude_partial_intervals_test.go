@@ -6,7 +6,6 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
-	"strings"
 	"testing"
 	"time"
 
@@ -348,73 +347,6 @@ resource "doit_report" "this" {
 	})
 }
 
-// TestAccReport_ComparativeSortRejected verifies that a comparative report fails at
-// plan time unless sort_dimensions is "a_to_z", which the API requires: configured
-// with sort_dimensions omitted (default "desc") or set to "desc". A comparative report
-// with "a_to_z" is accepted, and so is a report without a config block that was made
-// comparative outside Terraform: Terraform does not manage its config.
-func TestAccReport_ComparativeSortRejected(t *testing.T) {
-	n := acctest.RandInt()
-	var reportID string
-	configured := func(sortLine string) string {
-		return fmt.Sprintf(`
-resource "doit_report" "this" {
-    name = "test-comparative-sort-%d"
-    config = {
-        metrics        = [{ type = "basic", value = "cost" }]
-        aggregation    = "total"
-        time_interval  = "month"
-        display_values = "absolute_change"
-        %s
-    }
-}
-`, n, sortLine)
-	}
-	omittedConfig := fmt.Sprintf(`
-resource "doit_report" "omitted" {
-    name = "test-comparative-sort-omitted-%d"
-}
-`, n)
-	rejected := regexp.MustCompile(`Comparative Report Needs Alphabetical Sorting`)
-
-	resource.ParallelTest(t, resource.TestCase{
-		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
-		PreCheck:                 testAccPreCheckFunc(t),
-		TerraformVersionChecks:   testAccTFVersionChecks,
-		Steps: []resource.TestStep{
-			{Config: configured(""), PlanOnly: true, ExpectError: rejected},
-			{Config: configured(`sort_dimensions = "desc"`), PlanOnly: true, ExpectError: rejected},
-			{Config: configured(`sort_dimensions = "a_to_z"`)},
-			{Config: configured(`sort_dimensions = "a_to_z"`), ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}}},
-			{
-				Config: configured(`sort_dimensions = "a_to_z"`) + omittedConfig,
-				Check: resource.TestCheckResourceAttrWith("doit_report.omitted", "id", func(v string) error {
-					reportID = v
-					return nil
-				}),
-			},
-			{
-				// The console makes the report comparative, with alphabetical sorting.
-				PreConfig: func() {
-					resp, err := getAPIClient(t).UpdateReportWithResponse(t.Context(), reportID, models.UpdateReportJSONRequestBody{
-						Config: &models.ExternalConfigWrite{
-							DisplayValues:  new(models.ExternalConfigWriteDisplayValues("absolute_change")),
-							SortDimensions: new(models.ExternalConfigWriteSortDimensions("a_to_z")),
-						},
-					})
-					if err != nil || resp.StatusCode() != 200 {
-						t.Fatalf("PATCH report: err=%v resp=%v", err, resp)
-					}
-				},
-				// Without a config block Terraform does not manage the config, so the
-				// comparative report is kept: an empty plan, no error.
-				Config:           configured(`sort_dimensions = "a_to_z"`) + omittedConfig,
-				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}},
-			},
-		},
-	})
-}
-
 // TestAccReport_ExcludePartialIntervalsKeepsStoredSecondary verifies that an update
 // to the current month with a monthly interval is not rejected when it omits a stored
 // secondary_time_range: the API keeps the stored range, with which the month has a
@@ -453,10 +385,13 @@ resource "doit_report" "this" {
 }
 
 // TestAccReport_ExcludePartialIntervalsRejected verifies that a range that is always
-// inside the current interval fails at plan time instead of at apply or run time.
+// inside the current interval fails at plan time when the API would reject the write:
+// with a secondary_time_range, create and update return 400. Without one the API
+// saves the report, so the plan only warns (the severity is pinned by the unit tests)
+// and is not rejected.
 func TestAccReport_ExcludePartialIntervalsRejected(t *testing.T) {
 	n := acctest.RandInt()
-	cfg := func(unit, interval string) string {
+	cfg := func(unit, interval, secondary string) string {
 		return fmt.Sprintf(`
 resource "doit_report" "this" {
     name = "test-exclude-partial-rejected-%d"
@@ -471,25 +406,102 @@ resource "doit_report" "this" {
           mode = "current"
           unit = %q
         }
+        %s
         exclude_partial_intervals = true
     }
 }
-`, n, interval, unit)
+`, n, interval, unit, secondary)
 	}
-
-	// With a secondary range, a month interval ends at the last complete day, so the
-	// current month is not always empty and the plan must not be rejected.
-	withSecondary := strings.Replace(cfg("month", "month"), "exclude_partial_intervals = true",
-		"exclude_partial_intervals = true\n        secondary_time_range = {\n          amount          = 1\n          unit            = \"year\"\n          include_current = false\n        }", 1)
+	const secondary = `secondary_time_range = { amount = 1, unit = "year", include_current = false }`
+	rejected := regexp.MustCompile(`No Complete Interval In Time Range`)
 
 	resource.ParallelTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck:                 testAccPreCheckFunc(t),
 		TerraformVersionChecks:   testAccTFVersionChecks,
 		Steps: []resource.TestStep{
-			{Config: cfg("month", "month"), PlanOnly: true, ExpectError: regexp.MustCompile(`No Complete Interval In Time Range`)},
-			{Config: cfg("day", "year"), PlanOnly: true, ExpectError: regexp.MustCompile(`No Complete Interval In Time Range`)},
-			{Config: withSecondary, PlanOnly: true, ExpectNonEmptyPlan: true},
+			{Config: cfg("quarter", "quarter", secondary), PlanOnly: true, ExpectError: rejected},
+			{Config: cfg("day", "year", secondary), PlanOnly: true, ExpectError: rejected},
+			// Saveable by the API: planned, not rejected.
+			{Config: cfg("month", "month", ""), PlanOnly: true, ExpectNonEmptyPlan: true},
+			// With a secondary range, a month interval uses the day rule: calendar
+			// dependent, so not rejected.
+			{Config: cfg("month", "month", secondary), PlanOnly: true, ExpectNonEmptyPlan: true},
+		},
+	})
+}
+
+// TestAccReport_ExcludePartialIntervalsAlwaysEmptyImport saves a report whose range
+// never has a complete interval (the API accepts it without a secondary range; only
+// running it fails) and imports it with generated configuration. Read writes these
+// values, so the configuration generated from them must plan without an error.
+func TestAccReport_ExcludePartialIntervalsAlwaysEmptyImport(t *testing.T) {
+	n := acctest.RandInt()
+	cfg := fmt.Sprintf(`
+resource "doit_report" "this" {
+    name = "test-exclude-partial-import-%d"
+    config = {
+        metrics       = [{ type = "basic", value = "cost" }]
+        aggregation   = "total"
+        time_interval = "year"
+        time_range    = { mode = "current", unit = "year" }
+        exclude_partial_intervals = true
+    }
+}
+`, n)
+	const address = "doit_report.this"
+
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			{
+				Config: cfg,
+				ConfigStateChecks: []statecheck.StateCheck{statecheck.ExpectKnownValue(address,
+					tfjsonpath.New("config").AtMapKey("exclude_partial_intervals"), knownvalue.Bool(true))},
+			},
+			{ResourceName: address, ImportState: true, ImportStateKind: resource.ImportBlockWithID, GenerateConfig: true},
+		},
+	})
+}
+
+// TestAccReport_ExcludePartialIntervalsIgnoreChanges verifies that the check uses
+// the planned value: lifecycle.ignore_changes keeps the stored false although the
+// configuration says true, and a secondary range would make true an error (the
+// current quarter with a quarterly interval and a one-year secondary range: valid
+// without the option, 400 with it).
+func TestAccReport_ExcludePartialIntervalsIgnoreChanges(t *testing.T) {
+	n := acctest.RandInt()
+	cfg := func(line, lifecycle string) string {
+		return fmt.Sprintf(`
+resource "doit_report" "this" {
+    name = "test-exclude-partial-ignore-%d"
+    config = {
+        metrics              = [{ type = "basic", value = "cost" }]
+        aggregation          = "total"
+        time_interval        = "quarter"
+        time_range           = { mode = "current", unit = "quarter" }
+        secondary_time_range = { amount = 1, unit = "year", include_current = false }
+        %s
+    }
+    %s
+}
+`, n, line, lifecycle)
+	}
+
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			{Config: cfg("", "")},
+			// Control: without ignore_changes the same configuration is rejected.
+			{Config: cfg("exclude_partial_intervals = true", ""), PlanOnly: true, ExpectError: regexp.MustCompile(`No Complete Interval In Time Range`)},
+			{
+				Config:           cfg("exclude_partial_intervals = true", "lifecycle {\n      ignore_changes = [config.exclude_partial_intervals]\n    }"),
+				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}},
+			},
 		},
 	})
 }

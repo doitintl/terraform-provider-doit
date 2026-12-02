@@ -203,3 +203,68 @@ func TestReportConfigOmitted(t *testing.T) {
 		})
 	}
 }
+
+// An attribution report declared without config whose stored option is true: the
+// framework plans config unknown because of the nested default. The full ModifyPlan
+// must reconcile the stored config before the read-only guard decides, so the plan
+// is empty and not rejected.
+func TestReportResource_ModifyPlan_AttributionReportConfigOmitted(t *testing.T) {
+	ctx := t.Context()
+	var schemaResp resource.SchemaResponse
+	(&reportResource{}).Schema(ctx, resource.SchemaRequest{}, &schemaResp)
+	s := schemaResp.Schema
+	objType := s.Type().TerraformType(ctx).(tftypes.Object)
+	raw := func(values map[string]tftypes.Value) tftypes.Value {
+		m := map[string]tftypes.Value{}
+		for name, typ := range objType.AttributeTypes {
+			m[name] = tftypes.NewValue(typ, nil)
+		}
+		maps.Copy(m, values)
+		return tftypes.NewValue(objType, m)
+	}
+	str := func(v string) tftypes.Value { return tftypes.NewValue(tftypes.String, v) }
+
+	cfgMap := validCumulativeComparisonConfigMap(ctx, t)
+	cfgMap["layout"] = types.StringValue("table")
+	cfgMap["data_source"] = types.StringValue(attributionReportDataSource)
+	cfgMap["exclude_partial_intervals"] = types.BoolValue(true)
+	stored, diags := resource_report.NewConfigValue(resource_report.ConfigValue{}.AttributeTypes(ctx), cfgMap)
+	if diags.HasError() {
+		t.Fatalf("NewConfigValue: %v", diags)
+	}
+	state := raw(map[string]tftypes.Value{"id": str("r1"), "name": str("attr"), "description": str(""), "folder_id": str("root"), "type": str("custom"),
+		"labels": tftypes.NewValue(objType.AttributeTypes["labels"], []tftypes.Value{}), "config": omittedConfigTF(ctx, t, stored)})
+
+	tests := []struct {
+		name        string
+		description string
+		wantErr     bool
+	}{
+		{name: "nothing else changes: empty plan, no error", description: ""},
+		{name: "the description changes: the update is rejected as before", description: "new", wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			config := raw(map[string]tftypes.Value{"name": str("attr"), "description": str(tt.description)})
+			plan := raw(map[string]tftypes.Value{"id": str("r1"), "name": str("attr"), "description": str(tt.description), "folder_id": str("root"), "type": str("custom"),
+				"labels": tftypes.NewValue(objType.AttributeTypes["labels"], tftypes.UnknownValue),
+				"config": tftypes.NewValue(objType.AttributeTypes["config"], tftypes.UnknownValue)})
+			req := resource.ModifyPlanRequest{Config: tfsdk.Config{Schema: s, Raw: config}, Plan: tfsdk.Plan{Schema: s, Raw: plan}, State: tfsdk.State{Schema: s, Raw: state}}
+			resp := &resource.ModifyPlanResponse{Plan: tfsdk.Plan{Schema: s, Raw: plan.Copy()}}
+			(&reportResource{}).ModifyPlan(ctx, req, resp)
+
+			if tt.wantErr {
+				if !resp.Diagnostics.HasError() || resp.Diagnostics[0].Summary() != attributionReportReadOnlySummary {
+					t.Fatalf("diagnostics = %v, want %q", resp.Diagnostics, attributionReportReadOnlySummary)
+				}
+				return
+			}
+			if resp.Diagnostics.HasError() {
+				t.Fatalf("diagnostics = %v, want none", resp.Diagnostics)
+			}
+			if !resp.Plan.Raw.Equal(state) {
+				t.Errorf("plan differs from state\n got: %v\nwant: %v", resp.Plan.Raw, state)
+			}
+		})
+	}
+}
