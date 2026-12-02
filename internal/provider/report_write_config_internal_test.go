@@ -26,6 +26,7 @@ func TestToExternalConfigWrite_MatchesExternalConfig(t *testing.T) {
 		cfgMap["aggregation"] = types.StringValue("count")
 		cfgMap["data_source"] = types.StringValue("billing")
 		cfgMap["display_values"] = types.StringValue("actuals_only")
+		cfgMap["exclude_partial_intervals"] = types.BoolValue(true)
 		cfgMap["limit_aggregation"] = types.StringValue("top")
 		cfgMap["sort_dimensions"] = types.StringValue("a_to_z")
 		cfgMap["sort_groups"] = types.StringValue("desc")

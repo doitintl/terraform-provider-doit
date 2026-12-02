@@ -49,6 +49,7 @@ func (r *reportResource) Schema(ctx context.Context, _ resource.SchemaRequest, r
 	// update reject. doit_report_query builds its own copy of this schema.
 	describeAttributionReportDataSource(s.Attributes, "config.data_source")
 	describeAttributionTierTypes(s.Attributes, reportDimensionsTypeAttributePaths...)
+	describeExcludePartialIntervals(s.Attributes, excludePartialIntervalsResourceNote)
 
 	// Add UseStateForUnknown to stable Computed-only fields so they don't
 	// show as "(known after apply)" on every plan that modifies the resource.
@@ -297,6 +298,8 @@ func (r *reportResource) ConfigValidators(_ context.Context) []resource.ConfigVa
 		reportSecondaryTimeRangeValidator{},
 		// time_range and secondary_time_range must set every field the API requires.
 		reportTimeRangeRequiredFieldsValidator{},
+		// exclude_partial_intervals needs a complete interval in the time range.
+		reportExcludePartialIntervalsValidator{},
 	}
 }
 
@@ -401,7 +404,13 @@ func (r *reportResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 	var configWrapper resource_report.ConfigValue
 	diags := req.Config.GetAttribute(ctx, path.Root("config"), &configWrapper)
 	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() || configWrapper.IsNull() || configWrapper.IsUnknown() {
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	// A report declared without config shows the switch-off of a stored option; the
+	// checks below need a configured config block.
+	planExcludePartialIntervalsWhenConfigOmitted(ctx, req, resp)
+	if configWrapper.IsNull() || configWrapper.IsUnknown() {
 		return
 	}
 
@@ -416,6 +425,7 @@ func (r *reportResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 	validateReportLimitByChangeCountSecondary(ctx, req.Config, priorState, &resp.Diagnostics)
 	validateReportLimitByChangeMetricListed(ctx, req.Config, priorState, &resp.Diagnostics)
 	validateReportSecondaryTimeRange(ctx, req.Config, priorState, &resp.Diagnostics)
+	validateReportExcludePartialIntervalsRange(ctx, req.Config, priorState, &resp.Diagnostics)
 }
 
 func (r *reportResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
@@ -549,6 +559,7 @@ func (r *reportResource) Update(ctx context.Context, req resource.UpdateRequest,
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	switchOffExcludePartialIntervalsRequest(ctx, req, plan, state, &reportReq)
 
 	reportResp, err := r.client.UpdateReportWithResponse(ctx, state.Id.ValueString(), reportReq)
 	if err != nil {

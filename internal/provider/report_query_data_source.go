@@ -67,6 +67,7 @@ func (d *reportQueryDataSource) Schema(ctx context.Context, _ datasource.SchemaR
 	allowAttributionQueryValues(reportSchema.Attributes)
 	appendDimensionsTypeDeprecationValidators(reportSchema.Attributes, reportDimensionsTypeAttributePaths...)
 	rejectNullCollectionElements(reportSchema.Attributes)
+	describeExcludePartialIntervals(reportSchema.Attributes, excludePartialIntervalsQueryNote)
 	configAttr, ok := reportSchema.Attributes["config"].(rsschema.SingleNestedAttribute)
 	if !ok {
 		resp.Diagnostics.AddError(
@@ -177,6 +178,8 @@ func (d *reportQueryDataSource) ConfigValidators(_ context.Context) []datasource
 		reportSecondaryTimeRangeDataSourceValidator{},
 		// time_range and secondary_time_range must set every field the API requires.
 		reportTimeRangeRequiredFieldsDataSourceValidator{},
+		// exclude_partial_intervals needs a complete interval in the time range.
+		reportExcludePartialIntervalsDataSourceValidator{},
 	}
 }
 

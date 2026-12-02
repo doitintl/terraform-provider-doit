@@ -123,3 +123,35 @@ resource "local_sensitive_file" "top_services_png" {
   filename       = "${path.module}/top-services.png"
   content_base64 = data.http.top_services_png.response_body_base64
 }
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Query complete intervals only (exclude_partial_intervals)
+# ─────────────────────────────────────────────────────────────────────────────
+# The range below includes the current month, but exclude_partial_intervals ends it at
+# the last complete month, so the result has no row for the month still in progress.
+# The range must contain a complete interval: mode "current" with unit "month" and
+# time_interval "month" is rejected at plan time.
+
+data "doit_report_query" "complete_months" {
+  config = {
+    metrics       = [{ type = "basic", value = "cost" }]
+    aggregation   = "total"
+    time_interval = "month"
+    currency      = "USD"
+    time_range = {
+      mode            = "last"
+      amount          = 3
+      unit            = "month"
+      include_current = true
+    }
+    dimensions = [
+      { id = "year", type = "datetime" },
+      { id = "month", type = "datetime" },
+    ]
+    exclude_partial_intervals = true
+  }
+}
+
+output "complete_months_row_count" {
+  value = data.doit_report_query.complete_months.row_count
+}

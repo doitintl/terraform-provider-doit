@@ -156,8 +156,9 @@ func overlayConfigFields(ctx context.Context, resolved *resource_report.ConfigVa
 		plan.LimitByChange = resolved.LimitByChange
 	}
 
-	// limit_aggregation is Optional+Computed with a Default — never Unknown at plan
-	// time, so no overlay is needed (layout/theme_id precedent).
+	// limit_aggregation and exclude_partial_intervals are Optional+Computed with a
+	// Default — never Unknown at plan time, so no overlay is needed (layout/theme_id
+	// precedent).
 
 	if plan.TimeRange.IsUnknown() {
 		plan.TimeRange = resolved.TimeRange
@@ -750,6 +751,13 @@ func toExternalConfig(ctx context.Context, config resource_report.ConfigValue) (
 	if !config.DisplayValues.IsNull() && !config.DisplayValues.IsUnknown() {
 		externalConfig.DisplayValues = new(models.ExternalConfigDisplayValues(config.DisplayValues.ValueString()))
 	}
+	// exclude_partial_intervals is Optional+Computed with a Default (false), so it is
+	// never Unknown at plan time. An explicit false is sent: a PATCH that omits the
+	// field keeps the stored value, so false is how removing the attribute switches a
+	// console-set true off. Null only occurs in the data source contexts.
+	if !config.ExcludePartialIntervals.IsNull() {
+		externalConfig.ExcludePartialIntervals = new(config.ExcludePartialIntervals.ValueBool())
+	}
 	if !config.IncludePromotionalCredits.IsNull() && !config.IncludePromotionalCredits.IsUnknown() {
 		externalConfig.IncludePromotionalCredits = new(config.IncludePromotionalCredits.ValueBool())
 	}
@@ -1183,12 +1191,15 @@ func mapReportToModel(ctx context.Context, resp *models.ExternalReport, state *r
 
 	config := resp.Config
 
+	// exclude_partial_intervals has schema Default false; a nil API response maps
+	// to the default (not null) to avoid perpetual drift.
 	// Helper to create simple map for ConfigValue
 	configMap := map[string]attr.Value{
 		"aggregation":                 types.StringNull(),
 		"currency":                    types.StringNull(),
 		"data_source":                 types.StringNull(),
 		"display_values":              types.StringNull(),
+		"exclude_partial_intervals":   types.BoolValue(false),
 		"include_promotional_credits": types.BoolNull(),
 		"include_subtotals":           types.BoolNull(),
 		"layout":                      types.StringNull(),
@@ -1223,6 +1234,9 @@ func mapReportToModel(ctx context.Context, resp *models.ExternalReport, state *r
 	}
 	if config.DisplayValues != nil {
 		configMap["display_values"] = types.StringValue(string(*config.DisplayValues))
+	}
+	if config.ExcludePartialIntervals != nil {
+		configMap["exclude_partial_intervals"] = types.BoolValue(*config.ExcludePartialIntervals)
 	}
 	if config.IncludePromotionalCredits != nil {
 		configMap["include_promotional_credits"] = types.BoolValue(*config.IncludePromotionalCredits)

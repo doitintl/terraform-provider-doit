@@ -38,6 +38,7 @@ func (ds *reportDataSource) Metadata(_ context.Context, req datasource.MetadataR
 
 func (ds *reportDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	s := datasource_report.ReportDataSourceSchema(ctx)
+	describeExcludePartialIntervalsDataSource(s.Attributes)
 
 	s.Attributes["timeouts"] = timeouts.Attributes(ctx)
 
@@ -162,12 +163,15 @@ func (ds *reportDataSource) populateState(ctx context.Context, state *reportData
 
 	config := resp.Config
 
+	// A nil API response for exclude_partial_intervals reads as false, the API's
+	// default, as in the report resource.
 	// Helper to create simple map for ConfigValue
 	configMap := map[string]attr.Value{
 		"aggregation":                 types.StringNull(),
 		"currency":                    types.StringNull(),
 		"data_source":                 types.StringNull(),
 		"display_values":              types.StringNull(),
+		"exclude_partial_intervals":   types.BoolValue(false),
 		"forecast_settings":           datasource_report.NewForecastSettingsValueNull(),
 		"include_promotional_credits": types.BoolNull(),
 		"include_subtotals":           types.BoolNull(),
@@ -205,6 +209,9 @@ func (ds *reportDataSource) populateState(ctx context.Context, state *reportData
 	}
 	if config.DisplayValues != nil {
 		configMap["display_values"] = types.StringValue(string(*config.DisplayValues))
+	}
+	if config.ExcludePartialIntervals != nil {
+		configMap["exclude_partial_intervals"] = types.BoolValue(*config.ExcludePartialIntervals)
 	}
 	if config.IncludePromotionalCredits != nil {
 		configMap["include_promotional_credits"] = types.BoolValue(*config.IncludePromotionalCredits)

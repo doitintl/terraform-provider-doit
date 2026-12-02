@@ -321,6 +321,13 @@ func ReportResourceSchema(ctx context.Context) schema.Schema {
 							),
 						},
 					},
+					"exclude_partial_intervals": schema.BoolAttribute{
+						Optional:            true,
+						Computed:            true,
+						Description:         "Whether to [exclude partial intervals](https://help.doit.com/docs/cloud-analytics/reports/editing-your-cloud-report#exclude-partial-intervals). If set to **true** and the time range reaches into the current, in-progress interval, the range ends at the last complete interval of `timeInterval` instead:\n\n- `hour` and `day`: yesterday from 18:00 UTC, or the day before yesterday before 18:00 UTC.\n- `week`: the previous Sunday.\n- `month`: the last day of the previous month. With `secondaryTimeRange` set, the `day` rule applies.\n- `quarter` and `year`: the last day of the previous quarter or year.\n\nThe same rule applies to `secondaryTimeRange`. The rule is calendar-based: it does not check whether billing data for the remaining intervals is complete. A time range that starts inside the current interval has no complete interval. Running such a report returns `404` with `no complete interval found`. When `secondaryTimeRange` is set, creating, updating or querying the report returns a `400` validation error instead. For `hour` and `day`, a range from yesterday to today returns no rows before 18:00 UTC. If omitted, a new report or query uses **false** and an update keeps the current value.",
+						MarkdownDescription: "Whether to [exclude partial intervals](https://help.doit.com/docs/cloud-analytics/reports/editing-your-cloud-report#exclude-partial-intervals). If set to **true** and the time range reaches into the current, in-progress interval, the range ends at the last complete interval of `timeInterval` instead:\n\n- `hour` and `day`: yesterday from 18:00 UTC, or the day before yesterday before 18:00 UTC.\n- `week`: the previous Sunday.\n- `month`: the last day of the previous month. With `secondaryTimeRange` set, the `day` rule applies.\n- `quarter` and `year`: the last day of the previous quarter or year.\n\nThe same rule applies to `secondaryTimeRange`. The rule is calendar-based: it does not check whether billing data for the remaining intervals is complete. A time range that starts inside the current interval has no complete interval. Running such a report returns `404` with `no complete interval found`. When `secondaryTimeRange` is set, creating, updating or querying the report returns a `400` validation error instead. For `hour` and `day`, a range from yesterday to today returns no rows before 18:00 UTC. If omitted, a new report or query uses **false** and an update keeps the current value.",
+						Default:             booldefault.StaticBool(false),
+					},
 					"filters": schema.ListNestedAttribute{
 						NestedObject: schema.NestedAttributeObject{
 							Attributes: map[string]schema.Attribute{
@@ -1519,6 +1526,24 @@ func (t ConfigType) ValueFromObject(ctx context.Context, in basetypes.ObjectValu
 			fmt.Sprintf(`display_values expected to be basetypes.StringValue, was: %T`, displayValuesAttribute))
 	}
 
+	excludePartialIntervalsAttribute, ok := attributes["exclude_partial_intervals"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`exclude_partial_intervals is missing from object`)
+
+		return nil, diags
+	}
+
+	excludePartialIntervalsVal, ok := excludePartialIntervalsAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`exclude_partial_intervals expected to be basetypes.BoolValue, was: %T`, excludePartialIntervalsAttribute))
+	}
+
 	filtersAttribute, ok := attributes["filters"]
 
 	if !ok {
@@ -1951,6 +1976,7 @@ func (t ConfigType) ValueFromObject(ctx context.Context, in basetypes.ObjectValu
 		Dimensions:                dimensionsVal,
 		DisplaySettings:           displaySettingsVal,
 		DisplayValues:             displayValuesVal,
+		ExcludePartialIntervals:   excludePartialIntervalsVal,
 		Filters:                   filtersVal,
 		ForecastSettings:          forecastSettingsVal,
 		Group:                     groupVal,
@@ -2194,6 +2220,24 @@ func NewConfigValue(attributeTypes map[string]attr.Type, attributes map[string]a
 		diags.AddError(
 			"Attribute Wrong Type",
 			fmt.Sprintf(`display_values expected to be basetypes.StringValue, was: %T`, displayValuesAttribute))
+	}
+
+	excludePartialIntervalsAttribute, ok := attributes["exclude_partial_intervals"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`exclude_partial_intervals is missing from object`)
+
+		return NewConfigValueUnknown(), diags
+	}
+
+	excludePartialIntervalsVal, ok := excludePartialIntervalsAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`exclude_partial_intervals expected to be basetypes.BoolValue, was: %T`, excludePartialIntervalsAttribute))
 	}
 
 	filtersAttribute, ok := attributes["filters"]
@@ -2498,6 +2542,7 @@ func NewConfigValue(attributeTypes map[string]attr.Type, attributes map[string]a
 		Dimensions:                dimensionsVal,
 		DisplaySettings:           displaySettingsVal,
 		DisplayValues:             displayValuesVal,
+		ExcludePartialIntervals:   excludePartialIntervalsVal,
 		Filters:                   filtersVal,
 		ForecastSettings:          forecastSettingsVal,
 		Group:                     groupVal,
@@ -2595,6 +2640,7 @@ type ConfigValue struct {
 	Dimensions                basetypes.ListValue     `tfsdk:"dimensions"`
 	DisplaySettings           DisplaySettingsValue    `tfsdk:"display_settings"`
 	DisplayValues             basetypes.StringValue   `tfsdk:"display_values"`
+	ExcludePartialIntervals   basetypes.BoolValue     `tfsdk:"exclude_partial_intervals"`
 	Filters                   basetypes.ListValue     `tfsdk:"filters"`
 	ForecastSettings          ForecastSettingsValue   `tfsdk:"forecast_settings"`
 	Group                     basetypes.ListValue     `tfsdk:"group"`
@@ -2615,7 +2661,7 @@ type ConfigValue struct {
 }
 
 func (v ConfigValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
-	attrTypes := make(map[string]tftypes.Type, 25)
+	attrTypes := make(map[string]tftypes.Type, 26)
 
 	var val tftypes.Value
 	var err error
@@ -2647,6 +2693,7 @@ func (v ConfigValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error
 		},
 	}.TerraformType(ctx)
 	attrTypes["display_values"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["exclude_partial_intervals"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["filters"] = basetypes.ListType{
 		ElemType: FiltersValue{}.Type(ctx),
 	}.TerraformType(ctx)
@@ -2696,7 +2743,7 @@ func (v ConfigValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error
 
 	switch v.state {
 	case attr.ValueStateKnown:
-		vals := make(map[string]tftypes.Value, 25)
+		vals := make(map[string]tftypes.Value, 26)
 
 		val, err = v.AdvancedAnalysis.ToTerraformValue(ctx)
 
@@ -2769,6 +2816,14 @@ func (v ConfigValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error
 		}
 
 		vals["display_values"] = val
+
+		val, err = v.ExcludePartialIntervals.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["exclude_partial_intervals"] = val
 
 		val, err = v.Filters.ToTerraformValue(ctx)
 
@@ -3038,7 +3093,8 @@ func (v ConfigValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue, 
 				AttrTypes: DisplaySettingsValue{}.AttributeTypes(ctx),
 			},
 		},
-		"display_values": basetypes.StringType{},
+		"display_values":            basetypes.StringType{},
+		"exclude_partial_intervals": basetypes.BoolType{},
 		"filters": basetypes.ListType{
 			ElemType: FiltersValue{}.Type(ctx),
 		},
@@ -3105,6 +3161,7 @@ func (v ConfigValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue, 
 			"dimensions":                  dimensions,
 			"display_settings":            displaySettings,
 			"display_values":              v.DisplayValues,
+			"exclude_partial_intervals":   v.ExcludePartialIntervals,
 			"filters":                     filters,
 			"forecast_settings":           forecastSettings,
 			"group":                       group,
@@ -3174,6 +3231,10 @@ func (v ConfigValue) Equal(o attr.Value) bool {
 	}
 
 	if !v.DisplayValues.Equal(other.DisplayValues) {
+		return false
+	}
+
+	if !v.ExcludePartialIntervals.Equal(other.ExcludePartialIntervals) {
 		return false
 	}
 
@@ -3280,7 +3341,8 @@ func (v ConfigValue) AttributeTypes(ctx context.Context) map[string]attr.Type {
 				AttrTypes: DisplaySettingsValue{}.AttributeTypes(ctx),
 			},
 		},
-		"display_values": basetypes.StringType{},
+		"display_values":            basetypes.StringType{},
+		"exclude_partial_intervals": basetypes.BoolType{},
 		"filters": basetypes.ListType{
 			ElemType: FiltersValue{}.Type(ctx),
 		},
