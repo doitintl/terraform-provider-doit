@@ -10,13 +10,14 @@ import (
 // The generated description of config.exclude_partial_intervals ends with the API's
 // own default sentence ("If omitted, a new report or query uses false and an update
 // keeps the current value"). That is not what the resource does: the attribute has a
-// schema default, so omitting it plans false and an update sends it. The sentence is
-// replaced by what the provider does.
+// schema default, so omitting it from a config block plans false and an update sends
+// it. The sentence is replaced by what the provider does.
 const (
 	excludePartialIntervalsOmittedMarker = " If omitted, "
 
-	excludePartialIntervalsResourceNote = "If omitted, the option is off (`false`): removing the attribute from the configuration " +
-		"switches it off again, also when it was turned on in the console, and so does declaring the report without a `config` block. " +
+	excludePartialIntervalsResourceNote = "If omitted from the `config` block, the option is off (`false`): removing the attribute " +
+		"switches it off again, also when it was turned on in the console. A report declared without a `config` block keeps the " +
+		"stored option, like the rest of its configuration. " +
 		excludePartialIntervalsRangeNote
 
 	excludePartialIntervalsQueryNote = "If omitted, the query runs with the option off, and the attribute stays null in the data source's `config`, " +

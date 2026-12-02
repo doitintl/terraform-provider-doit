@@ -119,14 +119,12 @@ func validateReportComparativeSort(ctx context.Context, getter attributeGetter, 
 }
 
 // validateReportComparativeSortOnUpdate covers what the configuration alone cannot
-// show: on update, a display_values that the configuration omits is the stored one
+// show: on update, a display_values that the config block omits is the stored one
 // (the API keeps it), so a report made comparative outside Terraform fails once the
 // plan sends a sort_dimensions other than "a_to_z" (an omitted one plans the default
-// "desc"). That includes a report declared without a config block, whose defaulted
-// attributes are planned back to their defaults (planReportConfigDefaultsWhenConfigOmitted).
-//
-// A configured display_values is left to validateReportComparativeSort, so the error
-// is not reported twice.
+// "desc"). A report declared without a config block sends no config, so it is not
+// checked. A configured display_values is left to validateReportComparativeSort, so
+// the error is not reported twice.
 func validateReportComparativeSortOnUpdate(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
 		return
@@ -139,19 +137,17 @@ func validateReportComparativeSortOnUpdate(ctx context.Context, req resource.Mod
 	if d.HasError() {
 		return
 	}
-	if configWrapper.IsUnknown() {
+	if configWrapper.IsNull() || configWrapper.IsUnknown() {
 		return
 	}
-	if !configWrapper.IsNull() {
-		var configured types.String
-		d = req.Config.GetAttribute(ctx, displayValuesPath, &configured)
-		resp.Diagnostics.Append(d...)
-		if d.HasError() {
-			return
-		}
-		if !configured.IsNull() {
-			return
-		}
+	var configured types.String
+	d = req.Config.GetAttribute(ctx, displayValuesPath, &configured)
+	resp.Diagnostics.Append(d...)
+	if d.HasError() {
+		return
+	}
+	if !configured.IsNull() {
+		return
 	}
 
 	var plannedWrapper resource_report.ConfigValue
@@ -189,17 +185,14 @@ func validateReportComparativeSortOnUpdate(ctx context.Context, req resource.Mod
 		return
 	}
 
-	fix := "Set `sort_dimensions = \"a_to_z\"` and `display_values` in the configuration, or set the report back to actuals only."
-	if configWrapper.IsNull() {
-		fix = "This resource has no `config` block, so `sort_dimensions` plans its default. Add a `config` block with " +
-			"`display_values` and `sort_dimensions = \"a_to_z\"`, or set the report back to actuals only."
-	}
 	resp.Diagnostics.AddAttributeError(
 		reportSortDimensionsPath(),
 		reportComparativeSortSummary,
 		fmt.Sprintf("The stored report is comparative (`display_values = %q`, set outside Terraform), and the API only accepts a "+
-			"comparative report with `sort_dimensions = \"a_to_z\"`. This plan sets `sort_dimensions = %q`, which the API rejects. %s",
-			stored.ValueString(), planned.ValueString(), fix),
+			"comparative report with `sort_dimensions = \"a_to_z\"`. This plan sets `sort_dimensions = %q`, which the API rejects "+
+			"(an omitted `sort_dimensions` plans \"desc\"). Set `sort_dimensions = \"a_to_z\"` and `display_values` in the configuration, "+
+			"or set the report back to actuals only.",
+			stored.ValueString(), planned.ValueString()),
 	)
 }
 

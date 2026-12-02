@@ -409,9 +409,9 @@ func (r *reportResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	// A report declared without config plans the stored config with its defaulted
-	// leaves reset; the checks below need a configured config block.
-	planReportConfigDefaultsWhenConfigOmitted(ctx, req, resp)
+	// A report declared without config keeps its stored config (Category B); the
+	// checks below need a configured config block.
+	planStoredReportConfigWhenOmitted(ctx, req, resp)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -568,13 +568,16 @@ func (r *reportResource) Update(ctx context.Context, req resource.UpdateRequest,
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	omittedConfig, configOmitted, diags := reportConfigOmittedUpdateConfig(ctx, req, plan, state)
+	// A report declared without config does not manage it: the plan holds the stored
+	// config (planStoredReportConfigWhenOmitted), and sending it would rewrite values
+	// the configuration never mentions. The PATCH keeps what it leaves out.
+	configOmitted, diags := reportConfigOmitted(ctx, req.Config)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 	if configOmitted {
-		reportReq.Config = omittedConfig
+		reportReq.Config = nil
 	}
 
 	reportResp, err := r.client.UpdateReportWithResponse(ctx, state.Id.ValueString(), reportReq)

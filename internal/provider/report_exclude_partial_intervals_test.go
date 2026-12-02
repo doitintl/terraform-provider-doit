@@ -116,29 +116,29 @@ func TestAccReport_ExcludePartialIntervals(t *testing.T) {
 }
 
 // TestAccReport_ExcludePartialIntervalsConfigOmitted pins that a report declared
-// without config switches an option that was turned on outside Terraform (the
-// console) off again: the plan shows the change to false, and the apply sends it.
-// The data source is set to billing outside Terraform too, which differs from the CI
-// tenant default (billing-datahub): the switch-off must keep it, although the API
-// resets the data source of a config PATCH without dataSource.
+// without config keeps an option turned on outside Terraform (the console): config is
+// Category B, so the stored config is kept although the attribute's schema default is
+// false. The data source is set outside Terraform too (billing, not the CI tenant
+// default billing-datahub); an update of another attribute must keep both.
 func TestAccReport_ExcludePartialIntervalsConfigOmitted(t *testing.T) {
 	n := acctest.RandInt()
 	var reportID string
-	cfg := fmt.Sprintf(`
+	cfg := func(description string) string {
+		return fmt.Sprintf(`
 resource "doit_report" "this" {
     name        = "test-exclude-partial-omitted-%d"
-    description = "Report testing exclude_partial_intervals with config omitted"
+    description = %q
 }
-`, n)
+`, n, description)
+	}
 	const address = "doit_report.this"
 	excludePath := tfjsonpath.New("config").AtMapKey("exclude_partial_intervals")
 	dataSourcePath := tfjsonpath.New("config").AtMapKey("data_source")
-	storedIs := func(want bool) []statecheck.StateCheck {
-		return []statecheck.StateCheck{
-			statecheck.ExpectKnownValue(address, excludePath, knownvalue.Bool(want)),
-			statecheck.ExpectKnownValue(address, dataSourcePath, knownvalue.StringExact("billing")),
-		}
+	stored := []statecheck.StateCheck{
+		statecheck.ExpectKnownValue(address, excludePath, knownvalue.Bool(true)),
+		statecheck.ExpectKnownValue(address, dataSourcePath, knownvalue.StringExact("billing")),
 	}
+	emptyPlan := resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}}
 
 	resource.ParallelTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
@@ -146,19 +146,19 @@ resource "doit_report" "this" {
 		TerraformVersionChecks:   testAccTFVersionChecks,
 		Steps: []resource.TestStep{
 			{
-				Config: cfg,
+				Config: cfg("one"),
 				Check: resource.TestCheckResourceAttrWith(address, "id", func(v string) error {
 					reportID = v
 					return nil
 				}),
-				// Control: a report created without config has the tenant default, so
-				// the billing check below cannot pass by accident.
+				// Control: created without config, the report has the defaults, so the
+				// checks below cannot pass by accident.
 				ConfigStateChecks: []statecheck.StateCheck{
 					statecheck.ExpectKnownValue(address, excludePath, knownvalue.Bool(false)),
 					statecheck.ExpectKnownValue(address, dataSourcePath, knownvalue.StringExact("billing-datahub")),
 				},
 			},
-			// Turn the option on outside Terraform, then plan the same configuration.
+			// Change the report outside Terraform, then plan the same configuration.
 			{
 				PreConfig: func() {
 					resp, err := getAPIClient(t).UpdateReportWithResponse(t.Context(), reportID, models.UpdateReportJSONRequestBody{
@@ -171,29 +171,30 @@ resource "doit_report" "this" {
 						t.Fatalf("PATCH report: err=%v resp=%v", err, resp)
 					}
 				},
-				Config: cfg,
+				Config:            cfg("one"),
+				ConfigPlanChecks:  emptyPlan,
+				ConfigStateChecks: stored,
+			},
+			// Another attribute changes: the update sends no config, and the stored
+			// config is kept.
+			{
+				Config: cfg("two"),
 				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
 					plancheck.ExpectResourceAction(address, plancheck.ResourceActionUpdate),
-					// The plan shows the option going from true to false, and keeps the source.
-					plancheck.ExpectKnownValue(address, excludePath, knownvalue.Bool(false)),
-					plancheck.ExpectKnownValue(address, dataSourcePath, knownvalue.StringExact("billing")),
+					plancheck.ExpectKnownValue(address, excludePath, knownvalue.Bool(true)),
 				}},
-				// The apply sends the false: the refresh before the next plan reads it back.
-				ConfigStateChecks: storedIs(false),
+				ConfigStateChecks: stored,
 			},
-			{
-				Config:            cfg,
-				ConfigPlanChecks:  resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}},
-				ConfigStateChecks: storedIs(false),
-			},
+			{Config: cfg("two"), ConfigPlanChecks: emptyPlan, ConfigStateChecks: stored},
 		},
 	})
 }
 
 // TestAccReport_ExcludePartialIntervalsConfigRemoved removes a config block that
-// turned the option on. The plan switches it off, the apply keeps the stored data
-// source (billing, not the tenant default), and the plan after it is empty: the
-// metrics mirror of the removed block is not carried into state.
+// turned the option on. Without the block Terraform stops managing the config
+// (Category B), so the plan is empty and the stored option, data source and metrics
+// stay, although the schema default of the option is false and Terraform Core plans
+// the removed metrics as null.
 func TestAccReport_ExcludePartialIntervalsConfigRemoved(t *testing.T) {
 	n := acctest.RandInt()
 	const address = "doit_report.this"
@@ -232,47 +233,43 @@ resource "doit_report" "this" {
 		Steps: []resource.TestStep{
 			{Config: withConfig},
 			{
-				Config: withoutConfig,
-				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
-					plancheck.ExpectResourceAction(address, plancheck.ResourceActionUpdate),
-					plancheck.ExpectKnownValue(address, configPath.AtMapKey("exclude_partial_intervals"), knownvalue.Bool(false)),
-				}},
-				ConfigStateChecks: []statecheck.StateCheck{
-					statecheck.ExpectKnownValue(address, configPath.AtMapKey("exclude_partial_intervals"), knownvalue.Bool(false)),
-					statecheck.ExpectKnownValue(address, configPath.AtMapKey("data_source"), knownvalue.StringExact("billing")),
-					statecheck.ExpectKnownValue(address, configPath.AtMapKey("metrics"), knownvalue.ListExact([]knownvalue.Check{})),
-				},
-			},
-			{
 				Config:           withoutConfig,
 				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}},
 				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(address, configPath.AtMapKey("exclude_partial_intervals"), knownvalue.Bool(true)),
 					statecheck.ExpectKnownValue(address, configPath.AtMapKey("data_source"), knownvalue.StringExact("billing")),
+					statecheck.ExpectKnownValue(address, configPath.AtMapKey("metrics"), knownvalue.ListSizeExact(1)),
 				},
 			},
 		},
 	})
 }
 
-// TestAccReport_ConfigOmittedDefaultsReset covers the other config attributes with a
-// schema default on a report declared without config: values set outside Terraform
-// plan back to their defaults in one update, and the plan after it is empty.
-func TestAccReport_ConfigOmittedDefaultsReset(t *testing.T) {
+// TestAccReport_ConfigOmittedKeepsStoredConfig covers the other config attributes
+// with a schema default on a report declared without config: values set outside
+// Terraform are kept (config is Category B), on a plan without changes and on an
+// update of another attribute, which sends no config.
+func TestAccReport_ConfigOmittedKeepsStoredConfig(t *testing.T) {
 	n := acctest.RandInt()
 	var reportID string
-	cfg := fmt.Sprintf(`
+	cfg := func(description string) string {
+		return fmt.Sprintf(`
 resource "doit_report" "this" {
-    name        = "test-config-omitted-defaults-%d"
-    description = "Report testing defaulted config attributes with config omitted"
+    name        = "test-config-omitted-keeps-%d"
+    description = %q
 }
-`, n)
+`, n, description)
+	}
 	const address = "doit_report.this"
 	configPath := tfjsonpath.New("config")
-	atDefaults := []statecheck.StateCheck{
-		statecheck.ExpectKnownValue(address, configPath.AtMapKey("include_subtotals"), knownvalue.Bool(false)),
-		statecheck.ExpectKnownValue(address, configPath.AtMapKey("sort_groups"), knownvalue.StringExact("asc")),
-		statecheck.ExpectKnownValue(address, configPath.AtMapKey("sort_dimensions"), knownvalue.StringExact("desc")),
+	values := func(subtotals bool, sortGroups, sortDimensions string) []statecheck.StateCheck {
+		return []statecheck.StateCheck{
+			statecheck.ExpectKnownValue(address, configPath.AtMapKey("include_subtotals"), knownvalue.Bool(subtotals)),
+			statecheck.ExpectKnownValue(address, configPath.AtMapKey("sort_groups"), knownvalue.StringExact(sortGroups)),
+			statecheck.ExpectKnownValue(address, configPath.AtMapKey("sort_dimensions"), knownvalue.StringExact(sortDimensions)),
+		}
 	}
+	emptyPlan := resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}}
 
 	resource.ParallelTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
@@ -280,12 +277,13 @@ resource "doit_report" "this" {
 		TerraformVersionChecks:   testAccTFVersionChecks,
 		Steps: []resource.TestStep{
 			{
-				Config: cfg,
+				Config: cfg("one"),
 				Check: resource.TestCheckResourceAttrWith(address, "id", func(v string) error {
 					reportID = v
 					return nil
 				}),
-				ConfigStateChecks: atDefaults,
+				// Control: the defaults, which the values set below differ from.
+				ConfigStateChecks: values(false, "asc", "desc"),
 			},
 			{
 				PreConfig: func() {
@@ -300,20 +298,18 @@ resource "doit_report" "this" {
 						t.Fatalf("PATCH report: err=%v resp=%v", err, resp)
 					}
 				},
-				Config: cfg,
-				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
-					plancheck.ExpectResourceAction(address, plancheck.ResourceActionUpdate),
-					plancheck.ExpectKnownValue(address, configPath.AtMapKey("include_subtotals"), knownvalue.Bool(false)),
-					plancheck.ExpectKnownValue(address, configPath.AtMapKey("sort_groups"), knownvalue.StringExact("asc")),
-					plancheck.ExpectKnownValue(address, configPath.AtMapKey("sort_dimensions"), knownvalue.StringExact("desc")),
-				}},
-				ConfigStateChecks: atDefaults,
+				Config:            cfg("one"),
+				ConfigPlanChecks:  emptyPlan,
+				ConfigStateChecks: values(true, "desc", "asc"),
 			},
 			{
-				Config:            cfg,
-				ConfigPlanChecks:  resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}},
-				ConfigStateChecks: atDefaults,
+				Config: cfg("two"),
+				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+					plancheck.ExpectResourceAction(address, plancheck.ResourceActionUpdate),
+				}},
+				ConfigStateChecks: values(true, "desc", "asc"),
 			},
+			{Config: cfg("two"), ConfigPlanChecks: emptyPlan, ConfigStateChecks: values(true, "desc", "asc")},
 		},
 	})
 }
@@ -354,9 +350,9 @@ resource "doit_report" "this" {
 
 // TestAccReport_ComparativeSortRejected verifies that a comparative report fails at
 // plan time unless sort_dimensions is "a_to_z", which the API requires: configured
-// with sort_dimensions omitted (default "desc"), and declared without a config block
-// after it was made comparative outside Terraform. A comparative report with "a_to_z"
-// is accepted.
+// with sort_dimensions omitted (default "desc") or set to "desc". A comparative report
+// with "a_to_z" is accepted, and so is a report without a config block that was made
+// comparative outside Terraform: Terraform does not manage its config.
 func TestAccReport_ComparativeSortRejected(t *testing.T) {
 	n := acctest.RandInt()
 	var reportID string
@@ -410,9 +406,10 @@ resource "doit_report" "omitted" {
 						t.Fatalf("PATCH report: err=%v resp=%v", err, resp)
 					}
 				},
-				Config:      configured(`sort_dimensions = "a_to_z"`) + omittedConfig,
-				PlanOnly:    true,
-				ExpectError: regexp.MustCompile(`(?s)Comparative Report Needs Alphabetical Sorting.*no .config. block`),
+				// Without a config block Terraform does not manage the config, so the
+				// comparative report is kept: an empty plan, no error.
+				Config:           configured(`sort_dimensions = "a_to_z"`) + omittedConfig,
+				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}},
 			},
 		},
 	})

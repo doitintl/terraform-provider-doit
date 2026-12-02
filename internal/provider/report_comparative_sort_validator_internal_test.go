@@ -96,9 +96,9 @@ func TestValidateReportComparativeSort(t *testing.T) {
 	})
 }
 
-// On update, an omitted display_values is the stored one. A report made comparative
-// outside Terraform fails once the plan sends a sort_dimensions other than "a_to_z",
-// including a report without a config block whose sort_dimensions plans its default.
+// On update, a display_values the config block omits is the stored one. A report made
+// comparative outside Terraform fails once the plan sends a sort_dimensions other than
+// "a_to_z". A report without a config block sends no config and is not checked.
 func TestValidateReportComparativeSortOnUpdate(t *testing.T) {
 	ctx := t.Context()
 	s := types.StringValue
@@ -129,10 +129,10 @@ func TestValidateReportComparativeSortOnUpdate(t *testing.T) {
 		want   bool
 		wantIn string
 	}{
-		{name: "config omitted, stored comparative, planned desc", config: omitted, plan: config(s("absolute_change"), s("desc")), state: &stored, want: true, wantIn: "no `config` block"},
-		{name: "config omitted, stored comparative, planned a_to_z", config: omitted, plan: stored, state: &stored},
+		// A report without a config block sends no config, so nothing can be rejected.
+		{name: "config omitted, stored comparative", config: omitted, plan: stored, state: &stored},
 		{name: "config omitted, planned config unknown", config: omitted, plan: unknown, state: &stored},
-		{name: "config omitted, stored actuals only", config: omitted, plan: config(s("actuals_only"), s("desc")), state: &storedActuals},
+		{name: "stored actuals only, planned desc", config: config(types.StringNull(), types.StringNull()), plan: config(types.StringUnknown(), s("desc")), state: &storedActuals},
 		{name: "display_values omitted, stored comparative, planned default desc", config: config(types.StringNull(), types.StringNull()), plan: config(types.StringUnknown(), s("desc")), state: &stored, want: true, wantIn: "Set `sort_dimensions = \"a_to_z\"` and `display_values`"},
 		{name: "display_values omitted, stored comparative, planned a_to_z", config: config(types.StringNull(), s("a_to_z")), plan: config(types.StringUnknown(), s("a_to_z")), state: &stored},
 		{name: "display_values configured: left to the config validator", config: config(s("absolute_change"), types.StringNull()), plan: config(s("absolute_change"), s("desc")), state: &stored},
