@@ -1196,8 +1196,9 @@ func mapReportToModel(ctx context.Context, resp *models.ExternalReport, state *r
 
 	config := resp.Config
 
-	// exclude_partial_intervals has schema Default false; a nil API response maps
-	// to the default (not null) to avoid perpetual drift.
+	// Attributes with a schema default (exclude_partial_intervals, include_subtotals,
+	// sort_dimensions, sort_groups, limit_aggregation) map a nil API response to that
+	// default, not null: a null would differ from the default on every plan.
 	// Helper to create simple map for ConfigValue
 	configMap := map[string]attr.Value{
 		"aggregation":                 types.StringNull(),
@@ -1206,10 +1207,10 @@ func mapReportToModel(ctx context.Context, resp *models.ExternalReport, state *r
 		"display_values":              types.StringNull(),
 		"exclude_partial_intervals":   types.BoolValue(false),
 		"include_promotional_credits": types.BoolNull(),
-		"include_subtotals":           types.BoolNull(),
+		"include_subtotals":           types.BoolValue(false),
 		"layout":                      types.StringNull(),
-		"sort_dimensions":             types.StringNull(),
-		"sort_groups":                 types.StringNull(),
+		"sort_dimensions":             types.StringValue("desc"),
+		"sort_groups":                 types.StringValue("asc"),
 		"time_interval":               types.StringNull(),
 		"forecast_settings":           resource_report.NewForecastSettingsValueNull(),
 	}

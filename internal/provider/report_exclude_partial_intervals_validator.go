@@ -39,7 +39,9 @@ func (v reportExcludePartialIntervalsValidator) MarkdownDescription(_ context.Co
 
 func (v reportExcludePartialIntervalsValidator) ValidateResource(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
 	validateReportExcludePartialIntervalsLegacyInterval(ctx, req.Config, nil, &resp.Diagnostics)
-	validateReportExcludePartialIntervalsRange(ctx, req.Config, nil, &resp.Diagnostics)
+	// The configuration alone cannot tell whether an omitted secondary_time_range is
+	// stored (an update keeps it), so that check is left to ModifyPlan.
+	validateReportExcludePartialIntervalsRange(ctx, req.Config, nil, true, &resp.Diagnostics)
 }
 
 // reportExcludePartialIntervalsDataSourceValidator applies the same rules to the
@@ -59,7 +61,7 @@ func (v reportExcludePartialIntervalsDataSourceValidator) MarkdownDescription(ct
 
 func (v reportExcludePartialIntervalsDataSourceValidator) ValidateDataSource(ctx context.Context, req datasource.ValidateConfigRequest, resp *datasource.ValidateConfigResponse) {
 	validateReportExcludePartialIntervalsLegacyInterval(ctx, req.Config, nil, &resp.Diagnostics)
-	validateReportExcludePartialIntervalsRange(ctx, req.Config, nil, &resp.Diagnostics)
+	validateReportExcludePartialIntervalsRange(ctx, req.Config, nil, false, &resp.Diagnostics)
 }
 
 // reportExcludePartialIntervalsPath is the attribute the diagnostics point at.
@@ -151,11 +153,16 @@ func validateReportExcludePartialIntervalsLegacyInterval(ctx context.Context, ge
 // validateReportExcludePartialIntervalsRange rejects `exclude_partial_intervals = true`
 // together with a time range that is always inside the current interval.
 //
-// priorState, when non-nil, supplies time_interval and time_range when the config
-// omits them: both are Optional+Computed and the API keeps the stored value on update,
-// then validates the merged config. A null time_interval on create is the API default,
-// which is unknown here, so the check defers.
-func validateReportExcludePartialIntervalsRange(ctx context.Context, getter, priorState attributeGetter, diags *diag.Diagnostics) {
+// priorState, when non-nil, supplies time_interval, time_range and
+// secondary_time_range when the config omits them: they are Optional+Computed and the
+// API keeps the stored value on update, then validates the merged config. A null
+// time_interval on create is the API default, which is unknown here, so the check
+// defers.
+//
+// secondaryMayBeStored is true for the resource's ConfigValidator, which has no state:
+// an omitted secondary_time_range may be a stored one there, so a check that needs it
+// absent defers to ModifyPlan. The query data source and ModifyPlan pass false.
+func validateReportExcludePartialIntervalsRange(ctx context.Context, getter, priorState attributeGetter, secondaryMayBeStored bool, diags *diag.Diagnostics) {
 	enabled, d := reportExcludePartialIntervalsEnabled(ctx, getter)
 	diags.Append(d...)
 	if d.HasError() {
@@ -236,17 +243,28 @@ func validateReportExcludePartialIntervalsRange(ctx context.Context, getter, pri
 		if !secondary.IsNull() {
 			return
 		}
+		if secondaryMayBeStored {
+			return
+		}
+	}
+	reason := fmt.Sprintf("the current %s starts inside the current %s", unit, interval.ValueString())
+	if unit == "day" {
+		reason = "the current day is never complete: the range ends at yesterday at the latest " +
+			"(the day before yesterday before 18:00 UTC for `hour` and `day` intervals, the end of the previous period for longer ones)"
+	}
+	fixUnit := interval.ValueString()
+	if fixUnit == "hour" {
+		fixUnit = "day"
 	}
 	diags.AddAttributeError(
 		reportExcludePartialIntervalsPath(),
 		"No Complete Interval In Time Range",
 		fmt.Sprintf("`exclude_partial_intervals = true` ends the time range at the last complete `time_interval` (%q), "+
-			"but the time range is the current %s, which starts inside the current %s: no complete interval is left. "+
+			"but the time range is the current %s and %s, so no complete interval is left. "+
 			"The API rejects this: running the report or query returns 404 (`no_complete_interval_found`), and creating, "+
 			"updating or querying with a `secondary_time_range` returns 400. "+
-			"Use a longer `time_range` (for example `mode = \"last\"` with `include_current = true` and an `amount` of 2 or more), "+
-			"a finer `time_interval`, or set `exclude_partial_intervals = false`.",
-			interval.ValueString(), unit, interval.ValueString()),
+			"Use `time_range = { mode = \"last\", unit = %q, amount = 2, include_current = true }`, or set `exclude_partial_intervals = false`.",
+			interval.ValueString(), unit, reason, fixUnit),
 	)
 }
 

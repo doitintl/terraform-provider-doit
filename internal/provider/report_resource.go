@@ -300,6 +300,8 @@ func (r *reportResource) ConfigValidators(_ context.Context) []resource.ConfigVa
 		reportTimeRangeRequiredFieldsValidator{},
 		// exclude_partial_intervals needs a complete interval in the time range.
 		reportExcludePartialIntervalsValidator{},
+		// a comparative display_values needs sort_dimensions = "a_to_z".
+		reportComparativeSortValidator{},
 	}
 }
 
@@ -413,6 +415,7 @@ func (r *reportResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	validateReportComparativeSortOnUpdate(ctx, req, resp)
 	if configWrapper.IsNull() || configWrapper.IsUnknown() {
 		return
 	}
@@ -428,7 +431,7 @@ func (r *reportResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 	validateReportLimitByChangeCountSecondary(ctx, req.Config, priorState, &resp.Diagnostics)
 	validateReportLimitByChangeMetricListed(ctx, req.Config, priorState, &resp.Diagnostics)
 	validateReportSecondaryTimeRange(ctx, req.Config, priorState, &resp.Diagnostics)
-	validateReportExcludePartialIntervalsRange(ctx, req.Config, priorState, &resp.Diagnostics)
+	validateReportExcludePartialIntervalsRange(ctx, req.Config, priorState, false, &resp.Diagnostics)
 	if priorState != nil {
 		validateReportExcludePartialIntervalsLegacyInterval(ctx, req.Config, priorState, &resp.Diagnostics)
 	}

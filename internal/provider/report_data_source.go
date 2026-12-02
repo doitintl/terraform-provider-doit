@@ -163,8 +163,9 @@ func (ds *reportDataSource) populateState(ctx context.Context, state *reportData
 
 	config := resp.Config
 
-	// A nil API response for exclude_partial_intervals reads as false, the API's
-	// default, as in the report resource.
+	// Attributes with a schema default (exclude_partial_intervals, include_subtotals,
+	// sort_dimensions, sort_groups, limit_aggregation) map a nil API response to that
+	// default, not null: a null would differ from the default on every plan.
 	// Helper to create simple map for ConfigValue
 	configMap := map[string]attr.Value{
 		"aggregation":                 types.StringNull(),
@@ -174,13 +175,13 @@ func (ds *reportDataSource) populateState(ctx context.Context, state *reportData
 		"exclude_partial_intervals":   types.BoolValue(false),
 		"forecast_settings":           datasource_report.NewForecastSettingsValueNull(),
 		"include_promotional_credits": types.BoolNull(),
-		"include_subtotals":           types.BoolNull(),
+		"include_subtotals":           types.BoolValue(false),
 		"layout":                      types.StringNull(),
 		// limit_aggregation has the effective server default "none"; mirror the
 		// resource mapper and normalize a nil API response to that default.
 		"limit_aggregation": types.StringValue("none"),
-		"sort_dimensions":   types.StringNull(),
-		"sort_groups":       types.StringNull(),
+		"sort_dimensions":   types.StringValue("desc"),
+		"sort_groups":       types.StringValue("asc"),
 		"time_interval":     types.StringNull(),
 	}
 

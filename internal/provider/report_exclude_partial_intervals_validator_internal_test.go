@@ -123,6 +123,8 @@ func TestValidateReportExcludePartialIntervalsRange(t *testing.T) {
 		tr        resource_report.TimeRangeValue
 		secondary *resource_report.SecondaryTimeRangeValue
 		prior     *prior
+		// stateless is the resource's ConfigValidator: an omitted secondary range may be stored.
+		stateless bool
 		wantError bool
 		wantIn    []string
 	}{
@@ -188,6 +190,15 @@ func TestValidateReportExcludePartialIntervalsRange(t *testing.T) {
 			name: "omitted secondary range, none stored: current month, month interval", exclude: yes, interval: s("month"), tr: current("month"),
 			prior: &prior{interval: s("month"), tr: current("month"), secondary: &nullSec}, wantError: true,
 		},
+		// Without state, an omitted secondary range may be a stored one: defer to ModifyPlan.
+		{name: "stateless: current month, month interval, secondary omitted defers", exclude: yes, interval: s("month"), tr: current("month"), stateless: true},
+		{name: "stateless: current month, month interval, secondary unknown defers", exclude: yes, interval: s("month"), tr: current("month"), secondary: new(resource_report.NewSecondaryTimeRangeValueUnknown()), stateless: true},
+		{name: "stateless: other combinations do not depend on the secondary range", exclude: yes, interval: s("year"), tr: current("year"), stateless: true, wantError: true},
+		{name: "stateless: current day, month interval", exclude: yes, interval: s("month"), tr: current("day"), stateless: true, wantError: true},
+
+		// The message gives the reason and a range that has a complete interval.
+		{name: "message: current day, hour interval", exclude: yes, interval: s("hour"), tr: current("day"), wantError: true, wantIn: []string{"the current day is never complete", `unit = "day", amount = 2`}},
+		{name: "message: current month, year interval", exclude: yes, interval: s("year"), tr: current("month"), wantError: true, wantIn: []string{"the current month starts inside the current year", `unit = "year", amount = 2`}},
 
 		// Prior state supplies the omitted Category B attributes on update.
 		{
@@ -237,7 +248,7 @@ func TestValidateReportExcludePartialIntervalsRange(t *testing.T) {
 			}
 
 			var diagnostics diag.Diagnostics
-			validateReportExcludePartialIntervalsRange(ctx, config, priorState, &diagnostics)
+			validateReportExcludePartialIntervalsRange(ctx, config, priorState, tt.stateless, &diagnostics)
 
 			if !tt.wantError {
 				if len(diagnostics) != 0 {
@@ -348,7 +359,7 @@ func TestValidateReportExcludePartialIntervals_UnknownConfig(t *testing.T) {
 	ctx := t.Context()
 	var diagnostics diag.Diagnostics
 	config := buildUnknownReportConfig(ctx, t)
-	validateReportExcludePartialIntervalsRange(ctx, config, nil, &diagnostics)
+	validateReportExcludePartialIntervalsRange(ctx, config, nil, false, &diagnostics)
 	validateReportExcludePartialIntervalsLegacyInterval(ctx, config, nil, &diagnostics)
 	if len(diagnostics) != 0 {
 		t.Fatalf("diagnostics = %v, want none", diagnostics)
@@ -362,7 +373,11 @@ func TestReportExcludePartialIntervalsValidators(t *testing.T) {
 	s := types.StringValue
 	yes := types.BoolValue(true)
 
-	failing := excludePartialConfig(ctx, t, s("month"), yes,
+	failing := excludePartialConfig(ctx, t, s("year"), yes,
+		excludePartialTimeRange(ctx, s("current"), s("year"), types.Int64Null(), types.BoolNull()))
+	// month/month fails only without a secondary range, which the resource validator
+	// cannot see in state: it defers, the query validator (no state) rejects it.
+	monthly := excludePartialConfig(ctx, t, s("month"), yes,
 		excludePartialTimeRange(ctx, s("current"), s("month"), types.Int64Null(), types.BoolNull()))
 	legacy := excludePartialConfig(ctx, t, s("isoweek"), yes,
 		excludePartialTimeRange(ctx, s("last"), s("month"), types.Int64Value(3), yes))
@@ -382,7 +397,17 @@ func TestReportExcludePartialIntervalsValidators(t *testing.T) {
 	reportExcludePartialIntervalsValidator{}.ValidateResource(ctx, resource.ValidateConfigRequest{Config: legacy}, resp)
 	check(t, "resource warning", resp.Diagnostics, "Exclude Partial Intervals Has No Effect", diag.SeverityWarning)
 
+	resp = &resource.ValidateConfigResponse{}
+	reportExcludePartialIntervalsValidator{}.ValidateResource(ctx, resource.ValidateConfigRequest{Config: monthly}, resp)
+	if len(resp.Diagnostics) != 0 {
+		t.Fatalf("resource month/month diagnostics = %v, want none (deferred to ModifyPlan)", resp.Diagnostics)
+	}
+
 	dsResp := &datasource.ValidateConfigResponse{}
+	reportExcludePartialIntervalsDataSourceValidator{}.ValidateDataSource(ctx, datasource.ValidateConfigRequest{Config: monthly}, dsResp)
+	check(t, "data source month/month error", dsResp.Diagnostics, "No Complete Interval In Time Range", diag.SeverityError)
+
+	dsResp = &datasource.ValidateConfigResponse{}
 	reportExcludePartialIntervalsDataSourceValidator{}.ValidateDataSource(ctx, datasource.ValidateConfigRequest{Config: failing}, dsResp)
 	check(t, "data source error", dsResp.Diagnostics, "No Complete Interval In Time Range", diag.SeverityError)
 

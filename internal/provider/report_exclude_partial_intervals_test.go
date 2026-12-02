@@ -352,6 +352,109 @@ resource "doit_report" "this" {
 	})
 }
 
+// TestAccReport_ComparativeSortRejected verifies that a comparative report fails at
+// plan time unless sort_dimensions is "a_to_z", which the API requires: configured
+// with sort_dimensions omitted (default "desc"), and declared without a config block
+// after it was made comparative outside Terraform. A comparative report with "a_to_z"
+// is accepted.
+func TestAccReport_ComparativeSortRejected(t *testing.T) {
+	n := acctest.RandInt()
+	var reportID string
+	configured := func(sortLine string) string {
+		return fmt.Sprintf(`
+resource "doit_report" "this" {
+    name = "test-comparative-sort-%d"
+    config = {
+        metrics        = [{ type = "basic", value = "cost" }]
+        aggregation    = "total"
+        time_interval  = "month"
+        display_values = "absolute_change"
+        %s
+    }
+}
+`, n, sortLine)
+	}
+	omittedConfig := fmt.Sprintf(`
+resource "doit_report" "omitted" {
+    name = "test-comparative-sort-omitted-%d"
+}
+`, n)
+	rejected := regexp.MustCompile(`Comparative Report Needs Alphabetical Sorting`)
+
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			{Config: configured(""), PlanOnly: true, ExpectError: rejected},
+			{Config: configured(`sort_dimensions = "desc"`), PlanOnly: true, ExpectError: rejected},
+			{Config: configured(`sort_dimensions = "a_to_z"`)},
+			{Config: configured(`sort_dimensions = "a_to_z"`), ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}}},
+			{
+				Config: configured(`sort_dimensions = "a_to_z"`) + omittedConfig,
+				Check: resource.TestCheckResourceAttrWith("doit_report.omitted", "id", func(v string) error {
+					reportID = v
+					return nil
+				}),
+			},
+			{
+				// The console makes the report comparative, with alphabetical sorting.
+				PreConfig: func() {
+					resp, err := getAPIClient(t).UpdateReportWithResponse(t.Context(), reportID, models.UpdateReportJSONRequestBody{
+						Config: &models.ExternalConfigWrite{
+							DisplayValues:  new(models.ExternalConfigWriteDisplayValues("absolute_change")),
+							SortDimensions: new(models.ExternalConfigWriteSortDimensions("a_to_z")),
+						},
+					})
+					if err != nil || resp.StatusCode() != 200 {
+						t.Fatalf("PATCH report: err=%v resp=%v", err, resp)
+					}
+				},
+				Config:      configured(`sort_dimensions = "a_to_z"`) + omittedConfig,
+				PlanOnly:    true,
+				ExpectError: regexp.MustCompile(`(?s)Comparative Report Needs Alphabetical Sorting.*no .config. block`),
+			},
+		},
+	})
+}
+
+// TestAccReport_ExcludePartialIntervalsKeepsStoredSecondary verifies that an update
+// to the current month with a monthly interval is not rejected when it omits a stored
+// secondary_time_range: the API keeps the stored range, with which the month has a
+// complete day. Only planned, so the result does not depend on today's date.
+func TestAccReport_ExcludePartialIntervalsKeepsStoredSecondary(t *testing.T) {
+	n := acctest.RandInt()
+	cfg := func(timeRange, secondary string) string {
+		return fmt.Sprintf(`
+resource "doit_report" "this" {
+    name = "test-exclude-partial-secondary-%d"
+    config = {
+        metrics       = [{ type = "basic", value = "cost" }]
+        aggregation   = "total"
+        time_interval = "month"
+        time_range    = %s
+        %s
+        exclude_partial_intervals = true
+    }
+}
+`, n, timeRange, secondary)
+	}
+	const lastThree = `{ mode = "last", amount = 3, unit = "month", include_current = true }`
+	const currentMonth = `{ mode = "current", unit = "month" }`
+	const secondary = `secondary_time_range = { amount = 1, unit = "year", include_current = false }`
+
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			{Config: cfg(lastThree, secondary)},
+			// The stored secondary range is kept: planned as an update, not rejected.
+			{Config: cfg(currentMonth, ""), PlanOnly: true, ExpectNonEmptyPlan: true},
+		},
+	})
+}
+
 // TestAccReport_ExcludePartialIntervalsRejected verifies that a range that is always
 // inside the current interval fails at plan time instead of at apply or run time.
 func TestAccReport_ExcludePartialIntervalsRejected(t *testing.T) {

@@ -4777,8 +4777,11 @@ resource "doit_report" "limitagg_badview" {
         time_interval  = "month"
         data_source    = "billing"
         display_values = "absolute_and_percentage"
-        currency       = "USD"
-        layout         = "table"
+        # A comparative report needs alphabetical sorting; set it so the test reaches
+        # the limit_aggregation error it checks.
+        sort_dimensions = "a_to_z"
+        currency        = "USD"
+        layout          = "table"
     }
 }
 `, i)
@@ -6680,8 +6683,11 @@ resource "doit_report" "cc_comparative" {
       }
     ]
     display_values = "percentage_change"
-    data_source    = "billing"
-    layout         = "cumulative_comparison"
+    # A comparative report needs alphabetical sorting; set it so the test reaches
+    # the cumulative_comparison conflict it checks.
+    sort_dimensions = "a_to_z"
+    data_source     = "billing"
+    layout          = "cumulative_comparison"
   }
 }
 `, i)
