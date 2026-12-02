@@ -19,10 +19,11 @@ const (
 		"switches it off again, also when it was turned on in the console, and so does declaring the report without a `config` block. " +
 		excludePartialIntervalsRangeNote
 
-	excludePartialIntervalsQueryNote = "If omitted, the option is off (`false`). " + excludePartialIntervalsRangeNote
+	excludePartialIntervalsQueryNote = "If omitted, the query runs with the option off, and the attribute stays null in the data source's `config`, " +
+		"like the other omitted `config` attributes. " + excludePartialIntervalsRangeNote
 
 	excludePartialIntervalsRangeNote = "A time range that is always inside the current interval is rejected at plan time, " +
-		"for example `time_range.mode = \"current\"` with `unit = \"month\"` and `time_interval = \"month\"`. " +
+		"for example `time_range.mode = \"current\"` with `unit = \"month\"` and `time_interval = \"month\"` (without a `secondary_time_range`). " +
 		"The option has no effect with the legacy `time_interval` values `dayCumSum`, `isoweek` and `week_day`."
 )
 

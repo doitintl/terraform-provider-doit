@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -117,6 +118,9 @@ func TestAccReport_ExcludePartialIntervals(t *testing.T) {
 // TestAccReport_ExcludePartialIntervalsConfigOmitted pins that a report declared
 // without config switches an option that was turned on outside Terraform (the
 // console) off again: the plan shows the change to false, and the apply sends it.
+// The data source is set to billing outside Terraform too, which differs from the CI
+// tenant default (billing-datahub): the switch-off must keep it, although the API
+// resets the data source of a config PATCH without dataSource.
 func TestAccReport_ExcludePartialIntervalsConfigOmitted(t *testing.T) {
 	n := acctest.RandInt()
 	var reportID string
@@ -128,8 +132,12 @@ resource "doit_report" "this" {
 `, n)
 	const address = "doit_report.this"
 	excludePath := tfjsonpath.New("config").AtMapKey("exclude_partial_intervals")
+	dataSourcePath := tfjsonpath.New("config").AtMapKey("data_source")
 	storedIs := func(want bool) []statecheck.StateCheck {
-		return []statecheck.StateCheck{statecheck.ExpectKnownValue(address, excludePath, knownvalue.Bool(want))}
+		return []statecheck.StateCheck{
+			statecheck.ExpectKnownValue(address, excludePath, knownvalue.Bool(want)),
+			statecheck.ExpectKnownValue(address, dataSourcePath, knownvalue.StringExact("billing")),
+		}
 	}
 
 	resource.ParallelTest(t, resource.TestCase{
@@ -143,13 +151,21 @@ resource "doit_report" "this" {
 					reportID = v
 					return nil
 				}),
-				ConfigStateChecks: storedIs(false),
+				// Control: a report created without config has the tenant default, so
+				// the billing check below cannot pass by accident.
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(address, excludePath, knownvalue.Bool(false)),
+					statecheck.ExpectKnownValue(address, dataSourcePath, knownvalue.StringExact("billing-datahub")),
+				},
 			},
 			// Turn the option on outside Terraform, then plan the same configuration.
 			{
 				PreConfig: func() {
 					resp, err := getAPIClient(t).UpdateReportWithResponse(t.Context(), reportID, models.UpdateReportJSONRequestBody{
-						Config: &models.ExternalConfigWrite{ExcludePartialIntervals: new(true)},
+						Config: &models.ExternalConfigWrite{
+							ExcludePartialIntervals: new(true),
+							DataSource:              new(models.CloudAnalyticsExternalConfigWriteDataSource("billing")),
+						},
 					})
 					if err != nil || resp.StatusCode() != 200 {
 						t.Fatalf("PATCH report: err=%v resp=%v", err, resp)
@@ -158,8 +174,9 @@ resource "doit_report" "this" {
 				Config: cfg,
 				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
 					plancheck.ExpectResourceAction(address, plancheck.ResourceActionUpdate),
-					// The plan shows the option going from true to false.
+					// The plan shows the option going from true to false, and keeps the source.
 					plancheck.ExpectKnownValue(address, excludePath, knownvalue.Bool(false)),
+					plancheck.ExpectKnownValue(address, dataSourcePath, knownvalue.StringExact("billing")),
 				}},
 				// The apply sends the false: the refresh before the next plan reads it back.
 				ConfigStateChecks: storedIs(false),
@@ -169,6 +186,168 @@ resource "doit_report" "this" {
 				ConfigPlanChecks:  resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}},
 				ConfigStateChecks: storedIs(false),
 			},
+		},
+	})
+}
+
+// TestAccReport_ExcludePartialIntervalsConfigRemoved removes a config block that
+// turned the option on. The plan switches it off, the apply keeps the stored data
+// source (billing, not the tenant default), and the plan after it is empty: the
+// metrics mirror of the removed block is not carried into state.
+func TestAccReport_ExcludePartialIntervalsConfigRemoved(t *testing.T) {
+	n := acctest.RandInt()
+	const address = "doit_report.this"
+	withConfig := fmt.Sprintf(`
+resource "doit_report" "this" {
+    name        = "test-exclude-partial-removed-%d"
+    description = "Report testing the removal of a config block"
+    config = {
+        metrics       = [{ type = "basic", value = "cost" }]
+        aggregation   = "total"
+        time_interval = "month"
+        currency      = "USD"
+        data_source   = "billing"
+        time_range = {
+          mode            = "last"
+          amount          = 3
+          unit            = "month"
+          include_current = true
+        }
+        exclude_partial_intervals = true
+    }
+}
+`, n)
+	withoutConfig := fmt.Sprintf(`
+resource "doit_report" "this" {
+    name        = "test-exclude-partial-removed-%d"
+    description = "Report testing the removal of a config block"
+}
+`, n)
+	configPath := tfjsonpath.New("config")
+
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			{Config: withConfig},
+			{
+				Config: withoutConfig,
+				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+					plancheck.ExpectResourceAction(address, plancheck.ResourceActionUpdate),
+					plancheck.ExpectKnownValue(address, configPath.AtMapKey("exclude_partial_intervals"), knownvalue.Bool(false)),
+				}},
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(address, configPath.AtMapKey("exclude_partial_intervals"), knownvalue.Bool(false)),
+					statecheck.ExpectKnownValue(address, configPath.AtMapKey("data_source"), knownvalue.StringExact("billing")),
+					statecheck.ExpectKnownValue(address, configPath.AtMapKey("metrics"), knownvalue.ListExact([]knownvalue.Check{})),
+				},
+			},
+			{
+				Config:           withoutConfig,
+				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}},
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(address, configPath.AtMapKey("data_source"), knownvalue.StringExact("billing")),
+				},
+			},
+		},
+	})
+}
+
+// TestAccReport_ConfigOmittedDefaultsReset covers the other config attributes with a
+// schema default on a report declared without config: values set outside Terraform
+// plan back to their defaults in one update, and the plan after it is empty.
+func TestAccReport_ConfigOmittedDefaultsReset(t *testing.T) {
+	n := acctest.RandInt()
+	var reportID string
+	cfg := fmt.Sprintf(`
+resource "doit_report" "this" {
+    name        = "test-config-omitted-defaults-%d"
+    description = "Report testing defaulted config attributes with config omitted"
+}
+`, n)
+	const address = "doit_report.this"
+	configPath := tfjsonpath.New("config")
+	atDefaults := []statecheck.StateCheck{
+		statecheck.ExpectKnownValue(address, configPath.AtMapKey("include_subtotals"), knownvalue.Bool(false)),
+		statecheck.ExpectKnownValue(address, configPath.AtMapKey("sort_groups"), knownvalue.StringExact("asc")),
+		statecheck.ExpectKnownValue(address, configPath.AtMapKey("sort_dimensions"), knownvalue.StringExact("desc")),
+	}
+
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			{
+				Config: cfg,
+				Check: resource.TestCheckResourceAttrWith(address, "id", func(v string) error {
+					reportID = v
+					return nil
+				}),
+				ConfigStateChecks: atDefaults,
+			},
+			{
+				PreConfig: func() {
+					resp, err := getAPIClient(t).UpdateReportWithResponse(t.Context(), reportID, models.UpdateReportJSONRequestBody{
+						Config: &models.ExternalConfigWrite{
+							IncludeSubtotals: new(true),
+							SortGroups:       new(models.ExternalConfigWriteSortGroups("desc")),
+							SortDimensions:   new(models.ExternalConfigWriteSortDimensions("asc")),
+						},
+					})
+					if err != nil || resp.StatusCode() != 200 {
+						t.Fatalf("PATCH report: err=%v resp=%v", err, resp)
+					}
+				},
+				Config: cfg,
+				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+					plancheck.ExpectResourceAction(address, plancheck.ResourceActionUpdate),
+					plancheck.ExpectKnownValue(address, configPath.AtMapKey("include_subtotals"), knownvalue.Bool(false)),
+					plancheck.ExpectKnownValue(address, configPath.AtMapKey("sort_groups"), knownvalue.StringExact("asc")),
+					plancheck.ExpectKnownValue(address, configPath.AtMapKey("sort_dimensions"), knownvalue.StringExact("desc")),
+				}},
+				ConfigStateChecks: atDefaults,
+			},
+			{
+				Config:            cfg,
+				ConfigPlanChecks:  resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}},
+				ConfigStateChecks: atDefaults,
+			},
+		},
+	})
+}
+
+// TestAccReport_IncludeSubtotals verifies that include_subtotals reaches the API: set
+// to true it reads back as true, and removing it switches it off.
+func TestAccReport_IncludeSubtotals(t *testing.T) {
+	n := acctest.RandInt()
+	const address = "doit_report.this"
+	cfg := func(line string) string {
+		return fmt.Sprintf(`
+resource "doit_report" "this" {
+    name = "test-include-subtotals-%d"
+    config = {
+        metrics       = [{ type = "basic", value = "cost" }]
+        aggregation   = "total"
+        time_interval = "month"
+        %s
+    }
+}
+`, n, line)
+	}
+	subtotalsPath := tfjsonpath.New("config").AtMapKey("include_subtotals")
+	emptyPlan := resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}}
+
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			{Config: cfg("include_subtotals = true"), ConfigStateChecks: []statecheck.StateCheck{statecheck.ExpectKnownValue(address, subtotalsPath, knownvalue.Bool(true))}},
+			{Config: cfg("include_subtotals = true"), ConfigPlanChecks: emptyPlan},
+			{Config: cfg(""), ConfigStateChecks: []statecheck.StateCheck{statecheck.ExpectKnownValue(address, subtotalsPath, knownvalue.Bool(false))}},
+			{Config: cfg(""), ConfigPlanChecks: emptyPlan},
 		},
 	})
 }
@@ -198,6 +377,11 @@ resource "doit_report" "this" {
 `, n, interval, unit)
 	}
 
+	// With a secondary range, a month interval ends at the last complete day, so the
+	// current month is not always empty and the plan must not be rejected.
+	withSecondary := strings.Replace(cfg("month", "month"), "exclude_partial_intervals = true",
+		"exclude_partial_intervals = true\n        secondary_time_range = {\n          amount          = 1\n          unit            = \"year\"\n          include_current = false\n        }", 1)
+
 	resource.ParallelTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck:                 testAccPreCheckFunc(t),
@@ -205,6 +389,7 @@ resource "doit_report" "this" {
 		Steps: []resource.TestStep{
 			{Config: cfg("month", "month"), PlanOnly: true, ExpectError: regexp.MustCompile(`No Complete Interval In Time Range`)},
 			{Config: cfg("day", "year"), PlanOnly: true, ExpectError: regexp.MustCompile(`No Complete Interval In Time Range`)},
+			{Config: withSecondary, PlanOnly: true, ExpectNonEmptyPlan: true},
 		},
 	})
 }
@@ -316,6 +501,14 @@ data "doit_report_query" %q {
 		Steps: []resource.TestStep{
 			{
 				Config: query("excluded", "exclude_partial_intervals = true") + query("control", ""),
+				// An omitted attribute stays null in the data source's config, like the
+				// other omitted config attributes.
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("data.doit_report_query.control",
+						tfjsonpath.New("config").AtMapKey("exclude_partial_intervals"), knownvalue.Null()),
+					statecheck.ExpectKnownValue("data.doit_report_query.excluded",
+						tfjsonpath.New("config").AtMapKey("exclude_partial_intervals"), knownvalue.Bool(true)),
+				},
 				Check: func(s *terraform.State) error {
 					now := time.Now().UTC()
 					current := [2]int{now.Year(), int(now.Month())}

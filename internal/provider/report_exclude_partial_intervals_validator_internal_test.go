@@ -28,9 +28,15 @@ func excludePartialTimeRange(ctx context.Context, mode, unit types.String, amoun
 // validator reads. Everything else is the shared valid map with no secondary range.
 func excludePartialConfig(ctx context.Context, t *testing.T, interval types.String, exclude types.Bool, tr resource_report.TimeRangeValue) tfsdk.Config {
 	t.Helper()
+	return excludePartialConfigWithSecondary(ctx, t, interval, exclude, tr, resource_report.NewSecondaryTimeRangeValueNull())
+}
+
+// excludePartialConfigWithSecondary is excludePartialConfig with a secondary range.
+func excludePartialConfigWithSecondary(ctx context.Context, t *testing.T, interval types.String, exclude types.Bool, tr resource_report.TimeRangeValue, secondary resource_report.SecondaryTimeRangeValue) tfsdk.Config {
+	t.Helper()
 	cfgMap := validCumulativeComparisonConfigMap(ctx, t)
 	cfgMap["layout"] = types.StringValue("table")
-	cfgMap["secondary_time_range"] = resource_report.NewSecondaryTimeRangeValueNull()
+	cfgMap["secondary_time_range"] = secondary
 	cfgMap["exclude_partial_intervals"] = exclude
 	cfgMap["time_interval"] = interval
 	cfgMap["time_range"] = tr
@@ -96,9 +102,18 @@ func TestValidateReportExcludePartialIntervalsRange(t *testing.T) {
 	}
 	nullTR := resource_report.NewTimeRangeValueNull()
 
+	nullSec := resource_report.NewSecondaryTimeRangeValueNull()
+	yearShift := resource_report.NewSecondaryTimeRangeValueMust(resource_report.SecondaryTimeRangeValue{}.AttributeTypes(ctx), map[string]attr.Value{
+		"amount":            i(1),
+		"custom_time_range": resource_report.NewCustomTimeRangeValueNull(),
+		"include_current":   no,
+		"unit":              s("year"),
+	})
+
 	type prior struct {
-		interval types.String
-		tr       resource_report.TimeRangeValue
+		interval  types.String
+		tr        resource_report.TimeRangeValue
+		secondary *resource_report.SecondaryTimeRangeValue
 	}
 
 	tests := []struct {
@@ -106,6 +121,7 @@ func TestValidateReportExcludePartialIntervalsRange(t *testing.T) {
 		exclude   types.Bool
 		interval  types.String
 		tr        resource_report.TimeRangeValue
+		secondary *resource_report.SecondaryTimeRangeValue
 		prior     *prior
 		wantError bool
 		wantIn    []string
@@ -156,6 +172,23 @@ func TestValidateReportExcludePartialIntervalsRange(t *testing.T) {
 		{name: "last with include_current null", exclude: yes, interval: s("day"), tr: excludePartialTimeRange(ctx, s("last"), s("day"), i(1), types.BoolNull())},
 		{name: "last with include_current unknown", exclude: yes, interval: s("day"), tr: excludePartialTimeRange(ctx, s("last"), s("day"), i(1), types.BoolUnknown())},
 
+		// With a secondary range, a month interval ends at the last complete day, so
+		// the current month has a complete interval after its first day.
+		{name: "current month, month interval, secondary range set", exclude: yes, interval: s("month"), tr: current("month"), secondary: &yearShift},
+		{name: "current month, month interval, secondary range unknown", exclude: yes, interval: s("month"), tr: current("month"), secondary: new(resource_report.NewSecondaryTimeRangeValueUnknown())},
+		{name: "current month, month interval, secondary range null", exclude: yes, interval: s("month"), tr: current("month"), secondary: &nullSec, wantError: true},
+		{name: "current day, month interval, secondary range set (still always empty)", exclude: yes, interval: s("month"), tr: current("day"), secondary: &yearShift, wantError: true},
+		{name: "current month, quarter interval, secondary range set (quarter rule)", exclude: yes, interval: s("quarter"), tr: current("month"), secondary: &yearShift, wantError: true},
+		{name: "current year, year interval, secondary range set", exclude: yes, interval: s("year"), tr: current("year"), secondary: &yearShift, wantError: true},
+		{
+			name: "omitted secondary range inherited from state: current month, month interval", exclude: yes, interval: s("month"), tr: current("month"),
+			prior: &prior{interval: s("month"), tr: current("month"), secondary: &yearShift},
+		},
+		{
+			name: "omitted secondary range, none stored: current month, month interval", exclude: yes, interval: s("month"), tr: current("month"),
+			prior: &prior{interval: s("month"), tr: current("month"), secondary: &nullSec}, wantError: true,
+		},
+
 		// Prior state supplies the omitted Category B attributes on update.
 		{
 			name: "omitted time_range inherited from state: current month, month interval", exclude: yes, interval: s("month"), tr: nullTR,
@@ -189,10 +222,18 @@ func TestValidateReportExcludePartialIntervalsRange(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			config := excludePartialConfig(ctx, t, tt.interval, tt.exclude, tt.tr)
+			secondary := nullSec
+			if tt.secondary != nil {
+				secondary = *tt.secondary
+			}
+			config := excludePartialConfigWithSecondary(ctx, t, tt.interval, tt.exclude, tt.tr, secondary)
 			var priorState attributeGetter
 			if tt.prior != nil {
-				priorState = tfsdk.State(excludePartialConfig(ctx, t, tt.prior.interval, no, tt.prior.tr))
+				priorSecondary := nullSec
+				if tt.prior.secondary != nil {
+					priorSecondary = *tt.prior.secondary
+				}
+				priorState = tfsdk.State(excludePartialConfigWithSecondary(ctx, t, tt.prior.interval, no, tt.prior.tr, priorSecondary))
 			}
 
 			var diagnostics diag.Diagnostics
@@ -240,7 +281,9 @@ func TestValidateReportExcludePartialIntervalsLegacyInterval(t *testing.T) {
 		name     string
 		exclude  types.Bool
 		interval types.String
-		want     bool
+		// prior, when set, is the stored interval: the ModifyPlan call on update.
+		prior *types.String
+		want  bool
 	}{
 		{name: "dayCumSum", exclude: yes, interval: s("dayCumSum"), want: true},
 		{name: "isoweek", exclude: yes, interval: s("isoweek"), want: true},
@@ -252,12 +295,25 @@ func TestValidateReportExcludePartialIntervalsLegacyInterval(t *testing.T) {
 		{name: "option unknown", exclude: types.BoolUnknown(), interval: s("isoweek")},
 		{name: "interval null", exclude: yes, interval: types.StringNull()},
 		{name: "interval unknown", exclude: yes, interval: types.StringUnknown()},
+
+		// On update the API keeps an omitted interval, so the stored one decides.
+		{name: "update: omitted interval, stored isoweek", exclude: yes, interval: types.StringNull(), prior: new(s("isoweek")), want: true},
+		{name: "update: omitted interval, stored month", exclude: yes, interval: types.StringNull(), prior: new(s("month"))},
+		{name: "update: omitted interval, nothing stored", exclude: yes, interval: types.StringNull(), prior: new(types.StringNull())},
+		{name: "update: configured legacy interval is left to ValidateConfig (no double warning)", exclude: yes, interval: s("isoweek"), prior: new(s("isoweek"))},
+		{name: "update: option off, stored isoweek", exclude: no, interval: types.StringNull(), prior: new(s("isoweek"))},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			config := excludePartialConfig(ctx, t, tt.interval, tt.exclude, tr)
+			var priorState attributeGetter
+			wantInterval := tt.interval
+			if tt.prior != nil {
+				priorState = tfsdk.State(excludePartialConfig(ctx, t, *tt.prior, yes, tr))
+				wantInterval = *tt.prior
+			}
 			var diagnostics diag.Diagnostics
-			validateReportExcludePartialIntervalsLegacyInterval(ctx, config, &diagnostics)
+			validateReportExcludePartialIntervalsLegacyInterval(ctx, config, priorState, &diagnostics)
 
 			if !tt.want {
 				if len(diagnostics) != 0 {
@@ -275,7 +331,7 @@ func TestValidateReportExcludePartialIntervalsLegacyInterval(t *testing.T) {
 			if d.Summary() != "Exclude Partial Intervals Has No Effect" {
 				t.Errorf("summary = %q", d.Summary())
 			}
-			if !strings.Contains(d.Detail(), tt.interval.ValueString()) {
+			if !strings.Contains(d.Detail(), wantInterval.ValueString()) {
 				t.Errorf("detail %q does not name the interval", d.Detail())
 			}
 			withPath, ok := d.(diag.DiagnosticWithPath)
@@ -293,7 +349,7 @@ func TestValidateReportExcludePartialIntervals_UnknownConfig(t *testing.T) {
 	var diagnostics diag.Diagnostics
 	config := buildUnknownReportConfig(ctx, t)
 	validateReportExcludePartialIntervalsRange(ctx, config, nil, &diagnostics)
-	validateReportExcludePartialIntervalsLegacyInterval(ctx, config, &diagnostics)
+	validateReportExcludePartialIntervalsLegacyInterval(ctx, config, nil, &diagnostics)
 	if len(diagnostics) != 0 {
 		t.Fatalf("diagnostics = %v, want none", diagnostics)
 	}

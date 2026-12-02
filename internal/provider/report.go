@@ -761,6 +761,11 @@ func toExternalConfig(ctx context.Context, config resource_report.ConfigValue) (
 	if !config.IncludePromotionalCredits.IsNull() && !config.IncludePromotionalCredits.IsUnknown() {
 		externalConfig.IncludePromotionalCredits = new(config.IncludePromotionalCredits.ValueBool())
 	}
+	// include_subtotals has a schema Default (false), so it is never unknown at plan
+	// time. Null only occurs in the data source contexts.
+	if !config.IncludeSubtotals.IsNull() {
+		externalConfig.IncludeSubtotals = new(config.IncludeSubtotals.ValueBool())
+	}
 	if !config.Layout.IsNull() && !config.Layout.IsUnknown() {
 		externalConfig.Layout = new(models.ExternalRenderer(config.Layout.ValueString()))
 	}

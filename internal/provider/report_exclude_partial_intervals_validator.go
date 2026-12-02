@@ -38,7 +38,7 @@ func (v reportExcludePartialIntervalsValidator) MarkdownDescription(_ context.Co
 }
 
 func (v reportExcludePartialIntervalsValidator) ValidateResource(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
-	validateReportExcludePartialIntervalsLegacyInterval(ctx, req.Config, &resp.Diagnostics)
+	validateReportExcludePartialIntervalsLegacyInterval(ctx, req.Config, nil, &resp.Diagnostics)
 	validateReportExcludePartialIntervalsRange(ctx, req.Config, nil, &resp.Diagnostics)
 }
 
@@ -58,7 +58,7 @@ func (v reportExcludePartialIntervalsDataSourceValidator) MarkdownDescription(ct
 }
 
 func (v reportExcludePartialIntervalsDataSourceValidator) ValidateDataSource(ctx context.Context, req datasource.ValidateConfigRequest, resp *datasource.ValidateConfigResponse) {
-	validateReportExcludePartialIntervalsLegacyInterval(ctx, req.Config, &resp.Diagnostics)
+	validateReportExcludePartialIntervalsLegacyInterval(ctx, req.Config, nil, &resp.Diagnostics)
 	validateReportExcludePartialIntervalsRange(ctx, req.Config, nil, &resp.Diagnostics)
 }
 
@@ -102,9 +102,13 @@ var reportLegacyTimeIntervals = map[string]struct{}{
 // validateReportExcludePartialIntervalsLegacyInterval warns that
 // `exclude_partial_intervals = true` does nothing with a legacy `time_interval`.
 // The result of such a query is the same with the option on and off (measured on the
-// CI tenant), so this is a warning, not an error. It reads the configuration only: a
-// warning from the stored interval on every update would repeat on each plan.
-func validateReportExcludePartialIntervalsLegacyInterval(ctx context.Context, getter attributeGetter, diags *diag.Diagnostics) {
+// CI tenant), so this is a warning, not an error.
+//
+// Without priorState (ValidateConfig) it checks a configured time_interval. With
+// priorState (ModifyPlan on update) it checks only a stored one that the
+// configuration omits, which the API keeps: a configured one was already checked,
+// and checking it twice would warn twice.
+func validateReportExcludePartialIntervalsLegacyInterval(ctx context.Context, getter, priorState attributeGetter, diags *diag.Diagnostics) {
 	enabled, d := reportExcludePartialIntervalsEnabled(ctx, getter)
 	diags.Append(d...)
 	if d.HasError() {
@@ -119,6 +123,16 @@ func validateReportExcludePartialIntervalsLegacyInterval(ctx context.Context, ge
 	diags.Append(d...)
 	if d.HasError() {
 		return
+	}
+	if priorState != nil {
+		if !interval.IsNull() {
+			return
+		}
+		d = priorState.GetAttribute(ctx, path.Root("config").AtName("time_interval"), &interval)
+		diags.Append(d...)
+		if d.HasError() {
+			return
+		}
 	}
 	if interval.IsNull() || interval.IsUnknown() {
 		return
@@ -202,6 +216,27 @@ func validateReportExcludePartialIntervalsRange(ctx context.Context, getter, pri
 	if !reportCurrentRangeHasNoCompleteInterval(unit, interval.ValueString()) {
 		return
 	}
+	// With a secondary range set, a month interval ends at the last complete day
+	// instead of the previous month (the API's "day" rule), so the current month
+	// has a complete interval after its first day.
+	if unit == "month" && interval.ValueString() == "month" {
+		var secondary resource_report.SecondaryTimeRangeValue
+		d = getter.GetAttribute(ctx, path.Root("config").AtName("secondary_time_range"), &secondary)
+		diags.Append(d...)
+		if d.HasError() {
+			return
+		}
+		if secondary.IsNull() && priorState != nil {
+			d = priorState.GetAttribute(ctx, path.Root("config").AtName("secondary_time_range"), &secondary)
+			diags.Append(d...)
+			if d.HasError() {
+				return
+			}
+		}
+		if !secondary.IsNull() {
+			return
+		}
+	}
 	diags.AddAttributeError(
 		reportExcludePartialIntervalsPath(),
 		"No Complete Interval In Time Range",
@@ -218,8 +253,10 @@ func validateReportExcludePartialIntervalsRange(ctx context.Context, getter, pri
 // reportCurrentRangeHasNoCompleteInterval reports whether the current period of unit
 // always starts inside the current time interval, so that no complete interval is
 // left once partial intervals are excluded. Only combinations that fail on every day
-// are listed, as measured against the API (inline query, sync and with a secondary
-// range):
+// are listed, as measured against the API (inline query, with and without a
+// secondary range). month/month fails on every day only without a secondary range:
+// with one, the API ends a month interval at the last complete day (the caller
+// checks that):
 //
 //   - a day, whatever the interval: the interval ends at the latest yesterday;
 //   - a period as long as the interval: week/week, month/month, quarter/quarter,

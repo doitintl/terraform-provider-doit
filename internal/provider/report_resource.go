@@ -407,9 +407,12 @@ func (r *reportResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	// A report declared without config shows the switch-off of a stored option; the
-	// checks below need a configured config block.
-	planExcludePartialIntervalsWhenConfigOmitted(ctx, req, resp)
+	// A report declared without config plans the stored config with its defaulted
+	// leaves reset; the checks below need a configured config block.
+	planReportConfigDefaultsWhenConfigOmitted(ctx, req, resp)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	if configWrapper.IsNull() || configWrapper.IsUnknown() {
 		return
 	}
@@ -426,6 +429,9 @@ func (r *reportResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 	validateReportLimitByChangeMetricListed(ctx, req.Config, priorState, &resp.Diagnostics)
 	validateReportSecondaryTimeRange(ctx, req.Config, priorState, &resp.Diagnostics)
 	validateReportExcludePartialIntervalsRange(ctx, req.Config, priorState, &resp.Diagnostics)
+	if priorState != nil {
+		validateReportExcludePartialIntervalsLegacyInterval(ctx, req.Config, priorState, &resp.Diagnostics)
+	}
 }
 
 func (r *reportResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
@@ -559,7 +565,14 @@ func (r *reportResource) Update(ctx context.Context, req resource.UpdateRequest,
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	switchOffExcludePartialIntervalsRequest(ctx, req, plan, state, &reportReq)
+	omittedConfig, configOmitted, diags := reportConfigOmittedUpdateConfig(ctx, req, plan, state)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if configOmitted {
+		reportReq.Config = omittedConfig
+	}
 
 	reportResp, err := r.client.UpdateReportWithResponse(ctx, state.Id.ValueString(), reportReq)
 	if err != nil {
