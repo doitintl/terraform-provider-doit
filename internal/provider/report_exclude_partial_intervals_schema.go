@@ -17,7 +17,11 @@ const (
 
 	excludePartialIntervalsResourceNote = "If omitted from the `config` block, the option is off (`false`): removing the attribute " +
 		"switches it off again, also when it was turned on in the console. A report declared without a `config` block keeps the " +
-		"stored option, like the rest of its configuration."
+		"stored option, like the rest of its configuration. " +
+		"While the option is on, the checks of `secondary_time_range` that compare the primary and secondary ranges as configured do not run, " +
+		"because the API checks the overlap after it has clipped both ranges. They read the configured value, so with " +
+		"`lifecycle { ignore_changes = [config.exclude_partial_intervals] }` keeping the option on, a configured `false` (or an omitted attribute) " +
+		"can still fail the plan with an overlap error that the API would not give: remove `ignore_changes` or set the attribute to the stored value."
 
 	excludePartialIntervalsQueryNote = "If omitted, the query runs with the option off, and the attribute stays null in the data source's `config`, " +
 		"like the other omitted `config` attributes."

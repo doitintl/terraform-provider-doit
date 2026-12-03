@@ -46,7 +46,7 @@ The API allows each user at most 3 pending or running report operations and each
 
 ## Reports That Exclude Partial Intervals
 
-A report with `exclude_partial_intervals = true` (the console's "Exclude partial intervals" option) runs with its time range ending at the last complete interval of its `time_interval`, as in the console. A report whose time range has no complete interval, for example the current month with a monthly interval, fails with a `404` (`no_complete_interval_found`).
+A report with `exclude_partial_intervals = true` (the console's "Exclude partial intervals" option) runs with its time range ending at the last complete interval of its `time_interval`, as in the console. A report whose time range has no complete interval, for example the current month with a monthly interval and no `secondary_time_range`, fails with a `404` (`no_complete_interval_found`). With a `secondary_time_range` the API applies a daily cutoff to a monthly interval, so the example does not apply.
 
 ## Example Usage
 
