@@ -17,17 +17,10 @@ const (
 
 	excludePartialIntervalsResourceNote = "If omitted from the `config` block, the option is off (`false`): removing the attribute " +
 		"switches it off again, also when it was turned on in the console. A report declared without a `config` block keeps the " +
-		"stored option, like the rest of its configuration. " +
-		"A time range that is always inside the current interval, for example `time_range.mode = \"current\"` with " +
-		"`unit = \"quarter\"` and `time_interval = \"quarter\"`, plans with a warning: the API saves the report, but running it fails. " +
-		"With a `secondary_time_range` the API rejects it, and the plan fails. " + excludePartialIntervalsLegacyNote
+		"stored option, like the rest of its configuration."
 
 	excludePartialIntervalsQueryNote = "If omitted, the query runs with the option off, and the attribute stays null in the data source's `config`, " +
-		"like the other omitted `config` attributes. A time range that is always inside the current interval, for example " +
-		"`time_range.mode = \"current\"` with `unit = \"quarter\"` and `time_interval = \"quarter\"`, is rejected at plan time. " +
-		excludePartialIntervalsLegacyNote
-
-	excludePartialIntervalsLegacyNote = "The option has no effect with the legacy `time_interval` values `dayCumSum`, `isoweek` and `week_day`."
+		"like the other omitted `config` attributes."
 )
 
 // excludePartialIntervalsDescription replaces the generated default sentence of a

@@ -79,10 +79,6 @@ resource "doit_report" "my_report" {
 # in-progress interval ends at the last complete interval of time_interval instead.
 # This report covers the last two complete months, although include_current is true.
 # The attribute defaults to false, so removing it switches the option off again.
-# The range needs a complete interval: a time_range of mode "current" with
-# unit "quarter" and time_interval "quarter" has none. The API saves such a report but
-# running it fails, so the plan warns; with a secondary_time_range the API rejects it,
-# and the plan fails.
 
 resource "doit_report" "complete_months" {
   name        = "Complete Months Report"

@@ -1226,16 +1226,20 @@ func validateReportSecondaryTimeRange(ctx context.Context, getter, priorState at
 		mode = timeRange.Mode
 	}
 
-	// The three overlap checks below compare the ranges as configured. With
-	// exclude_partial_intervals on, the API checks the overlap after it has clipped
-	// both ranges to the last complete interval (omni querytypes.ProcessTimeRangesForQuery:
-	// processWithExclusion, then TimeRangesOverlap), so a configuration that overlaps as
-	// written can be valid: custom ranges that overlap only in the days the clipping
-	// removes are accepted with the option on and rejected with it off. The result then
-	// depends on the date, so the checks defer. They read the configured option: a value
-	// kept by lifecycle.ignore_changes is not seen here.
+	// A relative secondary range on a primary range longer than a year is rejected whatever
+	// the option is: the API refuses it before it looks at any date
+	// (ExternalTimeSettingsSecondary.ToInternal).
+	validateReportSecondaryOnLongPrimary(timeRange, mode, secondary, inherited, diags)
+
+	// The two overlap checks below compare the ranges as configured. With
+	// exclude_partial_intervals on, the API checks the overlap after it has clipped both
+	// ranges to the last complete interval, so a configuration that overlaps as written can
+	// be valid: custom ranges that overlap only in the clipped days are accepted with the
+	// option on and rejected with it off. The provider does not model that, so with the
+	// option on, or unknown, the overlap is left to the API. The checks read the configured
+	// option, so a value kept by lifecycle.ignore_changes is not seen here.
 	var exclude types.Bool
-	d = getter.GetAttribute(ctx, reportExcludePartialIntervalsPath(), &exclude)
+	d = getter.GetAttribute(ctx, path.Root("config").AtName("exclude_partial_intervals"), &exclude)
 	diags.Append(d...)
 	if d.HasError() {
 		return
@@ -1249,7 +1253,6 @@ func validateReportSecondaryTimeRange(ctx context.Context, getter, priorState at
 		}
 	}
 
-	validateReportSecondaryOnLongPrimary(timeRange, mode, secondary, inherited, diags)
 	validateReportSecondaryCustomOverlap(mode, customTimeRange, secondary, inherited, diags)
 	validateReportSecondaryYearShiftOverlap(mode, customTimeRange, secondary, inherited, diags)
 }

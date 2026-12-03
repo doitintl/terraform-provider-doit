@@ -129,8 +129,6 @@ resource "local_sensitive_file" "top_services_png" {
 # ─────────────────────────────────────────────────────────────────────────────
 # The range below includes the current month, but exclude_partial_intervals ends it at
 # the last complete month, so the result has no row for the month still in progress.
-# The range must contain a complete interval: mode "current" with unit "quarter" and
-# time_interval "quarter" has none, so the query would fail and the plan is rejected.
 
 data "doit_report_query" "complete_months" {
   config = {

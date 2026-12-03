@@ -178,8 +178,6 @@ resource "local_sensitive_file" "top_services_png" {
 # ─────────────────────────────────────────────────────────────────────────────
 # The range below includes the current month, but exclude_partial_intervals ends it at
 # the last complete month, so the result has no row for the month still in progress.
-# The range must contain a complete interval: mode "current" with unit "quarter" and
-# time_interval "quarter" has none, so the query would fail and the plan is rejected.
 
 data "doit_report_query" "complete_months" {
   config = {
@@ -292,7 +290,7 @@ Possible values: `actuals_only`, `absolute_change`, `percentage_change`, `absolu
 - `month`: the last day of the previous month. With `secondaryTimeRange` set, the `day` rule applies.
 - `quarter` and `year`: the last day of the previous quarter or year.
 
-The same rule applies to `secondaryTimeRange`. The rule is calendar-based: it does not check whether billing data for the remaining intervals is complete. A time range that starts inside the current interval has no complete interval. Running such a report returns `404` with `no complete interval found`. When `secondaryTimeRange` is set, creating, updating or querying the report returns a `400` validation error instead. For `hour` and `day`, a range from yesterday to today returns no rows before 18:00 UTC. If omitted, the query runs with the option off, and the attribute stays null in the data source's `config`, like the other omitted `config` attributes. A time range that is always inside the current interval, for example `time_range.mode = "current"` with `unit = "quarter"` and `time_interval = "quarter"`, is rejected at plan time. The option has no effect with the legacy `time_interval` values `dayCumSum`, `isoweek` and `week_day`.
+The same rule applies to `secondaryTimeRange`. The rule is calendar-based: it does not check whether billing data for the remaining intervals is complete. A time range that starts inside the current interval has no complete interval. Running such a report returns `404` with `no complete interval found`. When `secondaryTimeRange` is set, creating, updating or querying the report returns a `400` validation error instead. For `hour` and `day`, a range from yesterday to today returns no rows before 18:00 UTC. If omitted, the query runs with the option off, and the attribute stays null in the data source's `config`, like the other omitted `config` attributes.
 - `filters` (Attributes List) The filters to apply to the report. (see [below for nested schema](#nestedatt--config--filters))
 - `forecast_settings` (Attributes) Forecast configuration. On PATCH, omit to preserve existing settings; send null to clear/disable forecasting. (see [below for nested schema](#nestedatt--config--forecast_settings))
 - `group` (Attributes List) The rows that appear in the tabular format of the report. See [Group by](https://help.doit.com/docs/cloud-analytics/reports/editing-your-cloud-report#group-by). (see [below for nested schema](#nestedatt--config--group))

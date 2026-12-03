@@ -428,7 +428,6 @@ func (r *reportResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 	validateReportLimitByChangeCountSecondary(ctx, req.Config, priorState, &resp.Diagnostics)
 	validateReportLimitByChangeMetricListed(ctx, req.Config, priorState, &resp.Diagnostics)
 	validateReportSecondaryTimeRange(ctx, req.Config, priorState, &resp.Diagnostics)
-	validateReportExcludePartialIntervalsPlan(ctx, req, resp)
 }
 
 func (r *reportResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {

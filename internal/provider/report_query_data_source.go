@@ -178,8 +178,6 @@ func (d *reportQueryDataSource) ConfigValidators(_ context.Context) []datasource
 		reportSecondaryTimeRangeDataSourceValidator{},
 		// time_range and secondary_time_range must set every field the API requires.
 		reportTimeRangeRequiredFieldsDataSourceValidator{},
-		// exclude_partial_intervals needs a complete interval in the time range.
-		reportExcludePartialIntervalsDataSourceValidator{},
 	}
 }
 
