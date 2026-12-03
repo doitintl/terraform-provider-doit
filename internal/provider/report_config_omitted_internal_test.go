@@ -234,8 +234,12 @@ func TestReportResource_ModifyPlan_AttributionReportConfigOmitted(t *testing.T) 
 	if diags.HasError() {
 		t.Fatalf("NewConfigValue: %v", diags)
 	}
-	state := raw(map[string]tftypes.Value{"id": str("r1"), "name": str("attr"), "description": str(""), "folder_id": str("root"), "type": str("custom"),
-		"labels": tftypes.NewValue(objType.AttributeTypes["labels"], []tftypes.Value{}), "config": omittedConfigTF(ctx, t, stored)})
+	// Built twice, so the expected value is not the object handed to ModifyPlan.
+	buildState := func() tftypes.Value {
+		return raw(map[string]tftypes.Value{"id": str("r1"), "name": str("attr"), "description": str(""), "folder_id": str("root"), "type": str("custom"),
+			"labels": tftypes.NewValue(objType.AttributeTypes["labels"], []tftypes.Value{}), "config": omittedConfigTF(ctx, t, stored)})
+	}
+	state := buildState()
 
 	tests := []struct {
 		name        string
@@ -264,9 +268,62 @@ func TestReportResource_ModifyPlan_AttributionReportConfigOmitted(t *testing.T) 
 			if resp.Diagnostics.HasError() {
 				t.Fatalf("diagnostics = %v, want none", resp.Diagnostics)
 			}
-			if !resp.Plan.Raw.Equal(state) {
-				t.Errorf("plan differs from state\n got: %v\nwant: %v", resp.Plan.Raw, state)
+			if want := buildState(); !resp.Plan.Raw.Equal(want) {
+				t.Errorf("plan differs from the stored report\n got: %v\nwant: %v", resp.Plan.Raw, want)
 			}
 		})
+	}
+}
+
+// A report declared without a config block whose stored config is a valid
+// cumulative comparison (set in the console) plans no change and no error, even
+// though Read keeps the empty metrics mirror it had before the console change: the
+// configuration does not manage that config, so the API-valid stored layout is not
+// validated against the mirror.
+func TestReportResource_ModifyPlan_ConfigOmittedStoredCumulativeComparison(t *testing.T) {
+	ctx := t.Context()
+	var schemaResp resource.SchemaResponse
+	(&reportResource{}).Schema(ctx, resource.SchemaRequest{}, &schemaResp)
+	s := schemaResp.Schema
+	objType := s.Type().TerraformType(ctx).(tftypes.Object)
+	raw := func(values map[string]tftypes.Value) tftypes.Value {
+		m := map[string]tftypes.Value{}
+		for name, typ := range objType.AttributeTypes {
+			m[name] = tftypes.NewValue(typ, nil)
+		}
+		maps.Copy(m, values)
+		return tftypes.NewValue(objType, m)
+	}
+	str := func(v string) tftypes.Value { return tftypes.NewValue(tftypes.String, v) }
+
+	build := func() tftypes.Value {
+		cfgMap := validCumulativeComparisonConfigMap(ctx, t)
+		cfgMap["layout"] = types.StringValue("cumulative_comparison")
+		emptyMetrics, d := types.ListValueFrom(ctx, resource_report.MetricsValue{}.Type(ctx), []resource_report.MetricsValue{})
+		if d.HasError() {
+			t.Fatalf("ListValueFrom: %v", d)
+		}
+		cfgMap["metrics"] = emptyMetrics
+		stored, diags := resource_report.NewConfigValue(resource_report.ConfigValue{}.AttributeTypes(ctx), cfgMap)
+		if diags.HasError() {
+			t.Fatalf("NewConfigValue: %v", diags)
+		}
+		return raw(map[string]tftypes.Value{"id": str("r1"), "name": str("n"), "description": str(""), "folder_id": str("root"), "type": str("custom"),
+			"labels": tftypes.NewValue(objType.AttributeTypes["labels"], []tftypes.Value{}), "config": omittedConfigTF(ctx, t, stored)})
+	}
+	state := build()
+	config := raw(map[string]tftypes.Value{"name": str("n"), "description": str("")})
+	plan := raw(map[string]tftypes.Value{"id": str("r1"), "name": str("n"), "description": str(""), "folder_id": str("root"), "type": str("custom"),
+		"labels": tftypes.NewValue(objType.AttributeTypes["labels"], tftypes.UnknownValue),
+		"config": tftypes.NewValue(objType.AttributeTypes["config"], tftypes.UnknownValue)})
+	req := resource.ModifyPlanRequest{Config: tfsdk.Config{Schema: s, Raw: config}, Plan: tfsdk.Plan{Schema: s, Raw: plan}, State: tfsdk.State{Schema: s, Raw: state}}
+	resp := &resource.ModifyPlanResponse{Plan: tfsdk.Plan{Schema: s, Raw: plan.Copy()}}
+	(&reportResource{}).ModifyPlan(ctx, req, resp)
+
+	if resp.Diagnostics.HasError() {
+		t.Fatalf("diagnostics = %v, want none", resp.Diagnostics)
+	}
+	if want := build(); !resp.Plan.Raw.Equal(want) {
+		t.Errorf("plan differs from the stored report\n got: %v\nwant: %v", resp.Plan.Raw, want)
 	}
 }

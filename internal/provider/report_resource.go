@@ -369,6 +369,21 @@ func (r *reportResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 		}
 	}
 
+	// Skip the config checks below when the top-level `config` wrapper is omitted or
+	// unknown: `config` itself is Category B (preserved on omission, not cleared), so the
+	// stored config is not managed here. It was valid when the API stored it, and
+	// validating it would also read the empty metrics mirror Read keeps for such a
+	// report, rejecting a plan that changes nothing.
+	var configWrapper resource_report.ConfigValue
+	diags := req.Config.GetAttribute(ctx, path.Root("config"), &configWrapper)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if configWrapper.IsNull() || configWrapper.IsUnknown() {
+		return
+	}
+
 	// Determine effective layout: use plan layout if known. If layout was omitted from
 	// config on update (configLayout.IsNull()), inherit the stored layout from state
 	// because the API retains it. If layout is explicitly unknown in config (e.g. dynamic reference),
@@ -405,18 +420,7 @@ func (r *reportResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 
 	// Re-run cross-field checks against priorState for Category B unclearable attributes
 	// (aggregation, time_range, secondary_time_range, metrics) that the API retains on update
-	// when omitted from config. Skip when the top-level `config` wrapper is omitted or unknown:
-	// `config` itself is Category B (preserved on omission, not cleared).
-	var configWrapper resource_report.ConfigValue
-	diags := req.Config.GetAttribute(ctx, path.Root("config"), &configWrapper)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	if configWrapper.IsNull() || configWrapper.IsUnknown() {
-		return
-	}
-
+	// when omitted from config.
 	planReportTimeRangeOmittedFields(ctx, req, resp)
 
 	var priorState attributeGetter
