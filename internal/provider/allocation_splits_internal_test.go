@@ -2,15 +2,12 @@ package provider
 
 import (
 	"encoding/json"
-	"math/big"
-	"strconv"
 	"testing"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_allocation"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 // splitTestTarget builds a target; nil id or value means null. A value is held the
@@ -22,50 +19,6 @@ func splitTestTarget(t *testing.T, targetType string, id *string, value *float64
 		"type":  types.StringValue(targetType),
 		"value": configFloat64(t, value),
 	})
-}
-
-// configFloat64 is the Float64 a configuration literal of v decodes to: Terraform
-// parses number literals at 512-bit precision, not as a float64.
-func configFloat64(t *testing.T, v *float64) types.Float64 {
-	t.Helper()
-	if v == nil {
-		return types.Float64Null()
-	}
-	bf, _, err := big.ParseFloat(strconv.FormatFloat(*v, 'g', -1, 64), 10, 512, big.ToNearestEven)
-	if err != nil {
-		t.Fatal(err)
-	}
-	val, err := types.Float64Type.ValueFromTerraform(t.Context(), tftypes.NewValue(tftypes.Number, bf))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return val.(types.Float64)
-}
-
-func TestFloat64DecimalValue(t *testing.T) {
-	for _, v := range []float64{0.3, 0.7, 0.1, 0.2, 0.5, 1, 0, 0.3333333333333333} {
-		t.Run(strconv.FormatFloat(v, 'g', -1, 64), func(t *testing.T) {
-			got, diags := float64DecimalValue(t.Context(), &v)
-			if diags.HasError() {
-				t.Fatalf("float64DecimalValue: %v", diags)
-			}
-			if want := configFloat64(t, &v); !got.Equal(want) {
-				t.Errorf("got %s, want the configuration form %s", got, want)
-			}
-			if got.ValueFloat64() != v {
-				t.Errorf("ValueFloat64() = %v, want %v", got.ValueFloat64(), v)
-			}
-		})
-	}
-	// The binary float64 is a different number unless it is exact in binary.
-	binary := types.Float64Value(0.3)
-	if decimal := configFloat64(t, new(0.3)); binary.Equal(decimal) {
-		t.Fatal("types.Float64Value(0.3) equals the configuration 0.3; the helper would not be needed")
-	}
-	got, diags := float64DecimalValue(t.Context(), nil)
-	if diags.HasError() || !got.IsNull() {
-		t.Errorf("nil: got %s, %v; want null", got, diags)
-	}
 }
 
 func splitTestOrigin(t *testing.T, originType string, id attr.Value) resource_allocation.OriginValue {

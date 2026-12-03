@@ -187,7 +187,7 @@ func mapStats30dCompute(ctx context.Context, s *models.Stats30dSummary) (datasou
 
 	esr := types.Float64Null()
 	if e := nullableToPointer(s.Esr); e != nil {
-		esr = types.Float64Value(*e)
+		esr = float64Decimal(*e)
 	}
 
 	savings, d := buildMoneyValue(s.Savings,
@@ -214,7 +214,7 @@ func mapStats30dDatabase(ctx context.Context, s *models.Stats30dSummary) (dataso
 
 	esr := types.Float64Null()
 	if e := nullableToPointer(s.Esr); e != nil {
-		esr = types.Float64Value(*e)
+		esr = float64Decimal(*e)
 	}
 
 	savings, d := buildMoneyValue(s.Savings,
@@ -359,7 +359,7 @@ func monthlyStatsEntryAttrs(ctx context.Context, e models.AwsMonthlyStatsEntry) 
 
 	return map[string]attr.Value{
 		"cost_with_savings": costWithSavings,
-		"esr":               types.Float64Value(e.Esr),
+		"esr":               float64Decimal(e.Esr),
 		"month":             types.StringValue(e.Month),
 		"on_demand_cost":    onDemandCost,
 	}, diags

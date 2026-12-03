@@ -112,7 +112,7 @@ func (ds *anomalyExplanationDataSource) Read(ctx context.Context, req datasource
 			skuVal, d := datasource_anomaly_explanation.NewTop3skusValue(
 				datasource_anomaly_explanation.Top3skusValue{}.AttributeTypes(ctx),
 				map[string]attr.Value{
-					"cost": types.Float64PointerValue(sku.Cost),
+					"cost": float64DecimalPointer(sku.Cost),
 					"name": types.StringPointerValue(sku.Name),
 				},
 			)
@@ -131,9 +131,9 @@ func (ds *anomalyExplanationDataSource) Read(ctx context.Context, req datasource
 	factsVal, d := datasource_anomaly_explanation.NewFactsValue(
 		datasource_anomaly_explanation.FactsValue{}.AttributeTypes(ctx),
 		map[string]attr.Value{
-			"actual_cost":       types.Float64PointerValue(nullableToPointer(facts.ActualCost)),
-			"cost_of_anomaly":   types.Float64Value(facts.CostOfAnomaly),
-			"expected_max_cost": types.Float64PointerValue(nullableToPointer(facts.ExpectedMaxCost)),
+			"actual_cost":       float64DecimalPointer(nullableToPointer(facts.ActualCost)),
+			"cost_of_anomaly":   float64Decimal(facts.CostOfAnomaly),
+			"expected_max_cost": float64DecimalPointer(nullableToPointer(facts.ExpectedMaxCost)),
 			"platform":          types.StringValue(facts.Platform),
 			"scope":             types.StringValue(facts.Scope),
 			"service_name":      types.StringValue(facts.ServiceName),

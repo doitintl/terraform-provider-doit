@@ -503,7 +503,7 @@ func mapBudgetToModel(ctx context.Context, resp *models.BudgetAPI, state *budget
 		for i, alert := range *resp.Alerts {
 			alertAttrs := map[string]attr.Value{
 				"forecasted_date": types.Int64PointerValue(alert.ForecastedDate),
-				"percentage":      types.Float64PointerValue(alert.Percentage),
+				"percentage":      float64DecimalPointer(alert.Percentage),
 				"triggered":       types.BoolPointerValue(alert.Triggered),
 			}
 			var d diag.Diagnostics
@@ -529,8 +529,8 @@ func mapBudgetToModel(ctx context.Context, resp *models.BudgetAPI, state *budget
 
 	// The API omits amount for seasonal budgets; current_period_amount holds
 	// the amount of the current period for every budget.
-	state.Amount = types.Float64PointerValue(resp.Amount)
-	state.CurrentPeriodAmount = types.Float64PointerValue(resp.CurrentPeriodAmount)
+	state.Amount = float64DecimalPointer(resp.Amount)
+	state.CurrentPeriodAmount = float64DecimalPointer(resp.CurrentPeriodAmount)
 
 	// Convert collaborators
 	if resp.Collaborators != nil && len(*resp.Collaborators) > 0 {
@@ -569,9 +569,9 @@ func mapBudgetToModel(ctx context.Context, resp *models.BudgetAPI, state *budget
 	}
 
 	if resp.GrowthPerPeriod != nil {
-		state.GrowthPerPeriod = types.Float64Value(*resp.GrowthPerPeriod)
+		state.GrowthPerPeriod = float64Decimal(*resp.GrowthPerPeriod)
 	} else {
-		state.GrowthPerPeriod = types.Float64Value(0)
+		state.GrowthPerPeriod = float64Decimal(0)
 	}
 	if resp.Metric != nil {
 		state.Metric = types.StringValue(*resp.Metric)
@@ -738,7 +738,7 @@ func mapBudgetToModel(ctx context.Context, resp *models.BudgetAPI, state *budget
 
 	// Convert seasonal_amounts list
 	if resp.SeasonalAmounts != nil {
-		seasonalAmountsList, listDiags := types.ListValueFrom(ctx, types.Float64Type, *resp.SeasonalAmounts)
+		seasonalAmountsList, listDiags := float64DecimalList(*resp.SeasonalAmounts)
 		diags.Append(listDiags...)
 		state.SeasonalAmounts = seasonalAmountsList
 	} else {
@@ -760,8 +760,8 @@ func mapBudgetToModel(ctx context.Context, resp *models.BudgetAPI, state *budget
 	// Populate read-only fields
 	state.CreateTime = types.Int64PointerValue(resp.CreateTime)
 	state.UpdateTime = types.Int64PointerValue(resp.UpdateTime)
-	state.CurrentUtilization = types.Float64PointerValue(resp.CurrentUtilization)
-	state.ForecastedUtilization = types.Float64PointerValue(resp.ForecastedUtilization)
+	state.CurrentUtilization = float64DecimalPointer(resp.CurrentUtilization)
+	state.ForecastedUtilization = float64DecimalPointer(resp.ForecastedUtilization)
 
 	return diags
 }

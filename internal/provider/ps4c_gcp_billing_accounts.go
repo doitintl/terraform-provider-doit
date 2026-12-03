@@ -141,7 +141,7 @@ func mapGcpAccountsStats30d(ctx context.Context, stats *[]models.GcpStats30dBySe
 			diags.Append(d...)
 
 			return map[string]attr.Value{
-				"esr":     types.Float64PointerValue(nullableToPointer(entry.Esr)),
+				"esr":     float64DecimalPointer(nullableToPointer(entry.Esr)),
 				"savings": savings,
 				"service": types.StringValue(string(entry.Service)),
 			}, diags

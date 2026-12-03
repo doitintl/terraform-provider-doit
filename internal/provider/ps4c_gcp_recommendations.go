@@ -30,11 +30,11 @@ func mapGcpRecommendationsToItemsList(ctx context.Context, items []models.GcpRec
 		}
 
 		attrs := map[string]attr.Value{
-			"current_commitment":           types.Float64PointerValue(rec.CurrentCommitment),
-			"estimated_average_coverage":   types.Float64PointerValue(rec.EstimatedAverageCoverage),
+			"current_commitment":           float64DecimalPointer(rec.CurrentCommitment),
+			"estimated_average_coverage":   float64DecimalPointer(rec.EstimatedAverageCoverage),
 			"policy":                       policy,
-			"potential_additional_savings": types.Float64PointerValue(rec.PotentialAdditionalSavings),
-			"recommended_commitment":       types.Float64PointerValue(rec.RecommendedCommitment),
+			"potential_additional_savings": float64DecimalPointer(rec.PotentialAdditionalSavings),
+			"recommended_commitment":       float64DecimalPointer(rec.RecommendedCommitment),
 			"region":                       types.StringPointerValue(rec.Region),
 			"service":                      service,
 		}

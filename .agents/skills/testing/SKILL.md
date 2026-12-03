@@ -396,6 +396,11 @@ the generated config.
   `ImportStateIdFunc` when the ID is not the plain `id`.
 - The step fails if the generated configuration does not validate or does not
   plan as a no-op import. No `ImportStateVerify` is needed.
+- Give number attributes fractional values that are not exact in binary (`0.1`,
+  `12.34`; not whole numbers or halves). The framework compares numbers at full
+  precision, and a Read that keeps the binary float64 (`types.Float64Value`)
+  makes the import plan an update that only these values show (#528). See
+  `float64_decimal_test.go`.
 - Use the test whose config sets the most Optional attributes (a group, not a
   minimal single), and run the step on a minimal configuration too. Omitted lists
   read back as `[]` and end up in the generated configuration, which a validator

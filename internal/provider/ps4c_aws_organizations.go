@@ -188,7 +188,7 @@ func mapItemsStats30dCompute(ctx context.Context, s *models.Stats30dSummary) (da
 
 	esr := types.Float64Null()
 	if e := nullableToPointer(s.Esr); e != nil {
-		esr = types.Float64Value(*e)
+		esr = float64Decimal(*e)
 	}
 
 	savings, d := buildOrgsMoneyValue(s.Savings,
@@ -215,7 +215,7 @@ func mapItemsStats30dDatabase(ctx context.Context, s *models.Stats30dSummary) (d
 
 	esr := types.Float64Null()
 	if e := nullableToPointer(s.Esr); e != nil {
-		esr = types.Float64Value(*e)
+		esr = float64Decimal(*e)
 	}
 
 	savings, d := buildOrgsMoneyValue(s.Savings,

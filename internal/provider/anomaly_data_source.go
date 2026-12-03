@@ -130,11 +130,11 @@ func (ds *anomalyDataSource) Read(ctx context.Context, req datasource.ReadReques
 	// Map fields - the API returns an anonymous struct
 	data.Id = types.StringValue(id) // ID is not in the response, use the requested ID
 	data.Acknowledged = types.BoolPointerValue(anomaly.Acknowledged)
-	data.ActualCost = types.Float64PointerValue(nullableToPointer(anomaly.ActualCost))
+	data.ActualCost = float64DecimalPointer(nullableToPointer(anomaly.ActualCost))
 	data.Attribution = types.StringValue(anomaly.Attribution)
 	data.BillingAccount = types.StringValue(anomaly.BillingAccount)
-	data.CostOfAnomaly = types.Float64Value(anomaly.CostOfAnomaly)
-	data.ExpectedMaxCost = types.Float64PointerValue(nullableToPointer(anomaly.ExpectedMaxCost))
+	data.CostOfAnomaly = float64Decimal(anomaly.CostOfAnomaly)
+	data.ExpectedMaxCost = float64DecimalPointer(nullableToPointer(anomaly.ExpectedMaxCost))
 	data.MonitorLevel = types.StringValue(string(anomaly.MonitorLevel))
 	data.Scope = types.StringValue(anomaly.Scope)
 	data.EntityLabel = types.StringPointerValue(anomaly.EntityLabel)
@@ -187,7 +187,7 @@ func (ds *anomalyDataSource) Read(ctx context.Context, req datasource.ReadReques
 			rdVal, d := datasource_anomaly.NewResourceDataValue(
 				datasource_anomaly.ResourceDataValue{}.AttributeTypes(ctx),
 				map[string]attr.Value{
-					"cost":            types.Float64PointerValue(rd.Cost),
+					"cost":            float64DecimalPointer(rd.Cost),
 					"labels":          labelsList,
 					"operation":       types.StringPointerValue(rd.Operation),
 					"resource_id":     types.StringPointerValue(rd.ResourceId),
@@ -213,7 +213,7 @@ func (ds *anomalyDataSource) Read(ctx context.Context, req datasource.ReadReques
 			skuVal, d := datasource_anomaly.NewTop3skusValue(
 				datasource_anomaly.Top3skusValue{}.AttributeTypes(ctx),
 				map[string]attr.Value{
-					"cost": types.Float64PointerValue(sku.Cost),
+					"cost": float64DecimalPointer(sku.Cost),
 					"name": types.StringPointerValue(sku.Name),
 				},
 			)
@@ -269,7 +269,7 @@ func mapAnomalyResourceLabelsForAnomaly(ctx context.Context, labels *[]models.An
 		labelVal, diags := datasource_anomaly.NewLabelsValue(
 			datasource_anomaly.LabelsValue{}.AttributeTypes(ctx),
 			map[string]attr.Value{
-				"cost":  types.Float64PointerValue(l.Cost),
+				"cost":  float64DecimalPointer(l.Cost),
 				"key":   types.StringPointerValue(l.Key),
 				"value": types.StringPointerValue(l.Value),
 			},

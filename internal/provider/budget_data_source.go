@@ -154,8 +154,8 @@ func (d *budgetDataSource) mapBudgetToModel(ctx context.Context, budget *models.
 	data.Name = types.StringValue(budget.Name)
 	data.Description = types.StringPointerValue(budget.Description)
 	// The API omits amount for seasonal budgets.
-	data.Amount = types.Float64PointerValue(budget.Amount)
-	data.CurrentPeriodAmount = types.Float64PointerValue(budget.CurrentPeriodAmount)
+	data.Amount = float64DecimalPointer(budget.Amount)
+	data.CurrentPeriodAmount = float64DecimalPointer(budget.CurrentPeriodAmount)
 	data.AllowGrowth = types.BoolPointerValue(budget.AllowGrowth)
 	data.Currency = types.StringValue(string(budget.Currency))
 	data.DataSource = types.StringPointerValue((*string)(budget.DataSource))
@@ -163,12 +163,12 @@ func (d *budgetDataSource) mapBudgetToModel(ctx context.Context, budget *models.
 	data.TimeInterval = types.StringValue(budget.TimeInterval)
 	data.StartPeriod = types.Int64Value(budget.StartPeriod)
 	data.Metric = types.StringPointerValue(budget.Metric)
-	data.GrowthPerPeriod = types.Float64PointerValue(budget.GrowthPerPeriod)
+	data.GrowthPerPeriod = float64DecimalPointer(budget.GrowthPerPeriod)
 	data.UsePrevSpend = types.BoolPointerValue(budget.UsePrevSpend)
 	data.CreateTime = types.Int64PointerValue(budget.CreateTime)
 	data.UpdateTime = types.Int64PointerValue(budget.UpdateTime)
-	data.CurrentUtilization = types.Float64PointerValue(budget.CurrentUtilization)
-	data.ForecastedUtilization = types.Float64PointerValue(budget.ForecastedUtilization)
+	data.CurrentUtilization = float64DecimalPointer(budget.CurrentUtilization)
+	data.ForecastedUtilization = float64DecimalPointer(budget.ForecastedUtilization)
 
 	if budget.Rollover != nil {
 		var d diag.Diagnostics
@@ -199,7 +199,7 @@ func (d *budgetDataSource) mapBudgetToModel(ctx context.Context, budget *models.
 		for i, alert := range *budget.Alerts {
 			alertAttrs := map[string]attr.Value{
 				"forecasted_date": types.Int64PointerValue(alert.ForecastedDate),
-				"percentage":      types.Float64PointerValue(alert.Percentage),
+				"percentage":      float64DecimalPointer(alert.Percentage),
 				"triggered":       types.BoolPointerValue(alert.Triggered),
 			}
 			var d diag.Diagnostics
@@ -311,11 +311,11 @@ func (d *budgetDataSource) mapBudgetToModel(ctx context.Context, budget *models.
 
 	// Map seasonal_amounts list
 	if budget.SeasonalAmounts != nil {
-		seasonalAmountsList, listDiags := types.ListValueFrom(ctx, types.Float64Type, *budget.SeasonalAmounts)
+		seasonalAmountsList, listDiags := float64DecimalList(*budget.SeasonalAmounts)
 		diags.Append(listDiags...)
 		data.SeasonalAmounts = seasonalAmountsList
 	} else {
-		emptyList4, d := types.ListValueFrom(ctx, types.Float64Type, []float64{})
+		emptyList4, d := float64DecimalList([]float64{})
 		diags.Append(d...)
 		data.SeasonalAmounts = emptyList4
 	}
