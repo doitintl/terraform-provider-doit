@@ -1490,3 +1490,48 @@ func positiveInt64() knownvalue.Check {
 		return nil
 	})
 }
+
+// A comparative display_values needs sort_dimensions = "a_to_z" (an omitted one is "desc"):
+// the API rejects the query otherwise, so the configuration fails at plan time.
+func TestAccReportQueryDataSource_ComparativeSortRequiresAlphabetical(t *testing.T) {
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccReportPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			{
+				Config:      testAccReportQueryDataSourceComparativeSort(""),
+				ExpectError: regexp.MustCompile(`Comparative Report Needs Alphabetical\s+Sorting`),
+			},
+			{
+				Config:      testAccReportQueryDataSourceComparativeSort(`sort_dimensions = "asc"`),
+				ExpectError: regexp.MustCompile(`Comparative Report Needs Alphabetical\s+Sorting`),
+			},
+		},
+	})
+}
+
+func testAccReportQueryDataSourceComparativeSort(sortDimensions string) string {
+	return fmt.Sprintf(`
+data "doit_report_query" "test" {
+    config = {
+        metrics = [{
+          type  = "basic"
+          value = "cost"
+        }]
+        aggregation    = "total"
+        time_interval  = "month"
+        data_source    = "billing"
+        display_values = "absolute_change"
+        layout         = "table"
+        %s
+        time_range = {
+          mode            = "last"
+          amount          = 3
+          unit            = "month"
+          include_current = false
+        }
+    }
+}
+`, sortDimensions)
+}

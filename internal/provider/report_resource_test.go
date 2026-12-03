@@ -4777,6 +4777,7 @@ resource "doit_report" "limitagg_badview" {
         time_interval  = "month"
         data_source    = "billing"
         display_values = "absolute_and_percentage"
+        sort_dimensions = "a_to_z"
         currency       = "USD"
         layout         = "table"
     }
@@ -6679,9 +6680,10 @@ resource "doit_report" "cc_comparative" {
         type = "datetime"
       }
     ]
-    display_values = "percentage_change"
-    data_source    = "billing"
-    layout         = "cumulative_comparison"
+    display_values  = "percentage_change"
+    sort_dimensions = "a_to_z"
+    data_source     = "billing"
+    layout          = "cumulative_comparison"
   }
 }
 `, i)
@@ -7434,4 +7436,56 @@ resource "doit_report" "chart_options" {
 			},
 		},
 	})
+}
+
+// A comparative display_values needs sort_dimensions = "a_to_z": the API rejects it
+// otherwise at apply. Plan-only: the configuration fails before any request is sent.
+func TestAccReport_ComparativeSortRequiresAlphabetical(t *testing.T) {
+	n := acctest.RandInt()
+
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			{
+				// sort_dimensions omitted plans its default "desc".
+				Config:             testAccReportComparativeSort(n, ""),
+				PlanOnly:           true,
+				ExpectError:        regexp.MustCompile(`Comparative Report Needs Alphabetical\s+Sorting`),
+				ExpectNonEmptyPlan: true,
+			},
+			{
+				Config:             testAccReportComparativeSort(n, `sort_dimensions = "asc"`),
+				PlanOnly:           true,
+				ExpectError:        regexp.MustCompile(`Comparative Report Needs Alphabetical\s+Sorting`),
+				ExpectNonEmptyPlan: true,
+			},
+			{
+				Config:             testAccReportComparativeSort(n, `sort_dimensions = "a_to_z"`),
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: true,
+			},
+		},
+	})
+}
+
+func testAccReportComparativeSort(i int, sortDimensions string) string {
+	return fmt.Sprintf(`
+resource "doit_report" "comparative_sort" {
+  name = "test-comparative-sort-%d"
+  config = {
+    metrics = [{
+      type  = "basic"
+      value = "cost"
+    }]
+    aggregation    = "total"
+    time_interval  = "month"
+    data_source    = "billing"
+    display_values = "absolute_change"
+    layout         = "table"
+    %s
+  }
+}
+`, i, sortDimensions)
 }
