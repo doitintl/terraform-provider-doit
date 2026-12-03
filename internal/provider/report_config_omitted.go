@@ -17,14 +17,22 @@ import (
 // block does not manage its configuration, so the stored one is kept, changes made
 // in the console included.
 //
-// The framework does not plan it that way. It applies the schema Default of every
-// leaf below config (exclude_partial_intervals, include_subtotals, sort_dimensions,
-// ...) wherever the configuration is null, below an omitted config block too, and
-// Terraform Core plans the Required leaves of a stored list (metrics[*].type) as null
-// there. A stored value that differs (one set in the console, or left by a removed
-// config block) makes the plan differ from the state, so the framework marks every
-// computed attribute unknown: config plans "known after apply" on every run, and the
-// update, which sends no config, never resolves it.
+// The framework does not plan it that way (terraform-plugin-framework v1.19.0,
+// internal/fwserver/server_planresourcechange.go):
+//
+//   - It applies the schema Default of every leaf below config
+//     (exclude_partial_intervals, include_subtotals, sort_dimensions, ...) wherever the
+//     configuration is null, below an omitted config block too (TransformDefaults).
+//   - Terraform Core plans the Required leaves of a stored list (metrics[*].type) as
+//     null below an omitted block, which is what a removed config block leaves.
+//   - When the plan then differs from the prior state, it marks every computed
+//     attribute whose configuration is null unknown (MarkComputedNilsAsUnknown), so
+//     config plans "known after apply" on every run, and the update, which sends no
+//     config, never resolves it.
+//
+// TestAccReport_ExcludePartialIntervalsConfigOmitted, ...ConfigRemoved and
+// TestAccReport_ConfigOmittedKeepsStoredConfig fail with that plan when this step is
+// removed, and TestPlanStoredReportConfigWhenOmitted uses its shape.
 
 // planStoredReportConfigWhenOmitted plans the stored config for a report declared
 // without a config block. When nothing else changes, the whole plan is the state,

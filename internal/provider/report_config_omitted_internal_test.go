@@ -74,13 +74,15 @@ func TestPlanStoredReportConfigWhenOmitted(t *testing.T) {
 	if diags.HasError() {
 		t.Fatalf("NewConfigValue: %v", diags)
 	}
-	stored := omittedConfigTF(ctx, t, storedValue)
+	// A function, so that the expected values below are built apart from the inputs.
+	storedConfig := func() tftypes.Value { return omittedConfigTF(ctx, t, storedValue) }
+	stored := storedConfig()
 
 	// Stored report: config as stored, the computed attributes known.
 	state := func(description string) map[string]tftypes.Value {
 		return map[string]tftypes.Value{
 			"id": str("r1"), "name": str("report"), "description": str(description), "folder_id": str("root"),
-			"type": str("custom"), "labels": labels, "config": stored,
+			"type": str("custom"), "labels": labels, "config": storedConfig(),
 		}
 	}
 	// The configuration sets name and description and omits config.
@@ -115,13 +117,13 @@ func TestPlanStoredReportConfigWhenOmitted(t *testing.T) {
 		{
 			name:   "config omitted, description changes: stored config, the change and the unknowns kept",
 			config: configuration(str("new"), nullOf("config")), plan: marked(str("new")), state: state("d"),
-			want: with(marked(str("new")), map[string]tftypes.Value{"config": stored}),
+			want: with(marked(str("new")), map[string]tftypes.Value{"config": storedConfig()}),
 		},
 		{
 			name:   "config omitted, description is an unknown reference: that is a change",
 			config: configuration(tftypes.NewValue(tftypes.String, tftypes.UnknownValue), nullOf("config")),
 			plan:   marked(tftypes.NewValue(tftypes.String, tftypes.UnknownValue)), state: state("d"),
-			want: with(marked(tftypes.NewValue(tftypes.String, tftypes.UnknownValue)), map[string]tftypes.Value{"config": stored}),
+			want: with(marked(tftypes.NewValue(tftypes.String, tftypes.UnknownValue)), map[string]tftypes.Value{"config": storedConfig()}),
 		},
 		{
 			name:   "config omitted, plan already holds the stored config: unchanged",

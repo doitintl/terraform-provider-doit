@@ -153,7 +153,6 @@ func validateReportExcludePartialIntervalsLegacyInterval(ctx context.Context, ge
 // which is unknown here.
 //
 // saved is true for doit_report: without a secondary_time_range the API saves such a
-// saved is true for doit_report: without a secondary_time_range the API saves such a
 // report, so the result is a warning; with one, the API rejects the write. For
 // doit_report_query (false) it is always an error, because the query runs and fails
 // with or without a secondary range. An unknown secondary_time_range therefore
