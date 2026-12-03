@@ -191,7 +191,12 @@ func TestValidateReportExcludePartialIntervalsRange(t *testing.T) {
 		{name: "report: current month, month interval, secondary range", exclude: yes, interval: s("month"), tr: current("month"), secondary: &yearShift},
 		{name: "query: current month, month interval, secondary range unknown", exclude: yes, interval: s("month"), tr: current("month"), secondary: new(resource_report.NewSecondaryTimeRangeValueUnknown()), query: true},
 		{name: "query: current day, month interval, secondary range (still always empty)", exclude: yes, interval: s("month"), tr: current("day"), secondary: &yearShift, query: true, want: E},
-		{name: "query: current year, year interval, secondary range unknown defers", exclude: yes, interval: s("year"), tr: current("year"), secondary: new(resource_report.NewSecondaryTimeRangeValueUnknown()), query: true},
+		// An unknown secondary range defers only what depends on it. A query fails with
+		// or without one (404 or 400), so only the month interval rule and the severity
+		// of a report wait for it.
+		{name: "query: current year, year interval, secondary range unknown is still an error", exclude: yes, interval: s("year"), tr: current("year"), secondary: new(resource_report.NewSecondaryTimeRangeValueUnknown()), query: true, want: E},
+		{name: "query: current day, day interval, secondary range unknown is still an error", exclude: yes, interval: s("day"), tr: current("day"), secondary: new(resource_report.NewSecondaryTimeRangeValueUnknown()), query: true, want: E},
+		{name: "report: current year, year interval, secondary range unknown defers (warning or error)", exclude: yes, interval: s("year"), tr: current("year"), secondary: new(resource_report.NewSecondaryTimeRangeValueUnknown())},
 
 		// Valid, or depends on today's date and is left to the API.
 		{name: "current month, day interval", exclude: yes, interval: s("day"), tr: current("month"), query: true},
@@ -308,15 +313,35 @@ func TestValidateReportExcludePartialIntervalsPlan(t *testing.T) {
 		want         excludePartialDiag
 		wantSummary  string
 	}{
+		// On create the framework plans an omitted secondary_time_range unknown (the
+		// prior state is null, so MarkComputedNilsAsUnknown runs), while the
+		// configuration is null: the check must read the configuration there.
 		{
-			name:   "create: always empty, no secondary range: warning (the API saves it)",
-			config: values{s("year"), yes, current("year"), nullSec}, plan: values{s("year"), yes, current("year"), nullSec},
+			name:   "create: always empty, secondary range omitted (plans unknown): warning (the API saves it)",
+			config: values{s("year"), yes, current("year"), nullSec}, plan: values{s("year"), yes, current("year"), unknownSec},
 			want: excludePartialWarning, wantSummary: reportNoCompleteIntervalSummary,
 		},
 		{
-			name:   "create: always empty, secondary range: error (the API rejects it)",
+			name:   "create: always empty, secondary range set: error (the API rejects it)",
 			config: values{s("year"), yes, current("year"), yearShift}, plan: values{s("year"), yes, current("year"), yearShift},
 			want: excludePartialError, wantSummary: reportNoCompleteIntervalSummary,
+		},
+		{
+			name:   "create: always empty, secondary range is an unknown reference: deferred",
+			config: values{s("year"), yes, current("year"), unknownSec}, plan: values{s("year"), yes, current("year"), unknownSec},
+		},
+		{
+			name:   "create: month/month, secondary range omitted (plans unknown): warning",
+			config: values{s("month"), yes, current("month"), nullSec}, plan: values{s("month"), yes, current("month"), unknownSec},
+			want: excludePartialWarning, wantSummary: reportNoCompleteIntervalSummary,
+		},
+		{
+			name:   "create: month/month, secondary range set: calendar dependent, left to the API",
+			config: values{s("month"), yes, current("month"), yearShift}, plan: values{s("month"), yes, current("month"), yearShift},
+		},
+		{
+			name:   "create: time_interval omitted plans unknown: deferred",
+			config: values{types.StringNull(), yes, current("year"), nullSec}, plan: values{types.StringUnknown(), yes, current("year"), unknownSec},
 		},
 		{
 			name:   "update: ignore_changes keeps the stored false, the configuration says true",

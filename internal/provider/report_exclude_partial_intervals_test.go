@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -80,8 +81,14 @@ func TestAccReport_ExcludePartialIntervals(t *testing.T) {
 	steps := []resource.TestStep{
 		// Create with the option on.
 		{
-			Config:            testAccReportExcludePartial(n, "one", on),
-			ConfigPlanChecks:  resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectNonEmptyPlan()}},
+			Config: testAccReportExcludePartial(n, "one", on),
+			ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+				plancheck.ExpectNonEmptyPlan(),
+				// The shape the doit_report range check relies on: on create the
+				// framework plans an omitted secondary_time_range unknown, while the
+				// configuration is null.
+				plancheck.ExpectUnknownValue(address, tfjsonpath.New("config").AtMapKey("secondary_time_range")),
+			}},
 			ConfigStateChecks: hasValue(true),
 		},
 		{Config: testAccReportExcludePartial(n, "one", on), ConfigPlanChecks: emptyPlan},
@@ -647,6 +654,47 @@ data "doit_report_query" %q {
 				},
 			},
 		},
+	})
+}
+
+// TestAccReportQueryDataSource_ExcludePartialIntervalsSuggestedRange verifies that the
+// range the validator's message suggests, the last complete interval, is accepted for
+// every time_interval with the option on. Before 18:00 UTC the cutoff of an hour or
+// day interval is the day before yesterday, but a range that already ends yesterday
+// is not moved, so it does not become empty.
+func TestAccReportQueryDataSource_ExcludePartialIntervalsSuggestedRange(t *testing.T) {
+	intervals := []string{"hour", "day", "week", "month", "quarter", "year"}
+	var config strings.Builder
+	checks := make([]statecheck.StateCheck, 0, len(intervals))
+	for _, interval := range intervals {
+		unit := interval
+		if interval == "hour" {
+			unit = "day"
+		}
+		fmt.Fprintf(&config, `
+data "doit_report_query" %[1]q {
+    config = {
+        metrics       = [{ type = "basic", value = "cost" }]
+        aggregation   = "total"
+        time_interval = %[1]q
+        time_range = {
+          mode            = "last"
+          amount          = 1
+          unit            = %[2]q
+          include_current = false
+        }
+        exclude_partial_intervals = true
+    }
+}
+`, interval, unit)
+		checks = append(checks, statecheck.ExpectKnownValue("data.doit_report_query."+interval, tfjsonpath.New("result_json"), knownvalue.NotNull()))
+	}
+
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccReportPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps:                    []resource.TestStep{{Config: config.String(), ConfigStateChecks: checks}},
 	})
 }
 

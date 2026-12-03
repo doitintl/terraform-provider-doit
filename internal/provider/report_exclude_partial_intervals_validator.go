@@ -54,11 +54,21 @@ func (v reportExcludePartialIntervalsDataSourceValidator) ValidateDataSource(ctx
 }
 
 // validateReportExcludePartialIntervalsPlan runs the checks for doit_report in
-// ModifyPlan on the planned values. On update, an attribute the plan holds as unknown
-// because the configuration omits it is the stored one (plannedOrStoredGetter): the
-// API keeps it.
+// ModifyPlan.
+//
+// On create it reads the configuration: the framework plans every omitted
+// Optional+Computed attribute unknown there (the prior state is null, so
+// MarkComputedNilsAsUnknown runs; terraform-plugin-framework v1.19.0
+// internal/fwserver/server_planresourcechange.go), so an omitted secondary_time_range
+// would read as unknown and defer a check that needs it absent. An omitted attribute
+// has no stored value to keep on create.
+//
+// On update it reads the planned values: the plan holds what the update sends, a value
+// kept by lifecycle.ignore_changes included, and an attribute the plan holds as
+// unknown because the configuration omits it is the stored one (plannedOrStoredGetter):
+// the API keeps it.
 func validateReportExcludePartialIntervalsPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
-	var getter attributeGetter = resp.Plan
+	var getter attributeGetter = req.Config
 	if !req.State.Raw.IsNull() {
 		getter = plannedOrStoredGetter{plan: resp.Plan, config: req.Config, state: req.State}
 	}
@@ -143,8 +153,12 @@ func validateReportExcludePartialIntervalsLegacyInterval(ctx context.Context, ge
 // which is unknown here.
 //
 // saved is true for doit_report: without a secondary_time_range the API saves such a
+// saved is true for doit_report: without a secondary_time_range the API saves such a
 // report, so the result is a warning; with one, the API rejects the write. For
-// doit_report_query (false) it is always an error, because the query runs.
+// doit_report_query (false) it is always an error, because the query runs and fails
+// with or without a secondary range. An unknown secondary_time_range therefore
+// defers only what depends on it: the severity for doit_report, and the month interval
+// rule.
 func validateReportExcludePartialIntervalsRange(ctx context.Context, getter attributeGetter, saved bool, diags *diag.Diagnostics) {
 	enabled, d := reportExcludePartialIntervalsEnabled(ctx, getter)
 	diags.Append(d...)
@@ -183,9 +197,6 @@ func validateReportExcludePartialIntervalsRange(ctx context.Context, getter attr
 	if timeRange.Unit.IsNull() || timeRange.Unit.IsUnknown() {
 		return
 	}
-	if secondary.IsUnknown() {
-		return
-	}
 	// Only the current period of `unit` is certain to start inside the current
 	// interval. "last 1 <unit>" with include_current is the same range.
 	if !reportTimeRangeIsCurrentPeriod(timeRange) {
@@ -200,7 +211,10 @@ func validateReportExcludePartialIntervalsRange(ctx context.Context, getter attr
 	// range is rejected only when it starts on or after the start of yesterday, so
 	// the current month fails on its first two days only.
 	if unit == "month" && interval.ValueString() == "month" {
-		if !secondary.IsUnknown() && !secondary.IsNull() {
+		if secondary.IsUnknown() {
+			return
+		}
+		if !secondary.IsNull() {
 			return
 		}
 	}
@@ -227,18 +241,24 @@ func validateReportExcludePartialIntervalsRange(ctx context.Context, getter attr
 		)
 		return
 	}
-	if saved {
-		diags.AddAttributeWarning(
+	if !saved {
+		// A query fails with or without a secondary range, so an unknown one does not
+		// change the result.
+		diags.AddAttributeError(
 			reportExcludePartialIntervalsPath(),
 			reportNoCompleteIntervalSummary,
-			detail+"The API saves the report, but running it (in the console or with `doit_report_result`) returns 404 (`no_complete_interval_found`). "+fix,
+			detail+"Running the query returns 404 (`no_complete_interval_found`), or 400 with a `secondary_time_range`. "+fix,
 		)
 		return
 	}
-	diags.AddAttributeError(
+	// A report: the severity depends on whether the secondary range resolves to a value.
+	if secondary.IsUnknown() {
+		return
+	}
+	diags.AddAttributeWarning(
 		reportExcludePartialIntervalsPath(),
 		reportNoCompleteIntervalSummary,
-		detail+"Running the query returns 404 (`no_complete_interval_found`). "+fix,
+		detail+"The API saves the report, but running it (in the console or with `doit_report_result`) returns 404 (`no_complete_interval_found`). "+fix,
 	)
 }
 
