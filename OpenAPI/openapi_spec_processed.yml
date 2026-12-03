@@ -9057,6 +9057,11 @@ components:
           type: string
           description: Custom label for values that do not fit into allocation (required for group type allocation).
           nullable: true
+        splits:
+          type: array
+          description: Cost splits saved on this allocation.
+          items:
+            $ref: "#/components/schemas/AllocationSplit"
         folderId:
           type: string
           description: Identifier of the folder that contains the allocation. Set to "root" if the allocation is at the top level (not in a folder).
@@ -9245,6 +9250,115 @@ components:
           nullable: true
           description: End date (YYYY-MM-DD, UTC), inclusive. Absent means no upper bound.
           example: "2026-06-15"
+    AllocationSplit:
+      type: object
+      required:
+        - mode
+        - origin
+        - targets
+      description: |-
+        Distributes the cost of one bucket across rules of the same allocation.
+        Several splits apply in the order they appear in `splits`.
+      properties:
+        mode:
+          type: string
+          enum:
+            - custom
+            - even
+            - proportional
+          description: How the origin's cost is divided.
+          example: custom
+        driver:
+          description: |-
+            Weights a `proportional` split by this metric instead of by cost, so each
+            target takes a share matching its own consumption. Omit it to weight by cost.
+            `proportional` only.
+          allOf:
+            - $ref: '#/components/schemas/AllocationSplitDriver'
+        origin:
+          $ref: "#/components/schemas/AllocationSplitOrigin"
+        targets:
+          type: array
+          minItems: 1
+          description: The rules that receive the origin's cost.
+          items:
+            $ref: "#/components/schemas/AllocationSplitTarget"
+    AllocationSplitDriver:
+      type: object
+      required:
+        - type
+        - value
+      properties:
+        type:
+          type: string
+          enum:
+            - basic
+            - extended
+            - custom
+          description: |-
+            `basic` for a metric every report carries, `extended` for an ingested one,
+            `custom` for a custom metric you defined.
+          example: custom
+        value:
+          type: string
+          description: |-
+            For `basic`, one of `cost`, `usage` or `savings`. For `extended`, an
+            extended metric key. For `custom`, the id of a custom metric. A
+            metric this customer cannot use is rejected, and an empty value is
+            rejected for `extended` and `custom`.
+          example: y5tVBMPCVlyoVH9D7mJ3
+      description: |-
+        Weights a `proportional` split by this metric instead of by cost, so each
+        target takes a share matching its own consumption. Omit it to weight by cost.
+        `proportional` only.
+      example:
+        type: custom
+        value: y5tVBMPCVlyoVH9D7mJ3
+    AllocationSplitOrigin:
+      type: object
+      required:
+        - type
+      description: The bucket whose cost is distributed.
+      properties:
+        type:
+          type: string
+          enum:
+            - unallocated
+            - allocation_rule
+          description: |-
+            `unallocated` is the residual cost left by the allocation's own rules.
+            `allocation_rule` is one of the rules, named by `id`.
+          example: unallocated
+        id:
+          type: string
+          description: The rule to distribute. Required for `allocation_rule`, rejected for `unallocated`.
+          example: gLMTGZn4Dmea1uyKzwzs
+    AllocationSplitTarget:
+      type: object
+      required:
+        - type
+      description: A bucket that receives part of the origin's cost.
+      properties:
+        type:
+          type: string
+          enum:
+            - allocation_rule
+            - unallocated
+          description: |-
+            `allocation_rule` is one of the allocation's rules, named by `id`.
+            `unallocated` is the residual, which carries no `id`.
+          example: allocation_rule
+        id:
+          type: string
+          description: |-
+            A rule of this same allocation. Required for `allocation_rule`, rejected for
+            `unallocated` — name the residual with `type`, not with an id.
+          example: gLMTGZn4Dmea1uyKzwzs
+        value:
+          type: number
+          format: double
+          description: Share as a fraction, so 0.3 is 30%. Required for `custom` mode, rejected otherwise, and must total 1.
+          example: 0.5
     AllocationValueExtraction:
       type: object
       nullable: true
@@ -13173,6 +13287,15 @@ components:
           type: string
           description: Custom label for values that do not fit into allocation (required for group type allocation).
           nullable: true
+        splits:
+          type: array
+          description: |-
+            Cost splits saved on this allocation. Only group allocations may carry them.
+            A split takes the cost of one bucket and distributes it across rules of the
+            same allocation, and it then applies to every report that uses this
+            allocation — no per-report configuration is needed.
+          items:
+            $ref: "#/components/schemas/AllocationSplit"
         folderId:
           type: string
           description: Identifier of the folder that contains the allocation. Set to "root" if the allocation is at the top level (not in a folder).
@@ -19996,6 +20119,14 @@ components:
           type: string
           description: Custom label for values that do not fit into allocation (required for group type allocation).
           nullable: true
+        splits:
+          type: array
+          description: |-
+            Replaces the allocation's splits. Omit the field to leave the stored splits
+            untouched; send an empty array to remove them.
+          nullable: true
+          items:
+            $ref: "#/components/schemas/AllocationSplit"
         folderId:
           type: string
           description: Identifier of the folder that contains the allocation. Set to "root" if the allocation is at the top level (not in a folder).

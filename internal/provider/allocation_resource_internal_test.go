@@ -121,6 +121,7 @@ func modifyPlanTestModel(t *testing.T, rules []attr.Value, tv timeouts.Value) al
 		Name:             types.StringValue("group-alloc"),
 		Description:      types.StringValue("desc"),
 		Rules:            types.ListValueMust(resource_allocation.RulesValue{}.Type(ctx), rules),
+		Splits:           types.ListValueMust(resource_allocation.SplitsValue{}.Type(ctx), []attr.Value{}),
 		AllocationType:   types.StringValue("group"),
 		AnomalyDetection: types.BoolValue(false),
 		CreateTime:       types.Int64Value(100),

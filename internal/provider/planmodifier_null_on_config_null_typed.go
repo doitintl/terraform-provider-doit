@@ -58,6 +58,30 @@ func (m useNullForUnknownInt64WhenConfigNullModifier) PlanModifyInt64(_ context.
 	}
 }
 
+// useNullForUnknownFloat64WhenConfigNull is the Float64 equivalent of
+// useNullForUnknownStringWhenConfigNull: it proposes Float64Null when the config
+// value is null and a prior state value exists.
+func useNullForUnknownFloat64WhenConfigNull() planmodifier.Float64 {
+	return useNullForUnknownFloat64WhenConfigNullModifier{}
+}
+
+type useNullForUnknownFloat64WhenConfigNullModifier struct{}
+
+func (m useNullForUnknownFloat64WhenConfigNullModifier) Description(_ context.Context) string {
+	return "Proposes null when the config value is null (omitted or explicitly set) " +
+		"and a prior state value exists, allowing the attribute to be cleared."
+}
+
+func (m useNullForUnknownFloat64WhenConfigNullModifier) MarkdownDescription(ctx context.Context) string {
+	return m.Description(ctx)
+}
+
+func (m useNullForUnknownFloat64WhenConfigNullModifier) PlanModifyFloat64(_ context.Context, req planmodifier.Float64Request, resp *planmodifier.Float64Response) {
+	if req.ConfigValue.IsNull() && !req.StateValue.IsNull() {
+		resp.PlanValue = types.Float64Null()
+	}
+}
+
 // useNullForUnknownListNullWhenConfigNull is a null-based List equivalent of
 // the clearing modifier. Unlike useNullForUnknownListWhenConfigNull (which proposes []),
 // this modifier proposes ListNull. Use it when the API returns nil (not [])
@@ -97,5 +121,10 @@ func (m useNullForUnknownListNullWhenConfigNullModifier) clearedValue(t tftypes.
 
 // clearedValue implements configNullClearer for planSetNestedAttributesFromState.
 func (m useNullForUnknownInt64WhenConfigNullModifier) clearedValue(t tftypes.Type) tftypes.Value {
+	return tftypes.NewValue(t, nil)
+}
+
+// clearedValue implements configNullClearer for planSetNestedAttributesFromState.
+func (m useNullForUnknownFloat64WhenConfigNullModifier) clearedValue(t tftypes.Type) tftypes.Value {
 	return tftypes.NewValue(t, nil)
 }

@@ -283,6 +283,84 @@ func (e AllocationListItemAllocationType) Valid() bool {
 	}
 }
 
+// Defines values for AllocationSplitMode.
+const (
+	AllocationSplitModeCustom       AllocationSplitMode = "custom"
+	AllocationSplitModeEven         AllocationSplitMode = "even"
+	AllocationSplitModeProportional AllocationSplitMode = "proportional"
+)
+
+// Valid indicates whether the value is a known member of the AllocationSplitMode enum.
+func (e AllocationSplitMode) Valid() bool {
+	switch e {
+	case AllocationSplitModeCustom:
+		return true
+	case AllocationSplitModeEven:
+		return true
+	case AllocationSplitModeProportional:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AllocationSplitDriverType.
+const (
+	AllocationSplitDriverTypeBasic    AllocationSplitDriverType = "basic"
+	AllocationSplitDriverTypeCustom   AllocationSplitDriverType = "custom"
+	AllocationSplitDriverTypeExtended AllocationSplitDriverType = "extended"
+)
+
+// Valid indicates whether the value is a known member of the AllocationSplitDriverType enum.
+func (e AllocationSplitDriverType) Valid() bool {
+	switch e {
+	case AllocationSplitDriverTypeBasic:
+		return true
+	case AllocationSplitDriverTypeCustom:
+		return true
+	case AllocationSplitDriverTypeExtended:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AllocationSplitOriginType.
+const (
+	AllocationSplitOriginTypeAllocationRule AllocationSplitOriginType = "allocation_rule"
+	AllocationSplitOriginTypeUnallocated    AllocationSplitOriginType = "unallocated"
+)
+
+// Valid indicates whether the value is a known member of the AllocationSplitOriginType enum.
+func (e AllocationSplitOriginType) Valid() bool {
+	switch e {
+	case AllocationSplitOriginTypeAllocationRule:
+		return true
+	case AllocationSplitOriginTypeUnallocated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AllocationSplitTargetType.
+const (
+	AllocationSplitTargetTypeAllocationRule AllocationSplitTargetType = "allocation_rule"
+	AllocationSplitTargetTypeUnallocated    AllocationSplitTargetType = "unallocated"
+)
+
+// Valid indicates whether the value is a known member of the AllocationSplitTargetType enum.
+func (e AllocationSplitTargetType) Valid() bool {
+	switch e {
+	case AllocationSplitTargetTypeAllocationRule:
+		return true
+	case AllocationSplitTargetTypeUnallocated:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AllocationValueExtractionOnMissing.
 const (
 	AllocationValueExtractionOnMissingNextRule    AllocationValueExtractionOnMissing = "nextRule"
@@ -6427,6 +6505,9 @@ type Allocation struct {
 	Rule  nullable.Nullable[AllocationRule]         `json:"rule,omitempty"`
 	Rules *[]nullable.Nullable[GroupAllocationRule] `json:"rules,omitempty"`
 
+	// Splits Cost splits saved on this allocation.
+	Splits *[]AllocationSplit `json:"splits,omitempty"`
+
 	// Type Type of allocation (preset or custom).
 	Type *string `json:"type,omitempty"`
 
@@ -6561,6 +6642,104 @@ type AllocationRulePeriod struct {
 	// Example: 2026-03-15
 	StartDate nullable.Nullable[string] `json:"startDate,omitempty"`
 }
+
+// AllocationSplit Distributes the cost of one bucket across rules of the same allocation.
+// Several splits apply in the order they appear in `splits`.
+type AllocationSplit struct {
+	// Driver Weights a `proportional` split by this metric instead of by cost, so each
+	// target takes a share matching its own consumption. Omit it to weight by cost.
+	// `proportional` only.
+	Driver *AllocationSplitDriver `json:"driver,omitempty"`
+
+	// Mode How the origin's cost is divided.
+	//
+	// Example: custom
+	Mode AllocationSplitMode `json:"mode"`
+
+	// Origin The bucket whose cost is distributed.
+	Origin AllocationSplitOrigin `json:"origin"`
+
+	// Targets The rules that receive the origin's cost.
+	Targets []AllocationSplitTarget `json:"targets"`
+}
+
+// AllocationSplitMode How the origin's cost is divided.
+//
+// Example: custom
+type AllocationSplitMode string
+
+// AllocationSplitDriver Weights a `proportional` split by this metric instead of by cost, so each
+// target takes a share matching its own consumption. Omit it to weight by cost.
+// `proportional` only.
+//
+// Example: {"type":"custom","value":"y5tVBMPCVlyoVH9D7mJ3"}
+type AllocationSplitDriver struct {
+	// Type `basic` for a metric every report carries, `extended` for an ingested one,
+	// `custom` for a custom metric you defined.
+	//
+	// Example: custom
+	Type AllocationSplitDriverType `json:"type"`
+
+	// Value For `basic`, one of `cost`, `usage` or `savings`. For `extended`, an
+	// extended metric key. For `custom`, the id of a custom metric. A
+	// metric this customer cannot use is rejected, and an empty value is
+	// rejected for `extended` and `custom`.
+	//
+	// Example: y5tVBMPCVlyoVH9D7mJ3
+	Value string `json:"value"`
+}
+
+// AllocationSplitDriverType `basic` for a metric every report carries, `extended` for an ingested one,
+// `custom` for a custom metric you defined.
+//
+// Example: custom
+type AllocationSplitDriverType string
+
+// AllocationSplitOrigin The bucket whose cost is distributed.
+type AllocationSplitOrigin struct {
+	// Id The rule to distribute. Required for `allocation_rule`, rejected for `unallocated`.
+	//
+	// Example: gLMTGZn4Dmea1uyKzwzs
+	Id *string `json:"id,omitempty"`
+
+	// Type `unallocated` is the residual cost left by the allocation's own rules.
+	// `allocation_rule` is one of the rules, named by `id`.
+	//
+	// Example: unallocated
+	Type AllocationSplitOriginType `json:"type"`
+}
+
+// AllocationSplitOriginType `unallocated` is the residual cost left by the allocation's own rules.
+// `allocation_rule` is one of the rules, named by `id`.
+//
+// Example: unallocated
+type AllocationSplitOriginType string
+
+// AllocationSplitTarget A bucket that receives part of the origin's cost.
+type AllocationSplitTarget struct {
+	// Id A rule of this same allocation. Required for `allocation_rule`, rejected for
+	// `unallocated` — name the residual with `type`, not with an id.
+	//
+	// Example: gLMTGZn4Dmea1uyKzwzs
+	Id *string `json:"id,omitempty"`
+
+	// Type `allocation_rule` is one of the allocation's rules, named by `id`.
+	// `unallocated` is the residual, which carries no `id`.
+	//
+	// Example: allocation_rule
+	Type AllocationSplitTargetType `json:"type"`
+
+	// Value Share as a fraction, so 0.3 is 30%. Required for `custom` mode, rejected otherwise, and must total 1.
+	//
+	// Example: 0.5
+	Value *float64 `json:"value,omitempty"`
+}
+
+// AllocationSplitTargetType `allocation_rule` is one of the allocation's rules, named by `id`.
+// `unallocated` is the residual, which carries no `id`.
+//
+// Example: allocation_rule
+type AllocationSplitTargetType string
 
 // AllocationValueExtraction Makes the rule emit a value extracted from the first non-empty source instead of the rule name.
 type AllocationValueExtraction struct {
@@ -9389,6 +9568,12 @@ type CreateAllocationRequest struct {
 	// Rule Single allocation rule. Components can reference other existing allocation rules by using the "allocation_rule" dimension type.
 	Rule  nullable.Nullable[AllocationRule]         `json:"rule,omitempty"`
 	Rules *[]nullable.Nullable[GroupAllocationRule] `json:"rules,omitempty"`
+
+	// Splits Cost splits saved on this allocation. Only group allocations may carry them.
+	// A split takes the cost of one bucket and distributes it across rules of the
+	// same allocation, and it then applies to every report that uses this
+	// allocation — no per-report configuration is needed.
+	Splits *[]AllocationSplit `json:"splits,omitempty"`
 
 	// UnallocatedCosts Custom label for values that do not fit into allocation (required for group type allocation).
 	UnallocatedCosts nullable.Nullable[string] `json:"unallocatedCosts,omitempty"`
@@ -14222,6 +14407,10 @@ type UpdateAllocationRequest struct {
 	// Rule Single allocation rule. Components can reference other existing allocation rules by using the "allocation_rule" dimension type.
 	Rule  nullable.Nullable[AllocationRule]         `json:"rule,omitempty"`
 	Rules *[]nullable.Nullable[GroupAllocationRule] `json:"rules,omitempty"`
+
+	// Splits Replaces the allocation's splits. Omit the field to leave the stored splits
+	// untouched; send an empty array to remove them.
+	Splits nullable.Nullable[[]AllocationSplit] `json:"splits,omitempty"`
 
 	// UnallocatedCosts Custom label for values that do not fit into allocation (required for group type allocation).
 	UnallocatedCosts nullable.Nullable[string] `json:"unallocatedCosts,omitempty"`

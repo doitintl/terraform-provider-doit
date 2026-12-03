@@ -114,6 +114,8 @@ func TestObjectNullWhenConfigNullModifiers(t *testing.T) {
 			map[string]attr.Type{"lower_bound": types.Float64Type, "upper_bound": types.Float64Type}, tfsdk.Config{}},
 		{"allocation value_extraction", useNullForUnknownValueExtraction(),
 			resource_allocation.ValueExtractionValue{}.AttributeTypes(ctx), tfsdk.Config{}},
+		{"allocation split driver", useNullForUnknownSplitDriver(),
+			resource_allocation.DriverValue{}.AttributeTypes(ctx), tfsdk.Config{}},
 		{"report count", useNullForCount(), resource_report.CountValue{}.AttributeTypes(ctx), presentReportConfig},
 		{"report custom_time_range", useNullForCustomTimeRange(), resource_report.CustomTimeRangeValue{}.AttributeTypes(ctx), presentReportConfig},
 		{"report limit_by_change", useNullForLimitByChange(), resource_report.LimitByChangeValue{}.AttributeTypes(ctx), presentReportConfig},

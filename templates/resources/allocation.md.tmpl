@@ -33,6 +33,16 @@ Because the API does not delete members together with a group, the provider dele
 
 Rules with `action = "update"` are the same inline definitions (it is the verb the API expects to change a rule created earlier, and the provider sends it for `create` rules that already exist), so they are deleted the same way. Allocations referenced with `action = "select"` are never deleted by the group. Do not set `id` on a rule with `action = "create"` or `"update"` to point at an allocation managed elsewhere: the provider treats it as part of the group and deletes it with the group; use `action = "select"` for that. If deleting such an allocation fails (for example because something else still references it), the provider reports a warning with its id instead of an error. The group has already been deleted, or already updated so that it no longer references the allocation, and Terraform could not retry the cleanup afterwards. Delete the allocation manually. A group that was imported has every rule recorded as `select`, so destroying it leaves its members in place.
 
+### Cost Splits
+
+`splits` distributes the cost of one bucket of a group allocation (`origin`: one of its rules, or its unallocated costs with `type = "unallocated"`) across other buckets of the same group (`targets`). Splits apply in order to every report that uses the allocation. Only group allocations can have splits.
+
+- **Name rules by id.** `origin.id` and `targets[*].id` are the ids of the allocations the group's rules reference. Select separate `doit_allocation` resources (`action = "select"`) and use the same references, as in the example above. The id of a rule with `action = "create"` is only known after apply, and a resource cannot reference its own attributes.
+- **Modes.** `even` splits equally, `proportional` by each target's own cost (or by the metric in `driver`), and `custom` by each target's `value`, a fraction such as `0.3` for 30% that should add up to 1. Only `custom` targets have a `value`, and only `proportional` splits have a `driver`.
+- **Rules the API checks.** Each target must be a rule of the group (or `unallocated`), a split cannot pay a bucket into itself, a bucket can be the origin of one split only, and a rule that receives from one split cannot be the origin of another. These are reported by the API at apply time.
+- **Removing a member.** Removing a rule that a split references fails unless the same apply also removes or changes the splits that name it.
+- **The configuration is the source of truth.** Removing `splits` (or setting `splits = []`) removes the stored splits, including splits saved in the DoiT console.
+
 ### Removing Selected Member Allocations from a Group
 
 !> **Warning** Single allocations selected into a group allocation (`action = "select"`) cannot be removed from the group and destroyed in the same `terraform apply`. The DoiT API enforces referential integrity: it rejects deleting any single allocation that is currently referenced by a group allocation with `409 Conflict`. Because Terraform executes resource updates and destroys concurrently without cross-resource ordering between update and destroy nodes, the single allocation's deletion may be attempted before the group allocation's update completes.
