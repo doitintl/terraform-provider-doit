@@ -11,23 +11,32 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
-// The helpers in this file convert API floats to Float64 values that hold the
-// number the way Terraform holds the shortest decimal form of it: as a number
-// literal in configuration or a number in the state file, parsed at 512-bit
-// precision (the precision of cty.ParseNumberVal).
+// The helpers in this file convert an API float to the Float64 Terraform holds
+// for the shortest decimal spelling of it (0.3, 12.34, 1e+21): a number literal
+// parsed the way cty.ParseNumberVal parses it, at 512-bit precision. The rule is
+// the same for every finite float64, and the value converts back to exactly the
+// float64 the API returned, so requests built from it do not change.
 //
 // types.Float64Value and types.Float64PointerValue keep the binary float64
-// instead (types.ListValueFrom does the same for each element), and 0.3 as a
-// float64 is not equal to the 0.3 a configuration holds. The refresh cycle does
-// not notice, because the state file normalizes the value, but the plan that
-// imports a resource still holds the value from Read and shows an update, and an
-// expression such as value == 0.3 on a data source attribute is false.
+// instead (types.ListValueFrom does the same for each element). The framework
+// compares Float64 values at full precision, so 0.3 from Read is not the 0.3 of a
+// configuration. A refresh does not notice, because Float64 semantic equality
+// keeps the prior value, but an import has none: its plan finds the
+// configuration's value different, marks every omitted Optional+Computed
+// attribute unknown and plans an update.
+//
+// One float64 has many decimal spellings, and only one of them can be equal to
+// the value Read returns. A configuration that spells a number with more digits
+// than the float64 holds (12.3400000000000001, or 1000000000000000128 for the
+// float64 whose shortest spelling is 1000000000000000100) still plans an update
+// when it is imported. Every float64 up to 2^53 in magnitude that is an integer
+// is its own shortest spelling.
 //
 // The float64decimal linter flags the framework constructors in provider code;
 // map every API float with these helpers.
 
 // float64Decimal converts an API float to a Float64 that equals the
-// configuration literal of the same number.
+// configuration literal of its shortest decimal spelling.
 func float64Decimal(v float64) types.Float64 {
 	bf, _, err := big.ParseFloat(strconv.FormatFloat(v, 'g', -1, 64), 10, 512, big.ToNearestEven)
 	if err != nil {

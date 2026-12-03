@@ -2,27 +2,29 @@ package provider
 
 import (
 	"math"
-	"math/big"
+	"math/rand/v2"
 	"strconv"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
+	"github.com/zclconf/go-cty/cty"
 )
 
-// configFloat64 is the Float64 a configuration literal of v decodes to: Terraform
-// parses number literals at 512-bit precision, not as a float64.
+// configFloat64 is the Float64 a configuration literal of v's shortest decimal
+// spelling decodes to, parsed with cty.ParseNumberVal, which is how Terraform
+// parses number literals.
 func configFloat64(t *testing.T, v *float64) types.Float64 {
 	t.Helper()
 	if v == nil {
 		return types.Float64Null()
 	}
-	bf, _, err := big.ParseFloat(strconv.FormatFloat(*v, 'g', -1, 64), 10, 512, big.ToNearestEven)
+	literal, err := cty.ParseNumberVal(strconv.FormatFloat(*v, 'g', -1, 64))
 	if err != nil {
 		t.Fatal(err)
 	}
-	val, err := types.Float64Type.ValueFromTerraform(t.Context(), tftypes.NewValue(tftypes.Number, bf))
+	val, err := types.Float64Type.ValueFromTerraform(t.Context(), tftypes.NewValue(tftypes.Number, literal.AsBigFloat()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,6 +53,42 @@ func TestFloat64Decimal(t *testing.T) {
 	for _, v := range []float64{math.Inf(1), math.Inf(-1)} {
 		if got := float64Decimal(v); !got.Equal(types.Float64Value(v)) {
 			t.Errorf("float64Decimal(%v) = %s, want %s", v, got, types.Float64Value(v))
+		}
+	}
+}
+
+// TestFloat64DecimalAnyFloat checks random float64 bit patterns, so every
+// exponent and magnitude is covered: the value equals the configuration literal
+// of the shortest spelling and converts back to the same float64.
+func TestFloat64DecimalAnyFloat(t *testing.T) {
+	r := rand.New(rand.NewPCG(528, 531))
+	for range 100_000 {
+		v := math.Float64frombits(r.Uint64())
+		if math.IsNaN(v) || math.IsInf(v, 0) {
+			continue
+		}
+		got := float64Decimal(v)
+		if want := configFloat64(t, &v); !got.Equal(want) {
+			t.Fatalf("%v: got %s, want the configuration form %s", v, got, want)
+		}
+		if got.ValueFloat64() != v {
+			t.Fatalf("%v: ValueFloat64() = %v", v, got.ValueFloat64())
+		}
+	}
+	// An integer up to 2^53 in magnitude is its own shortest spelling, so its
+	// literal written in full matches.
+	for range 100_000 {
+		n := r.Int64N(1<<54+1) - 1<<53
+		literal, err := cty.ParseNumberVal(strconv.FormatInt(n, 10))
+		if err != nil {
+			t.Fatal(err)
+		}
+		want, err := types.Float64Type.ValueFromTerraform(t.Context(), tftypes.NewValue(tftypes.Number, literal.AsBigFloat()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := float64Decimal(float64(n)); !got.Equal(want) {
+			t.Fatalf("%d: got %s, want the literal %d", n, got, n)
 		}
 	}
 }
