@@ -418,6 +418,11 @@ func (r *reportResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 	}
 	validateReportCumulativeComparisonWithLayout(ctx, target, layout, &resp.Diagnostics)
 
+	// A comparative display_values needs sort_dimensions = "a_to_z". Judged on the planned
+	// values, after the config-omitted guard above: a report declared without config sends
+	// no configuration.
+	validateReportComparativeSortOnPlan(ctx, req, resp)
+
 	// Re-run cross-field checks against priorState for Category B unclearable attributes
 	// (aggregation, time_range, secondary_time_range, metrics) that the API retains on update
 	// when omitted from config.
