@@ -4,11 +4,13 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_report"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -205,13 +207,29 @@ func TestValidateReportExcludePartialIntervalsRange(t *testing.T) {
 		{name: "current year, quarter interval", exclude: yes, interval: s("quarter"), tr: current("year"), query: true},
 		{name: "last 1 month excluding current", exclude: yes, interval: s("month"), tr: last(1, "month", false), query: true},
 		{name: "last 2 months including current", exclude: yes, interval: s("month"), tr: last(2, "month", true), query: true},
-		{name: "last 0 months including current", exclude: yes, interval: s("month"), tr: last(0, "month", true), query: true},
+		// For "last" with include_current the API reduces the amount by one and clamps it at
+		// zero: 0, 1 and none are the current period, 2 reaches back.
+		{name: "query: last 0 quarters including current is the current quarter", exclude: yes, interval: s("quarter"), tr: last(0, "quarter", true), query: true, want: E},
+		{name: "query: last 1 quarter including current", exclude: yes, interval: s("quarter"), tr: last(1, "quarter", true), query: true, want: E},
+		{name: "query: last quarter including current, amount omitted", exclude: yes, interval: s("quarter"), tr: excludePartialTimeRange(ctx, s("last"), s("quarter"), types.Int64Null(), yes), query: true, want: E},
+		{name: "report: last quarter including current, amount omitted: warning (the API saves it)", exclude: yes, interval: s("quarter"), tr: excludePartialTimeRange(ctx, s("last"), s("quarter"), types.Int64Null(), yes), want: W},
+		{name: "report: last 0 quarters including current, secondary range: error (the API rejects it)", exclude: yes, interval: s("quarter"), tr: last(0, "quarter", true), secondary: &yearShift, want: E},
+		{name: "query: last 2 quarters including current reaches back", exclude: yes, interval: s("quarter"), tr: last(2, "quarter", true), query: true},
+		{name: "query: last quarter including current, amount unknown defers", exclude: yes, interval: s("quarter"), tr: excludePartialTimeRange(ctx, s("last"), s("quarter"), types.Int64Unknown(), yes), query: true},
+		{name: "query: last 0 quarters excluding current is the previous quarter", exclude: yes, interval: s("quarter"), tr: last(0, "quarter", false), query: true},
+		{name: "query: last quarter, amount and include_current omitted", exclude: yes, interval: s("quarter"), tr: excludePartialTimeRange(ctx, s("last"), s("quarter"), types.Int64Null(), types.BoolNull()), query: true},
+		{name: "query: last 0 quarters, include_current unknown defers", exclude: yes, interval: s("quarter"), tr: excludePartialTimeRange(ctx, s("last"), s("quarter"), i(0), types.BoolUnknown()), query: true},
 		{name: "custom mode", exclude: yes, interval: s("month"), tr: excludePartialTimeRange(ctx, s("custom"), types.StringNull(), types.Int64Null(), types.BoolNull()), query: true},
 		{name: "legacy dayCumSum ignores the option", exclude: yes, interval: s("dayCumSum"), tr: current("day"), query: true},
 		{name: "legacy isoweek ignores the option", exclude: yes, interval: s("isoweek"), tr: current("week"), query: true},
 
 		// Null, unknown and partial inputs defer.
-		{name: "time_interval null (API default)", exclude: yes, interval: types.StringNull(), tr: current("day"), query: true},
+		// An omitted time_interval is the API default, "day" (a saved report stores it, a
+		// query runs by it), so the current day is always empty and other units are not.
+		{name: "query: current day, time_interval omitted defaults to day", exclude: yes, interval: types.StringNull(), tr: current("day"), query: true, want: E, wantIn: []string{`"day" (the default)`}},
+		{name: "report: current day, time_interval omitted defaults to day", exclude: yes, interval: types.StringNull(), tr: current("day"), want: W, wantIn: []string{`"day" (the default)`}},
+		{name: "query: current month, time_interval omitted is not empty by day", exclude: yes, interval: types.StringNull(), tr: current("month"), query: true},
+		{name: "query: current year, time_interval omitted is not empty by day", exclude: yes, interval: types.StringNull(), tr: current("year"), query: true},
 		{name: "time_interval unknown", exclude: yes, interval: types.StringUnknown(), tr: current("day"), query: true},
 		{name: "time_range null", exclude: yes, interval: s("day"), tr: resource_report.NewTimeRangeValueNull(), query: true},
 		{name: "time_range unknown", exclude: yes, interval: s("day"), tr: resource_report.NewTimeRangeValueUnknown(), query: true},
@@ -340,8 +358,17 @@ func TestValidateReportExcludePartialIntervalsPlan(t *testing.T) {
 			config: values{s("month"), yes, current("month"), yearShift}, plan: values{s("month"), yes, current("month"), yearShift},
 		},
 		{
-			name:   "create: time_interval omitted plans unknown: deferred",
+			name:   "create: time_interval omitted (plans unknown) is the default day: the current year is not empty",
 			config: values{types.StringNull(), yes, current("year"), nullSec}, plan: values{types.StringUnknown(), yes, current("year"), unknownSec},
+		},
+		{
+			name:   "create: time_interval omitted (plans unknown) is the default day: the current day is empty",
+			config: values{types.StringNull(), yes, current("day"), nullSec}, plan: values{types.StringUnknown(), yes, current("day"), unknownSec},
+			want: excludePartialWarning, wantSummary: reportNoCompleteIntervalSummary,
+		},
+		{
+			name:   "create: time_interval is an unknown reference: deferred",
+			config: values{types.StringUnknown(), yes, current("day"), nullSec}, plan: values{types.StringUnknown(), yes, current("day"), unknownSec},
 		},
 		{
 			name:   "update: ignore_changes keeps the stored false, the configuration says true",
@@ -428,5 +455,199 @@ func TestReportExcludePartialIntervalsDataSourceValidator(t *testing.T) {
 	v := reportExcludePartialIntervalsDataSourceValidator{}
 	if v.Description(ctx) == "" || v.MarkdownDescription(ctx) == "" {
 		t.Error("the validator must describe itself")
+	}
+}
+
+// With the option on and a primary range that ends today, the API rejects a custom
+// secondary range that starts on or after the start of the interval its end falls in.
+// The dates below were probed against the API: each row with an error returned 400 with the
+// option on and 200 with it off, and each row without one returned 200 with it on.
+func TestValidateReportExcludePartialIntervalsCustomSecondary(t *testing.T) {
+	ctx := t.Context()
+	s := types.StringValue
+	yes, no := types.BoolValue(true), types.BoolValue(false)
+	last := func(amount int64, unit string, includeCurrent bool) resource_report.TimeRangeValue {
+		return excludePartialTimeRange(ctx, s("last"), s(unit), types.Int64Value(amount), types.BoolValue(includeCurrent))
+	}
+	current := func(unit string) resource_report.TimeRangeValue {
+		return excludePartialTimeRange(ctx, s("current"), s(unit), types.Int64Null(), types.BoolNull())
+	}
+	custom := func(from, to string) resource_report.SecondaryTimeRangeValue {
+		return secondaryTestCustom(ctx, secondaryTestCTR(ctx, s(from), s(to)))
+	}
+	day := func(d string) string { return "2026-03-" + d + "T00:00:00Z" }
+	const E, N = true, false
+
+	tests := []struct {
+		name      string
+		exclude   types.Bool
+		interval  types.String
+		tr        resource_report.TimeRangeValue
+		secondary resource_report.SecondaryTimeRangeValue
+		want      bool
+	}{
+		// One row of each interval inside one interval, and one crossing into the previous one.
+		{name: "day: one day", exclude: yes, interval: s("day"), tr: last(7, "day", true), secondary: custom(day("10"), day("10")), want: E},
+		{name: "day: two days", exclude: yes, interval: s("day"), tr: last(7, "day", true), secondary: custom(day("09"), day("10")), want: N},
+		{name: "hour: one day", exclude: yes, interval: s("hour"), tr: last(7, "day", true), secondary: custom(day("10"), day("10")), want: E},
+		{name: "week: inside one week", exclude: yes, interval: s("week"), tr: last(2, "week", true), secondary: custom(day("09"), day("11")), want: E},
+		{name: "week: Sunday to Monday crosses the week", exclude: yes, interval: s("week"), tr: last(2, "week", true), secondary: custom(day("08"), day("09")), want: N},
+		{name: "week: two weeks", exclude: yes, interval: s("week"), tr: last(2, "week", true), secondary: custom(day("02"), day("11")), want: N},
+		{name: "month: the end day and the day before (daily rule)", exclude: yes, interval: s("month"), tr: last(2, "month", true), secondary: custom(day("09"), day("10")), want: E},
+		{name: "month: three days", exclude: yes, interval: s("month"), tr: last(2, "month", true), secondary: custom(day("08"), day("10")), want: N},
+		{name: "quarter: inside Q1", exclude: yes, interval: s("quarter"), tr: last(2, "quarter", true), secondary: custom("2026-02-01T00:00:00Z", "2026-03-15T00:00:00Z"), want: E},
+		{name: "quarter: inside Q2", exclude: yes, interval: s("quarter"), tr: last(2, "quarter", true), secondary: custom("2026-04-01T00:00:00Z", "2026-04-20T00:00:00Z"), want: E},
+		{name: "quarter: crosses into Q1", exclude: yes, interval: s("quarter"), tr: last(2, "quarter", true), secondary: custom("2026-03-15T00:00:00Z", "2026-04-10T00:00:00Z"), want: N},
+		{name: "year: inside one year", exclude: yes, interval: s("year"), tr: last(2, "year", true), secondary: custom("2024-02-01T00:00:00Z", "2024-06-01T00:00:00Z"), want: E},
+		{name: "year: crosses the year", exclude: yes, interval: s("year"), tr: last(2, "year", true), secondary: custom("2023-12-31T00:00:00Z", "2024-01-02T00:00:00Z"), want: N},
+		// The primary range ends today in these two forms only.
+		{name: "primary is the current day", exclude: yes, interval: s("day"), tr: current("day"), secondary: custom(day("10"), day("10")), want: E},
+		{name: "primary is the last quarter including current", exclude: yes, interval: s("day"), tr: last(0, "quarter", true), secondary: custom(day("10"), day("10")), want: E},
+		{name: "time_interval omitted is the default day", exclude: yes, interval: types.StringNull(), tr: last(7, "day", true), secondary: custom(day("10"), day("10")), want: E},
+		// The API truncates both ends to UTC days.
+		{name: "offsets: 2026-03-10T23:30-05:00 is 2026-03-11 UTC", exclude: yes, interval: s("day"), tr: last(7, "day", true), secondary: custom("2026-03-10T23:30:00-05:00", "2026-03-11T01:00:00Z"), want: E},
+		{name: "offsets: the same instants one UTC day apart", exclude: yes, interval: s("day"), tr: last(7, "day", true), secondary: custom("2026-03-10T23:30:00Z", "2026-03-11T00:30:00Z"), want: N},
+
+		// Other primary ranges end on a day that depends on the date: left to the API.
+		{name: "primary excludes the current period", exclude: yes, interval: s("day"), tr: last(3, "month", false), secondary: custom(day("10"), day("10")), want: N},
+		{name: "primary is the current month", exclude: yes, interval: s("day"), tr: current("month"), secondary: custom(day("10"), day("10")), want: N},
+		{name: "primary is custom", exclude: yes, interval: s("day"), tr: excludePartialTimeRange(ctx, s("custom"), types.StringNull(), types.Int64Null(), types.BoolNull()), secondary: custom(day("10"), day("10")), want: N},
+		{name: "primary include_current omitted", exclude: yes, interval: s("day"), tr: excludePartialTimeRange(ctx, s("last"), s("day"), types.Int64Value(7), types.BoolNull()), secondary: custom(day("10"), day("10")), want: N},
+
+		// Nothing to check.
+		{name: "option off", exclude: no, interval: s("day"), tr: last(7, "day", true), secondary: custom(day("10"), day("10")), want: N},
+		{name: "option unknown", exclude: types.BoolUnknown(), interval: s("day"), tr: last(7, "day", true), secondary: custom(day("10"), day("10")), want: N},
+		{name: "time_interval unknown", exclude: yes, interval: types.StringUnknown(), tr: last(7, "day", true), secondary: custom(day("10"), day("10")), want: N},
+		{name: "legacy interval", exclude: yes, interval: s("isoweek"), tr: last(7, "day", true), secondary: custom(day("10"), day("10")), want: N},
+		{name: "secondary null", exclude: yes, interval: s("day"), tr: last(7, "day", true), secondary: resource_report.NewSecondaryTimeRangeValueNull(), want: N},
+		{name: "secondary unknown", exclude: yes, interval: s("day"), tr: last(7, "day", true), secondary: resource_report.NewSecondaryTimeRangeValueUnknown(), want: N},
+		{name: "secondary is relative", exclude: yes, interval: s("day"), tr: last(7, "day", true), secondary: secondaryTestRelative(ctx, types.Int64Value(1), s("month"), no), want: N},
+		{name: "secondary from unknown", exclude: yes, interval: s("day"), tr: last(7, "day", true), secondary: secondaryTestCustom(ctx, secondaryTestCTR(ctx, types.StringUnknown(), s(day("10")))), want: N},
+		{name: "secondary to null", exclude: yes, interval: s("day"), tr: last(7, "day", true), secondary: secondaryTestCustom(ctx, secondaryTestCTR(ctx, s(day("10")), types.StringNull())), want: N},
+		{name: "secondary from is not a timestamp (left to the timestamp validator)", exclude: yes, interval: s("day"), tr: last(7, "day", true), secondary: custom("2026-03-10", day("10")), want: N},
+		{name: "secondary ends before it starts (left to the API)", exclude: yes, interval: s("day"), tr: last(7, "day", true), secondary: custom(day("11"), day("10")), want: N},
+		{name: "time_range null", exclude: yes, interval: s("day"), tr: resource_report.NewTimeRangeValueNull(), secondary: custom(day("10"), day("10")), want: N},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			config := excludePartialConfigWithSecondary(ctx, t, tt.interval, tt.exclude, tt.tr, tt.secondary)
+			var diagnostics diag.Diagnostics
+			validateReportExcludePartialIntervalsCustomSecondary(ctx, config, &diagnostics)
+			if !tt.want {
+				if len(diagnostics) != 0 {
+					t.Fatalf("diagnostics = %v, want none", diagnostics)
+				}
+				return
+			}
+			if len(diagnostics) != 1 {
+				t.Fatalf("diagnostic count = %d, want 1: %v", len(diagnostics), diagnostics)
+			}
+			d := diagnostics[0]
+			if d.Severity() != diag.SeverityError || d.Summary() != "No Complete Interval In Secondary Time Range" {
+				t.Errorf("diagnostic = %s %q", d.Severity(), d.Summary())
+			}
+			withPath, ok := d.(diag.DiagnosticWithPath)
+			if !ok || !withPath.Path().Equal(path.Root("config").AtName("secondary_time_range").AtName("custom_time_range")) {
+				t.Errorf("diagnostic path is not secondary_time_range.custom_time_range")
+			}
+		})
+	}
+}
+
+// reportCustomSecondaryHasNoCompleteInterval is the pure rule: from and to are cut to UTC
+// days, and the range is rejected when it starts on or after the start of the interval its end
+// is in (the day before for a month).
+func TestReportCustomSecondaryHasNoCompleteInterval(t *testing.T) {
+	at := func(v string) time.Time {
+		parsed, err := time.Parse(time.RFC3339, v)
+		if err != nil {
+			t.Fatalf("parse %q: %v", v, err)
+		}
+		return parsed
+	}
+	tests := []struct {
+		interval string
+		from, to string
+		want     bool
+	}{
+		{"day", "2026-03-10T00:00:00Z", "2026-03-10T23:59:59Z", true},
+		{"day", "2026-03-09T23:59:59Z", "2026-03-10T00:00:00Z", false},
+		{"week", "2026-03-09T00:00:00Z", "2026-03-15T00:00:00Z", true},  // Monday to Sunday
+		{"week", "2026-03-08T00:00:00Z", "2026-03-15T00:00:00Z", false}, // Sunday to Sunday
+		{"month", "2026-03-31T00:00:00Z", "2026-04-01T00:00:00Z", true}, // the day before crosses the month
+		{"month", "2026-03-30T00:00:00Z", "2026-04-01T00:00:00Z", false},
+		{"quarter", "2026-01-01T00:00:00Z", "2026-03-31T00:00:00Z", true},
+		{"quarter", "2025-12-31T00:00:00Z", "2026-03-31T00:00:00Z", false},
+		{"year", "2026-01-01T00:00:00Z", "2026-12-31T00:00:00Z", true},
+		{"year", "2025-12-31T00:00:00Z", "2026-12-31T00:00:00Z", false},
+		{"hour", "2026-03-10T05:00:00Z", "2026-03-10T06:00:00Z", true},
+		{"dayCumSum", "2026-03-10T00:00:00Z", "2026-03-10T00:00:00Z", false},
+		{"isoweek", "2026-03-10T00:00:00Z", "2026-03-10T00:00:00Z", false},
+		{"", "2026-03-10T00:00:00Z", "2026-03-10T00:00:00Z", false},
+		{"day", "2026-03-11T00:00:00Z", "2026-03-10T00:00:00Z", false},
+	}
+	for _, tt := range tests {
+		if got := reportCustomSecondaryHasNoCompleteInterval(at(tt.from), at(tt.to), tt.interval); got != tt.want {
+			t.Errorf("%s %s..%s: got %v, want %v", tt.interval, tt.from, tt.to, got, tt.want)
+		}
+	}
+}
+
+// With the option on the API checks the overlap of the primary and secondary ranges after it
+// has clipped both, so the checks that compare the ranges as configured defer. With the option
+// off, null or false they run as before. An amount that is not positive stays an error: it does
+// not depend on the ranges.
+func TestValidateReportSecondaryTimeRange_ExcludePartialIntervals(t *testing.T) {
+	ctx := t.Context()
+	s := types.StringValue
+	i := types.Int64Value
+	nullCTR := resource_report.NewCustomTimeRangeValueNull()
+	trCustom := secondaryTestTimeRange(ctx, s("custom"), types.StringNull(), types.Int64Null())
+	primary := secondaryTestCTR(ctx, s("2024-01-01T00:00:00Z"), s("2024-12-31T23:59:59Z"))
+	overlapping := secondaryTestCustom(ctx, secondaryTestCTR(ctx, s("2024-12-30T00:00:00Z"), s("2025-01-05T00:00:00Z")))
+	yearShift := secondaryTestRelative(ctx, i(1), s("year"), types.BoolValue(false))
+	zeroShift := secondaryTestRelative(ctx, i(0), s("day"), types.BoolValue(false))
+	build := func(exclude types.Bool, tr resource_report.TimeRangeValue, ctr resource_report.CustomTimeRangeValue, sec resource_report.SecondaryTimeRangeValue) tfsdk.Config {
+		cfgMap := validCumulativeComparisonConfigMap(ctx, t)
+		cfgMap["layout"] = s("table")
+		cfgMap["time_range"] = tr
+		cfgMap["custom_time_range"] = ctr
+		cfgMap["secondary_time_range"] = sec
+		cfgMap["exclude_partial_intervals"] = exclude
+		return buildReportConfigWithMap(ctx, t, cfgMap)
+	}
+	last := func(amount int64, unit string) resource_report.TimeRangeValue {
+		return secondaryTestTimeRange(ctx, s("last"), s(unit), i(amount))
+	}
+
+	tests := []struct {
+		name      string
+		exclude   types.Bool
+		tr        resource_report.TimeRangeValue
+		ctr       resource_report.CustomTimeRangeValue
+		sec       resource_report.SecondaryTimeRangeValue
+		wantError bool
+	}{
+		{name: "custom ranges that overlap, option null", exclude: types.BoolNull(), tr: trCustom, ctr: primary, sec: overlapping, wantError: true},
+		{name: "custom ranges that overlap, option false", exclude: types.BoolValue(false), tr: trCustom, ctr: primary, sec: overlapping, wantError: true},
+		{name: "custom ranges that overlap, option true: the API clips them first", exclude: types.BoolValue(true), tr: trCustom, ctr: primary, sec: overlapping},
+		{name: "custom ranges that overlap, option unknown defers", exclude: types.BoolUnknown(), tr: trCustom, ctr: primary, sec: overlapping},
+		{name: "last 2 years with a year shift, option false", exclude: types.BoolValue(false), tr: last(2, "year"), ctr: nullCTR, sec: yearShift, wantError: true},
+		{name: "last 2 years with a year shift, option true", exclude: types.BoolValue(true), tr: last(2, "year"), ctr: nullCTR, sec: yearShift},
+		{name: "last 2 years with a year shift, option unknown defers", exclude: types.BoolUnknown(), tr: last(2, "year"), ctr: nullCTR, sec: yearShift},
+		{name: "13-month custom primary with a year shift, option true", exclude: types.BoolValue(true), tr: trCustom, ctr: secondaryTestCTR(ctx, s("2023-12-01T00:00:00Z"), s("2024-12-31T00:00:00Z")), sec: yearShift},
+		{name: "13-month custom primary with a year shift, option false", exclude: types.BoolValue(false), tr: trCustom, ctr: secondaryTestCTR(ctx, s("2023-12-01T00:00:00Z"), s("2024-12-31T00:00:00Z")), sec: yearShift, wantError: true},
+		{name: "a zero amount does not depend on the ranges, option true", exclude: types.BoolValue(true), tr: last(7, "day"), ctr: nullCTR, sec: zeroShift, wantError: true},
+		{name: "a zero amount, option false", exclude: types.BoolValue(false), tr: last(7, "day"), ctr: nullCTR, sec: zeroShift, wantError: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var diagnostics diag.Diagnostics
+			validateReportSecondaryTimeRange(ctx, build(tt.exclude, tt.tr, tt.ctr, tt.sec), nil, &diagnostics)
+			if got := diagnostics.HasError(); got != tt.wantError {
+				t.Fatalf("error = %v, want %v: %v", got, tt.wantError, diagnostics)
+			}
+		})
 	}
 }

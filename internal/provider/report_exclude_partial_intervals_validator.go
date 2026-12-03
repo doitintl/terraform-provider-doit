@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -51,6 +52,7 @@ func (v reportExcludePartialIntervalsDataSourceValidator) MarkdownDescription(_ 
 func (v reportExcludePartialIntervalsDataSourceValidator) ValidateDataSource(ctx context.Context, req datasource.ValidateConfigRequest, resp *datasource.ValidateConfigResponse) {
 	validateReportExcludePartialIntervalsLegacyInterval(ctx, req.Config, &resp.Diagnostics)
 	validateReportExcludePartialIntervalsRange(ctx, req.Config, false, &resp.Diagnostics)
+	validateReportExcludePartialIntervalsCustomSecondary(ctx, req.Config, &resp.Diagnostics)
 }
 
 // validateReportExcludePartialIntervalsPlan runs the checks for doit_report in
@@ -74,6 +76,7 @@ func validateReportExcludePartialIntervalsPlan(ctx context.Context, req resource
 	}
 	validateReportExcludePartialIntervalsLegacyInterval(ctx, getter, &resp.Diagnostics)
 	validateReportExcludePartialIntervalsRange(ctx, getter, true, &resp.Diagnostics)
+	validateReportExcludePartialIntervalsCustomSecondary(ctx, getter, &resp.Diagnostics)
 }
 
 // reportExcludePartialIntervalsPath is the attribute the diagnostics point at.
@@ -187,7 +190,7 @@ func validateReportExcludePartialIntervalsRange(ctx context.Context, getter attr
 		return
 	}
 
-	if interval.IsNull() || interval.IsUnknown() {
+	if interval.IsUnknown() {
 		return
 	}
 	if timeRange.IsNull() || timeRange.IsUnknown() {
@@ -196,6 +199,7 @@ func validateReportExcludePartialIntervalsRange(ctx context.Context, getter attr
 	if timeRange.Unit.IsNull() || timeRange.Unit.IsUnknown() {
 		return
 	}
+	effectiveInterval := reportEffectiveTimeInterval(interval)
 	// Only the current period of `unit` is certain to start inside the current
 	// interval. "last 1 <unit>" with include_current is the same range.
 	if !reportTimeRangeIsCurrentPeriod(timeRange) {
@@ -203,13 +207,13 @@ func validateReportExcludePartialIntervalsRange(ctx context.Context, getter attr
 	}
 
 	unit := timeRange.Unit.ValueString()
-	if !reportCurrentRangeHasNoCompleteInterval(unit, interval.ValueString()) {
+	if !reportCurrentRangeHasNoCompleteInterval(unit, effectiveInterval) {
 		return
 	}
 	// With a secondary range set, a month interval uses the API's "day" rule: the
 	// range is rejected only when it starts on or after the start of yesterday, so
 	// the current month fails on its first two days only.
-	if unit == "month" && interval.ValueString() == "month" {
+	if unit == "month" && effectiveInterval == "month" {
 		if secondary.IsUnknown() {
 			return
 		}
@@ -218,17 +222,21 @@ func validateReportExcludePartialIntervalsRange(ctx context.Context, getter attr
 		}
 	}
 
-	reason := fmt.Sprintf("the current %s starts inside the current %s", unit, interval.ValueString())
+	reason := fmt.Sprintf("the current %s starts inside the current %s", unit, effectiveInterval)
 	if unit == "day" {
 		reason = "the current day is never complete"
 	}
-	fixUnit := interval.ValueString()
+	fixUnit := effectiveInterval
 	if fixUnit == "hour" {
 		fixUnit = "day"
 	}
-	detail := fmt.Sprintf("`exclude_partial_intervals = true` ends the time range at the last complete `time_interval` (%q), "+
+	intervalNote := ""
+	if interval.IsNull() {
+		intervalNote = " (the default)"
+	}
+	detail := fmt.Sprintf("`exclude_partial_intervals = true` ends the time range at the last complete `time_interval` (%q%s), "+
 		"but the time range is the current %s and %s, so no complete interval is left. ",
-		interval.ValueString(), unit, reason)
+		effectiveInterval, intervalNote, unit, reason)
 	fix := fmt.Sprintf("Use `time_range = { mode = \"last\", unit = %q, amount = 1, include_current = false }` "+
 		"(the last complete %s), or set `exclude_partial_intervals = false`.", fixUnit, fixUnit)
 
@@ -259,6 +267,164 @@ func validateReportExcludePartialIntervalsRange(ctx context.Context, getter attr
 		reportNoCompleteIntervalSummary,
 		detail+"The API saves the report, but running it (in the console or with `doit_report_result`) returns 404 (`no_complete_interval_found`). "+fix,
 	)
+}
+
+// validateReportExcludePartialIntervalsCustomSecondary rejects a custom
+// secondary_time_range that lies inside one interval of the shifted baseline, when the
+// primary range ends today.
+//
+// With the option on, the API shifts "now" back by the distance between the end of the
+// primary range and the end of the secondary range, and then requires the secondary range
+// to start before the current interval of that shifted day (omni
+// querytypes.calculateTimeShiftedBaselineNow and isExclusionRangeIncorrect). A primary
+// range that ends today (mode "last" with include_current, or the current day) shifts
+// "now" onto the end of the custom range, so the result depends on the custom range alone
+// and not on the date: a secondary range that starts on or after the start of the
+// interval its end falls in has no complete interval, and create, update and query return
+// 400. Other primary ranges end on a day that depends on the date, so they are left to
+// the API.
+func validateReportExcludePartialIntervalsCustomSecondary(ctx context.Context, getter attributeGetter, diags *diag.Diagnostics) {
+	enabled, d := reportExcludePartialIntervalsEnabled(ctx, getter)
+	diags.Append(d...)
+	if d.HasError() {
+		return
+	}
+	if !enabled {
+		return
+	}
+
+	var interval types.String
+	d = getter.GetAttribute(ctx, path.Root("config").AtName("time_interval"), &interval)
+	diags.Append(d...)
+	if d.HasError() {
+		return
+	}
+	var timeRange resource_report.TimeRangeValue
+	d = getter.GetAttribute(ctx, path.Root("config").AtName("time_range"), &timeRange)
+	diags.Append(d...)
+	if d.HasError() {
+		return
+	}
+	var secondary resource_report.SecondaryTimeRangeValue
+	d = getter.GetAttribute(ctx, path.Root("config").AtName("secondary_time_range"), &secondary)
+	diags.Append(d...)
+	if d.HasError() {
+		return
+	}
+
+	if interval.IsUnknown() {
+		return
+	}
+	if timeRange.IsNull() || timeRange.IsUnknown() {
+		return
+	}
+	if secondary.IsNull() || secondary.IsUnknown() {
+		return
+	}
+	if secondary.CustomTimeRange.IsNull() || secondary.CustomTimeRange.IsUnknown() {
+		return
+	}
+	if secondary.CustomTimeRange.From.IsNull() || secondary.CustomTimeRange.From.IsUnknown() {
+		return
+	}
+	if secondary.CustomTimeRange.To.IsNull() || secondary.CustomTimeRange.To.IsUnknown() {
+		return
+	}
+	if !reportPrimaryRangeEndsToday(timeRange) {
+		return
+	}
+
+	from, err := time.Parse(time.RFC3339Nano, secondary.CustomTimeRange.From.ValueString())
+	if err != nil {
+		return
+	}
+	to, err := time.Parse(time.RFC3339Nano, secondary.CustomTimeRange.To.ValueString())
+	if err != nil {
+		return
+	}
+	effectiveInterval := reportEffectiveTimeInterval(interval)
+	if !reportCustomSecondaryHasNoCompleteInterval(from, to, effectiveInterval) {
+		return
+	}
+	diags.AddAttributeError(
+		path.Root("config").AtName("secondary_time_range").AtName("custom_time_range"),
+		"No Complete Interval In Secondary Time Range",
+		fmt.Sprintf("`exclude_partial_intervals = true` ends the secondary time range at the last complete `time_interval` (%q), "+
+			"but the primary time range ends today, so the API compares the secondary range with the day it ends on (%s): "+
+			"the secondary range %s, so no complete interval is left. "+
+			"The API rejects this with a 400. Start the secondary range earlier, or set `exclude_partial_intervals = false`.",
+			effectiveInterval, to.UTC().Format("2006-01-02"), reportSecondaryStartDescription(effectiveInterval)),
+	)
+}
+
+// reportPrimaryRangeEndsToday reports whether the primary range ends today whatever the
+// date: mode "last" with include_current (the API ends it today, whatever the amount),
+// or the current day.
+func reportPrimaryRangeEndsToday(timeRange resource_report.TimeRangeValue) bool {
+	if timeRange.Mode.IsNull() || timeRange.Mode.IsUnknown() {
+		return false
+	}
+	mode := timeRange.Mode.ValueString()
+	if mode == "last" {
+		if timeRange.IncludeCurrent.IsNull() || timeRange.IncludeCurrent.IsUnknown() {
+			return false
+		}
+		return timeRange.IncludeCurrent.ValueBool()
+	}
+	if mode != "current" {
+		return false
+	}
+	if timeRange.Unit.IsNull() || timeRange.Unit.IsUnknown() {
+		return false
+	}
+	return timeRange.Unit.ValueString() == "day"
+}
+
+// reportCustomSecondaryHasNoCompleteInterval reports whether the API rejects a custom
+// secondary range from..to once the primary range ends today. The API truncates both
+// ends to UTC days, and rejects the range when its start is on or after the start of the
+// current interval of the day its end falls in. With a secondary range, a month interval
+// uses the start of the day before (the API's day rule), as for the primary range.
+// Legacy intervals and unknown spellings never reject.
+func reportCustomSecondaryHasNoCompleteInterval(from, to time.Time, interval string) bool {
+	fromDay := from.UTC().Truncate(24 * time.Hour)
+	toDay := to.UTC().Truncate(24 * time.Hour)
+	if toDay.Before(fromDay) {
+		return false
+	}
+	var start time.Time
+	switch interval {
+	case "hour", "day":
+		start = toDay
+	case "week":
+		start = toDay.AddDate(0, 0, -((int(toDay.Weekday()) + 6) % 7))
+	case "month":
+		start = toDay.AddDate(0, 0, -1)
+	case "quarter":
+		start = time.Date(toDay.Year(), toDay.Month()-(toDay.Month()-1)%3, 1, 0, 0, 0, 0, time.UTC)
+	case "year":
+		start = time.Date(toDay.Year(), 1, 1, 0, 0, 0, 0, time.UTC)
+	default:
+		return false
+	}
+	return !fromDay.Before(start)
+}
+
+// reportSecondaryStartDescription says where the rejected secondary range starts, for
+// a message.
+func reportSecondaryStartDescription(interval string) string {
+	switch interval {
+	case "week":
+		return "starts in the same week as that day"
+	case "month":
+		return "starts on that day or the day before (a monthly interval with a secondary range uses the daily rule)"
+	case "quarter":
+		return "starts in the same quarter as that day"
+	case "year":
+		return "starts in the same year as that day"
+	default:
+		return "starts on that day"
+	}
 }
 
 // reportCurrentRangeHasNoCompleteInterval reports whether the current period of unit
@@ -301,10 +467,13 @@ func reportCurrentRangeHasNoCompleteInterval(unit, interval string) bool {
 	}
 }
 
-// reportTimeRangeIsCurrentPeriod reports whether the time range is the current period
-// of its unit: mode "current", or mode "last" with an amount of 1 that includes the
-// current period (the API treats both alike). A null or unknown field is not enough to
-// say so.
+// reportTimeRangeIsCurrentPeriod reports whether the time range starts at the beginning
+// of the current period of its unit and ends today: mode "current", or mode "last" with
+// include_current. For "last" the API reduces the amount by one when it includes the
+// current period and clamps it at zero (omni querytypes.getTimeSettingsLastInterval), so
+// an amount of 0, 1 or none is the current period, and 2 or more reaches back. A null
+// amount is the API's 0. A null or unknown field is not enough to say so, except a null
+// amount.
 func reportTimeRangeIsCurrentPeriod(timeRange resource_report.TimeRangeValue) bool {
 	if timeRange.Mode.IsNull() || timeRange.Mode.IsUnknown() {
 		return false
@@ -316,11 +485,34 @@ func reportTimeRangeIsCurrentPeriod(timeRange resource_report.TimeRangeValue) bo
 	if mode != "last" {
 		return false
 	}
-	if timeRange.Amount.IsNull() || timeRange.Amount.IsUnknown() {
-		return false
-	}
 	if timeRange.IncludeCurrent.IsNull() || timeRange.IncludeCurrent.IsUnknown() {
 		return false
 	}
-	return timeRange.Amount.ValueInt64() == 1 && timeRange.IncludeCurrent.ValueBool()
+	if !timeRange.IncludeCurrent.ValueBool() {
+		return false
+	}
+	if timeRange.Amount.IsUnknown() {
+		return false
+	}
+	if timeRange.Amount.IsNull() {
+		return true
+	}
+	return timeRange.Amount.ValueInt64() <= 1
+}
+
+// reportDefaultTimeInterval is the time_interval the API uses when none is given: a
+// report created without one stores "day" whatever its time range, and a query without
+// one runs by day (measured on the CI tenant; the spec states no default).
+const reportDefaultTimeInterval = "day"
+
+// reportEffectiveTimeInterval is the configured time_interval, or the API default when
+// it is null. An unknown one has no interval ("") and matches no rule.
+func reportEffectiveTimeInterval(interval types.String) string {
+	if interval.IsUnknown() {
+		return ""
+	}
+	if interval.IsNull() {
+		return reportDefaultTimeInterval
+	}
+	return interval.ValueString()
 }

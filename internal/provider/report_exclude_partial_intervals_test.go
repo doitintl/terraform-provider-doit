@@ -513,6 +513,112 @@ resource "doit_report" "this" {
 	})
 }
 
+// TestAccReport_ExcludePartialIntervalsInheritedSecondaryRejected pairs the provider with
+// the API for an update that inherits a stored secondary_time_range. The report is valid
+// without the option (the current quarter with a quarterly interval and a one-year
+// secondary range). The API rejects a PATCH that turns the option on with 400, and the plan
+// of the same change, with the secondary range omitted from the configuration so that it is
+// the stored one, fails before an apply.
+func TestAccReport_ExcludePartialIntervalsInheritedSecondaryRejected(t *testing.T) {
+	n := acctest.RandInt()
+	var reportID string
+	cfg := func(excludeLine, secondary string) string {
+		return fmt.Sprintf(`
+resource "doit_report" "this" {
+    name = "test-exclude-partial-inherited-%d"
+    config = {
+        metrics       = [{ type = "basic", value = "cost" }]
+        aggregation   = "total"
+        time_interval = "quarter"
+        time_range    = { mode = "current", unit = "quarter" }
+        %s
+        %s
+    }
+}
+`, n, secondary, excludeLine)
+	}
+	const secondary = `secondary_time_range = { amount = 1, unit = "year", include_current = false }`
+
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			{
+				Config: cfg("", secondary),
+				Check: resource.TestCheckResourceAttrWith("doit_report.this", "id", func(v string) error {
+					reportID = v
+					return nil
+				}),
+			},
+			{
+				PreConfig: func() {
+					resp, err := getAPIClient(t).UpdateReportWithResponse(t.Context(), reportID, models.UpdateReportJSONRequestBody{
+						Config: &models.ExternalConfigWrite{ExcludePartialIntervals: new(true)},
+					})
+					if err == nil || !strings.Contains(err.Error(), "400") {
+						t.Fatalf("the API accepted the PATCH or failed differently: err=%v resp=%v", err, resp)
+					}
+				},
+				Config:      cfg("exclude_partial_intervals = true", ""),
+				PlanOnly:    true,
+				ExpectError: regexp.MustCompile(`No Complete Interval In Time Range`),
+			},
+			// The report is unchanged: the rejected PATCH did not apply.
+			{Config: cfg("", secondary), ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}}},
+		},
+	})
+}
+
+// TestAccReport_ExcludePartialIntervalsOverlap verifies that the overlap checks of the
+// secondary range defer with the option on. The API clips both ranges to the last complete
+// interval before it checks that they overlap, so custom ranges that overlap only in the days
+// the clipping removes (the primary range ends today, the secondary starts today) are
+// accepted with the option on and rejected with it off. TestAccExcludePartialIntervalsAPIParity
+// pairs this with the API. Here the configuration is applied, planned again, and imported with
+// generated configuration, which must plan.
+func TestAccReport_ExcludePartialIntervalsOverlap(t *testing.T) {
+	n := acctest.RandInt()
+	today := time.Now().UTC().Truncate(24 * time.Hour)
+	stamp := func(d time.Time) string { return d.Format("2006-01-02T15:04:05Z") }
+	cfg := func(exclude bool) string {
+		return fmt.Sprintf(`
+resource "doit_report" "this" {
+    name = "test-exclude-partial-overlap-%d"
+    config = {
+        metrics       = [{ type = "basic", value = "cost" }]
+        aggregation   = "total"
+        time_interval = "day"
+        time_range    = { mode = "custom" }
+        custom_time_range = { from = %q, to = %q }
+        secondary_time_range = {
+          custom_time_range = { from = %q, to = %q }
+        }
+        exclude_partial_intervals = %t
+    }
+}
+`, n, stamp(today.AddDate(0, 0, -7)), stamp(today), stamp(today), stamp(today.AddDate(0, 0, 7)), exclude)
+	}
+	const address = "doit_report.this"
+
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			// Control: with the option off the ranges overlap.
+			{Config: cfg(false), PlanOnly: true, ExpectError: regexp.MustCompile(`Overlapping Secondary Time Range`)},
+			{
+				Config: cfg(true),
+				ConfigStateChecks: []statecheck.StateCheck{statecheck.ExpectKnownValue(address,
+					tfjsonpath.New("config").AtMapKey("exclude_partial_intervals"), knownvalue.Bool(true))},
+			},
+			{Config: cfg(true), ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}}},
+			{ResourceName: address, ImportState: true, ImportStateKind: resource.ImportBlockWithID, GenerateConfig: true},
+		},
+	})
+}
+
 // TestAccReportQueryDataSource_ExcludePartialIntervalsRejected is the data source
 // counterpart: the query always runs, so the API would fail the read with a 404.
 func TestAccReportQueryDataSource_ExcludePartialIntervalsRejected(t *testing.T) {
