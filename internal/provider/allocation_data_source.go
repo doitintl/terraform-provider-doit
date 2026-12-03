@@ -52,6 +52,21 @@ func (ds *allocationDataSource) Schema(ctx context.Context, _ datasource.SchemaR
 		s.Attributes["rule"] = rule
 	}
 
+	// The spec says the target values "must total 1", but the API accepts any total
+	// up to 1 and rejects only a larger one.
+	if splits, ok := s.Attributes["splits"].(schema.ListNestedAttribute); ok {
+		if targets, ok := splits.NestedObject.Attributes["targets"].(schema.ListNestedAttribute); ok {
+			if value, ok := targets.NestedObject.Attributes["value"].(schema.Float64Attribute); ok {
+				value.Description = "Share of the origin's cost as a fraction, so 0.3 is 30%. Set in `custom` mode only. " +
+					"The values of one split total at most 1."
+				value.MarkdownDescription = value.Description
+				targets.NestedObject.Attributes["value"] = value
+			}
+			splits.NestedObject.Attributes["targets"] = targets
+		}
+		s.Attributes["splits"] = splits
+	}
+
 	s.Attributes["timeouts"] = timeouts.Attributes(ctx)
 
 	resp.Schema = s
@@ -105,6 +120,7 @@ func (ds *allocationDataSource) Read(ctx context.Context, req datasource.ReadReq
 		data.UnallocatedCosts = types.StringUnknown()
 		data.Rule = datasource_allocation.NewRuleValueUnknown()
 		data.Rules = types.ListUnknown(datasource_allocation.RulesValue{}.Type(ctx))
+		data.Splits = types.ListUnknown(datasource_allocation.SplitsValue{}.Type(ctx))
 		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 		return
 	}
@@ -309,7 +325,86 @@ func (ds *allocationDataSource) mapAllocationToModel(ctx context.Context, alloca
 		data.Rules = emptyRules
 	}
 
+	var splitsDiags diag.Diagnostics
+	data.Splits, splitsDiags = ds.mapSplitsToList(ctx, allocation.Splits)
+	diags.Append(splitsDiags...)
+
 	return diags
+}
+
+// mapSplitsToList converts the API splits to a Terraform List. The API omits splits
+// when there are none (always for single allocations), which maps to an empty list.
+func (ds *allocationDataSource) mapSplitsToList(ctx context.Context, apiSplits *[]models.AllocationSplit) (types.List, diag.Diagnostics) {
+	var diags diag.Diagnostics
+	elemType := datasource_allocation.SplitsValue{}.Type(ctx)
+	if apiSplits == nil {
+		return types.ListValueFrom(ctx, elemType, []datasource_allocation.SplitsValue{})
+	}
+
+	splits := make([]attr.Value, 0, len(*apiSplits))
+	for _, apiSplit := range *apiSplits {
+		driver := datasource_allocation.NewDriverValueNull()
+		if apiSplit.Driver != nil {
+			var d diag.Diagnostics
+			driver, d = datasource_allocation.NewDriverValue(datasource_allocation.DriverValue{}.AttributeTypes(ctx), map[string]attr.Value{
+				"type":  types.StringValue(string(apiSplit.Driver.Type)),
+				"value": types.StringValue(apiSplit.Driver.Value),
+			})
+			diags.Append(d...)
+			if diags.HasError() {
+				return types.ListNull(elemType), diags
+			}
+		}
+
+		origin, d := datasource_allocation.NewOriginValue(datasource_allocation.OriginValue{}.AttributeTypes(ctx), map[string]attr.Value{
+			"id":   types.StringPointerValue(apiSplit.Origin.Id),
+			"type": types.StringValue(string(apiSplit.Origin.Type)),
+		})
+		diags.Append(d...)
+		if diags.HasError() {
+			return types.ListNull(elemType), diags
+		}
+
+		targets := make([]attr.Value, 0, len(apiSplit.Targets))
+		for _, apiTarget := range apiSplit.Targets {
+			value, valueDiags := float64DecimalValue(ctx, apiTarget.Value)
+			diags.Append(valueDiags...)
+			if diags.HasError() {
+				return types.ListNull(elemType), diags
+			}
+			target, targetDiags := datasource_allocation.NewTargetsValue(datasource_allocation.TargetsValue{}.AttributeTypes(ctx), map[string]attr.Value{
+				"id":    types.StringPointerValue(apiTarget.Id),
+				"type":  types.StringValue(string(apiTarget.Type)),
+				"value": value,
+			})
+			diags.Append(targetDiags...)
+			if diags.HasError() {
+				return types.ListNull(elemType), diags
+			}
+			targets = append(targets, target)
+		}
+		targetsList, d := types.ListValue(datasource_allocation.TargetsValue{}.Type(ctx), targets)
+		diags.Append(d...)
+		if diags.HasError() {
+			return types.ListNull(elemType), diags
+		}
+
+		split, d := datasource_allocation.NewSplitsValue(datasource_allocation.SplitsValue{}.AttributeTypes(ctx), map[string]attr.Value{
+			"driver":  driver,
+			"mode":    types.StringValue(string(apiSplit.Mode)),
+			"origin":  origin,
+			"targets": targetsList,
+		})
+		diags.Append(d...)
+		if diags.HasError() {
+			return types.ListNull(elemType), diags
+		}
+		splits = append(splits, split)
+	}
+
+	list, d := types.ListValue(elemType, splits)
+	diags.Append(d...)
+	return list, diags
 }
 
 // mapComponentsToList converts API components to a Terraform List.

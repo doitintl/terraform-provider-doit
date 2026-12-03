@@ -1222,6 +1222,102 @@
 						}
 					},
 					{
+						"name": "splits",
+						"list_nested": {
+							"computed_optional_required": "computed",
+							"nested_object": {
+								"attributes": [
+									{
+										"name": "driver",
+										"single_nested": {
+											"computed_optional_required": "computed",
+											"attributes": [
+												{
+													"name": "type",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "`basic` for a metric every report carries, `extended` for an ingested one,\n`custom` for a custom metric you defined."
+													}
+												},
+												{
+													"name": "value",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "For `basic`, one of `cost`, `usage` or `savings`. For `extended`, an\nextended metric key. For `custom`, the id of a custom metric. A\nmetric this customer cannot use is rejected, and an empty value is\nrejected for `extended` and `custom`."
+													}
+												}
+											],
+											"description": "Weights a `proportional` split by this metric instead of by cost, so each\ntarget takes a share matching its own consumption. Omit it to weight by cost.\n`proportional` only."
+										}
+									},
+									{
+										"name": "mode",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "How the origin's cost is divided."
+										}
+									},
+									{
+										"name": "origin",
+										"single_nested": {
+											"computed_optional_required": "computed",
+											"attributes": [
+												{
+													"name": "id",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "The rule to distribute. Required for `allocation_rule`, rejected for `unallocated`."
+													}
+												},
+												{
+													"name": "type",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "`unallocated` is the residual cost left by the allocation's own rules.\n`allocation_rule` is one of the rules, named by `id`."
+													}
+												}
+											],
+											"description": "The bucket whose cost is distributed."
+										}
+									},
+									{
+										"name": "targets",
+										"list_nested": {
+											"computed_optional_required": "computed",
+											"nested_object": {
+												"attributes": [
+													{
+														"name": "id",
+														"string": {
+															"computed_optional_required": "computed",
+															"description": "A rule of this same allocation. Required for `allocation_rule`, rejected for\n`unallocated` — name the residual with `type`, not with an id."
+														}
+													},
+													{
+														"name": "type",
+														"string": {
+															"computed_optional_required": "computed",
+															"description": "`allocation_rule` is one of the allocation's rules, named by `id`.\n`unallocated` is the residual, which carries no `id`."
+														}
+													},
+													{
+														"name": "value",
+														"float64": {
+															"computed_optional_required": "computed",
+															"description": "Share as a fraction, so 0.3 is 30%. Required for `custom` mode, rejected otherwise, and must total 1."
+														}
+													}
+												]
+											},
+											"description": "The rules that receive the origin's cost."
+										}
+									}
+								]
+							},
+							"description": "Cost splits saved on this allocation."
+						}
+					},
+					{
 						"name": "type",
 						"string": {
 							"computed_optional_required": "computed",

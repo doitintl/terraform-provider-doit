@@ -53,6 +53,7 @@ output "allocation_description" {
 - `name` (String) Allocation name.
 - `rule` (Attributes) Single allocation rule. Components can reference other existing allocation rules by using the "allocation_rule" dimension type. (see [below for nested schema](#nestedatt--rule))
 - `rules` (Attributes List) (see [below for nested schema](#nestedatt--rules))
+- `splits` (Attributes List) Cost splits saved on this allocation. (see [below for nested schema](#nestedatt--splits))
 - `type` (String) Type of allocation (preset or custom).
 - `unallocated_costs` (String) Custom label for values that do not fit into allocation (required for group type allocation).
 - `update_time` (Number) Last time the allocation was modified (in UNIX timestamp).
@@ -175,3 +176,52 @@ Read-Only:
 - `key` (String) The label/tag key, or the fixed dimension ID, whose value is extracted.
 - `providers` (List of String) Optional cloud providers this source applies to.
 - `type` (String) The dimension type to read the value from. Label-map types (label, tag, project_label, system_label, gke_label) extract the value of the given key; "fixed" extracts a raw table dimension (for example project_id, service_description, region). Derived dimensions such as credits are not extractable.
+
+
+
+
+<a id="nestedatt--splits"></a>
+### Nested Schema for `splits`
+
+Read-Only:
+
+- `driver` (Attributes) Weights a `proportional` split by this metric instead of by cost, so each
+target takes a share matching its own consumption. Omit it to weight by cost.
+`proportional` only. (see [below for nested schema](#nestedatt--splits--driver))
+- `mode` (String) How the origin's cost is divided.
+- `origin` (Attributes) The bucket whose cost is distributed. (see [below for nested schema](#nestedatt--splits--origin))
+- `targets` (Attributes List) The rules that receive the origin's cost. (see [below for nested schema](#nestedatt--splits--targets))
+
+<a id="nestedatt--splits--driver"></a>
+### Nested Schema for `splits.driver`
+
+Read-Only:
+
+- `type` (String) `basic` for a metric every report carries, `extended` for an ingested one,
+`custom` for a custom metric you defined.
+- `value` (String) For `basic`, one of `cost`, `usage` or `savings`. For `extended`, an
+extended metric key. For `custom`, the id of a custom metric. A
+metric this customer cannot use is rejected, and an empty value is
+rejected for `extended` and `custom`.
+
+
+<a id="nestedatt--splits--origin"></a>
+### Nested Schema for `splits.origin`
+
+Read-Only:
+
+- `id` (String) The rule to distribute. Required for `allocation_rule`, rejected for `unallocated`.
+- `type` (String) `unallocated` is the residual cost left by the allocation's own rules.
+`allocation_rule` is one of the rules, named by `id`.
+
+
+<a id="nestedatt--splits--targets"></a>
+### Nested Schema for `splits.targets`
+
+Read-Only:
+
+- `id` (String) A rule of this same allocation. Required for `allocation_rule`, rejected for
+`unallocated` — name the residual with `type`, not with an id.
+- `type` (String) `allocation_rule` is one of the allocation's rules, named by `id`.
+`unallocated` is the residual, which carries no `id`.
+- `value` (Number) Share of the origin's cost as a fraction, so 0.3 is 30%. Set in `custom` mode only. The values of one split total at most 1.

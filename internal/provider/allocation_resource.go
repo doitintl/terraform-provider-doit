@@ -171,6 +171,52 @@ func (r *allocationResource) Schema(ctx context.Context, _ resource.SchemaReques
 		s.Attributes["rule"] = rule
 	}
 
+	// Category A: splits are user-authored and the configuration is the source of
+	// truth. Omitting the attribute plans [] and the update sends [], which removes
+	// the stored splits (the API treats a null splits as "keep"). Inside an element,
+	// every Optional+Computed field is one the API never fills in, so a null config
+	// value plans null and the field is left out of the replaced split.
+	if splits, ok := s.Attributes["splits"].(schema.ListNestedAttribute); ok {
+		splits.Validators = append(splits.Validators, allocationSplitsValidator{})
+		splits.PlanModifiers = append(splits.PlanModifiers, useNullForUnknownListWhenConfigNull())
+		if driver, ok := splits.NestedObject.Attributes["driver"].(schema.SingleNestedAttribute); ok {
+			driver.PlanModifiers = append(driver.PlanModifiers, useNullForUnknownSplitDriver())
+			splits.NestedObject.Attributes["driver"] = driver
+		}
+		if origin, ok := splits.NestedObject.Attributes["origin"].(schema.SingleNestedAttribute); ok {
+			if id, ok := origin.Attributes["id"].(schema.StringAttribute); ok {
+				id.PlanModifiers = append(id.PlanModifiers, useNullForUnknownStringWhenConfigNull())
+				origin.Attributes["id"] = id
+			}
+			splits.NestedObject.Attributes["origin"] = origin
+		}
+		if targets, ok := splits.NestedObject.Attributes["targets"].(schema.ListNestedAttribute); ok {
+			if id, ok := targets.NestedObject.Attributes["id"].(schema.StringAttribute); ok {
+				id.PlanModifiers = append(id.PlanModifiers, useNullForUnknownStringWhenConfigNull())
+				targets.NestedObject.Attributes["id"] = id
+			}
+			if value, ok := targets.NestedObject.Attributes["value"].(schema.Float64Attribute); ok {
+				value.PlanModifiers = append(value.PlanModifiers, useNullForUnknownFloat64WhenConfigNull())
+				// The spec says the values "must total 1", but the API accepts any total
+				// up to 1 and rejects only a larger one.
+				value.Description = "Share of the origin's cost as a fraction, so 0.3 is 30%. Required in `custom` mode " +
+					"and not allowed in any other. The values of one split can total at most 1; the API rejects a larger total."
+				value.MarkdownDescription = value.Description
+				targets.NestedObject.Attributes["value"] = value
+			}
+			splits.NestedObject.Attributes["targets"] = targets
+		}
+		splits.Description = "Cost splits of a group allocation. A split takes the cost of one bucket (`origin`: a rule " +
+			"of this group, or its unallocated costs) and distributes it across other buckets of the same group (`targets`). " +
+			"Splits apply in order to every report that uses this allocation. A rule is named by its `id`, the id of the " +
+			"allocation the rule references: reference a rule with `action = \"select\"` and `id = doit_allocation.<name>.id`, " +
+			"and use the same reference in `origin.id` or `targets[*].id`. The ids of rules with `action = \"create\"` are " +
+			"only known after apply. Not allowed on single allocations. The configuration is the source of truth: " +
+			"removing this attribute removes the stored splits, including splits saved in the DoiT console."
+		splits.MarkdownDescription = splits.Description
+		s.Attributes["splits"] = splits
+	}
+
 	// Add UseStateForUnknown to stable Computed-only fields so they don't
 	// show as "(known after apply)" on every plan that modifies the resource.
 	if attr, ok := s.Attributes["id"].(schema.StringAttribute); ok {
@@ -250,6 +296,14 @@ func (r *allocationResource) ConfigValidators(_ context.Context) []resource.Conf
 		resourcevalidator.Conflicting(
 			path.MatchRoot("anomaly_detection"),
 			path.MatchRoot("rules"),
+		),
+		// Only group allocations carry splits: the API rejects splits (even an
+		// empty list) on a single allocation update with a 400 ("single allocation
+		// can not have 'splits' field"). Read keeps splits null for singles, so
+		// generated import configuration passes this check.
+		resourcevalidator.Conflicting(
+			path.MatchRoot("rule"),
+			path.MatchRoot("splits"),
 		),
 	}
 }
