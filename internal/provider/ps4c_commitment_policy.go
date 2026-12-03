@@ -20,10 +20,10 @@ func mapCommitmentPolicyDetailToModel(ctx context.Context, apiResp *models.Commi
 	data.PolicyId = types.StringValue(apiResp.Id)
 	data.Name = types.StringValue(apiResp.Name)
 	data.IsBuiltIn = types.BoolValue(apiResp.IsBuiltIn)
-	data.TargetCoverage = types.Float64Value(apiResp.TargetCoverage)
+	data.TargetCoverage = float64Decimal(apiResp.TargetCoverage)
 	data.LookbackDays = types.Int64Value(int64(apiResp.LookbackDays))
-	data.LadderStepPercent = types.Float64Value(apiResp.LadderStepPercent)
-	data.BootstrapPercent = types.Float64Value(apiResp.BootstrapPercent)
+	data.LadderStepPercent = float64Decimal(apiResp.LadderStepPercent)
+	data.BootstrapPercent = float64Decimal(apiResp.BootstrapPercent)
 
 	if createdTime := nullableToPointer(apiResp.CreatedTime); createdTime != nil {
 		data.CreatedTime = types.StringValue(createdTime.UTC().Format(time.RFC3339Nano))

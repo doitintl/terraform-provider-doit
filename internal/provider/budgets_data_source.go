@@ -207,10 +207,10 @@ func (d *budgetsDataSource) Read(ctx context.Context, req datasource.ReadRequest
 					"id":                          types.StringPointerValue(budget.Id),
 					"budget_name":                 types.StringPointerValue(budget.BudgetName),
 					"owner":                       types.StringPointerValue(budget.Owner),
-					"amount":                      types.Float64PointerValue(budget.Amount),
+					"amount":                      float64DecimalPointer(budget.Amount),
 					"currency":                    types.StringPointerValue(budget.Currency),
-					"current_period_amount":       types.Float64PointerValue(budget.CurrentPeriodAmount),
-					"current_utilization":         types.Float64PointerValue(budget.CurrentUtilization),
+					"current_period_amount":       float64DecimalPointer(budget.CurrentPeriodAmount),
+					"current_utilization":         float64DecimalPointer(budget.CurrentUtilization),
 					"forecasted_utilization_date": types.Int64PointerValue(budget.ForecastedUtilizationDate),
 					"create_time":                 types.Int64PointerValue(budget.CreateTime),
 					"update_time":                 types.Int64PointerValue(budget.UpdateTime),
@@ -249,8 +249,8 @@ func mapAlertThresholds(ctx context.Context, thresholds *[]models.AlertThreshold
 		val, diags := datasource_budgets.NewAlertThresholdsValue(
 			datasource_budgets.AlertThresholdsValue{}.AttributeTypes(ctx),
 			map[string]attr.Value{
-				"amount":     types.Float64PointerValue(t.Amount),
-				"percentage": types.Float64PointerValue(t.Percentage),
+				"amount":     float64DecimalPointer(t.Amount),
+				"percentage": float64DecimalPointer(t.Percentage),
 			},
 		)
 		if diags.HasError() {

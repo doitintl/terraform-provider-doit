@@ -476,7 +476,7 @@ func (ds *reportDataSource) populateState(ctx context.Context, state *reportData
 		}
 		mfMap["metric"] = metricFilterMetricVal
 		if mf.Values != nil {
-			mfValues, mfValueDiags := types.ListValueFrom(ctx, types.Float64Type, mf.Values)
+			mfValues, mfValueDiags := float64DecimalList(mf.Values)
 			diags.Append(mfValueDiags...)
 			if diags.HasError() {
 				log.Println("Error creating metric filter values mfMap")
@@ -484,7 +484,7 @@ func (ds *reportDataSource) populateState(ctx context.Context, state *reportData
 			}
 			mfMap["values"] = mfValues
 		} else {
-			emptyList2, d := types.ListValueFrom(ctx, types.Float64Type, []float64{})
+			emptyList2, d := float64DecimalList([]float64{})
 			diags.Append(d...)
 			mfMap["values"] = emptyList2
 		}
@@ -507,7 +507,7 @@ func (ds *reportDataSource) populateState(ctx context.Context, state *reportData
 			log.Println("Error creating limit_by_change metric value")
 			return diags
 		}
-		lbcValues, lbcValuesDiags := types.ListValueFrom(ctx, types.Float64Type, lbc.Values)
+		lbcValues, lbcValuesDiags := float64DecimalList(lbc.Values)
 		diags.Append(lbcValuesDiags...)
 		if diags.HasError() {
 			log.Println("Error creating limit_by_change values")
@@ -560,7 +560,7 @@ func (ds *reportDataSource) populateState(ctx context.Context, state *reportData
 					tMap := map[string]attr.Value{
 						"id":    types.StringPointerValue(t.Id),
 						"type":  types.StringValue(string(*t.Type)),
-						"value": types.Float64PointerValue(t.Value),
+						"value": float64DecimalPointer(t.Value),
 					}
 					targetVal, targetDiags := datasource_report.NewTargetsValue(datasource_report.TargetsValue{}.AttributeTypes(ctx), tMap)
 					diags.Append(targetDiags...)

@@ -42,6 +42,7 @@ linters:
     - tftypesalias
     - configuretype
     - errformat
+    - float64decimal
     - listnullread
     - usestatefunknown
     - paralleltest
@@ -112,6 +113,7 @@ linters:
           - volatileplan
           - tftypesalias
           - errformat
+          - float64decimal
           - listnullread
           - usestatefunknown
           - interfacestyle
@@ -144,6 +146,7 @@ linters:
           - tftypesalias
           - configuretype
           - errformat
+          - float64decimal
           - listnullread
           - usestatefunknown
           - interfacestyle
@@ -270,6 +273,9 @@ linters:
       configuretype:
         type: "module"
         description: "Detects mismatched Configure type strings (Data Source vs Resource)."
+      float64decimal:
+        type: "module"
+        description: "Flags Float64 constructors that keep the binary float64 (types.Float64Value, Float64PointerValue, ListValueFrom with Float64Type); use the float64Decimal helpers."
       errformat:
         type: "module"
         description: "Ensures HTTP error messages include status code and response body."

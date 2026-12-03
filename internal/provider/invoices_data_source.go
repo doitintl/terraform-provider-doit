@@ -207,8 +207,8 @@ func (d *invoicesDataSource) Read(ctx context.Context, req datasource.ReadReques
 				datasource_invoices.InvoicesValue{}.AttributeTypes(ctx),
 				map[string]attr.Value{
 					"id":             types.StringPointerValue(inv.Id),
-					"balance_amount": types.Float64PointerValue(inv.BalanceAmount),
-					"total_amount":   types.Float64PointerValue(inv.TotalAmount),
+					"balance_amount": float64DecimalPointer(inv.BalanceAmount),
+					"total_amount":   float64DecimalPointer(inv.TotalAmount),
 					"currency":       currencyVal,
 					"due_date":       types.Int64PointerValue(inv.DueDate),
 					"invoice_date":   types.Int64PointerValue(inv.InvoiceDate),

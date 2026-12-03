@@ -194,7 +194,7 @@ func mapWidgetToModel(ctx context.Context, widget *models.Widget, data *widgetDa
 
 	var pctVal types.Float64
 	if pct := nullableToPointer(metric.MonthToMonthGrowthPercentage); pct != nil {
-		pctVal = types.Float64Value(*pct)
+		pctVal = float64Decimal(*pct)
 	} else {
 		pctVal = types.Float64Null()
 	}

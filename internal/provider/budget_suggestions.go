@@ -43,7 +43,7 @@ func mapBudgetSuggestionsItems(ctx context.Context, items []models.BudgetSuggest
 func budgetSuggestionItemAttrs(ctx context.Context, item models.BudgetSuggestion) (map[string]attr.Value, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
-	alertThresholds, d := types.ListValueFrom(ctx, types.Float64Type, sliceFromPointer(item.AlertThresholds))
+	alertThresholds, d := float64DecimalList(sliceFromPointer(item.AlertThresholds))
 	diags.Append(d...)
 
 	amount, d := mapBudgetSuggestionAmount(ctx, item.Amount)

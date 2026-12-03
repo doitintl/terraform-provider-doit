@@ -367,15 +367,10 @@ func (ds *allocationDataSource) mapSplitsToList(ctx context.Context, apiSplits *
 
 		targets := make([]attr.Value, 0, len(apiSplit.Targets))
 		for _, apiTarget := range apiSplit.Targets {
-			value, valueDiags := float64DecimalValue(ctx, apiTarget.Value)
-			diags.Append(valueDiags...)
-			if diags.HasError() {
-				return types.ListNull(elemType), diags
-			}
 			target, targetDiags := datasource_allocation.NewTargetsValue(datasource_allocation.TargetsValue{}.AttributeTypes(ctx), map[string]attr.Value{
 				"id":    types.StringPointerValue(apiTarget.Id),
 				"type":  types.StringValue(string(apiTarget.Type)),
-				"value": value,
+				"value": float64DecimalPointer(apiTarget.Value),
 			})
 			diags.Append(targetDiags...)
 			if diags.HasError() {

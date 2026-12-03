@@ -14,7 +14,7 @@ import (
 func mapGcpRecommendationToModel(ctx context.Context, apiResp *models.GcpRecommendationWithEligibleSpend, data *ps4cGcpRecommendationDataSourceModel) diag.Diagnostics {
 	var diags diag.Diagnostics
 
-	data.EstimatedEquivalentRecommendedCommitment = types.Float64PointerValue(apiResp.EstimatedEquivalentRecommendedCommitment)
+	data.EstimatedEquivalentRecommendedCommitment = float64DecimalPointer(apiResp.EstimatedEquivalentRecommendedCommitment)
 
 	if apiResp.Recommendation == nil {
 		data.Recommendation = datasource_ps4c_gcp_recommendation.NewRecommendationValueNull()
@@ -58,11 +58,11 @@ func mapGcpRecommendationValue(ctx context.Context, rec *models.GcpRecommendatio
 	}
 
 	attrs := map[string]attr.Value{
-		"current_commitment":           types.Float64PointerValue(rec.CurrentCommitment),
-		"estimated_average_coverage":   types.Float64PointerValue(rec.EstimatedAverageCoverage),
+		"current_commitment":           float64DecimalPointer(rec.CurrentCommitment),
+		"estimated_average_coverage":   float64DecimalPointer(rec.EstimatedAverageCoverage),
 		"policy":                       policy,
-		"potential_additional_savings": types.Float64PointerValue(rec.PotentialAdditionalSavings),
-		"recommended_commitment":       types.Float64PointerValue(rec.RecommendedCommitment),
+		"potential_additional_savings": float64DecimalPointer(rec.PotentialAdditionalSavings),
+		"recommended_commitment":       float64DecimalPointer(rec.RecommendedCommitment),
 		"region":                       types.StringPointerValue(rec.Region),
 		"service":                      service,
 	}
@@ -87,10 +87,10 @@ func mapEligibleUsageToModel(ctx context.Context, usage []models.EligibleSpendDa
 		}
 
 		attrs := map[string]attr.Value{
-			"max_usage":    types.Float64PointerValue(point.MaxUsage),
-			"median_usage": types.Float64PointerValue(point.MedianUsage),
-			"min_usage":    types.Float64PointerValue(point.MinUsage),
-			"total_usage":  types.Float64PointerValue(point.TotalUsage),
+			"max_usage":    float64DecimalPointer(point.MaxUsage),
+			"median_usage": float64DecimalPointer(point.MedianUsage),
+			"min_usage":    float64DecimalPointer(point.MinUsage),
+			"total_usage":  float64DecimalPointer(point.TotalUsage),
 			"usage_time":   usageTime,
 		}
 

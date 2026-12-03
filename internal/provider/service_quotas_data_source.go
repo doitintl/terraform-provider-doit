@@ -235,15 +235,15 @@ func mapServiceQuotaToItemsValue(ctx context.Context, quota models.ServiceQuota)
 		datasource_service_quotas.ItemsValue{}.AttributeTypes(ctx),
 		map[string]attr.Value{
 			"cloud_provider":      types.StringValue(string(quota.CloudProvider)),
-			"limit":               types.Float64Value(quota.Limit),
+			"limit":               float64Decimal(quota.Limit),
 			"observed_at":         types.StringValue(quota.ObservedAt.UTC().Format(time.RFC3339Nano)),
 			"quota":               types.StringValue(quota.Quota),
 			"region":              types.StringPointerValue(quota.Region),
 			"resource":            resourceVal,
 			"service":             types.StringValue(quota.Service),
 			"status":              types.StringValue(string(quota.Status)),
-			"usage":               types.Float64Value(quota.Usage),
-			"utilization_percent": types.Float64Value(quota.UtilizationPercent),
+			"usage":               float64Decimal(quota.Usage),
+			"utilization_percent": float64Decimal(quota.UtilizationPercent),
 		},
 	)
 	diags.Append(d...)

@@ -618,8 +618,8 @@ func mapAlertConfigToModel(ctx context.Context, config *models.AlertConfig, exis
 		ignoreValuesRangeVal, ivrDiags = resource_alert.NewIgnoreValuesRangeValue(
 			resource_alert.IgnoreValuesRangeValue{}.AttributeTypes(ctx),
 			map[string]attr.Value{
-				"lower_bound": types.Float64Value(ivr.LowerBound),
-				"upper_bound": types.Float64Value(ivr.UpperBound),
+				"lower_bound": float64Decimal(ivr.LowerBound),
+				"upper_bound": float64Decimal(ivr.UpperBound),
 			},
 		)
 		diags.Append(ivrDiags...)
@@ -638,7 +638,7 @@ func mapAlertConfigToModel(ctx context.Context, config *models.AlertConfig, exis
 		"operator":            types.StringValue(string(config.Operator)),
 		"scopes":              scopesVal,
 		"time_interval":       types.StringValue(string(config.TimeInterval)),
-		"value":               types.Float64Value(config.Value),
+		"value":               float64Decimal(config.Value),
 	}
 
 	configVal, d := resource_alert.NewConfigValue(resource_alert.ConfigValue{}.AttributeTypes(ctx), configAttrs)

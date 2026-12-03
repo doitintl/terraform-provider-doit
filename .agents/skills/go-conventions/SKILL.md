@@ -93,6 +93,28 @@ params.Filter = new(data.Filter.ValueString())
 
 > **Linter:** `newexpr` — suggests `new(expr)` for temp-then-address patterns.
 
+## Floats from the API
+
+Map every API float with the helpers in `float64_decimal.go`:
+
+| Instead of                                        | Use                           |
+| ------------------------------------------------- | ----------------------------- |
+| `types.Float64Value(v)`                           | `float64Decimal(v)`           |
+| `types.Float64PointerValue(p)`                    | `float64DecimalPointer(p)`    |
+| `types.ListValueFrom(ctx, types.Float64Type, vs)` | `float64DecimalList(vs)`      |
+
+The framework constructors keep the binary float64 (0.29999999999999998889… for
+0.3). Terraform holds a number literal, and the state file a number, as a 512-bit
+decimal, and the framework compares Float64 values at full precision. A refresh
+doesn't notice, because the framework's Float64 semantic equality keeps the prior
+value. An import has no prior value, though: the plan finds the configuration's
+0.3 different from Read's 0.3, marks every omitted Optional+Computed attribute
+unknown, and plans an update (#528). Terraform's own `==` compares numbers by their
+JSON form and doesn't see the difference. The helpers build the decimal Terraform
+would hold.
+
+> **Linter:** `float64decimal` flags the framework constructors (including `basetypes.NewFloat64Value` and `ListValueFrom`/`SetValueFrom`/`MapValueFrom` with a Float64 element type) in non-generated, non-test code.
+
 ## Nullable Type Helpers (`nullable.Nullable[T]`)
 
 Generated API models use `nullable.Nullable[T]` (from `github.com/oapi-codegen/nullable`) instead of `*T` for fields where explicit `null` clearing is or will be supported. Three generic helpers in `nullable_helpers.go` bridge between Terraform types and nullable fields:

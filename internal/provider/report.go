@@ -1627,14 +1627,14 @@ func mapReportToModel(ctx context.Context, resp *models.ExternalReport, state *r
 		mfMap["metric"] = metricFilterMetricVal
 		if mf.Values != nil {
 			var mfValueDiags diag.Diagnostics
-			mfMap["values"], mfValueDiags = types.ListValueFrom(ctx, types.Float64Type, mf.Values)
+			mfMap["values"], mfValueDiags = float64DecimalList(mf.Values)
 			diags.Append(mfValueDiags...)
 			if diags.HasError() {
 				return diags
 			}
 		} else {
 			var emptyDiags diag.Diagnostics
-			mfMap["values"], emptyDiags = types.ListValueFrom(ctx, types.Float64Type, []float64{})
+			mfMap["values"], emptyDiags = float64DecimalList([]float64{})
 			diags.Append(emptyDiags...)
 		}
 		mfv, mfvDiags := resource_report.NewMetricFilterValue(resource_report.MetricFilterValue{}.AttributeTypes(ctx), mfMap)
@@ -1654,7 +1654,7 @@ func mapReportToModel(ctx context.Context, resp *models.ExternalReport, state *r
 		if diags.HasError() {
 			return diags
 		}
-		lbcValues, lbcValuesDiags := types.ListValueFrom(ctx, types.Float64Type, lbc.Values)
+		lbcValues, lbcValuesDiags := float64DecimalList(lbc.Values)
 		diags.Append(lbcValuesDiags...)
 		if diags.HasError() {
 			return diags
@@ -1706,7 +1706,7 @@ func mapReportToModel(ctx context.Context, resp *models.ExternalReport, state *r
 					tMap := map[string]attr.Value{
 						"id":    types.StringPointerValue(t.Id),
 						"type":  types.StringValue(string(*t.Type)),
-						"value": types.Float64PointerValue(t.Value),
+						"value": float64DecimalPointer(t.Value),
 					}
 					targetVal, targetDiags := resource_report.NewTargetsValue(resource_report.TargetsValue{}.AttributeTypes(ctx), tMap)
 					diags.Append(targetDiags...)

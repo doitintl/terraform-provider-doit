@@ -2,9 +2,6 @@ package provider
 
 import (
 	"context"
-	"fmt"
-	"math/big"
-	"strconv"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_allocation"
@@ -13,7 +10,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
-	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 // convertSplitsToModels converts a known splits list to the API model. The API
@@ -110,15 +106,10 @@ func toAllocationSplitsListValue(ctx context.Context, apiSplits *[]models.Alloca
 
 		targets := make([]attr.Value, 0, len(apiSplit.Targets))
 		for _, apiTarget := range apiSplit.Targets {
-			value, valueDiags := float64DecimalValue(ctx, apiTarget.Value)
-			diags.Append(valueDiags...)
-			if diags.HasError() {
-				return types.ListNull(elemType), diags
-			}
 			target, targetDiags := resource_allocation.NewTargetsValue(resource_allocation.TargetsValue{}.AttributeTypes(ctx), map[string]attr.Value{
 				"id":    types.StringPointerValue(apiTarget.Id),
 				"type":  types.StringValue(string(apiTarget.Type)),
-				"value": value,
+				"value": float64DecimalPointer(apiTarget.Value),
 			})
 			diags.Append(targetDiags...)
 			if diags.HasError() {
@@ -148,36 +139,6 @@ func toAllocationSplitsListValue(ctx context.Context, apiSplits *[]models.Alloca
 	list, d := types.ListValue(elemType, splits)
 	diags.Append(d...)
 	return list, diags
-}
-
-// float64DecimalValue converts an API float to a Float64 that holds the number the
-// way Terraform parses the shortest decimal form of it, as a literal in
-// configuration or a number in the state file (512-bit precision, the precision of
-// cty.ParseNumberVal). types.Float64PointerValue keeps the binary float64 instead,
-// and 0.3 as a float64 is not equal to the 0.3 a configuration holds: the plan that
-// imports a resource (still holding the value from Read) then shows an update. An
-// expression such as value == 0.3 on a data source attribute is false the same way.
-func float64DecimalValue(ctx context.Context, v *float64) (types.Float64, diag.Diagnostics) {
-	var diags diag.Diagnostics
-	if v == nil {
-		return types.Float64Null(), diags
-	}
-	bf, _, err := big.ParseFloat(strconv.FormatFloat(*v, 'g', -1, 64), 10, 512, big.ToNearestEven)
-	if err != nil {
-		diags.AddError("Invalid Number", fmt.Sprintf("Could not convert %v to a Terraform number: %s", *v, err))
-		return types.Float64Null(), diags
-	}
-	val, err := types.Float64Type.ValueFromTerraform(ctx, tftypes.NewValue(tftypes.Number, bf))
-	if err != nil {
-		diags.AddError("Invalid Number", fmt.Sprintf("Could not convert %v to a Terraform number: %s", *v, err))
-		return types.Float64Null(), diags
-	}
-	f, ok := val.(types.Float64)
-	if !ok {
-		diags.AddError("Invalid Number", fmt.Sprintf("Unexpected value type %T for %v", val, *v))
-		return types.Float64Null(), diags
-	}
-	return f, diags
 }
 
 // ── Split overlay helpers: resolve Unknown subfields, keep known plan values ──

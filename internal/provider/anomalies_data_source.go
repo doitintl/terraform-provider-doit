@@ -285,16 +285,16 @@ func (d *anomaliesDataSource) Read(ctx context.Context, req datasource.ReadReque
 					"acknowledged":          types.BoolPointerValue(anomaly.Acknowledged),
 					"acknowledged_at":       acknowledgedAtVal,
 					"acknowledged_by":       types.StringPointerValue(nullableToPointer(anomaly.AcknowledgedBy)),
-					"actual_cost":           types.Float64PointerValue(nullableToPointer(anomaly.ActualCost)),
+					"actual_cost":           float64DecimalPointer(nullableToPointer(anomaly.ActualCost)),
 					"allocations":           allocationsList,
 					"attribution":           types.StringValue(anomaly.Attribution),
 					"billing_account":       types.StringValue(anomaly.BillingAccount),
-					"cost_of_anomaly":       types.Float64Value(anomaly.CostOfAnomaly),
+					"cost_of_anomaly":       float64Decimal(anomaly.CostOfAnomaly),
 					"deactivation_reason":   deactivationReasonVal,
 					"end_time":              endTimeVal,
 					"entity_label":          types.StringPointerValue(anomaly.EntityLabel),
 					"entity_name":           types.StringPointerValue(anomaly.EntityName),
-					"expected_max_cost":     types.Float64PointerValue(nullableToPointer(anomaly.ExpectedMaxCost)),
+					"expected_max_cost":     float64DecimalPointer(nullableToPointer(anomaly.ExpectedMaxCost)),
 					"initial_notifications": initialNotificationsList,
 					"linked_anomalies":      linkedAnomaliesList,
 					"monitor_level":         types.StringValue(string(anomaly.MonitorLevel)),
@@ -343,7 +343,7 @@ func mapAnomalyResourceData(ctx context.Context, resourceData *models.AnomalyRes
 		rdVal, diags := datasource_anomalies.NewResourceDataValue(
 			datasource_anomalies.ResourceDataValue{}.AttributeTypes(ctx),
 			map[string]attr.Value{
-				"cost":            types.Float64PointerValue(rd.Cost),
+				"cost":            float64DecimalPointer(rd.Cost),
 				"labels":          labelsList,
 				"operation":       types.StringPointerValue(rd.Operation),
 				"resource_id":     types.StringPointerValue(rd.ResourceId),
@@ -372,7 +372,7 @@ func mapAnomalyResourceLabels(ctx context.Context, labels *[]models.AnomalyResou
 		labelVal, diags := datasource_anomalies.NewLabelsValue(
 			datasource_anomalies.LabelsValue{}.AttributeTypes(ctx),
 			map[string]attr.Value{
-				"cost":  types.Float64PointerValue(l.Cost),
+				"cost":  float64DecimalPointer(l.Cost),
 				"key":   types.StringPointerValue(l.Key),
 				"value": types.StringPointerValue(l.Value),
 			},
@@ -399,7 +399,7 @@ func mapAnomalyTop3SKUs(ctx context.Context, skus models.AnomalySKUArray, diagno
 		skuVal, diags := datasource_anomalies.NewTop3skusValue(
 			datasource_anomalies.Top3skusValue{}.AttributeTypes(ctx),
 			map[string]attr.Value{
-				"cost": types.Float64PointerValue(sku.Cost),
+				"cost": float64DecimalPointer(sku.Cost),
 				"name": types.StringPointerValue(sku.Name),
 			},
 		)
@@ -481,7 +481,7 @@ func mapAnomalySummary(ctx context.Context, summary models.AnomaliesResponseAnom
 		datasource_anomalies.AnomalySummaryValue{}.AttributeTypes(ctx),
 		map[string]attr.Value{
 			"count_by_severity":     countBySeverityVal,
-			"total_cost_of_anomaly": types.Float64Value(summary.TotalCostOfAnomaly),
+			"total_cost_of_anomaly": float64Decimal(summary.TotalCostOfAnomaly),
 		},
 	)
 	diagnostics.Append(diags...)
