@@ -61,6 +61,10 @@ companion file when the mapping is non-trivial.
 
 Simple data sources that only do a few scalar assignments may keep mapping logic inline in Read.
 
+### Input schemas derived from a resource
+
+A data source can build its input schema from a resource's schema, as `doit_report_query` builds its `config` from `doit_report`. Data source attributes have no `Default`, so an omitted defaulted input stays **null** in state while the API runs with its default. This is intended for an input-only configuration: state shows what was configured. Do not "fix" it by filling in the default. Say it in the attribute's description (`excludePartialIntervalsQueryNote`, `report_exclude_partial_intervals_schema.go`) and pin it with a state check that expects `knownvalue.Null()`.
+
 ### Implementation
 
 - Use `*models.ClientWithResponses` for client type

@@ -14,6 +14,15 @@ Use this skill whenever adding or changing validation of Terraform configuration
 - Put resource-specific validators in `<resource>_validator.go` or `<resource>_validators.go`. Shared resource/data-source helpers belong in the existing shared validator file.
 - Add compile-time interface checks for configuration validators.
 - Use a state-aware `ModifyPlan` check when the rule applies to the stored object merged with the request (see [Rules on the Merged Result Need State](#rules-on-the-merged-result-need-state)); a config validator cannot see state.
+- Use a `ModifyPlan` check on the planned values when the rule depends on a value that the configuration does not show: one that `lifecycle.ignore_changes` keeps, or a stored value that an omitted attribute inherits. A `ConfigValidator` sees the raw configuration and judges the wrong value (see [Guards that read an omitted Optional+Computed attribute](../implement-resource/SKILL.md#guards-that-read-an-omitted-optionalcomputed-attribute-in-modifyplan)). The trade-off is that `terraform validate` no longer reports the rule. If you keep the rule in `ValidateConfig` anyway, document the limitation in the attribute's description.
+
+## When Not to Write a Validator
+
+A validator belongs where the rule is a **static property of the configuration**: enum membership, a range, or two fields that must agree.
+
+- **Do not mirror a rule the API computes** from the date, the clock, or several interacting fields (which time ranges contain a complete interval, for example). Such a validator has to follow every API change, and every miss either blocks a request the API accepts or lets through one it rejects. Let the API reject the request; its error reaches the user at apply.
+- **To find out whether a rule is static, read the API's source.** A probe of a clock-dependent rule on one day misleads: a rule that fails only on the 1st and 2nd of the month passes every other day.
+- **A value the API saves but fails to run:** probe the write (create and update) and the run separately. If the API saves the value, Read can write it to state, so a resource validator may at most warn (see [Tests](#tests)). A data source that always runs the value may reject it with an error.
 
 ## Canonical Unknown-Safe Shapes
 
@@ -111,6 +120,7 @@ Some API rules apply to the current object merged with the PATCH request, for ex
 - Construct generated nested values only with generated `NewXxxValue`, `NewXxxValueMust`, `NewXxxValueNull`, or `NewXxxValueUnknown` constructors.
 - Cover the full null/unknown/known decision table, including unknown collection elements before and after known-invalid elements.
 - Assert diagnostic count, error/warning severity, exact summary, and attribute path when present. Also preserve known-valid and known-invalid behavior.
+- For each input that can be unknown, add a row that leaves it unknown for every rule that does not depend on it, and assert that the rule still fails. An unknown input defers only the rules that read it. A first version of a validator that returned early on any unknown passed its own table because the table expected the same thing.
 - Include one row that triggers every independent error at once and assert all of them are reported. A helper that checks `resp.Diagnostics.HasError()` instead of its own diagnostics passes every single-error row and fails only this one.
 - Test a legal zero value (e.g. an empty string) in both first and later positions; the result must not depend on order.
 - When a data source derives its schema from a resource's (as `doit_report_query` does), pin its value lists with a test that checks them against the resource's, as `TestReportQueryAttributionValuesExtendReportResource` does.
