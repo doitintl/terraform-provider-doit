@@ -178,6 +178,8 @@ func (d *reportQueryDataSource) ConfigValidators(_ context.Context) []datasource
 		reportSecondaryTimeRangeDataSourceValidator{},
 		// time_range and secondary_time_range must set every field the API requires.
 		reportTimeRangeRequiredFieldsDataSourceValidator{},
+		// A comparative display_values needs sort_dimensions = "a_to_z" (an omitted one is "desc").
+		reportComparativeSortDataSourceValidator{},
 	}
 }
 
