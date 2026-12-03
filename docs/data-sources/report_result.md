@@ -44,6 +44,10 @@ If the `read` timeout is reached — or you interrupt Terraform — the provider
 
 The API allows each user at most 3 pending or running report operations and each customer at most 5. The provider runs at most 3 reports of one Terraform run at a time and queues the rest, so a configuration with many report data sources runs them in batches. The `read` timeout starts when a report starts running, not while it waits for its turn. See [Concurrent Reports](../guides/timeouts#concurrent-reports).
 
+## Reports That Exclude Partial Intervals
+
+A report with `exclude_partial_intervals = true` (the console's "Exclude partial intervals" option) runs with its time range ending at the last complete interval of its `time_interval`, as in the console. A report whose time range has no complete interval, for example the current month with a monthly interval and no `secondary_time_range`, fails with a `404` (`no_complete_interval_found`). With a `secondary_time_range` the API applies a daily cutoff to a monthly interval, so the example does not apply.
+
 ## Example Usage
 
 ```terraform

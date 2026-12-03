@@ -49,6 +49,7 @@ func (r *reportResource) Schema(ctx context.Context, _ resource.SchemaRequest, r
 	// update reject. doit_report_query builds its own copy of this schema.
 	describeAttributionReportDataSource(s.Attributes, "config.data_source")
 	describeAttributionTierTypes(s.Attributes, reportDimensionsTypeAttributePaths...)
+	describeExcludePartialIntervals(s.Attributes, excludePartialIntervalsResourceNote)
 
 	// Add UseStateForUnknown to stable Computed-only fields so they don't
 	// show as "(known after apply)" on every plan that modifies the resource.
@@ -310,6 +311,14 @@ func (r *reportResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 		return
 	}
 
+	// A report declared without config keeps its stored config (Category B). Plan it
+	// first, so the checks below see the plan the update sends: the framework's plan
+	// differs from the state whenever a defaulted leaf below the omitted config does.
+	planStoredReportConfigWhenOmitted(ctx, req, resp)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	// An attribution report (e.g. an imported console Attributions view) cannot
 	// be updated through the API, and the enum validator on data_source never sees
 	// the stored "attribution" value. The API merges an update into the stored
@@ -324,11 +333,11 @@ func (r *reportResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 	// omits dataSource, which the API resets to the tenant default instead of
 	// keeping the stored one. An omitted data_source therefore means the stored
 	// value, and an unknown configured one is decided at apply.
-	if !req.State.Raw.IsNull() && !req.Plan.Raw.Equal(req.State.Raw) {
+	if !req.State.Raw.IsNull() && !resp.Plan.Raw.Equal(req.State.Raw) {
 		dataSourcePath := path.Root("config").AtName("data_source")
 
 		var dataSource types.String
-		resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, dataSourcePath, &dataSource)...)
+		resp.Diagnostics.Append(resp.Plan.GetAttribute(ctx, dataSourcePath, &dataSource)...)
 		if resp.Diagnostics.HasError() {
 			return
 		}
@@ -358,6 +367,21 @@ func (r *reportResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 			)
 			return
 		}
+	}
+
+	// Skip the config checks below when the top-level `config` wrapper is omitted or
+	// unknown: `config` itself is Category B (preserved on omission, not cleared), so the
+	// stored config is not managed here. It was valid when the API stored it, and
+	// validating it would also read the empty metrics mirror Read keeps for such a
+	// report, rejecting a plan that changes nothing.
+	var configWrapper resource_report.ConfigValue
+	diags := req.Config.GetAttribute(ctx, path.Root("config"), &configWrapper)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if configWrapper.IsNull() || configWrapper.IsUnknown() {
+		return
 	}
 
 	// Determine effective layout: use plan layout if known. If layout was omitted from
@@ -396,15 +420,7 @@ func (r *reportResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 
 	// Re-run cross-field checks against priorState for Category B unclearable attributes
 	// (aggregation, time_range, secondary_time_range, metrics) that the API retains on update
-	// when omitted from config. Skip when the top-level `config` wrapper is omitted or unknown:
-	// `config` itself is Category B (preserved on omission, not cleared).
-	var configWrapper resource_report.ConfigValue
-	diags := req.Config.GetAttribute(ctx, path.Root("config"), &configWrapper)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() || configWrapper.IsNull() || configWrapper.IsUnknown() {
-		return
-	}
-
+	// when omitted from config.
 	planReportTimeRangeOmittedFields(ctx, req, resp)
 
 	var priorState attributeGetter
@@ -548,6 +564,17 @@ func (r *reportResource) Update(ctx context.Context, req resource.UpdateRequest,
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
+	}
+	// A report declared without config does not manage it: the plan holds the stored
+	// config (planStoredReportConfigWhenOmitted), and sending it would rewrite values
+	// the configuration never mentions. The PATCH keeps what it leaves out.
+	configOmitted, diags := reportConfigOmitted(ctx, req.Config)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if configOmitted {
+		reportReq.Config = nil
 	}
 
 	reportResp, err := r.client.UpdateReportWithResponse(ctx, state.Id.ValueString(), reportReq)

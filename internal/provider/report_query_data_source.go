@@ -67,6 +67,7 @@ func (d *reportQueryDataSource) Schema(ctx context.Context, _ datasource.SchemaR
 	allowAttributionQueryValues(reportSchema.Attributes)
 	appendDimensionsTypeDeprecationValidators(reportSchema.Attributes, reportDimensionsTypeAttributePaths...)
 	rejectNullCollectionElements(reportSchema.Attributes)
+	describeExcludePartialIntervals(reportSchema.Attributes, excludePartialIntervalsQueryNote)
 	configAttr, ok := reportSchema.Attributes["config"].(rsschema.SingleNestedAttribute)
 	if !ok {
 		resp.Diagnostics.AddError(
