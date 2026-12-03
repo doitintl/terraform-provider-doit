@@ -224,4 +224,4 @@ Read-Only:
 `unallocated` — name the residual with `type`, not with an id.
 - `type` (String) `allocation_rule` is one of the allocation's rules, named by `id`.
 `unallocated` is the residual, which carries no `id`.
-- `value` (Number) Share as a fraction, so 0.3 is 30%. Required for `custom` mode, rejected otherwise, and must total 1.
+- `value` (Number) Share of the origin's cost as a fraction, so 0.3 is 30%. Set in `custom` mode only. The values of one split total at most 1.

@@ -102,7 +102,10 @@ func validateAllocationSplitTargets(targetsPath path.Path, mode basetypes.String
 }
 
 // validateAllocationSplitBucketID checks that an origin or target names a rule by id
-// exactly when its type is "allocation_rule".
+// exactly when its type is "allocation_rule". The API treats an empty id as no id:
+// it rejects one on an "allocation_rule" bucket and stores none on an "unallocated"
+// one. An empty id on an "unallocated" bucket is still rejected here, because Read
+// would then return no id and the configured "" would drift.
 func validateAllocationSplitBucketID(bucketPath path.Path, what string, bucketType, id basetypes.StringValue, resp *validator.ListResponse) {
 	if bucketType.IsUnknown() || id.IsUnknown() {
 		return
@@ -112,7 +115,7 @@ func validateAllocationSplitBucketID(bucketPath path.Path, what string, bucketTy
 	}
 	switch bucketType.ValueString() {
 	case splitTypeAllocationRule:
-		if id.IsNull() {
+		if id.IsNull() || id.ValueString() == "" {
 			resp.Diagnostics.AddAttributeError(
 				bucketPath.AtName("id"),
 				"Missing Allocation Split Rule ID",

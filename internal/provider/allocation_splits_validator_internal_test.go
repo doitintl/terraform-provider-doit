@@ -92,6 +92,17 @@ func TestAllocationSplitsValidator(t *testing.T) {
 		{"allocation_rule origin without id", func(t *testing.T) types.List {
 			return splitsOf(t, split(t, str("even"), noDriver, origin(t, ruleType, null), targets(t, target(t, ruleType, str("b"), noValue))))
 		}, []splitValidatorWant{{"Missing Allocation Split Rule ID", at(0).AtName("origin").AtName("id")}}},
+		{"allocation_rule origin with an empty id", func(t *testing.T) types.List {
+			return splitsOf(t, split(t, str("even"), noDriver, origin(t, ruleType, str("")), targets(t, target(t, ruleType, str("b"), noValue))))
+		}, []splitValidatorWant{{"Missing Allocation Split Rule ID", at(0).AtName("origin").AtName("id")}}},
+		{"allocation_rule target with an empty id, after a valid one", func(t *testing.T) types.List {
+			return splitsOf(t, split(t, str("even"), noDriver, origin(t, unallocType, null),
+				targets(t, target(t, ruleType, str("a"), noValue), target(t, ruleType, str(""), noValue))))
+		}, []splitValidatorWant{{"Missing Allocation Split Rule ID", at(0).AtName("targets").AtListIndex(1).AtName("id")}}},
+		{"allocation_rule target with an empty id, before a valid one", func(t *testing.T) types.List {
+			return splitsOf(t, split(t, str("even"), noDriver, origin(t, unallocType, null),
+				targets(t, target(t, ruleType, str(""), noValue), target(t, ruleType, str("a"), noValue))))
+		}, []splitValidatorWant{{"Missing Allocation Split Rule ID", at(0).AtName("targets").AtListIndex(0).AtName("id")}}},
 		{"unallocated origin with id", func(t *testing.T) types.List {
 			return splitsOf(t, split(t, str("even"), noDriver, origin(t, unallocType, str("a")), targets(t, target(t, ruleType, str("b"), noValue))))
 		}, []splitValidatorWant{{"Invalid Allocation Split Rule ID", at(0).AtName("origin").AtName("id")}}},

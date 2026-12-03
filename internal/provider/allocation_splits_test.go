@@ -419,6 +419,23 @@ resource "doit_allocation" "group" {
 			ExpectError: regexp.MustCompile(`Invalid Allocation Split Target Value`),
 		},
 	}
+	// The API treats an empty id as no id and rejects it on an allocation_rule target.
+	steps = append(steps, resource.TestStep{
+		Config:      group(`{ mode = "even", origin = { type = "unallocated" }, targets = [{ type = "allocation_rule", id = "" }] }`),
+		ExpectError: regexp.MustCompile(`Missing Allocation Split Rule ID`),
+	})
+	// A null split or target never reaches the request builder: the framework rejects
+	// the element's missing required attributes at plan time.
+	steps = append(steps,
+		resource.TestStep{
+			Config:      group(`null`),
+			ExpectError: regexp.MustCompile(`Missing Configuration for Required Attribute`),
+		},
+		resource.TestStep{
+			Config:      group(`{ mode = "even", origin = { type = "unallocated" }, targets = [null] }`),
+			ExpectError: regexp.MustCompile(`Missing Configuration for Required Attribute`),
+		},
+	)
 	for i := range steps {
 		steps[i].PlanOnly = true
 	}
@@ -428,5 +445,53 @@ resource "doit_allocation" "group" {
 		PreCheck:                 testAccPreCheckFunc(t),
 		TerraformVersionChecks:   testAccTFVersionChecks,
 		Steps:                    steps,
+	})
+}
+
+// Required split fields that are unknown at plan time (here from terraform_data) are
+// known when the update is sent: the validator defers them at plan time, and the
+// group is created with the resolved values.
+func TestAccAllocation_Splits_UnknownAtPlan(t *testing.T) {
+	rName := acctest.RandomWithPrefix(testAllocPrefix)
+	cfg := `
+resource "terraform_data" "mode" {
+  input = "even"
+}
+
+resource "terraform_data" "origin_type" {
+  input = "unallocated"
+}
+` + testAccAllocationSplitsConfig(rName, []string{"a", "b"}, `
+  description = "split group"
+  splits = [{
+    mode    = terraform_data.mode.output
+    origin  = { type = terraform_data.origin_type.output }
+    targets = [{ type = "allocation_rule", id = doit_allocation.b.id }]
+  }]
+`)
+
+	resource.ParallelTest(t, resource.TestCase{
+		CheckDestroy:             testAccCheckAllocationDestroy(t),
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			{
+				Config: cfg,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectUnknownValue(splitGroupAddr, splitsState(0, "mode")),
+						plancheck.ExpectUnknownValue(splitGroupAddr, splitsState(0, "origin", "type")),
+					},
+				},
+				ConfigStateChecks: []statecheck.StateCheck{
+					expectSplit([]any{0, "mode"}, knownvalue.StringExact("even")),
+					expectSplit([]any{0, "origin"}, knownvalue.ObjectExact(map[string]knownvalue.Check{
+						"type": knownvalue.StringExact("unallocated"), "id": knownvalue.Null(),
+					})),
+				},
+			},
+			emptyPlanStep(cfg),
+		},
 	})
 }

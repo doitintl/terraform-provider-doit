@@ -645,7 +645,7 @@ Optional:
 
 - `id` (String) A rule of this same allocation. Required for `allocation_rule`, rejected for
 `unallocated` — name the residual with `type`, not with an id.
-- `value` (Number) Share as a fraction, so 0.3 is 30%. Required for `custom` mode, rejected otherwise, and must total 1.
+- `value` (Number) Share of the origin's cost as a fraction, so 0.3 is 30%. Required in `custom` mode and not allowed in any other. The values of one split can total at most 1; the API rejects a larger total.
 
 
 <a id="nestedatt--splits--driver"></a>
@@ -695,7 +695,7 @@ Rules with `action = "update"` are the same inline definitions (it is the verb t
 `splits` distributes the cost of one bucket of a group allocation (`origin`: one of its rules, or its unallocated costs with `type = "unallocated"`) across other buckets of the same group (`targets`). Splits apply in order to every report that uses the allocation. Only group allocations can have splits.
 
 - **Name rules by id.** `origin.id` and `targets[*].id` are the ids of the allocations the group's rules reference. Select separate `doit_allocation` resources (`action = "select"`) and use the same references, as in the example above. The id of a rule with `action = "create"` is only known after apply, and a resource cannot reference its own attributes.
-- **Modes.** `even` splits equally, `proportional` by each target's own cost (or by the metric in `driver`), and `custom` by each target's `value`, a fraction such as `0.3` for 30% that should add up to 1. Only `custom` targets have a `value`, and only `proportional` splits have a `driver`.
+- **Modes.** `even` splits equally, `proportional` by each target's own cost (or by the metric in `driver`), and `custom` by each target's `value`, a fraction such as `0.3` for 30%. The values of one split can total at most 1; the API rejects a larger total. Only `custom` targets have a `value`, and only `proportional` splits have a `driver`.
 - **Rules the API checks.** Each target must be a rule of the group (or `unallocated`), a split cannot pay a bucket into itself, a bucket can be the origin of one split only, and a rule that receives from one split cannot be the origin of another. These are reported by the API at apply time.
 - **Removing a member.** Removing a rule that a split references fails unless the same apply also removes or changes the splits that name it.
 - **The configuration is the source of truth.** Removing `splits` (or setting `splits = []`) removes the stored splits, including splits saved in the DoiT console.
