@@ -89,6 +89,14 @@ On report update (PATCH), omission preserves the saved data source.
 - `dimensions` (Attributes List) See [Dimensions](https://help.doit.com/docs/cloud-analytics/reports/editing-your-cloud-report#dimensions). (see [below for nested schema](#nestedatt--config--dimensions))
 - `display_settings` (Attributes) Display settings for the report. (see [below for nested schema](#nestedatt--config--display_settings))
 - `display_values` (String) See [View data as (Comparative report)](https://help.doit.com/docs/cloud-analytics/reports/editing-your-cloud-report#view-as).
+- `exclude_partial_intervals` (Boolean) Whether to [exclude partial intervals](https://help.doit.com/docs/cloud-analytics/reports/editing-your-cloud-report#exclude-partial-intervals). If set to **true** and the time range reaches into the current, in-progress interval, the range ends at the last complete interval of `timeInterval` instead:
+
+- `hour` and `day`: yesterday from 18:00 UTC, or the day before yesterday before 18:00 UTC.
+- `week`: the previous Sunday.
+- `month`: the last day of the previous month. With `secondaryTimeRange` set, the `day` rule applies.
+- `quarter` and `year`: the last day of the previous quarter or year.
+
+The same rule applies to `secondaryTimeRange`. The rule is calendar-based: it does not check whether billing data for the remaining intervals is complete. A time range that starts inside the current interval has no complete interval. Running such a report returns `404` with `no complete interval found`. When `secondaryTimeRange` is set, creating, updating or querying the report returns a `400` validation error instead. For `hour` and `day`, a range from yesterday to today returns no rows before 18:00 UTC.
 - `filters` (Attributes List) The filters to apply to the report. (see [below for nested schema](#nestedatt--config--filters))
 - `forecast_settings` (Attributes) Forecast configuration. On PATCH, omit to preserve existing settings; send null to clear/disable forecasting. (see [below for nested schema](#nestedatt--config--forecast_settings))
 - `group` (Attributes List) The rows that appear in the tabular format of the report. See [Group by](https://help.doit.com/docs/cloud-analytics/reports/editing-your-cloud-report#group-by). (see [below for nested schema](#nestedatt--config--group))

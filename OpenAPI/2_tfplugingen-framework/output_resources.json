@@ -4263,6 +4263,16 @@
 									}
 								},
 								{
+									"name": "exclude_partial_intervals",
+									"bool": {
+										"computed_optional_required": "computed_optional",
+										"default": {
+											"static": false
+										},
+										"description": "Whether to [exclude partial intervals](https://help.doit.com/docs/cloud-analytics/reports/editing-your-cloud-report#exclude-partial-intervals). If set to **true** and the time range reaches into the current, in-progress interval, the range ends at the last complete interval of `timeInterval` instead:\n\n- `hour` and `day`: yesterday from 18:00 UTC, or the day before yesterday before 18:00 UTC.\n- `week`: the previous Sunday.\n- `month`: the last day of the previous month. With `secondaryTimeRange` set, the `day` rule applies.\n- `quarter` and `year`: the last day of the previous quarter or year.\n\nThe same rule applies to `secondaryTimeRange`. The rule is calendar-based: it does not check whether billing data for the remaining intervals is complete. A time range that starts inside the current interval has no complete interval. Running such a report returns `404` with `no complete interval found`. When `secondaryTimeRange` is set, creating, updating or querying the report returns a `400` validation error instead. For `hour` and `day`, a range from yesterday to today returns no rows before 18:00 UTC. If omitted, a new report or query uses **false** and an update keeps the current value."
+									}
+								},
+								{
 									"name": "filters",
 									"list_nested": {
 										"computed_optional_required": "computed_optional",

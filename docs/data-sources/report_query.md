@@ -172,6 +172,36 @@ resource "local_sensitive_file" "top_services_png" {
   filename       = "${path.module}/top-services.png"
   content_base64 = data.http.top_services_png.response_body_base64
 }
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Query complete intervals only (exclude_partial_intervals)
+# ─────────────────────────────────────────────────────────────────────────────
+# The range below includes the current month, but exclude_partial_intervals ends it at
+# the last complete month, so the result has no row for the month still in progress.
+
+data "doit_report_query" "complete_months" {
+  config = {
+    metrics       = [{ type = "basic", value = "cost" }]
+    aggregation   = "total"
+    time_interval = "month"
+    currency      = "USD"
+    time_range = {
+      mode            = "last"
+      amount          = 3
+      unit            = "month"
+      include_current = true
+    }
+    dimensions = [
+      { id = "year", type = "datetime" },
+      { id = "month", type = "datetime" },
+    ]
+    exclude_partial_intervals = true
+  }
+}
+
+output "complete_months_row_count" {
+  value = data.doit_report_query.complete_months.row_count
+}
 ```
 
 ## Querying Attribute attributions
@@ -253,6 +283,14 @@ Possible values: `billing`, `bqlens`, `billing-datahub`, `kubernetes-utilization
 - `display_settings` (Attributes) Display settings for the report. (see [below for nested schema](#nestedatt--config--display_settings))
 - `display_values` (String) See [View data as (Comparative report)](https://help.doit.com/docs/cloud-analytics/reports/editing-your-cloud-report#view-as).
 Possible values: `actuals_only`, `absolute_change`, `percentage_change`, `absolute_and_percentage`
+- `exclude_partial_intervals` (Boolean) Whether to [exclude partial intervals](https://help.doit.com/docs/cloud-analytics/reports/editing-your-cloud-report#exclude-partial-intervals). If set to **true** and the time range reaches into the current, in-progress interval, the range ends at the last complete interval of `timeInterval` instead:
+
+- `hour` and `day`: yesterday from 18:00 UTC, or the day before yesterday before 18:00 UTC.
+- `week`: the previous Sunday.
+- `month`: the last day of the previous month. With `secondaryTimeRange` set, the `day` rule applies.
+- `quarter` and `year`: the last day of the previous quarter or year.
+
+The same rule applies to `secondaryTimeRange`. The rule is calendar-based: it does not check whether billing data for the remaining intervals is complete. A time range that starts inside the current interval has no complete interval. Running such a report returns `404` with `no complete interval found`. When `secondaryTimeRange` is set, creating, updating or querying the report returns a `400` validation error instead. For `hour` and `day`, a range from yesterday to today returns no rows before 18:00 UTC. If omitted, the query runs with the option off, and the attribute stays null in the data source's `config`, like the other omitted `config` attributes.
 - `filters` (Attributes List) The filters to apply to the report. (see [below for nested schema](#nestedatt--config--filters))
 - `forecast_settings` (Attributes) Forecast configuration. On PATCH, omit to preserve existing settings; send null to clear/disable forecasting. (see [below for nested schema](#nestedatt--config--forecast_settings))
 - `group` (Attributes List) The rows that appear in the tabular format of the report. See [Group by](https://help.doit.com/docs/cloud-analytics/reports/editing-your-cloud-report#group-by). (see [below for nested schema](#nestedatt--config--group))

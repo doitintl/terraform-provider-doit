@@ -149,7 +149,7 @@ To leave an object out, delete its `import` block **and** its generated resource
 
 This is also why you should adopt in batches: a batch of one team fails for one reason at a time, and a whole tenant fails for dozens.
 
-The plan can also show `to change` for an imported object. On the same tenant, a few reports planned an in-place update that only filled in computed values, such as fields of `display_settings`. Read the diff of every such object before you apply, because an apply performs the update as well as the import.
+The plan can also show `to change` for an imported object. On the same tenant, a few reports planned an in-place update that only filled in computed values, such as fields of `display_settings`. Read the diff of every such object before you apply, because an apply performs the update as well as the import. A report that has the console's "Exclude partial intervals" option on imports with `exclude_partial_intervals = true`; if you delete that line from the generated configuration, the next apply switches the option off.
 
 ## Tidy Up with `moved` Blocks
 
