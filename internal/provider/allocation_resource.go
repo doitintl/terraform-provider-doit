@@ -197,11 +197,6 @@ func (r *allocationResource) Schema(ctx context.Context, _ resource.SchemaReques
 			}
 			if value, ok := targets.NestedObject.Attributes["value"].(schema.Float64Attribute); ok {
 				value.PlanModifiers = append(value.PlanModifiers, useNullForUnknownFloat64WhenConfigNull())
-				// The spec says the values "must total 1", but the API accepts any total
-				// up to 1 and rejects only a larger one.
-				value.Description = "Share of the origin's cost as a fraction, so 0.3 is 30%. Required in `custom` mode " +
-					"and not allowed in any other. The values of one split can total at most 1; the API rejects a larger total."
-				value.MarkdownDescription = value.Description
 				targets.NestedObject.Attributes["value"] = value
 			}
 			splits.NestedObject.Attributes["targets"] = targets

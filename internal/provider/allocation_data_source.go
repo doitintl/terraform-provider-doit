@@ -52,21 +52,6 @@ func (ds *allocationDataSource) Schema(ctx context.Context, _ datasource.SchemaR
 		s.Attributes["rule"] = rule
 	}
 
-	// The spec says the target values "must total 1", but the API accepts any total
-	// up to 1 and rejects only a larger one.
-	if splits, ok := s.Attributes["splits"].(schema.ListNestedAttribute); ok {
-		if targets, ok := splits.NestedObject.Attributes["targets"].(schema.ListNestedAttribute); ok {
-			if value, ok := targets.NestedObject.Attributes["value"].(schema.Float64Attribute); ok {
-				value.Description = "Share of the origin's cost as a fraction, so 0.3 is 30%. Set in `custom` mode only. " +
-					"The values of one split total at most 1."
-				value.MarkdownDescription = value.Description
-				targets.NestedObject.Attributes["value"] = value
-			}
-			splits.NestedObject.Attributes["targets"] = targets
-		}
-		s.Attributes["splits"] = splits
-	}
-
 	s.Attributes["timeouts"] = timeouts.Attributes(ctx)
 
 	resp.Schema = s

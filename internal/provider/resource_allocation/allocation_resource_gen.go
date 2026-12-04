@@ -590,8 +590,8 @@ func AllocationResourceSchema(ctx context.Context) schema.Schema {
 									"value": schema.Float64Attribute{
 										Optional:            true,
 										Computed:            true,
-										Description:         "Share as a fraction, so 0.3 is 30%. Required for `custom` mode, rejected otherwise, and must total 1.",
-										MarkdownDescription: "Share as a fraction, so 0.3 is 30%. Required for `custom` mode, rejected otherwise, and must total 1.",
+										Description:         "Share as a fraction, so 0.3 is 30%. Required for `custom` mode, rejected otherwise. Each value must be between 0 and 1, and the values must total at most 1. Whatever the targets do not take stays in the origin, so 0.5 and 0.4 leave 0.1 in the origin.",
+										MarkdownDescription: "Share as a fraction, so 0.3 is 30%. Required for `custom` mode, rejected otherwise. Each value must be between 0 and 1, and the values must total at most 1. Whatever the targets do not take stays in the origin, so 0.5 and 0.4 leave 0.1 in the origin.",
 									},
 								},
 								CustomType: TargetsType{
