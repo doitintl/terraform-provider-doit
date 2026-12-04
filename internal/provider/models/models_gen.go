@@ -6729,7 +6729,7 @@ type AllocationSplitTarget struct {
 	// Example: allocation_rule
 	Type AllocationSplitTargetType `json:"type"`
 
-	// Value Share as a fraction, so 0.3 is 30%. Required for `custom` mode, rejected otherwise, and must total 1.
+	// Value Share as a fraction, so 0.3 is 30%. Required for `custom` mode, rejected otherwise. Each value must be between 0 and 1, and the values must total at most 1. Whatever the targets do not take stays in the origin, so 0.5 and 0.4 leave 0.1 in the origin.
 	//
 	// Example: 0.5
 	Value *float64 `json:"value,omitempty"`
@@ -15240,6 +15240,11 @@ type N403ResourceOrForbidden = Error
 //
 // Example: {"error":"The request could not be completed."}
 type N404 = Error
+
+// N409 Standard error response structure.
+//
+// Example: {"error":"The request could not be completed."}
+type N409 = Error
 
 // N422 Standard error response structure.
 //
@@ -48556,6 +48561,8 @@ type DeleteUserResp struct {
 	JSON401 *N401
 	// JSON403 the response for an HTTP 403 `application/json` response
 	JSON403 *N403
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *N409
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *N500
 }
@@ -48578,6 +48585,11 @@ func (r DeleteUserResp) GetJSON401() *N401 {
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
 func (r DeleteUserResp) GetJSON403() *N403 {
 	return r.JSON403
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r DeleteUserResp) GetJSON409() *N409 {
+	return r.JSON409
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -48625,6 +48637,8 @@ type UpdateUserResp struct {
 	JSON401 *N401
 	// JSON403 the response for an HTTP 403 `application/json` response
 	JSON403 *N403
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *N409
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *N500
 }
@@ -48647,6 +48661,11 @@ func (r UpdateUserResp) GetJSON401() *N401 {
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
 func (r UpdateUserResp) GetJSON403() *N403 {
 	return r.JSON403
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r UpdateUserResp) GetJSON409() *N409 {
+	return r.JSON409
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -68237,6 +68256,13 @@ func ParseDeleteUserResp(rsp *http.Response) (*DeleteUserResp, error) {
 		}
 		response.JSON403 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest N409
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest N500
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -68290,6 +68316,13 @@ func ParseUpdateUserResp(rsp *http.Response) (*UpdateUserResp, error) {
 			return nil, err
 		}
 		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest N409
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest N500

@@ -5216,6 +5216,8 @@ paths:
           $ref: "#/components/responses/401"
         "403":
           $ref: "#/components/responses/403"
+        "409":
+          $ref: "#/components/responses/409"
         "500":
           $ref: "#/components/responses/500"
     patch:
@@ -5250,6 +5252,8 @@ paths:
           $ref: "#/components/responses/401"
         "403":
           $ref: "#/components/responses/403"
+        "409":
+          $ref: "#/components/responses/409"
         "500":
           $ref: "#/components/responses/500"
   /iam/v1/users/invite:
@@ -9357,7 +9361,7 @@ components:
         value:
           type: number
           format: double
-          description: Share as a fraction, so 0.3 is 30%. Required for `custom` mode, rejected otherwise, and must total 1.
+          description: Share as a fraction, so 0.3 is 30%. Required for `custom` mode, rejected otherwise. Each value must be between 0 and 1, and the values must total at most 1. Whatever the targets do not take stays in the origin, so 0.5 and 0.4 leave 0.1 in the origin.
           example: 0.5
     AllocationValueExtraction:
       type: object
@@ -21143,6 +21147,13 @@ components:
     "404":
       description: >-
         Not Found - The requested resource does not exist.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    "409":
+      description: >-
+        Conflict - The request conflicts with the current state of the resource.
       content:
         application/json:
           schema:

@@ -645,7 +645,7 @@ Optional:
 
 - `id` (String) A rule of this same allocation. Required for `allocation_rule`, rejected for
 `unallocated` — name the residual with `type`, not with an id.
-- `value` (Number) Share of the origin's cost as a fraction, so 0.3 is 30%. Required in `custom` mode and not allowed in any other. The values of one split can total at most 1; the API rejects a larger total.
+- `value` (Number) Share as a fraction, so 0.3 is 30%. Required for `custom` mode, rejected otherwise. Each value must be between 0 and 1, and the values must total at most 1. Whatever the targets do not take stays in the origin, so 0.5 and 0.4 leave 0.1 in the origin.
 
 
 <a id="nestedatt--splits--driver"></a>
