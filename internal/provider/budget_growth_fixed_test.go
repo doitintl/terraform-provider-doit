@@ -62,6 +62,10 @@ func TestAccBudget_GrowthFixedValidation(t *testing.T) {
 		{"use_prev_spend with rollover", false, "use_prev_spend = true\n  rollover = { enabled = true, limit = 2 }", "", `Rollover cannot be enabled together with use_prev_spend = true`},
 		{"use_prev_spend with disabled rollover", false, "use_prev_spend = true\n  rollover = { enabled = false, limit = 0 }", "", ""},
 		{"unknown use_prev_spend with rollover", false, "use_prev_spend = terraform_data.dep.output\n  rollover = { enabled = true, limit = 2 }", `resource "terraform_data" "dep" { input = true }`, ""},
+		{"use_prev_spend with amount", false, "use_prev_spend = true\n  amount = 100", "", `amount cannot be set together with use_prev_spend = true`},
+		{"use_prev_spend with amount 0", false, "use_prev_spend = true\n  amount = 0", "", `amount cannot be set together with use_prev_spend = true`},
+		{"unknown use_prev_spend with amount", false, "use_prev_spend = terraform_data.dep.output\n  amount = 100", `resource "terraform_data" "dep" { input = true }`, ""},
+		{"use_prev_spend with unknown amount", false, "use_prev_spend = true\n  amount = terraform_data.dep.output", `resource "terraform_data" "dep" { input = 100 }`, ""},
 
 		{"fixed with allow_growth", true, "amount = 100\n  allow_growth = true", "", `allow_growth cannot be true when type is "fixed"`},
 		{"fixed with rate", true, "amount = 100\n  growth_per_period = 5", "", `growth_per_period must be 0 when type is "fixed"`},
@@ -224,7 +228,9 @@ func TestAccBudget_GrowthRolloverToFixed(t *testing.T) {
 // TestAccBudget_UsePrevSpendOff turns use_prev_spend off. The amount of a
 // previous-spend budget is last period's spend, so the API needs the amount to
 // keep in the same request, unless seasonal amounts replace it. The check runs
-// at plan time against the stored budget.
+// at plan time against the stored budget. A previous-spend budget has no
+// amount: the API returns none and rejects one in the request, also when
+// use_prev_spend is turned back on after an amount was stored.
 func TestAccBudget_UsePrevSpendOff(t *testing.T) {
 	name := fmt.Sprintf("test-prev-spend-off-%d", acctest.RandInt())
 	prevSpend := testAccBudgetLifecycleConfig(name, "  use_prev_spend = true")
@@ -232,6 +238,7 @@ func TestAccBudget_UsePrevSpendOff(t *testing.T) {
 	omittedWithoutAmount := testAccBudgetLifecycleConfig(name, "")
 	offWithAmount := testAccBudgetLifecycleConfig(name, "  use_prev_spend = false\n  amount = 200")
 	offWithSeasonal := testAccBudgetLifecycleConfig(name, "  use_prev_spend = false\n  seasonal_amounts = "+budgetMonthlySeasonal)
+	withAmount := testAccBudgetLifecycleConfig(name, "  use_prev_spend = true\n  amount = 100")
 
 	resource.ParallelTest(t, resource.TestCase{
 		ExternalProviders:        budgetTimeProvider(),
@@ -243,9 +250,15 @@ func TestAccBudget_UsePrevSpendOff(t *testing.T) {
 				Config: prevSpend,
 				ConfigStateChecks: []statecheck.StateCheck{
 					budgetState("use_prev_spend", knownvalue.Bool(true)),
+					budgetState("amount", knownvalue.Null()),
 				},
 			},
 			budgetDriftStep(prevSpend),
+			{
+				Config:      withAmount,
+				PlanOnly:    true,
+				ExpectError: budgetErrorPattern("amount cannot be set together with use_prev_spend = true"),
+			},
 			{
 				Config:      offWithoutAmount,
 				PlanOnly:    true,
@@ -271,6 +284,7 @@ func TestAccBudget_UsePrevSpendOff(t *testing.T) {
 				ConfigPlanChecks: budgetUpdateChecks(),
 				ConfigStateChecks: []statecheck.StateCheck{
 					budgetState("use_prev_spend", knownvalue.Bool(true)),
+					budgetState("amount", knownvalue.Null()),
 				},
 			},
 			budgetDriftStep(prevSpend),
@@ -287,10 +301,9 @@ func TestAccBudget_UsePrevSpendOff(t *testing.T) {
 	})
 }
 
-// TestAccBudget_UsePrevSpendImport imports a previous-spend budget. The
-// configuration generated for it holds the amount the API reads back (last
-// period's spend) next to use_prev_spend = true, and must validate and plan as
-// a no-op import.
+// TestAccBudget_UsePrevSpendImport imports a previous-spend budget. The API
+// returns no amount for it, so the configuration generated for it has none
+// next to use_prev_spend = true, and must validate and plan as a no-op import.
 func TestAccBudget_UsePrevSpendImport(t *testing.T) {
 	name := fmt.Sprintf("test-prev-spend-import-%d", acctest.RandInt())
 	config := testAccBudgetLifecycleConfig(name, "  use_prev_spend = true")

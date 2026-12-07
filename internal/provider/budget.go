@@ -527,7 +527,7 @@ func mapBudgetToModel(ctx context.Context, resp *models.BudgetAPI, state *budget
 		state.AllowGrowth = types.BoolValue(false)
 	}
 
-	// The API omits amount for seasonal budgets; current_period_amount holds
+	// The API omits amount for seasonal and previous-spend budgets; current_period_amount holds
 	// the amount of the current period for every budget.
 	state.Amount = float64DecimalPointer(resp.Amount)
 	state.CurrentPeriodAmount = float64DecimalPointer(resp.CurrentPeriodAmount)
