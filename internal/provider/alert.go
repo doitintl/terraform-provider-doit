@@ -554,7 +554,7 @@ func mapAlertConfigToModel(ctx context.Context, config *models.AlertConfig, exis
 			// E.g. user configures "allocation_rule", API returns "attribution" — preserve user's value.
 			// Without a prior element, both get the current spelling.
 			scopeType := normalizeDimensionsType(string(scope.Type), priorString(existingScopeTypes, i))
-			scopeID := normalizeDimensionsID(scope.Id, priorString(existingScopeIDs, i), string(scope.Type))
+			scopeID := normalizeDimensionsID(scope.Id, priorString(existingScopeIDs, i), string(scope.Type), priorString(existingScopeTypes, i))
 
 			// The API does not reliably echo includeNull — it returns false as a default
 			// regardless of the value sent. Always prefer the plan/state value when available.

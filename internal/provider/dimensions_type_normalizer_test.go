@@ -107,50 +107,97 @@ func TestCanonicalDimensionsType(t *testing.T) {
 
 // The id of a filter, group, dimension or scope of the rule type is the type
 // name itself ("attribution" / "allocation_rule"); every other id is a key or
-// an object id and must never be rewritten.
+// an object id and must never be rewritten or treated as an alias.
 func TestNormalizeDimensionsID(t *testing.T) {
 	t.Parallel()
 
 	for _, row := range []struct {
-		name                string
-		apiID, stateID, typ string
-		want                string
+		name               string
+		apiID, stateID     string
+		apiType, stateType string
+		want               string
 	}{
-		{"legacy config, API legacy", "attribution", "attribution", "attribution", "attribution"},
-		{"new config, API legacy", "attribution", "allocation_rule", "attribution", "allocation_rule"},
-		{"legacy config, API new", "allocation_rule", "attribution", "allocation_rule", "attribution"},
-		{"new config, API new", "allocation_rule", "allocation_rule", "allocation_rule", "allocation_rule"},
-		{"import, API legacy", "attribution", "", "attribution", "allocation_rule"},
-		{"import, API new", "allocation_rule", "", "allocation_rule", "allocation_rule"},
-		{"external change from a label key", "attribution", "service", "attribution", "allocation_rule"},
-		// A label whose key is "attribution" keeps its key.
-		{"label key on import", "attribution", "", "label", "attribution"},
-		{"tag key on import", "attribution_group", "", "tag", "attribution_group"},
-		{"label key, prior equal", "attribution", "attribution", "label", "attribution"},
+		{"legacy config, API legacy", "attribution", "attribution", "attribution", "attribution", "attribution"},
+		{"new config, API legacy", "attribution", "allocation_rule", "attribution", "allocation_rule", "allocation_rule"},
+		{"legacy config, API new", "allocation_rule", "attribution", "allocation_rule", "attribution", "attribution"},
+		{"new config, API new", "allocation_rule", "allocation_rule", "allocation_rule", "allocation_rule", "allocation_rule"},
+		// A mixed pair the user configured is kept as configured.
+		{"mixed config, API legacy", "attribution", "attribution", "attribution", "allocation_rule", "attribution"},
+		{"mixed config, API new", "allocation_rule", "attribution", "allocation_rule", "allocation_rule", "attribution"},
+		// A rule element stored without an id (dimensions[*].id is
+		// optional): the id takes the stored type's spelling.
+		{"rule without prior id, legacy type, API new", "allocation_rule", "", "allocation_rule", "attribution", "attribution"},
+		{"rule without prior id, new type, API legacy", "attribution", "", "attribution", "allocation_rule", "allocation_rule"},
+		{"import, API legacy", "attribution", "", "attribution", "", "allocation_rule"},
+		{"import, API new", "allocation_rule", "", "allocation_rule", "", "allocation_rule"},
+		{"fixed changed to the rule type", "attribution", "service", "attribution", "fixed", "allocation_rule"},
+		// A label keyed "attribution" changed to the rule type outside
+		// Terraform: the id takes the type's spelling, never a mixed pair.
+		{"label changed to the rule type, API legacy", "attribution", "attribution", "attribution", "label", "allocation_rule"},
+		{"label changed to the rule type, API new", "allocation_rule", "attribution", "allocation_rule", "label", "allocation_rule"},
+		{"label changed to the rule type, key allocation_rule", "attribution", "allocation_rule", "attribution", "label", "allocation_rule"},
+		// Label keys are not aliases: a key changed outside Terraform is drift.
+		{"label key allocation_rule to attribution", "attribution", "allocation_rule", "label", "label", "attribution"},
+		{"label key attribution to allocation_rule", "allocation_rule", "attribution", "label", "label", "allocation_rule"},
+		{"tag key attribution_group to allocation", "allocation", "attribution_group", "tag", "tag", "allocation"},
+		// A rule changed to a label outside Terraform keeps the API's key.
+		{"rule changed to a label", "attribution", "allocation_rule", "label", "allocation_rule", "attribution"},
+		{"label key on import", "attribution", "", "label", "", "attribution"},
+		{"tag key on import", "attribution_group", "", "tag", "", "attribution_group"},
+		{"label key, prior equal", "attribution", "attribution", "label", "label", "attribution"},
 		// Allocation ids pass through unchanged.
-		{"allocation id on import", "aBcD1234", "", "attribution_group", "aBcD1234"},
-		{"allocation id, API new type", "aBcD1234", "", "allocation", "aBcD1234"},
-		{"allocation id changed outside Terraform", "zZz999", "aBcD1234", "allocation", "zZz999"},
-		{"fixed key on import", "service_description", "", "fixed", "service_description"},
-		{"empty id", "", "", "attribution", ""},
+		{"allocation id on import", "aBcD1234", "", "attribution_group", "", "aBcD1234"},
+		{"allocation id, API new type", "aBcD1234", "", "allocation", "", "aBcD1234"},
+		{"allocation id changed outside Terraform", "zZz999", "aBcD1234", "allocation", "attribution_group", "zZz999"},
+		{"fixed key on import", "service_description", "", "fixed", "", "service_description"},
+		{"empty id", "", "", "attribution", "", ""},
 	} {
-		if got := normalizeDimensionsID(row.apiID, row.stateID, row.typ); got != row.want {
-			t.Errorf("%s: normalizeDimensionsID(%q, %q, %q) = %q, want %q", row.name, row.apiID, row.stateID, row.typ, got, row.want)
+		if got := normalizeDimensionsID(row.apiID, row.stateID, row.apiType, row.stateType); got != row.want {
+			t.Errorf("%s: normalizeDimensionsID(%q, %q, %q, %q) = %q, want %q",
+				row.name, row.apiID, row.stateID, row.apiType, row.stateType, got, row.want)
 		}
 	}
 }
 
-// With a prior value, the id follows the same rules 1 and 2 as the type for
-// every type; only rule 3 depends on the type.
-func TestNormalizeDimensionsIDMatchesTypeRulesForTheRuleType(t *testing.T) {
+// For an allocation rule in the API, the stored type and id form the same
+// spelling whenever the prior element was not a mixed pair the user
+// configured, over every combination of API spelling and prior element.
+func TestNormalizeDimensionsIDPairsWithType(t *testing.T) {
 	t.Parallel()
 
+	priorIDs := append([]string{"service", "x"}, dimensionsTypeSpellings...)
 	for _, apiType := range []string{"attribution", "allocation_rule"} {
+		for _, stateType := range dimensionsTypeSpellings {
+			for _, stateID := range priorIDs {
+				if isAllocationRuleType(stateType) && isAllocationRuleType(stateID) && stateID != stateType {
+					continue // a mixed pair the user configured is kept
+				}
+				// The API pairs the rule type with an id in either spelling.
+				for _, apiID := range []string{"attribution", "allocation_rule"} {
+					gotType := normalizeDimensionsType(apiType, stateType)
+					gotID := normalizeDimensionsID(apiID, stateID, apiType, stateType)
+					if gotID != gotType {
+						t.Errorf("API %s/%s, prior %q/%q: stored type %q with id %q",
+							apiType, apiID, stateType, stateID, gotType, gotID)
+					}
+				}
+			}
+		}
+	}
+}
+
+// For every other type the id is returned exactly as the API sends it.
+func TestNormalizeDimensionsIDNeverRewritesOtherTypes(t *testing.T) {
+	t.Parallel()
+
+	for _, apiType := range []string{"label", "tag", "fixed", "attribution_group", "allocation", "attribution_tier_1"} {
 		for _, apiID := range dimensionsTypeSpellings {
 			for _, stateID := range dimensionsTypeSpellings {
-				want := wantNormalizedDimensionsType(apiID, stateID)
-				if got := normalizeDimensionsID(apiID, stateID, apiType); got != want {
-					t.Errorf("normalizeDimensionsID(%q, %q, %q) = %q, want %q", apiID, stateID, apiType, got, want)
+				for _, stateType := range dimensionsTypeSpellings {
+					if got := normalizeDimensionsID(apiID, stateID, apiType, stateType); got != apiID {
+						t.Errorf("normalizeDimensionsID(%q, %q, %q, %q) = %q, want the API id",
+							apiID, stateID, apiType, stateType, got)
+					}
 				}
 			}
 		}

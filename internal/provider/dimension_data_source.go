@@ -133,7 +133,7 @@ func (d *dimensionDataSource) Read(ctx context.Context, req datasource.ReadReque
 		if dimension.Type != nil {
 			apiType = string(*dimension.Type)
 		}
-		state.Id = types.StringValue(normalizeDimensionsID(*dimension.Id, userID, apiType))
+		state.Id = types.StringValue(normalizeDimensionsID(*dimension.Id, userID, apiType, userType))
 	}
 	state.Label = types.StringPointerValue(dimension.Label)
 	if dimension.Type != nil {

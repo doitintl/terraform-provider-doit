@@ -442,6 +442,39 @@ func TestReportDimensionsTypeSpellingMatrix(t *testing.T) {
 			})
 		}
 
+		for _, apiSpelling := range spellings {
+			name := fmt.Sprintf("config %s, API %s", configSpelling, apiSpelling)
+			want := wantReportSpellings(configSpelling)
+
+			// A label filter whose key is "attribution" changed outside
+			// Terraform to the rule type: type and id must both get the
+			// current spelling, never a mixed pair the API rejects.
+			t.Run(name+"/label key changed to the rule type outside Terraform", func(t *testing.T) {
+				t.Parallel()
+				raw := reportStateIn(ctx, t, s, configSpelling)
+				raw = setString(t, raw, "config.filters[0].type", "label")
+				raw = setString(t, raw, "config.filters[0].id", "attribution")
+				var state reportResourceModel
+				rawToModel(ctx, t, s, raw, &state)
+				requireNoDiags(t, "mapReportToModel", mapReportToModel(ctx, reportSpellingFixture(apiSpelling, false), &state))
+				assertSpellings(t, reportSpellings(ctx, t, s, &state), merge(want, map[string]string{
+					"config.filters[0].type": "allocation_rule",
+					"config.filters[0].id":   "allocation_rule",
+				}))
+			})
+
+			// Label keys are not aliases: a label key changed outside
+			// Terraform from "allocation_rule" to "attribution" is drift.
+			t.Run(name+"/label key changed outside Terraform", func(t *testing.T) {
+				t.Parallel()
+				raw := setString(t, reportStateIn(ctx, t, s, configSpelling), "config.filters[1].id", "allocation_rule")
+				var state reportResourceModel
+				rawToModel(ctx, t, s, raw, &state)
+				requireNoDiags(t, "mapReportToModel", mapReportToModel(ctx, reportSpellingFixture(apiSpelling, false), &state))
+				assertSpellings(t, reportSpellings(ctx, t, s, &state), want)
+			})
+		}
+
 		t.Run(fmt.Sprintf("import, API %s", configSpelling), func(t *testing.T) {
 			t.Parallel()
 			var state reportResourceModel
@@ -582,6 +615,37 @@ func runScopeSpellingMatrix[M any](t *testing.T, site scopeSite[M]) {
 					site.root + "[0].type": "allocation_rule",
 					site.root + "[0].id":   "allocation_rule",
 				}))
+			})
+		}
+
+		for _, apiSpelling := range spellings {
+			name := fmt.Sprintf("config %s, API %s", configSpelling, apiSpelling)
+			want := wantScopeSpellings(site.root, configSpelling, false)
+
+			// See TestReportDimensionsTypeSpellingMatrix: a label scope
+			// changed to the rule type gets a matching type and id.
+			t.Run(name+"/label key changed to the rule type outside Terraform", func(t *testing.T) {
+				t.Parallel()
+				raw := site.stateIn(ctx, t, configSpelling)
+				raw = setString(t, raw, site.root+"[0].type", "label")
+				raw = setString(t, raw, site.root+"[0].id", "attribution")
+				var state M
+				rawToModel(ctx, t, site.schema, raw, &state)
+				requireNoDiags(t, "read", site.read(ctx, site.fixture(apiSpelling, false), &state))
+				assertSpellings(t, site.spellings(ctx, t, &state), merge(want, map[string]string{
+					site.root + "[0].type": "allocation_rule",
+					site.root + "[0].id":   "allocation_rule",
+				}))
+			})
+
+			// Label keys are not aliases of each other.
+			t.Run(name+"/label key changed outside Terraform", func(t *testing.T) {
+				t.Parallel()
+				raw := setString(t, site.stateIn(ctx, t, configSpelling), site.root+"[2].id", "allocation_rule")
+				var state M
+				rawToModel(ctx, t, site.schema, raw, &state)
+				requireNoDiags(t, "read", site.read(ctx, site.fixture(apiSpelling, false), &state))
+				assertSpellings(t, site.spellings(ctx, t, &state), want)
 			})
 		}
 

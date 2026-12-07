@@ -1350,7 +1350,7 @@ func mapReportToModel(ctx context.Context, resp *models.ExternalReport, state *r
 			dType := normalizeDimensionsType(apiDimType, priorString(existingDimTypes, i))
 			dID := d.Id
 			if dID != nil {
-				dID = new(normalizeDimensionsID(*dID, priorString(existingDimIDs, i), apiDimType))
+				dID = new(normalizeDimensionsID(*dID, priorString(existingDimIDs, i), apiDimType, priorString(existingDimTypes, i)))
 			}
 			m := map[string]attr.Value{
 				"id":   types.StringPointerValue(dID),
@@ -1404,7 +1404,7 @@ func mapReportToModel(ctx context.Context, resp *models.ExternalReport, state *r
 			// when it references a dimension type directly. Without a prior
 			// element, both get the current spelling.
 			fType := normalizeDimensionsType(string(f.Type), priorString(existingFilterTypes, i))
-			fID := normalizeDimensionsID(f.Id, priorString(existingFilterIDs, i), string(f.Type))
+			fID := normalizeDimensionsID(f.Id, priorString(existingFilterIDs, i), string(f.Type), priorString(existingFilterTypes, i))
 			// Prefer the plan/state value for includeNull when available, falling back to the
 			// API response. The API does echo includeNull correctly (e.g. it returns true when
 			// a NullFallback sentinel was stripped — see the sentinel restoration logic below),
@@ -1524,7 +1524,7 @@ func mapReportToModel(ctx context.Context, resp *models.ExternalReport, state *r
 			groupType := normalizeDimensionsType(apiGroupType, priorString(existingGroupTypes, i))
 			groupID := g.Id
 			if groupID != nil {
-				groupID = new(normalizeDimensionsID(*groupID, priorString(existingGroupIDs, i), apiGroupType))
+				groupID = new(normalizeDimensionsID(*groupID, priorString(existingGroupIDs, i), apiGroupType, priorString(existingGroupTypes, i)))
 			}
 			m := map[string]attr.Value{
 				"id":   types.StringPointerValue(groupID),

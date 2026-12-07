@@ -63,24 +63,44 @@ func normalizeDimensionsType(apiValue, stateValue string) string {
 	return canonicalDimensionsType(apiValue)
 }
 
+// isAllocationRuleType reports whether value is either spelling of the
+// allocation rule type, whose id in a dimension, filter, group or scope is the
+// type name itself.
+func isAllocationRuleType(value string) bool {
+	return value == "attribution" || value == "allocation_rule"
+}
+
 // normalizeDimensionsID returns the value that should be stored in Terraform
-// state for the id that goes with a dimension type. Rules 1 and 2 of
-// normalizeDimensionsType apply unchanged. Rule 3 rewrites a legacy id only
-// when apiType is the allocation rule type ("attribution" or
-// "allocation_rule"): only there is the id the type name itself. Every other
-// id is a key or an object id ("attribution" can be the key of a label, and an
-// "attribution_group" id is an allocation id) and is kept as the API returns it.
-func normalizeDimensionsID(apiID, stateID, apiType string) string {
-	if apiID == stateID {
+// state for the id that goes with a dimension type.
+//
+// Only the id of an allocation rule is a spelling of the type name. Every
+// other id is a key or an object id ("attribution" can be the key of a label,
+// and an "attribution_group" id is an allocation id): it is returned as the
+// API sends it, so a key changed outside Terraform shows up as drift even
+// when the old and new keys are the two spellings.
+//
+// For an allocation rule (apiType), the configured id spelling is kept when
+// the prior element is an allocation rule too and its id is the API's id or
+// the other spelling of it. Otherwise (import, an element new to the state, a
+// label changed to an allocation rule outside Terraform) the id takes the
+// spelling of the type normalizeDimensionsType stores, so type and id always
+// form a pair the API accepts.
+func normalizeDimensionsID(apiID, stateID, apiType, stateType string) string {
+	if !isAllocationRuleType(apiType) {
 		return apiID
 	}
 
-	if alias, ok := dimensionsTypeAliases[stateID]; ok && alias == apiID {
-		return stateID
+	if isAllocationRuleType(stateType) {
+		if apiID == stateID {
+			return apiID
+		}
+		if alias, ok := dimensionsTypeAliases[stateID]; ok && alias == apiID {
+			return stateID
+		}
 	}
 
-	if canonicalDimensionsType(apiType) == "allocation_rule" {
-		return canonicalDimensionsType(apiID)
+	if isAllocationRuleType(apiID) {
+		return normalizeDimensionsType(apiType, stateType)
 	}
 
 	return apiID
@@ -90,7 +110,7 @@ func normalizeDimensionsID(apiID, stateID, apiType string) string {
 // type apiType: the current spelling of the id when the type is the
 // allocation rule type, otherwise the id unchanged (see normalizeDimensionsID).
 func canonicalDimensionsID(apiID, apiType string) string {
-	return normalizeDimensionsID(apiID, "", apiType)
+	return normalizeDimensionsID(apiID, "", apiType, "")
 }
 
 // priorString returns values[i], or "" when the prior list has no element i,

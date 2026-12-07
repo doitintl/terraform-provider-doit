@@ -3283,8 +3283,10 @@ func TestAccBudget_LegacyScopeMigration(t *testing.T) {
 		PreCheck:                 testAccPreCheckFunc(t),
 		TerraformVersionChecks:   testAccTFVersionChecks,
 		Steps: []resource.TestStep{
-			// Adopt the out-of-band budget. The config spells the scope the way the
-			// API synthesizes it, so import lands on exactly the configured value.
+			// Adopt the out-of-band budget. The API synthesizes the scope with the
+			// legacy type names; import stores their current spelling
+			// ("allocation_rule"), which the config uses, so import lands on
+			// exactly the configured value.
 			{
 				PreConfig:    func() { budgetID = createLegacyScopeBudget(t, name) },
 				Config:       testAccBudgetLegacyScope(name),
@@ -3344,8 +3346,8 @@ resource "doit_budget" "legacy" {
   time_interval = "month"
   scopes = [
     {
-      type   = "attribution"
-      id     = "attribution"
+      type   = "allocation_rule"
+      id     = "allocation_rule"
       values = ["%s"]
     }
   ]
