@@ -44,6 +44,7 @@ func (r *reportResource) Metadata(_ context.Context, req resource.MetadataReques
 func (r *reportResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	s := resource_report.ReportResourceSchema(ctx)
 	appendDimensionsTypeDeprecationValidators(s.Attributes, reportDimensionsTypeAttributePaths...)
+	appendSplitTypeDeprecationValidators(s.Attributes)
 	// Attribute attributions are read-only: the generated enums leave out the
 	// "attribution" data source and the tier dimensions, which report create and
 	// update reject. doit_report_query builds its own copy of this schema.

@@ -682,16 +682,11 @@ func mapBudgetToModel(ctx context.Context, resp *models.BudgetAPI, state *budget
 				diags.Append(emptyDiags...)
 			}
 
-			scopeType := string(scope.Type)
-			scopeID := scope.Id
 			// Normalize alias types and IDs to preserve user's configured value.
 			// E.g. user configures "allocation_rule", API returns "attribution" — preserve user's value.
-			if i < len(existingScopeTypes) {
-				scopeType = normalizeDimensionsType(scopeType, existingScopeTypes[i])
-			}
-			if i < len(existingScopeIDs) {
-				scopeID = normalizeDimensionsType(scopeID, existingScopeIDs[i])
-			}
+			// Without a prior element, both get the current spelling.
+			scopeType := normalizeDimensionsType(string(scope.Type), priorString(existingScopeTypes, i))
+			scopeID := normalizeDimensionsID(scope.Id, priorString(existingScopeIDs, i), string(scope.Type))
 
 			// The API does not reliably echo includeNull — it returns false as a default
 			// regardless of the value sent. Always prefer the plan/state value when available.

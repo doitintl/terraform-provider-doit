@@ -858,7 +858,7 @@ Optional:
 - `origin` (Attributes) Origin info for cost splitting. (see [below for nested schema](#nestedatt--config--splits--origin))
 - `targets` (Attributes List) Targets for the split. (see [below for nested schema](#nestedatt--config--splits--targets))
 - `type` (String) Type of the split.
-Possible values: `datetime`, `fixed`, `optional`, `label`, `tag`, `project_label`, `system_label`, `attribution`, `attribution_group`, `gke`, `gke_label`
+Possible values: `datetime`, `fixed`, `optional`, `label`, `tag`, `project_label`, `system_label`, `attribution`, `attribution_group`, `allocation_rule`, `allocation`, `gke`, `gke_label`
 
 <a id="nestedatt--config--splits--origin"></a>
 ### Nested Schema for `config.splits.origin`
@@ -867,7 +867,7 @@ Optional:
 
 - `id` (String) ID of the origin.
 - `type` (String) Type of the origin.
-Possible values: `datetime`, `fixed`, `optional`, `label`, `tag`, `project_label`, `system_label`, `attribution`, `attribution_group`, `gke`, `gke_label`, `unallocated`
+Possible values: `datetime`, `fixed`, `optional`, `label`, `tag`, `project_label`, `system_label`, `attribution`, `attribution_group`, `allocation_rule`, `allocation`, `gke`, `gke_label`, `unallocated`
 
 
 <a id="nestedatt--config--splits--targets"></a>
@@ -877,9 +877,9 @@ Optional:
 
 - `id` (String) ID of the target.
 - `type` (String) Type of the target.
-If split type is "attribution_group", then target type must be "attribution".
+If split type is "allocation" (or "attribution_group"), then target type must be "allocation_rule" (or "attribution").
 Otherwise split types and target types must be the same.
-Possible values: `datetime`, `fixed`, `optional`, `label`, `tag`, `project_label`, `system_label`, `attribution`, `attribution_group`, `gke`, `gke_label`
+Possible values: `datetime`, `fixed`, `optional`, `label`, `tag`, `project_label`, `system_label`, `attribution`, `attribution_group`, `allocation_rule`, `allocation`, `gke`, `gke_label`
 - `value` (Number) Percent of the target, represented in float format. E.g. 30% is 0.3. Required only if the Split Mode is custom.
 
 

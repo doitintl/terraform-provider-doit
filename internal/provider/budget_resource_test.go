@@ -552,12 +552,9 @@ func TestAccBudget_Import(t *testing.T) {
 				ResourceName:      "doit_budget.this",
 				ImportState:       true,
 				ImportStateVerify: true,
-				// Import has no prior state for normalizeDimensionsType to compare
-				// against, so an aliased scope type is stored as the canonical name
-				// the API returns ("attribution" for the configured
-				// "allocation_rule"). Documented behavior, and it converges on the
-				// first apply; TestAccBudget_ScopesAliasTypes covers that path.
-				ImportStateVerifyIgnore: []string{"scopes.0.id", "scopes.0.type"},
+				// Import has no prior state; the scope type and id are read in
+				// the current spelling ("allocation_rule"), whichever spelling
+				// the API returns, so they match the configuration exactly.
 			},
 			// Configuration generated for the import (an import block with
 			// -generate-config-out) is valid and plans no change.
@@ -594,9 +591,6 @@ func TestAccBudget_ImportWithoutAlerts(t *testing.T) {
 				ResourceName:      "doit_budget.this",
 				ImportState:       true,
 				ImportStateVerify: true,
-				// Import has no prior state to keep the aliased scope type
-				// (see TestAccBudget_Import).
-				ImportStateVerifyIgnore: []string{"scopes.0.id", "scopes.0.type"},
 			},
 			{
 				ResourceName:    "doit_budget.this",
@@ -1176,10 +1170,9 @@ func TestAccBudget_OmittedCollaborators_Import(t *testing.T) {
 				Config: testAccBudgetOmittedCollaborators(n, "import"),
 			},
 			{
-				ResourceName:            "doit_budget.this",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"scopes.0.id", "scopes.0.type"},
+				ResourceName:      "doit_budget.this",
+				ImportState:       true,
+				ImportStateVerify: true,
 			},
 			{
 				Config: testAccBudgetOmittedCollaborators(n, "import"),

@@ -3207,6 +3207,8 @@ func (e ExternalMetricType) Valid() bool {
 
 // Defines values for ExternalOriginType.
 const (
+	ExternalOriginTypeAllocation       ExternalOriginType = "allocation"
+	ExternalOriginTypeAllocationRule   ExternalOriginType = "allocation_rule"
 	ExternalOriginTypeAttribution      ExternalOriginType = "attribution"
 	ExternalOriginTypeAttributionGroup ExternalOriginType = "attribution_group"
 	ExternalOriginTypeDatetime         ExternalOriginType = "datetime"
@@ -3224,6 +3226,10 @@ const (
 // Valid indicates whether the value is a known member of the ExternalOriginType enum.
 func (e ExternalOriginType) Valid() bool {
 	switch e {
+	case ExternalOriginTypeAllocation:
+		return true
+	case ExternalOriginTypeAllocationRule:
+		return true
 	case ExternalOriginTypeAttribution:
 		return true
 	case ExternalOriginTypeAttributionGroup:
@@ -3390,6 +3396,8 @@ func (e ExternalSplitMode) Valid() bool {
 
 // Defines values for ExternalSplitType.
 const (
+	ExternalSplitTypeAllocation       ExternalSplitType = "allocation"
+	ExternalSplitTypeAllocationRule   ExternalSplitType = "allocation_rule"
 	ExternalSplitTypeAttribution      ExternalSplitType = "attribution"
 	ExternalSplitTypeAttributionGroup ExternalSplitType = "attribution_group"
 	ExternalSplitTypeDatetime         ExternalSplitType = "datetime"
@@ -3406,6 +3414,10 @@ const (
 // Valid indicates whether the value is a known member of the ExternalSplitType enum.
 func (e ExternalSplitType) Valid() bool {
 	switch e {
+	case ExternalSplitTypeAllocation:
+		return true
+	case ExternalSplitTypeAllocationRule:
+		return true
 	case ExternalSplitTypeAttribution:
 		return true
 	case ExternalSplitTypeAttributionGroup:
@@ -3435,6 +3447,8 @@ func (e ExternalSplitType) Valid() bool {
 
 // Defines values for ExternalSplitTargetType.
 const (
+	ExternalSplitTargetTypeAllocation       ExternalSplitTargetType = "allocation"
+	ExternalSplitTargetTypeAllocationRule   ExternalSplitTargetType = "allocation_rule"
 	ExternalSplitTargetTypeAttribution      ExternalSplitTargetType = "attribution"
 	ExternalSplitTargetTypeAttributionGroup ExternalSplitTargetType = "attribution_group"
 	ExternalSplitTargetTypeDatetime         ExternalSplitTargetType = "datetime"
@@ -3451,6 +3465,10 @@ const (
 // Valid indicates whether the value is a known member of the ExternalSplitTargetType enum.
 func (e ExternalSplitTargetType) Valid() bool {
 	switch e {
+	case ExternalSplitTargetTypeAllocation:
+		return true
+	case ExternalSplitTargetTypeAllocationRule:
+		return true
 	case ExternalSplitTargetTypeAttribution:
 		return true
 	case ExternalSplitTargetTypeAttributionGroup:
@@ -11797,7 +11815,7 @@ type ExternalSplitTarget struct {
 	Id *string `json:"id,omitempty"`
 
 	// Type Type of the target.
-	// If split type is "attribution_group", then target type must be "attribution".
+	// If split type is "allocation" (or "attribution_group"), then target type must be "allocation_rule" (or "attribution").
 	// Otherwise split types and target types must be the same.
 	//
 	// Example: attribution
@@ -11808,7 +11826,7 @@ type ExternalSplitTarget struct {
 }
 
 // ExternalSplitTargetType Type of the target.
-// If split type is "attribution_group", then target type must be "attribution".
+// If split type is "allocation" (or "attribution_group"), then target type must be "allocation_rule" (or "attribution").
 // Otherwise split types and target types must be the same.
 //
 // Example: attribution

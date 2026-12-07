@@ -630,8 +630,8 @@ func ReportDataSourceSchema(ctx context.Context) schema.Schema {
 											},
 											"type": schema.StringAttribute{
 												Computed:            true,
-												Description:         "Type of the target.\nIf split type is \"attribution_group\", then target type must be \"attribution\".\nOtherwise split types and target types must be the same.",
-												MarkdownDescription: "Type of the target.\nIf split type is \"attribution_group\", then target type must be \"attribution\".\nOtherwise split types and target types must be the same.",
+												Description:         "Type of the target.\nIf split type is \"allocation\" (or \"attribution_group\"), then target type must be \"allocation_rule\" (or \"attribution\").\nOtherwise split types and target types must be the same.",
+												MarkdownDescription: "Type of the target.\nIf split type is \"allocation\" (or \"attribution_group\"), then target type must be \"allocation_rule\" (or \"attribution\").\nOtherwise split types and target types must be the same.",
 											},
 											"value": schema.Float64Attribute{
 												Computed:            true,

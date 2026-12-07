@@ -222,9 +222,6 @@ func TestAccBudget_SeasonalImport(t *testing.T) {
 				ResourceName:      "doit_budget.this",
 				ImportState:       true,
 				ImportStateVerify: true,
-				// Import has no prior state to keep the aliased scope type
-				// (see TestAccBudget_Import).
-				ImportStateVerifyIgnore: []string{"scopes.0.id", "scopes.0.type"},
 			},
 			{
 				ResourceName:    "doit_budget.this",

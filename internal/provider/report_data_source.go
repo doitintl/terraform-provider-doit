@@ -334,9 +334,15 @@ func (ds *reportDataSource) populateState(ctx context.Context, state *reportData
 	if config.Dimensions != nil {
 		dims := make([]attr.Value, len(*config.Dimensions))
 		for i, dim := range *config.Dimensions {
+			// Data sources expose the current spelling of the legacy
+			// allocation types, whichever spelling the API returns.
+			dimID := dim.Id
+			if dimID != nil {
+				dimID = new(canonicalDimensionsID(*dimID, string(*dim.Type)))
+			}
 			m := map[string]attr.Value{
-				"id":   types.StringPointerValue(dim.Id),
-				"type": types.StringPointerValue(new(string(*dim.Type))),
+				"id":   types.StringPointerValue(dimID),
+				"type": types.StringValue(canonicalDimensionsType(string(*dim.Type))),
 			}
 			dimVal, dimDiags := datasource_report.NewDimensionsValue(datasource_report.DimensionsValue{}.AttributeTypes(ctx), m)
 			diags.Append(dimDiags...)
@@ -355,10 +361,10 @@ func (ds *reportDataSource) populateState(ctx context.Context, state *reportData
 	if config.Filters != nil {
 		filters := make([]attr.Value, len(*config.Filters))
 		for i, f := range *config.Filters {
-			fType := string(f.Type)
+			fType := canonicalDimensionsType(string(f.Type))
 			m := map[string]attr.Value{
 				"case_insensitive": types.BoolPointerValue(f.CaseInsensitive),
-				"id":               types.StringValue(f.Id),
+				"id":               types.StringValue(canonicalDimensionsID(f.Id, string(f.Type))),
 				"include_null":     types.BoolPointerValue(f.IncludeNull),
 				"inverse":          types.BoolPointerValue(f.Inverse),
 				"type":             types.StringValue(fType),
@@ -391,9 +397,13 @@ func (ds *reportDataSource) populateState(ctx context.Context, state *reportData
 	if config.Group != nil {
 		groups := make([]attr.Value, len(*config.Group))
 		for i, g := range *config.Group {
+			groupID := g.Id
+			if groupID != nil {
+				groupID = new(canonicalDimensionsID(*groupID, string(*g.Type)))
+			}
 			m := map[string]attr.Value{
-				"id":   types.StringPointerValue(g.Id),
-				"type": types.StringPointerValue(new(string(*g.Type))),
+				"id":   types.StringPointerValue(groupID),
+				"type": types.StringValue(canonicalDimensionsType(string(*g.Type))),
 			}
 			m["limit"] = datasource_report.NewLimitValueNull()
 
@@ -539,7 +549,7 @@ func (ds *reportDataSource) populateState(ctx context.Context, state *reportData
 				"id":             types.StringPointerValue(s.Id),
 				"include_origin": types.BoolPointerValue(s.IncludeOrigin),
 				"mode":           types.StringValue(string(*s.Mode)),
-				"type":           types.StringValue(string(*s.Type)),
+				"type":           types.StringValue(canonicalDimensionsType(string(*s.Type))),
 			}
 
 			m["origin"] = datasource_report.NewOriginValueNull()
@@ -547,7 +557,7 @@ func (ds *reportDataSource) populateState(ctx context.Context, state *reportData
 			if s.Origin != nil {
 				oMap := map[string]attr.Value{
 					"id":   types.StringPointerValue(s.Origin.Id),
-					"type": types.StringValue(string(*s.Origin.Type)),
+					"type": types.StringValue(canonicalDimensionsType(string(*s.Origin.Type))),
 				}
 				originVal, originDiags := datasource_report.NewOriginValue(datasource_report.OriginValue{}.AttributeTypes(ctx), oMap)
 				diags.Append(originDiags...)
@@ -559,7 +569,7 @@ func (ds *reportDataSource) populateState(ctx context.Context, state *reportData
 				for j, t := range *s.Targets {
 					tMap := map[string]attr.Value{
 						"id":    types.StringPointerValue(t.Id),
-						"type":  types.StringValue(string(*t.Type)),
+						"type":  types.StringValue(canonicalDimensionsType(string(*t.Type))),
 						"value": float64DecimalPointer(t.Value),
 					}
 					targetVal, targetDiags := datasource_report.NewTargetsValue(datasource_report.TargetsValue{}.AttributeTypes(ctx), tMap)

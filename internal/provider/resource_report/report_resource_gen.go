@@ -978,8 +978,8 @@ func ReportResourceSchema(ctx context.Context) schema.Schema {
 										"type": schema.StringAttribute{
 											Optional:            true,
 											Computed:            true,
-											Description:         "Type of the origin.\nPossible values: `datetime`, `fixed`, `optional`, `label`, `tag`, `project_label`, `system_label`, `attribution`, `attribution_group`, `gke`, `gke_label`, `unallocated`",
-											MarkdownDescription: "Type of the origin.\nPossible values: `datetime`, `fixed`, `optional`, `label`, `tag`, `project_label`, `system_label`, `attribution`, `attribution_group`, `gke`, `gke_label`, `unallocated`",
+											Description:         "Type of the origin.\nPossible values: `datetime`, `fixed`, `optional`, `label`, `tag`, `project_label`, `system_label`, `attribution`, `attribution_group`, `allocation_rule`, `allocation`, `gke`, `gke_label`, `unallocated`",
+											MarkdownDescription: "Type of the origin.\nPossible values: `datetime`, `fixed`, `optional`, `label`, `tag`, `project_label`, `system_label`, `attribution`, `attribution_group`, `allocation_rule`, `allocation`, `gke`, `gke_label`, `unallocated`",
 											Validators: []validator.String{
 												stringvalidator.OneOf(
 													"datetime",
@@ -991,6 +991,8 @@ func ReportResourceSchema(ctx context.Context) schema.Schema {
 													"system_label",
 													"attribution",
 													"attribution_group",
+													"allocation_rule",
+													"allocation",
 													"gke",
 													"gke_label",
 													"unallocated",
@@ -1020,8 +1022,8 @@ func ReportResourceSchema(ctx context.Context) schema.Schema {
 											"type": schema.StringAttribute{
 												Optional:            true,
 												Computed:            true,
-												Description:         "Type of the target.\nIf split type is \"attribution_group\", then target type must be \"attribution\".\nOtherwise split types and target types must be the same.\nPossible values: `datetime`, `fixed`, `optional`, `label`, `tag`, `project_label`, `system_label`, `attribution`, `attribution_group`, `gke`, `gke_label`",
-												MarkdownDescription: "Type of the target.\nIf split type is \"attribution_group\", then target type must be \"attribution\".\nOtherwise split types and target types must be the same.\nPossible values: `datetime`, `fixed`, `optional`, `label`, `tag`, `project_label`, `system_label`, `attribution`, `attribution_group`, `gke`, `gke_label`",
+												Description:         "Type of the target.\nIf split type is \"allocation\" (or \"attribution_group\"), then target type must be \"allocation_rule\" (or \"attribution\").\nOtherwise split types and target types must be the same.\nPossible values: `datetime`, `fixed`, `optional`, `label`, `tag`, `project_label`, `system_label`, `attribution`, `attribution_group`, `allocation_rule`, `allocation`, `gke`, `gke_label`",
+												MarkdownDescription: "Type of the target.\nIf split type is \"allocation\" (or \"attribution_group\"), then target type must be \"allocation_rule\" (or \"attribution\").\nOtherwise split types and target types must be the same.\nPossible values: `datetime`, `fixed`, `optional`, `label`, `tag`, `project_label`, `system_label`, `attribution`, `attribution_group`, `allocation_rule`, `allocation`, `gke`, `gke_label`",
 												Validators: []validator.String{
 													stringvalidator.OneOf(
 														"datetime",
@@ -1033,6 +1035,8 @@ func ReportResourceSchema(ctx context.Context) schema.Schema {
 														"system_label",
 														"attribution",
 														"attribution_group",
+														"allocation_rule",
+														"allocation",
 														"gke",
 														"gke_label",
 													),
@@ -1059,8 +1063,8 @@ func ReportResourceSchema(ctx context.Context) schema.Schema {
 								"type": schema.StringAttribute{
 									Optional:            true,
 									Computed:            true,
-									Description:         "Type of the split.\nPossible values: `datetime`, `fixed`, `optional`, `label`, `tag`, `project_label`, `system_label`, `attribution`, `attribution_group`, `gke`, `gke_label`",
-									MarkdownDescription: "Type of the split.\nPossible values: `datetime`, `fixed`, `optional`, `label`, `tag`, `project_label`, `system_label`, `attribution`, `attribution_group`, `gke`, `gke_label`",
+									Description:         "Type of the split.\nPossible values: `datetime`, `fixed`, `optional`, `label`, `tag`, `project_label`, `system_label`, `attribution`, `attribution_group`, `allocation_rule`, `allocation`, `gke`, `gke_label`",
+									MarkdownDescription: "Type of the split.\nPossible values: `datetime`, `fixed`, `optional`, `label`, `tag`, `project_label`, `system_label`, `attribution`, `attribution_group`, `allocation_rule`, `allocation`, `gke`, `gke_label`",
 									Validators: []validator.String{
 										stringvalidator.OneOf(
 											"datetime",
@@ -1072,6 +1076,8 @@ func ReportResourceSchema(ctx context.Context) schema.Schema {
 											"system_label",
 											"attribution",
 											"attribution_group",
+											"allocation_rule",
+											"allocation",
 											"gke",
 											"gke_label",
 										),

@@ -22,6 +22,7 @@ func TestDeprecatedDimensionsTypeValidator(t *testing.T) {
 	tests := []struct {
 		name       string
 		value      types.String
+		idHint     bool
 		wantDetail string
 	}{
 		{
@@ -61,12 +62,31 @@ func TestDeprecatedDimensionsTypeValidator(t *testing.T) {
 		{
 			name:       "attribution",
 			value:      types.StringValue("attribution"),
+			idHint:     true,
 			wantDetail: `Dimension type "attribution" is deprecated and will soon no longer be supported by the DoiT API. Use "allocation_rule" instead. If this block also sets "id", change it from "attribution" to "allocation_rule" as well.`,
+		},
+		{
+			// Report splits: the id of a split origin or target is the
+			// allocation rule's id, which does not change.
+			name:       "attribution without id hint",
+			value:      types.StringValue("attribution"),
+			wantDetail: `Dimension type "attribution" is deprecated and will soon no longer be supported by the DoiT API. Use "allocation_rule" instead.`,
 		},
 		{
 			name:       "attribution group",
 			value:      types.StringValue("attribution_group"),
+			idHint:     true,
 			wantDetail: `Dimension type "attribution_group" is deprecated and will soon no longer be supported by the DoiT API. Use "allocation" instead.`,
+		},
+		{
+			name:       "attribution group without id hint",
+			value:      types.StringValue("attribution_group"),
+			wantDetail: `Dimension type "attribution_group" is deprecated and will soon no longer be supported by the DoiT API. Use "allocation" instead.`,
+		},
+		{
+			name:   "allocation rule with id hint",
+			value:  types.StringValue("allocation_rule"),
+			idHint: true,
 		},
 	}
 
@@ -80,7 +100,7 @@ func TestDeprecatedDimensionsTypeValidator(t *testing.T) {
 			}
 			response := &validator.StringResponse{}
 
-			deprecatedDimensionsTypeValidator{}.ValidateString(t.Context(), request, response)
+			deprecatedDimensionsTypeValidator{idHint: test.idHint}.ValidateString(t.Context(), request, response)
 
 			if response.Diagnostics.HasError() {
 				t.Fatalf("unexpected errors: %v", response.Diagnostics.Errors())
@@ -124,8 +144,9 @@ func TestDeprecatedDimensionsTypeValidatorResourceSchemaWiring(t *testing.T) {
 
 	ctx := t.Context()
 	resourceSchemas := map[string]struct {
-		schema resourceschema.Schema
-		paths  []string
+		schema        resourceschema.Schema
+		paths         []string
+		pathsNoIDHint []string
 	}{
 		"budget": {
 			schema: resourceSchemaForTest(ctx, &budgetResource{}),
@@ -134,6 +155,11 @@ func TestDeprecatedDimensionsTypeValidatorResourceSchemaWiring(t *testing.T) {
 		"report": {
 			schema: resourceSchemaForTest(ctx, &reportResource{}),
 			paths:  reportDimensionsTypeAttributePaths,
+			pathsNoIDHint: []string{
+				"config.splits[*].type",
+				"config.splits[*].origin.type",
+				"config.splits[*].targets[*].type",
+			},
 		},
 		"alert": {
 			schema: resourceSchemaForTest(ctx, &alertResource{}),
@@ -147,7 +173,11 @@ func TestDeprecatedDimensionsTypeValidatorResourceSchemaWiring(t *testing.T) {
 
 			for _, attributePath := range test.paths {
 				attribute := resourceStringAttributeAtPath(t, test.schema.Attributes, attributePath)
-				assertHasDeprecatedDimensionsTypeValidator(t, attribute.Validators)
+				assertHasDeprecatedDimensionsTypeValidator(t, attribute.Validators, true)
+			}
+			for _, attributePath := range test.pathsNoIDHint {
+				attribute := resourceStringAttributeAtPath(t, test.schema.Attributes, attributePath)
+				assertHasDeprecatedDimensionsTypeValidator(t, attribute.Validators, false)
 			}
 		})
 	}
@@ -165,7 +195,7 @@ func TestDeprecatedDimensionsTypeValidatorWiredForDimensionDataSource(t *testing
 	}
 
 	attribute := dataSourceStringAttributeAtPath(t, response.Schema.Attributes, "type")
-	assertHasDeprecatedDimensionsTypeValidator(t, attribute.Validators)
+	assertHasDeprecatedDimensionsTypeValidator(t, attribute.Validators, true)
 }
 
 // The id hint applies to "attribution" only: "attribution_group" and its
@@ -173,15 +203,17 @@ func TestDeprecatedDimensionsTypeValidatorWiredForDimensionDataSource(t *testing
 func TestDeprecatedDimensionsTypeValidatorIDHintOnlyForAttribution(t *testing.T) {
 	t.Parallel()
 
-	for value, wantHint := range map[string]bool{"attribution": true, "attribution_group": false} {
-		response := &validator.StringResponse{}
-		deprecatedDimensionsTypeValidator{}.ValidateString(t.Context(), validator.StringRequest{
-			Path:        path.Root("type"),
-			ConfigValue: types.StringValue(value),
-		}, response)
+	for _, idHint := range []bool{true, false} {
+		for value, wantHint := range map[string]bool{"attribution": idHint, "attribution_group": false} {
+			response := &validator.StringResponse{}
+			deprecatedDimensionsTypeValidator{idHint: idHint}.ValidateString(t.Context(), validator.StringRequest{
+				Path:        path.Root("type"),
+				ConfigValue: types.StringValue(value),
+			}, response)
 
-		if got := strings.Contains(response.Diagnostics.Warnings()[0].Detail(), `"id"`); got != wantHint {
-			t.Errorf("%s: id hint present = %t, want %t", value, got, wantHint)
+			if got := strings.Contains(response.Diagnostics.Warnings()[0].Detail(), `"id"`); got != wantHint {
+				t.Errorf("%s (idHint %t): id hint present = %t, want %t", value, idHint, got, wantHint)
+			}
 		}
 	}
 }
@@ -212,13 +244,13 @@ func TestAppendDimensionsTypeDeprecationValidatorsPaths(t *testing.T) {
 		appendDimensionsTypeDeprecationValidators(attributes,
 			"top", "single.type", "list[*].type", "set[*].type", "map[*].type", "nested.items[*].type")
 
-		assertHasDeprecatedDimensionsTypeValidator(t, attributes["top"].(resourceschema.StringAttribute).Validators)
-		assertHasDeprecatedDimensionsTypeValidator(t, attributes["single"].(resourceschema.SingleNestedAttribute).Attributes["type"].(resourceschema.StringAttribute).Validators)
-		assertHasDeprecatedDimensionsTypeValidator(t, attributes["list"].(resourceschema.ListNestedAttribute).NestedObject.Attributes["type"].(resourceschema.StringAttribute).Validators)
-		assertHasDeprecatedDimensionsTypeValidator(t, attributes["set"].(resourceschema.SetNestedAttribute).NestedObject.Attributes["type"].(resourceschema.StringAttribute).Validators)
-		assertHasDeprecatedDimensionsTypeValidator(t, attributes["map"].(resourceschema.MapNestedAttribute).NestedObject.Attributes["type"].(resourceschema.StringAttribute).Validators)
+		assertHasDeprecatedDimensionsTypeValidator(t, attributes["top"].(resourceschema.StringAttribute).Validators, true)
+		assertHasDeprecatedDimensionsTypeValidator(t, attributes["single"].(resourceschema.SingleNestedAttribute).Attributes["type"].(resourceschema.StringAttribute).Validators, true)
+		assertHasDeprecatedDimensionsTypeValidator(t, attributes["list"].(resourceschema.ListNestedAttribute).NestedObject.Attributes["type"].(resourceschema.StringAttribute).Validators, true)
+		assertHasDeprecatedDimensionsTypeValidator(t, attributes["set"].(resourceschema.SetNestedAttribute).NestedObject.Attributes["type"].(resourceschema.StringAttribute).Validators, true)
+		assertHasDeprecatedDimensionsTypeValidator(t, attributes["map"].(resourceschema.MapNestedAttribute).NestedObject.Attributes["type"].(resourceschema.StringAttribute).Validators, true)
 		items := attributes["nested"].(resourceschema.SingleNestedAttribute).Attributes["items"].(resourceschema.ListNestedAttribute)
-		assertHasDeprecatedDimensionsTypeValidator(t, items.NestedObject.Attributes["type"].(resourceschema.StringAttribute).Validators)
+		assertHasDeprecatedDimensionsTypeValidator(t, items.NestedObject.Attributes["type"].(resourceschema.StringAttribute).Validators, true)
 	})
 
 	for name, attributePath := range map[string]string{
@@ -256,7 +288,11 @@ func TestDeprecatedDimensionsTypeValidatorDataSourceSchemaWiring(t *testing.T) {
 
 		for _, attributePath := range reportDimensionsTypeAttributePaths {
 			attribute := dataSourceStringAttributeAtPath(t, response.Schema.Attributes, attributePath)
-			assertHasDeprecatedDimensionsTypeValidator(t, attribute.Validators)
+			assertHasDeprecatedDimensionsTypeValidator(t, attribute.Validators, true)
+		}
+		for _, attributePath := range reportSplitTypeAttributePaths {
+			attribute := dataSourceStringAttributeAtPath(t, response.Schema.Attributes, attributePath)
+			assertHasDeprecatedDimensionsTypeValidator(t, attribute.Validators, false)
 		}
 	})
 }
@@ -337,16 +373,19 @@ func dataSourceStringAttributeAtPath(t *testing.T, attributes map[string]datasou
 	return datasourceschema.StringAttribute{}
 }
 
-func assertHasDeprecatedDimensionsTypeValidator(t *testing.T, validators []validator.String) {
+func assertHasDeprecatedDimensionsTypeValidator(t *testing.T, validators []validator.String, wantIDHint bool) {
 	t.Helper()
 
-	count := 0
+	var found []deprecatedDimensionsTypeValidator
 	for _, candidate := range validators {
-		if _, ok := candidate.(deprecatedDimensionsTypeValidator); ok {
-			count++
+		if v, ok := candidate.(deprecatedDimensionsTypeValidator); ok {
+			found = append(found, v)
 		}
 	}
-	if count != 1 {
-		t.Errorf("deprecated dimension type validator count = %d, want 1", count)
+	if len(found) != 1 {
+		t.Fatalf("deprecated dimension type validator count = %d, want 1", len(found))
+	}
+	if found[0].idHint != wantIDHint {
+		t.Errorf("deprecated dimension type validator idHint = %t, want %t", found[0].idHint, wantIDHint)
 	}
 }
