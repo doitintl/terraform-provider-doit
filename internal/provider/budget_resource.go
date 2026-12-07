@@ -113,7 +113,7 @@ func (r *budgetResource) Schema(ctx context.Context, _ resource.SchemaRequest, r
 	// Category B: API defaults, state-retained values, or legacy fields — not clearable.
 	acknowledgeNotClearable(s,
 		"time_interval", // omitting on update retains the prior value
-		"amount",        // API-computed for use_prev_spend budgets, absent for seasonal budgets
+		"amount",        // absent for use_prev_spend and seasonal budgets
 		"allow_growth",  // API infers it from growth_per_period on create; PATCH keeps the stored value
 		"public",        // API defaults to false
 		"data_source",   // API resolves default (billing-datahub with DataHub metrics, else billing)
@@ -137,6 +137,16 @@ func (r *budgetResource) Schema(ctx context.Context, _ resource.SchemaRequest, r
 		// scopes
 		"scopes[*].inverse", // API defaults to false
 	)
+
+	// The use_prev_spend check reads the configuration (budgetUsePrevSpendValidator),
+	// so an amount that lifecycle.ignore_changes keeps in the plan reaches the API.
+	if attr, ok := s.Attributes["amount"].(schema.Float64Attribute); ok {
+		note := " The provider rejects `amount` together with `use_prev_spend = true` at plan time. " +
+			"An `amount` that `lifecycle { ignore_changes }` keeps is not checked there; the API rejects it at apply."
+		attr.Description += note
+		attr.MarkdownDescription += note
+		s.Attributes["amount"] = attr
+	}
 
 	// Category A: omitting seasonal_amounts removes them. The API then needs
 	// amount or use_prev_spend in the same request, which a budget without

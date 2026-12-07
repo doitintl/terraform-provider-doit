@@ -7521,7 +7521,7 @@ type BudgetAPI struct {
 	// AllowGrowth Whether `growthPerPeriod` is applied to the amount each period. Not allowed for fixed budgets.
 	AllowGrowth *bool `json:"allowGrowth,omitempty"`
 
-	// Amount Budget period amount, as set on create or update. Growth and rollover do not change it; see `currentPeriodAmount` for the amount that applies to the current period. For budgets with `usePrevSpend`, this is the amount for the current period. Omitted for budgets with `seasonalAmounts`.
+	// Amount Budget period amount, as set on create or update. Growth and rollover do not change it; see `currentPeriodAmount` for the amount that applies to the current period. Omitted for budgets with `usePrevSpend` or `seasonalAmounts`.
 	Amount *float64 `json:"amount,omitempty"`
 
 	// Collaborators List of permitted users to view/edit the report.
@@ -7533,7 +7533,7 @@ type BudgetAPI struct {
 	// Currency Currency code for monetary values.
 	Currency Currency `json:"currency"`
 
-	// CurrentPeriodAmount Budget amount for the current period, after growth, rollover and seasonal amounts are applied. Alerts are evaluated against this amount.
+	// CurrentPeriodAmount Budget amount for the current period, after previous spend, growth, rollover and seasonal amounts are applied. Alerts are evaluated against this amount.
 	CurrentPeriodAmount *float64 `json:"currentPeriodAmount,omitempty"`
 	CurrentUtilization  *float64 `json:"currentUtilization,omitempty"`
 
@@ -7606,7 +7606,7 @@ type BudgetCreateRequest struct {
 	// AllowGrowth Apply `growthPerPeriod` to the amount each period. If omitted, it is true when `growthPerPeriod` is above 0. Must be true when `growthPerPeriod` is not 0. Cannot be true together with `seasonalAmounts`. Not allowed for fixed budgets.
 	AllowGrowth *bool `json:"allowGrowth,omitempty"`
 
-	// Amount Budget period amount. Required unless `usePrevSpend` is true or `seasonalAmounts` is set. Must be omitted when `seasonalAmounts` is set. Not used when `usePrevSpend` is true.
+	// Amount Budget period amount. Required unless `usePrevSpend` is true or `seasonalAmounts` is set. Must be omitted when `usePrevSpend` is true or `seasonalAmounts` is set.
 	Amount *float64 `json:"amount,omitempty"`
 
 	// Collaborators List of permitted users to view/edit the report.
@@ -7680,13 +7680,13 @@ type BudgetCreateUpdateAlert struct {
 type BudgetListItem struct {
 	AlertThresholds *[]AlertThreshold `json:"alertThresholds,omitempty"`
 
-	// Amount Budget period amount, as set on create or update. See `currentPeriodAmount` for the amount that applies to the current period. For budgets with `usePrevSpend`, this is the amount for the current period. Omitted for budgets with `seasonalAmounts`.
+	// Amount Budget period amount, as set on create or update. See `currentPeriodAmount` for the amount that applies to the current period. Omitted for budgets with `usePrevSpend` or `seasonalAmounts`.
 	Amount     *float64 `json:"amount,omitempty"`
 	BudgetName *string  `json:"budgetName,omitempty"`
 	CreateTime *int64   `json:"createTime,omitempty"`
 	Currency   *string  `json:"currency,omitempty"`
 
-	// CurrentPeriodAmount Budget amount for the current period, after growth, rollover and seasonal amounts are applied. Alert thresholds are calculated from this amount.
+	// CurrentPeriodAmount Budget amount for the current period, after previous spend, growth, rollover and seasonal amounts are applied. Alert thresholds are calculated from this amount.
 	CurrentPeriodAmount       *float64 `json:"currentPeriodAmount,omitempty"`
 	CurrentUtilization        *float64 `json:"currentUtilization,omitempty"`
 	EndPeriod                 *int64   `json:"endPeriod,omitempty"`
@@ -7777,7 +7777,7 @@ type BudgetUpdateRequest struct {
 	// AllowGrowth Apply `growthPerPeriod` to the amount each period. To turn growth off on a budget with a `growthPerPeriod` other than 0, also send `growthPerPeriod` 0. Cannot be true together with `seasonalAmounts`; to switch a budget with growth to seasonal amounts, send `allowGrowth` false and `growthPerPeriod` 0 in the same request. Not allowed for fixed budgets; to switch a budget with growth to `fixed`, also send `allowGrowth` false and `growthPerPeriod` 0.
 	AllowGrowth *bool `json:"allowGrowth,omitempty"`
 
-	// Amount Budget period amount. Must be omitted when the budget has `seasonalAmounts`. Required when removing `seasonalAmounts`, unless `usePrevSpend` is true, and when turning `usePrevSpend` off, unless `seasonalAmounts` is set. Not used when the budget has `usePrevSpend`.
+	// Amount Budget period amount. Must be omitted when the budget has `seasonalAmounts`. Required when removing `seasonalAmounts`, unless `usePrevSpend` is true, and when turning `usePrevSpend` off, unless `seasonalAmounts` is set. Must be omitted when the budget has `usePrevSpend` after the update.
 	Amount *float64 `json:"amount,omitempty"`
 
 	// Collaborators List of permitted users to view/edit the report.

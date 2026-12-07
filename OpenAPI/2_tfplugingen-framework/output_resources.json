@@ -1562,7 +1562,7 @@
 						"name": "amount",
 						"float64": {
 							"computed_optional_required": "computed_optional",
-							"description": "Budget period amount. Required unless `usePrevSpend` is true or `seasonalAmounts` is set. Must be omitted when `seasonalAmounts` is set. Not used when `usePrevSpend` is true."
+							"description": "Budget period amount. Required unless `usePrevSpend` is true or `seasonalAmounts` is set. Must be omitted when `usePrevSpend` is true or `seasonalAmounts` is set."
 						}
 					},
 					{
@@ -1962,7 +1962,7 @@
 						"name": "current_period_amount",
 						"float64": {
 							"computed_optional_required": "computed",
-							"description": "Budget amount for the current period, after growth, rollover and seasonal amounts are applied. Alerts are evaluated against this amount."
+							"description": "Budget amount for the current period, after previous spend, growth, rollover and seasonal amounts are applied. Alerts are evaluated against this amount."
 						}
 					},
 					{
