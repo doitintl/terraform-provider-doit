@@ -52,9 +52,10 @@ import (
 //     still running, and sending the same request again is answered once it
 //     completes
 //
-// A 429, 502, 503 or 504 whose Problem Details body says "retryable": false is
-// not retried: the API states that the same request cannot succeed (for
-// example 429 quota_exceeded). A body without the field is retried as before.
+// A 429, 502, 503, 504 or 409 idempotency_request_in_progress whose Problem
+// Details body says "retryable": false is not retried: the API states that the
+// same request cannot succeed (for example 429 quota_exceeded). A body without
+// the field is retried as before.
 //
 // Apart from the 404 and 425 passthroughs described above and below, all other
 // 4xx/5xx errors are treated as permanent failures (no retry). This deliberately
@@ -219,7 +220,7 @@ func parseRetryAfterBounded(header string, now time.Time, minWait, maxWait time.
 // | 503 | Retry with Retry-After when usable, else exponential backoff |
 // | 502, 504 | Retry with exponential backoff |
 // | 409 idempotency_request_in_progress | Retry the same request (same Idempotency-Key) with exponential backoff |
-// | 429, 502, 503, 504 with "retryable": false | Permanent error - no retry |
+// | 429, 502, 503, 504, 409 in progress with "retryable": false | Permanent error - no retry |
 // | 524 | Permanent error - no retry (Cloudflare edge timeout) |
 // | Other 4xx/5xx | Permanent error - no retry |
 //
@@ -340,7 +341,7 @@ func (c *DCIRetryClient) Do(req *http.Request) (*http.Response, error) {
 			// result. A new key instead would run the write a second time.
 			failure := permanentFailure(resp)
 			if req.Header.Get("Idempotency-Key") != "" {
-				if problem, ok := failure.problem(); ok && problem.Code == problemCodeIdempotencyInProgress {
+				if problem, ok := failure.problem(); ok && problem.Code == problemCodeIdempotencyInProgress && !failure.declinesRetry() {
 					failure.retried = true
 					lastFailure = failure
 					tflog.Debug(req.Context(), "Request with this Idempotency-Key still in progress, retrying", map[string]any{

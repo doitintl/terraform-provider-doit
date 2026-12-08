@@ -39,8 +39,12 @@ func clientsFromProviderData(data any, summary string) (*apiClients, diag.Diagno
 	}
 	clients, ok := data.(*apiClients)
 	if !ok || clients == nil {
+		got := fmt.Sprintf("%T", data)
+		if ok {
+			got = "nil " + got
+		}
 		diags.AddError(summary,
-			fmt.Sprintf("Expected *provider.apiClients, got: %T. Please report this issue to the provider developers.", data))
+			fmt.Sprintf("Expected *provider.apiClients, got: %s. Please report this issue to the provider developers.", got))
 		return nil, diags
 	}
 	return clients, diags

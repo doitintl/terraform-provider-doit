@@ -140,6 +140,19 @@ func TestDCIRetryClient_IdempotencyInProgress(t *testing.T) {
 		})
 	})
 
+	t.Run("in progress with retryable false is final", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			body := problemBody(409, problemCodeIdempotencyInProgress, new(false))
+			scripted, _, elapsed, err := doScripted(t, []scriptedResponse{{http.StatusConflict, body}}, "key-1", retryInterval, time.Minute)
+			if got := len(scripted.attempts()); got != 1 || elapsed != 0 {
+				t.Errorf("attempts = %d, elapsed = %v; want 1 attempt and no wait", got, elapsed)
+			}
+			if want := "non-retryable error: 409, body: " + body; err == nil || err.Error() != want {
+				t.Errorf("error = %v, want %q", err, want)
+			}
+		})
+	})
+
 	t.Run("another conflict is final", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			body := problemBody(409, "onboarding.connection_exists", new(false))

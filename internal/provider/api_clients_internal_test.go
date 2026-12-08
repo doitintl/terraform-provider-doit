@@ -3,6 +3,7 @@ package provider
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 
@@ -147,6 +148,11 @@ func TestProviderDataHelpers(t *testing.T) {
 				}
 				if summary := diags.Errors()[0].Summary(); summary != tt.wantSummary {
 					t.Errorf("%T: summary = %q, want %q", wrong, summary, tt.wantSummary)
+				}
+				if _, typedNil := wrong.(*apiClients); typedNil {
+					if detail := diags.Errors()[0].Detail(); !strings.Contains(detail, "got: nil *provider.apiClients") {
+						t.Errorf("typed nil: detail = %q, want it to say nil", detail)
+					}
 				}
 			}
 		})

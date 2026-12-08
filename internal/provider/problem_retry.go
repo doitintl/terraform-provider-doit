@@ -42,10 +42,10 @@ import (
 func retryOnProblemCodes(ctx context.Context, codes []string, call func(idempotencyKey string) error) error {
 	for {
 		err := call(newIdempotencyKey())
-		if !isRetryableRefusal(err, codes) {
+		problem, ok := retryableRefusal(err, codes)
+		if !ok {
 			return err
 		}
-		problem, _ := problemFromError(err)
 
 		wait := problemRetryInterval
 		if retryAfter, ok := retryAfterOf(err); ok {
@@ -67,15 +67,18 @@ func retryOnProblemCodes(ctx context.Context, codes []string, call func(idempote
 	}
 }
 
-// isRetryableRefusal reports whether err is a 4xx response whose Problem
-// Details body has one of codes and says "retryable": true.
-func isRetryableRefusal(err error, codes []string) bool {
+// retryableRefusal returns the Problem Details of err when err is a 4xx
+// response whose body has one of codes and says "retryable": true.
+func retryableRefusal(err error, codes []string) (*apiProblem, bool) {
 	failure, ok := asAPIError(err)
 	if !ok || failure.StatusCode < 400 || failure.StatusCode >= 500 {
-		return false
+		return nil, false
 	}
 	problem, ok := problemFromError(err)
-	return ok && problem.Retryable != nil && *problem.Retryable && slices.Contains(codes, problem.Code)
+	if !ok || problem.Retryable == nil || !*problem.Retryable || !slices.Contains(codes, problem.Code) {
+		return nil, false
+	}
+	return problem, true
 }
 
 // retryAfterOf returns the usable Retry-After of the response err reports.
