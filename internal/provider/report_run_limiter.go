@@ -32,10 +32,10 @@ func newReportRunLimiter(runs int64) *reportRunLimiter {
 	return &reportRunLimiter{sem: semaphore.NewWeighted(runs)}
 }
 
-// reportRunLimiters holds one limiter per client, which is one per Terraform
-// run. A registry keeps the limiter out of ProviderData: every data source and
-// resource asserts that to *models.ClientWithResponses, and only the two report
-// data sources need a limiter.
+// reportRunLimiters holds one limiter per v1 client, which is one per
+// Terraform run. A registry keyed by the client keeps the limiter out of
+// ProviderData (apiClients), which every data source and resource receives,
+// although only the two report data sources need a limiter.
 //
 // Entries are never removed. A provider process configures one client, and a
 // test binary a few hundred, each entry a few words.

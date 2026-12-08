@@ -32,18 +32,12 @@ func (d *ps4cAwsOrganizationsDataSource) Metadata(_ context.Context, req datasou
 }
 
 func (d *ps4cAwsOrganizationsDataSource) Configure(_ context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
-	if req.ProviderData == nil {
+	clients, diags := dataSourceClients(req.ProviderData)
+	resp.Diagnostics.Append(diags...)
+	if clients == nil {
 		return
 	}
-	client, ok := req.ProviderData.(*models.ClientWithResponses)
-	if !ok {
-		resp.Diagnostics.AddError(
-			"Unexpected Data Source Configure Type",
-			fmt.Sprintf("Expected *models.ClientWithResponses, got: %T", req.ProviderData),
-		)
-		return
-	}
-	d.client = client
+	d.client = clients.v1
 }
 
 func (d *ps4cAwsOrganizationsDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {

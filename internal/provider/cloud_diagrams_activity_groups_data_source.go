@@ -49,20 +49,12 @@ func (d *cloudDiagramsActivityGroupsDataSource) Schema(ctx context.Context, _ da
 }
 
 func (d *cloudDiagramsActivityGroupsDataSource) Configure(_ context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
-	if req.ProviderData == nil {
+	clients, diags := dataSourceClients(req.ProviderData)
+	resp.Diagnostics.Append(diags...)
+	if clients == nil {
 		return
 	}
-
-	client, ok := req.ProviderData.(*models.ClientWithResponses)
-	if !ok {
-		resp.Diagnostics.AddError(
-			"Unexpected Data Source Configure Type",
-			fmt.Sprintf("Expected *models.ClientWithResponses, got: %T.", req.ProviderData),
-		)
-		return
-	}
-
-	d.client = client
+	d.client = clients.v1
 }
 
 func (d *cloudDiagramsActivityGroupsDataSource) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {

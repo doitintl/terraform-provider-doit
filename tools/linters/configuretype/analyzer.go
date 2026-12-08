@@ -1,6 +1,18 @@
 // Package configuretype detects the common scaffold bug where a resource's
-// Configure method says "Unexpected Data Source Configure Type" instead of
-// "Unexpected Resource Configure Type".
+// Configure method is written for a data source, or the reverse.
+//
+// Two checks:
+//
+//   - a string literal "Unexpected Data Source Configure Type" in a resource's
+//     Configure method, or "Unexpected Resource Configure Type" in a data
+//     source's;
+//   - a call of the provider data helper of the other kind: dataSourceClients
+//     in a resource's Configure method, resourceClients in a data source's.
+//     The helpers (internal/provider/provider_data.go) hold the diagnostic
+//     summary, so a copied call reports the wrong kind to the user.
+//
+// The kind comes from the type of the request parameter (resource. or
+// datasource.ConfigureRequest), else from the file name.
 package configuretype
 
 import (
@@ -16,7 +28,7 @@ import (
 // Analyzer is the go/analysis Analyzer for configuretype.
 var Analyzer = &analysis.Analyzer{
 	Name:     "configuretype",
-	Doc:      "Detects 'Unexpected Data Source Configure Type' in resource Configure methods (should say 'Resource').",
+	Doc:      "Detects resource Configure methods written for a data source (summary string or provider data helper), and the reverse.",
 	Run:      run,
 	Requires: []*analysis.Analyzer{inspect.Analyzer},
 }
@@ -34,17 +46,35 @@ func run(pass *analysis.Pass) (any, error) {
 			return
 		}
 
-		// Determine if this is a resource or data source from the file name.
-		pos := pass.Fset.Position(fn.Pos())
-		isResource := isResourceFile(pos.Filename)
-		isDataSource := isDataSourceFile(pos.Filename)
+		// Determine if this is a resource or data source from the request
+		// parameter's package, else from the file name.
+		isResource, isDataSource := kindFromRequest(fn.Type)
+		if !isResource && !isDataSource {
+			pos := pass.Fset.Position(fn.Pos())
+			isResource = isResourceFile(pos.Filename)
+			isDataSource = isDataSourceFile(pos.Filename)
+		}
 
 		if !isResource && !isDataSource {
 			return
 		}
 
-		// Walk the function body looking for string literals in AddError calls.
+		// Walk the function body looking for string literals in AddError calls
+		// and for calls of the provider data helpers.
 		ast.Inspect(fn.Body, func(node ast.Node) bool {
+			if call, ok := node.(*ast.CallExpr); ok {
+				if ident, ok := call.Fun.(*ast.Ident); ok {
+					if isResource && ident.Name == "dataSourceClients" {
+						pass.Reportf(ident.Pos(),
+							"resource Configure method calls dataSourceClients; should call resourceClients")
+					}
+					if isDataSource && ident.Name == "resourceClients" {
+						pass.Reportf(ident.Pos(),
+							"data source Configure method calls resourceClients; should call dataSourceClients")
+					}
+				}
+				return true
+			}
 			lit, ok := node.(*ast.BasicLit)
 			if !ok || lit.Kind != token.STRING {
 				return true
@@ -68,6 +98,31 @@ func run(pass *analysis.Pass) (any, error) {
 	})
 
 	return nil, nil
+}
+
+// kindFromRequest reports whether fn's parameters include a
+// resource.ConfigureRequest or a datasource.ConfigureRequest.
+func kindFromRequest(fn *ast.FuncType) (isResource, isDataSource bool) {
+	if fn.Params == nil {
+		return false, false
+	}
+	for _, field := range fn.Params.List {
+		sel, ok := field.Type.(*ast.SelectorExpr)
+		if !ok || sel.Sel.Name != "ConfigureRequest" {
+			continue
+		}
+		pkg, ok := sel.X.(*ast.Ident)
+		if !ok {
+			continue
+		}
+		switch pkg.Name {
+		case "resource":
+			return true, false
+		case "datasource":
+			return false, true
+		}
+	}
+	return false, false
 }
 
 // isResourceFile checks if a filename matches the resource naming pattern.

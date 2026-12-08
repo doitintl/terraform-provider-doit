@@ -184,7 +184,7 @@ func readListDataSource(t *testing.T, c listDataSourceCase, server *listFakeServ
 		t.Fatal("data source does not implement Configure")
 	}
 	var configureResp datasource.ConfigureResponse
-	configurable.Configure(ctx, datasource.ConfigureRequest{ProviderData: client}, &configureResp)
+	configurable.Configure(ctx, datasource.ConfigureRequest{ProviderData: &apiClients{v1: client}}, &configureResp)
 	if configureResp.Diagnostics.HasError() {
 		t.Fatal(configureResp.Diagnostics)
 	}

@@ -14,6 +14,7 @@ import (
 
 	"github.com/cenkalti/backoff/v5"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
+	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"golang.org/x/oauth2"
 )
@@ -448,7 +449,21 @@ func (b *cancelOnCloseBody) Close() error {
 	return err
 }
 
-// NewClient creates a new API client with retry logic.
+// apiClients holds the generated clients of both API generations: v1
+// (OpenAPI/openapi_spec_full.yml, package models) and v2 (api-specs
+// external-api-v2, package modelsv2). The provider builds one value in
+// Configure and hands it to every resource and data source as provider data
+// (see provider_data.go).
+//
+// Both clients share one transport and one request editor, so they send the
+// same token, User-Agent and X-Tenant-Id, use the same host, and retry through
+// the same DCIRetryClient.
+type apiClients struct {
+	v1 *models.ClientWithResponses
+	v2 *modelsv2.ClientWithResponses
+}
+
+// NewClient creates a new v1 API client with retry logic.
 //
 // The terraformVersion and providerVersion parameters are used to construct
 // a User-Agent header following HashiCorp conventions:
@@ -457,20 +472,61 @@ func (b *cancelOnCloseBody) Close() error {
 //
 // The TF_APPEND_USER_AGENT environment variable is also respected, allowing
 // users to append custom identifiers (e.g., CI system, org name).
+//
+// The provider itself uses newAPIClients, which builds the v2 client next to
+// this one. NewClient stays for callers that only need v1, such as the
+// acceptance test sweepers.
 func NewClient(host, apiToken, customerContext, terraformVersion, providerVersion string, requestTimeout time.Duration) (*models.ClientWithResponses, error) {
 	return newClientWithHTTPClient(host, apiToken, customerContext, terraformVersion, providerVersion, &http.Client{
 		Timeout: requestTimeout,
 	})
 }
 
-// newClientWithHTTPClient creates a client using an explicit *http.Client.
+// newAPIClients creates the v1 and v2 API clients on one transport with a
+// per-request timeout of requestTimeout. See NewClient for the User-Agent.
+func newAPIClients(host, apiToken, customerContext, terraformVersion, providerVersion string, requestTimeout time.Duration) (*apiClients, error) {
+	return newAPIClientsWithHTTPClient(host, apiToken, customerContext, terraformVersion, providerVersion, &http.Client{
+		Timeout: requestTimeout,
+	})
+}
+
+// newClientWithHTTPClient creates a v1 client using an explicit *http.Client.
 // This allows test servers (such as httptest.NewTestServer) to route in-memory
 // without TCP listeners.
 func newClientWithHTTPClient(host, apiToken, customerContext, terraformVersion, providerVersion string, httpClient *http.Client) (*models.ClientWithResponses, error) {
+	clients, err := newAPIClientsWithHTTPClient(host, apiToken, customerContext, terraformVersion, providerVersion, httpClient)
+	if err != nil {
+		return nil, err
+	}
+	return clients.v1, nil
+}
+
+// newAPIClientsWithHTTPClient creates both clients using an explicit
+// *http.Client, wrapped once in a DCIRetryClient that both share.
+func newAPIClientsWithHTTPClient(host, apiToken, customerContext, terraformVersion, providerVersion string, httpClient *http.Client) (*apiClients, error) {
 	retryClient := &DCIRetryClient{
 		client: httpClient,
 	}
+	editor := newRequestEditor(apiToken, customerContext, terraformVersion, providerVersion)
 
+	v1, err := models.NewClientWithResponses(host,
+		models.WithHTTPClient(retryClient),
+		models.WithRequestEditorFn(editor))
+	if err != nil {
+		return nil, fmt.Errorf("creating the v1 API client: %w", err)
+	}
+	v2, err := modelsv2.NewClientWithResponses(host,
+		modelsv2.WithHTTPClient(retryClient),
+		modelsv2.WithRequestEditorFn(editor))
+	if err != nil {
+		return nil, fmt.Errorf("creating the v2 API client: %w", err)
+	}
+	return &apiClients{v1: v1, v2: v2}, nil
+}
+
+// newRequestEditor returns the request editor of both clients: the bearer
+// token, the User-Agent and, when set, the X-Tenant-Id header.
+func newRequestEditor(apiToken, customerContext, terraformVersion, providerVersion string) func(context.Context, *http.Request) error {
 	ts := oauth2.StaticTokenSource(
 		&oauth2.Token{AccessToken: apiToken},
 	)
@@ -480,21 +536,19 @@ func newClientWithHTTPClient(host, apiToken, customerContext, terraformVersion, 
 		userAgent += " " + add
 	}
 
-	return models.NewClientWithResponses(host,
-		models.WithHTTPClient(retryClient),
-		models.WithRequestEditorFn(func(_ context.Context, req *http.Request) error {
-			token, err := ts.Token()
-			if err != nil {
-				return err
-			}
-			token.SetAuthHeader(req)
-			req.Header.Set("User-Agent", userAgent)
-			if customerContext != "" {
-				// DoiT employees scope requests to a customer via the
-				// X-Tenant-Id header. This replaced the former
-				// customerContext query parameter.
-				req.Header.Set("X-Tenant-Id", customerContext)
-			}
-			return nil
-		}))
+	return func(_ context.Context, req *http.Request) error {
+		token, err := ts.Token()
+		if err != nil {
+			return err
+		}
+		token.SetAuthHeader(req)
+		req.Header.Set("User-Agent", userAgent)
+		if customerContext != "" {
+			// DoiT employees scope requests to a customer via the
+			// X-Tenant-Id header. This replaced the former
+			// customerContext query parameter.
+			req.Header.Set("X-Tenant-Id", customerContext)
+		}
+		return nil
+	}
 }

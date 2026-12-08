@@ -13,5 +13,7 @@ func TestConfigureType(t *testing.T) {
 		"configtest/good_resource",
 		"configtest/bad_resource",
 		"configtest/good_data_source",
+		"configtest/helper_resource",
+		"configtest/helper_data_source",
 	)
 }
