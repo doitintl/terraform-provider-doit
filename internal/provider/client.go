@@ -46,10 +46,21 @@ import (
 //   - 502 (Bad Gateway): Temporary upstream issue
 //   - 503 (Service Unavailable): Temporary server overload; respects Retry-After when present, else exponential backoff
 //   - 504 (Gateway Timeout): Temporary timeout
+//   - 409 (Conflict) with the Problem code idempotency_request_in_progress, on a
+//     request that carries an Idempotency-Key: the request with that key is
+//     still running, and sending the same request again is answered once it
+//     completes
+//
+// A 429, 502, 503 or 504 whose Problem Details body says "retryable": false is
+// not retried: the API states that the same request cannot succeed (for
+// example 429 quota_exceeded). A body without the field is retried as before.
 //
 // Apart from the 404 and 425 passthroughs described above and below, all other
 // 4xx/5xx errors are treated as permanent failures (no retry). This deliberately
 // includes 524 — see httpStatusCloudflareTimeout.
+//
+// Every error for a response is an *apiError (see api_error.go): status,
+// headers and body as fields, read with errors.As.
 //
 // # NOT Suitable For
 //
@@ -206,6 +217,8 @@ func parseRetryAfterBounded(header string, now time.Time, minWait, maxWait time.
 // | 429 | Retry with Retry-After or exponential backoff |
 // | 503 | Retry with Retry-After when usable, else exponential backoff |
 // | 502, 504 | Retry with exponential backoff |
+// | 409 idempotency_request_in_progress | Retry the same request (same Idempotency-Key) with exponential backoff |
+// | 429, 502, 503, 504 with "retryable": false | Permanent error - no retry |
 // | 524 | Permanent error - no retry (Cloudflare edge timeout) |
 // | Other 4xx/5xx | Permanent error - no retry |
 //
@@ -232,7 +245,8 @@ func (c *DCIRetryClient) Do(req *http.Request) (*http.Response, error) {
 		}
 	}
 
-	// lastFailure is the most recent retryable response (429, 502, 503, 504).
+	// lastFailure is the most recent retryable response (429, 502, 503, 504, or
+	// 409 idempotency_request_in_progress).
 	// The retry loop reports only the context error when the deadline ends it,
 	// which hides why every attempt was refused, so it is attached to that error
 	// below. The operation closure runs sequentially, so no lock is needed.
@@ -273,6 +287,9 @@ func (c *DCIRetryClient) Do(req *http.Request) (*http.Response, error) {
 			// Respect Retry-After header if present
 			retryAfter := resp.Header.Get("Retry-After")
 			lastFailure = retryableFailure(resp)
+			if lastFailure.declinesRetry() {
+				return nil, declinedRetry(&lastFailure)
+			}
 
 			if wait, ok := parseRetryAfter(retryAfter, time.Now()); ok {
 				tflog.Debug(req.Context(), "Rate limited, honoring Retry-After", map[string]any{
@@ -293,6 +310,9 @@ func (c *DCIRetryClient) Do(req *http.Request) (*http.Response, error) {
 			// 503. Honor it when usable; otherwise fall back to exponential backoff.
 			retryAfter := resp.Header.Get("Retry-After")
 			lastFailure = retryableFailure(resp)
+			if lastFailure.declinesRetry() {
+				return nil, declinedRetry(&lastFailure)
+			}
 			if wait, ok := parseRetryAfter(retryAfter, time.Now()); ok {
 				tflog.Debug(req.Context(), "Service unavailable, honoring Retry-After", map[string]any{
 					"url":         req.URL.String(),
@@ -306,7 +326,29 @@ func (c *DCIRetryClient) Do(req *http.Request) (*http.Response, error) {
 		case http.StatusBadGateway, http.StatusGatewayTimeout:
 			// Temporary server errors - retry with backoff
 			lastFailure = retryableFailure(resp)
+			if lastFailure.declinesRetry() {
+				return nil, declinedRetry(&lastFailure)
+			}
 			return nil, fmt.Errorf("temporary server error: %d", resp.StatusCode)
+
+		case http.StatusConflict:
+			// A 409 is final, except when the Idempotency-Key of this request
+			// belongs to a request that is still running: typically the
+			// attempt that a 502, 503 or 504 cut off. Sending the same request
+			// (same key) again is answered once that one completes, with its
+			// result. A new key instead would run the write a second time.
+			failure := permanentFailure(resp)
+			if req.Header.Get("Idempotency-Key") != "" {
+				if problem, ok := failure.problem(); ok && problem.Code == problemCodeIdempotencyInProgress {
+					failure.retried = true
+					lastFailure = failure
+					tflog.Debug(req.Context(), "Request with this Idempotency-Key still in progress, retrying", map[string]any{
+						"url": req.URL.String(),
+					})
+					return nil, fmt.Errorf("idempotent request in progress: %d", resp.StatusCode)
+				}
+			}
+			return nil, backoff.Permanent(failure)
 
 		case http.StatusOK, http.StatusCreated, http.StatusAccepted, http.StatusNoContent,
 			http.StatusNotFound,           // 404 - INTENTIONALLY passed through for Terraform resource semantics

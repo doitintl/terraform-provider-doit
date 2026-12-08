@@ -6,6 +6,8 @@ import (
 	"log"
 	"net/http"
 	"time"
+
+	"github.com/cenkalti/backoff/v5"
 )
 
 // apiError is the error DCIRetryClient.Do returns for a response it does not
@@ -142,4 +144,15 @@ func retryableFailure(resp *http.Response) *apiError {
 		failure.bodyNotReceivedWithin = retryableFailureReadTimeout
 	}
 	return failure
+}
+
+// declinedRetry turns the retryable response *failure into the permanent error
+// Do returns when the response's Problem Details body says retryable: false.
+// It clears *failure, because that response is now the result rather than the
+// reason for a retry.
+func declinedRetry(failure **apiError) error {
+	final := *failure
+	*failure = nil
+	final.retried = false
+	return backoff.Permanent(final)
 }

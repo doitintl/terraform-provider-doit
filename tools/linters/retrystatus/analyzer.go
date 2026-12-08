@@ -3,14 +3,15 @@
 //
 // DCIRetryClient.Do returns a response only for 2xx, 3xx and the 4xx statuses it
 // passes through on purpose (404, 412, 425). Every other status becomes an
-// error: 429/502/503/504 after the retries are exhausted, the rest as
-// backoff.Permanent. A branch such as
+// error: 429/502/503/504 (and a 409 idempotency_request_in_progress) after the
+// retries are exhausted, the rest as backoff.Permanent. A branch such as
 //
 //	if resp.StatusCode() == 403 { ... parse resp.JSON403 ... }
 //
 // is therefore dead code, and a unit test that exercises the helper in
 // isolation will not notice. The status and body of such a response are only
-// available in the error message, which already includes both.
+// available in the error, an *apiError whose fields hold both (read it with
+// errors.As; problemFromError decodes the body).
 //
 // The pass-through set is not restated here. The analyzer reads it from the
 // package under analysis: the case clause of the status switch in
