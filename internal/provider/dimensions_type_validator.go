@@ -21,8 +21,9 @@ var (
 	}
 
 	// reportSplitTypeAttributePaths are the report split type attributes. A
-	// split's, origin's or target's id is an allocation or allocation rule
-	// id, so their deprecation warnings carry no id hint.
+	// split's id is an allocation group id and an origin's or target's id an
+	// allocation rule id, never the type name, so their deprecation warnings
+	// carry no id hint.
 	reportSplitTypeAttributePaths = []string{
 		"config.splits[*].type",
 		"config.splits[*].origin.type",

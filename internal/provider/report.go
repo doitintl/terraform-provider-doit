@@ -1683,7 +1683,10 @@ func mapReportToModel(ctx context.Context, resp *models.ExternalReport, state *r
 		for i, s := range *config.Splits {
 			// Keep the configured spelling of the split, origin and target
 			// types; without a prior element, use the current spelling. The
-			// ids are allocation and allocation rule ids and never change.
+			// ids stay as the API returns them: a split's id is the id of an
+			// allocation group (the API rejects a split of the rule type, and a
+			// group split whose id is a type name), and origin and target ids
+			// are allocation rule ids (see TestAccReport_APISplitIDsAreAllocationGroupIDs).
 			var prior reportSplitTypes
 			if i < len(priorSplits) {
 				prior = priorSplits[i]

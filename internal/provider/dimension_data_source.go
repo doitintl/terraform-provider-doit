@@ -129,7 +129,9 @@ func (d *dimensionDataSource) Read(ctx context.Context, req datasource.ReadReque
 	userID := state.Id.ValueString()
 	state.Id = types.StringPointerValue(dimension.Id)
 	if dimension.Id != nil {
-		apiType := ""
+		// The response may omit the type; the lookup resolved the requested
+		// one, so it stands in for the type of the returned id.
+		apiType := userType
 		if dimension.Type != nil {
 			apiType = string(*dimension.Type)
 		}

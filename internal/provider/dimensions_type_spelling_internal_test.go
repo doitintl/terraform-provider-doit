@@ -773,3 +773,66 @@ func TestScopeDataSourcesUseNewDimensionsTypeSpelling(t *testing.T) {
 		})
 	}
 }
+
+// setUnknown replaces the string at path (rendered as by tfPath) in value with
+// an unknown string, the way the plan holds an Optional+Computed attribute
+// the configuration omits.
+func setUnknown(t *testing.T, value tftypes.Value, path string) tftypes.Value {
+	t.Helper()
+
+	found := false
+	out, err := tftypes.Transform(value, func(p *tftypes.AttributePath, v tftypes.Value) (tftypes.Value, error) {
+		if tfPath("", p) != path {
+			return v, nil
+		}
+		found = true
+		return tftypes.NewValue(tftypes.String, tftypes.UnknownValue), nil
+	})
+	if err != nil {
+		t.Fatalf("setting %s unknown: %v", path, err)
+	}
+	if !found {
+		t.Fatalf("path %s not found", path)
+	}
+	return out
+}
+
+// A dimension or group of the rule type whose configuration omits the id: the
+// API stores the omitted id as an empty string and returns it that way, in
+// either spelling of the type (measured on the CI tenant). The plan holds the
+// id unknown, the apply resolves it from the response, and the configured
+// spelling of the type stays, with no id spelling invented for it.
+func TestReportOmittedRuleTypeIDStaysEmpty(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	s := resourceSchemaForTest(ctx, &reportResource{})
+
+	for _, configSpelling := range spellings {
+		for _, apiSpelling := range spellings {
+			t.Run(fmt.Sprintf("config %s, API %s", configSpelling, apiSpelling), func(t *testing.T) {
+				t.Parallel()
+
+				raw := reportStateIn(ctx, t, s, configSpelling)
+				raw = setUnknown(t, raw, "config.dimensions[0].id")
+				raw = setUnknown(t, raw, "config.group[1].id")
+				var plan reportResourceModel
+				rawToModel(ctx, t, s, raw, &plan)
+
+				apiResp := reportSpellingFixture(apiSpelling, false)
+				(*apiResp.Config.Dimensions)[0].Id = new("")
+				(*apiResp.Config.Group)[1].Id = new("")
+
+				want := merge(wantReportSpellings(configSpelling), map[string]string{
+					"config.dimensions[0].id": "",
+					"config.group[1].id":      "",
+				})
+
+				requireNoDiags(t, "overlayReportComputedFields", overlayReportComputedFields(ctx, apiResp, &plan))
+				assertSpellings(t, reportSpellings(ctx, t, s, &plan), want)
+
+				requireNoDiags(t, "mapReportToModel", mapReportToModel(ctx, apiResp, &plan))
+				assertSpellings(t, reportSpellings(ctx, t, s, &plan), want)
+			})
+		}
+	}
+}
