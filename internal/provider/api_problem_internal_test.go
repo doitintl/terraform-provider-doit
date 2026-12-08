@@ -93,6 +93,16 @@ func TestAPIErrorDetail(t *testing.T) {
 		t.Errorf("apiErrorDetail(minimal) = %q, want %q", minimal, want)
 	}
 
+	docsOnly := apiErrorDetail("Could not read", testFailure(400, nil, `{"code":"bad","detail":"d","docsUrl":"https://developer.doit.com/docs/errors/bad"}`))
+	if want := "Could not read: The API refused the request (HTTP 400, bad).\n\nd\n\nDocumentation: https://developer.doit.com/docs/errors/bad"; docsOnly != want {
+		t.Errorf("apiErrorDetail(docs without request ID) = %q, want %q", docsOnly, want)
+	}
+
+	idOnly := apiErrorDetail("Could not read", testFailure(400, http.Header{"Request-Id": {"req_2"}}, `{"code":"bad"}`))
+	if want := "Could not read: The API refused the request (HTTP 400, bad).\n\nRequest ID: req_2"; idOnly != want {
+		t.Errorf("apiErrorDetail(request ID without docs) = %q, want %q", idOnly, want)
+	}
+
 	plain := apiErrorDetail("Could not read", errors.New("dial tcp: connection refused"))
 	if want := "Could not read: dial tcp: connection refused"; plain != want {
 		t.Errorf("apiErrorDetail(plain) = %q, want %q", plain, want)
@@ -157,6 +167,10 @@ func TestRetryOnProblemCodes(t *testing.T) {
 		{"retryable false", problemRefusal("onboarding.billing_export_not_ready", new(false), nil)},
 		{"retryable missing", problemRefusal("onboarding.billing_export_not_ready", nil, nil)},
 		{"not a problem", errors.New("dial tcp: connection refused")},
+		// A 5xx does not guarantee the request had no effect, so it is never
+		// retried with a new key, whatever its body says. The body's status
+		// field (422) must not override the response's.
+		{"500 with a listed retryable code", testFailure(500, nil, `{"status":422,"code":"onboarding.billing_export_not_ready","retryable":true}`)},
 	} {
 		t.Run(tt.name+" is returned at once", func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {

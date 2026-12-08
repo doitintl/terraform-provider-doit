@@ -153,11 +153,15 @@ func apiErrorDetail(action string, err error) string {
 			}
 		}
 	}
+	var footer []string
 	if id := problem.RequestID(); id != "" {
-		fmt.Fprintf(&b, "\n\nRequest ID: %s", id)
+		footer = append(footer, "Request ID: "+id)
 	}
 	if problem.DocsURL != "" {
-		fmt.Fprintf(&b, "\nDocumentation: %s", problem.DocsURL)
+		footer = append(footer, "Documentation: "+problem.DocsURL)
+	}
+	if len(footer) > 0 {
+		b.WriteString("\n\n" + strings.Join(footer, "\n"))
 	}
 	return b.String()
 }

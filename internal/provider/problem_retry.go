@@ -20,8 +20,10 @@ import (
 // than an apply should wait (onboarding.billing_connection_activating, about 40
 // minutes), so retryable alone is not enough. Transient failures (429, 502,
 // 503, 504, 409 idempotency_request_in_progress) are retried by DCIRetryClient
-// already and never reach here. A 500 is not retried by either, whatever its
-// body says.
+// already and never reach here. Only a 4xx refusal is retried: a 5xx (500,
+// 501, 524, ...) does not guarantee that the request had no effect, so it is
+// never repeated with a new key, whatever its body says. The status is the
+// response's, not the body's status field.
 //
 // Every attempt gets a new Idempotency-Key, passed to call. The API's shared
 // idempotency store keeps a refused (non-5xx) response for 24 hours and
@@ -40,10 +42,10 @@ import (
 func retryOnProblemCodes(ctx context.Context, codes []string, call func(idempotencyKey string) error) error {
 	for {
 		err := call(newIdempotencyKey())
-		problem, ok := problemFromError(err)
-		if !ok || problem.Retryable == nil || !*problem.Retryable || !slices.Contains(codes, problem.Code) {
+		if !isRetryableRefusal(err, codes) {
 			return err
 		}
+		problem, _ := problemFromError(err)
 
 		wait := problemRetryInterval
 		if retryAfter, ok := retryAfterOf(err); ok {
@@ -63,6 +65,17 @@ func retryOnProblemCodes(ctx context.Context, codes []string, call func(idempote
 		case <-timer.C:
 		}
 	}
+}
+
+// isRetryableRefusal reports whether err is a 4xx response whose Problem
+// Details body has one of codes and says "retryable": true.
+func isRetryableRefusal(err error, codes []string) bool {
+	failure, ok := asAPIError(err)
+	if !ok || failure.StatusCode < 400 || failure.StatusCode >= 500 {
+		return false
+	}
+	problem, ok := problemFromError(err)
+	return ok && problem.Retryable != nil && *problem.Retryable && slices.Contains(codes, problem.Code)
 }
 
 // retryAfterOf returns the usable Retry-After of the response err reports.
