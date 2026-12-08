@@ -15,6 +15,12 @@ import (
 func DatahubDatasetResourceSchema(ctx context.Context) schema.Schema {
 	return schema.Schema{
 		Attributes: map[string]schema.Attribute{
+			"anomaly_detection": schema.BoolAttribute{
+				Optional:            true,
+				Computed:            true,
+				Description:         "Set to `true` to turn on cost anomaly detection for the dataset when it is created. Same requirements as on update: the `governance:costAnomalies` entitlement, and a `name` with no two consecutive underscores and no leading or trailing underscore. Defaults to off.",
+				MarkdownDescription: "Set to `true` to turn on cost anomaly detection for the dataset when it is created. Same requirements as on update: the `governance:costAnomalies` entitlement, and a `name` with no two consecutive underscores and no leading or trailing underscore. Defaults to off.",
+			},
 			"description": schema.StringAttribute{
 				Optional:            true,
 				Computed:            true,
@@ -89,11 +95,12 @@ func DatahubDatasetResourceSchema(ctx context.Context) schema.Schema {
 }
 
 type DatahubDatasetModel struct {
-	Description types.String `tfsdk:"description"`
-	DisplayName types.String `tfsdk:"display_name"`
-	LastUpdated types.String `tfsdk:"last_updated"`
-	LogoName    types.String `tfsdk:"logo_name"`
-	Name        types.String `tfsdk:"name"`
-	Records     types.Int64  `tfsdk:"records"`
-	UpdatedBy   types.String `tfsdk:"updated_by"`
+	AnomalyDetection types.Bool   `tfsdk:"anomaly_detection"`
+	Description      types.String `tfsdk:"description"`
+	DisplayName      types.String `tfsdk:"display_name"`
+	LastUpdated      types.String `tfsdk:"last_updated"`
+	LogoName         types.String `tfsdk:"logo_name"`
+	Name             types.String `tfsdk:"name"`
+	Records          types.Int64  `tfsdk:"records"`
+	UpdatedBy        types.String `tfsdk:"updated_by"`
 }

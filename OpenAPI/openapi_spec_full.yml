@@ -5400,6 +5400,10 @@ paths:
                           type: string
                           description: The preset logo shown next to the dataset in the DoiT console. Absent when the dataset has no preset logo.
                           example: "litellm"
+                        anomalyDetection:
+                          type: boolean
+                          description: Whether cost anomaly detection is turned on for the dataset.
+                          example: false
         "401":
           $ref: "#/components/responses/401"
         "403":
@@ -5462,6 +5466,11 @@ paths:
                     - notion
                     - slack
                     - wordpress
+                anomalyDetection:
+                  type: boolean
+                  description: >-
+                    Set to `true` to turn on cost anomaly detection for the dataset when it is created. Same requirements as on update: the `governance:costAnomalies` entitlement, and a `name` with no two consecutive underscores and no leading or trailing underscore. Defaults to off.
+                  example: true
       responses:
         "201":
           description: Created - Dataset created successfully.
@@ -5500,6 +5509,10 @@ paths:
                     type: string
                     description: The preset logo shown next to the dataset in the DoiT console. Absent when the dataset has no preset logo.
                     example: "litellm"
+                  anomalyDetection:
+                    type: boolean
+                    description: Whether cost anomaly detection is turned on for the dataset.
+                    example: false
         "400":
           $ref: "#/components/responses/400"
         "401":
@@ -5612,6 +5625,10 @@ paths:
                     type: string
                     description: The preset logo shown next to the dataset in the DoiT console. Absent when the dataset has no preset logo.
                     example: "litellm"
+                  anomalyDetection:
+                    type: boolean
+                    description: Whether cost anomaly detection is turned on for the dataset.
+                    example: false
         "401":
           $ref: "#/components/responses/401"
         "403":
@@ -5672,7 +5689,7 @@ paths:
         - DataHub
       summary: Update dataset
       description: |-
-        Updates an existing DataHub dataset's metadata. The `description`, `displayName` and `logoName` fields can be updated.
+        Updates an existing DataHub dataset's metadata. The `description`, `displayName`, `logoName` and `anomalyDetection` fields can be updated.
         Only the fields present in the request body are changed; an omitted field keeps its stored value, and an empty string clears it.
         The dataset `name` is immutable and serves as the resource identifier and the ingest `provider` value. To change how a dataset is displayed in the console and in report results, set `displayName`; saved reports, budgets, alerts and filters keep working because they reference `name`.
         If `name` is included in the request body, it must match the dataset name in the URL path. A mismatched name will be rejected with a 400 error.
@@ -5731,6 +5748,11 @@ paths:
                     - notion
                     - slack
                     - wordpress
+                anomalyDetection:
+                  type: boolean
+                  description: >-
+                    Turns cost anomaly detection for the dataset on or off. Omit to keep the current setting. Turning it on requires the `governance:costAnomalies` entitlement (`403` otherwise) and a dataset name with no two consecutive underscores and no leading or trailing underscore (`400` otherwise). Detection starts within a few hours for a dataset with at least 14 days of history; turning it off keeps anomalies already raised.
+                  example: true
       responses:
         "200":
           description: OK - Dataset updated successfully.
@@ -5769,6 +5791,10 @@ paths:
                     type: string
                     description: The preset logo shown next to the dataset in the DoiT console. Absent when the dataset has no preset logo.
                     example: "litellm"
+                  anomalyDetection:
+                    type: boolean
+                    description: Whether cost anomaly detection is turned on for the dataset.
+                    example: false
         "400":
           $ref: "#/components/responses/400"
         "401":

@@ -9690,6 +9690,11 @@ type CreateCustomerSubscriptionRequest struct {
 
 // CreateDatahubDataset201Response defines model for CreateDatahubDataset201Response.
 type CreateDatahubDataset201Response struct {
+	// AnomalyDetection Whether cost anomaly detection is turned on for the dataset.
+	//
+	// Example: false
+	AnomalyDetection *bool `json:"anomalyDetection,omitempty"`
+
 	// Description The description of the dataset.
 	//
 	// Example: Dataset for tracking custom business metrics
@@ -9726,6 +9731,11 @@ type CreateDatahubDataset201Response struct {
 
 // CreateDatahubDatasetRequestBody defines model for CreateDatahubDatasetRequestBody.
 type CreateDatahubDatasetRequestBody struct {
+	// AnomalyDetection Set to `true` to turn on cost anomaly detection for the dataset when it is created. Same requirements as on update: the `governance:costAnomalies` entitlement, and a `name` with no two consecutive underscores and no leading or trailing underscore. Defaults to off.
+	//
+	// Example: true
+	AnomalyDetection *bool `json:"anomalyDetection,omitempty"`
+
 	// Description An optional description for the dataset.
 	//
 	// Example: Dataset for tracking custom business metrics
@@ -12722,6 +12732,11 @@ type GetAsyncOperationResults200ResponseResultDetails struct {
 
 // GetDatahubDataset200Response defines model for GetDatahubDataset200Response.
 type GetDatahubDataset200Response struct {
+	// AnomalyDetection Whether cost anomaly detection is turned on for the dataset.
+	//
+	// Example: false
+	AnomalyDetection *bool `json:"anomalyDetection,omitempty"`
+
 	// Description The description of the dataset.
 	//
 	// Example: Dataset for tracking custom business metrics
@@ -13216,6 +13231,11 @@ type ListDatahubDatasets200Response struct {
 
 // ListDatahubDatasets200ResponseDatasetsItem defines model for ListDatahubDatasets200ResponseDatasetsItem.
 type ListDatahubDatasets200ResponseDatasetsItem struct {
+	// AnomalyDetection Whether cost anomaly detection is turned on for the dataset.
+	//
+	// Example: false
+	AnomalyDetection *bool `json:"anomalyDetection,omitempty"`
+
 	// Description The description of the dataset.
 	//
 	// Example: Dataset for tracking custom business metrics
@@ -14528,6 +14548,11 @@ type UpdateCustomerSubscriptionRequest struct {
 
 // UpdateDatahubDataset200Response defines model for UpdateDatahubDataset200Response.
 type UpdateDatahubDataset200Response struct {
+	// AnomalyDetection Whether cost anomaly detection is turned on for the dataset.
+	//
+	// Example: false
+	AnomalyDetection *bool `json:"anomalyDetection,omitempty"`
+
 	// Description The description of the dataset.
 	//
 	// Example: Updated description for the dataset
@@ -14566,6 +14591,11 @@ type UpdateDatahubDataset200Response struct {
 
 // UpdateDatahubDatasetRequestBody defines model for UpdateDatahubDatasetRequestBody.
 type UpdateDatahubDatasetRequestBody struct {
+	// AnomalyDetection Turns cost anomaly detection for the dataset on or off. Omit to keep the current setting. Turning it on requires the `governance:costAnomalies` entitlement (`403` otherwise) and a dataset name with no two consecutive underscores and no leading or trailing underscore (`400` otherwise). Detection starts within a few hours for a dataset with at least 14 days of history; turning it off keeps anomalies already raised.
+	//
+	// Example: true
+	AnomalyDetection *bool `json:"anomalyDetection,omitempty"`
+
 	// Description The new description for the dataset. Omit to keep the current description; send an empty string to clear it.
 	//
 	// Example: Updated description for the dataset
@@ -19501,7 +19531,7 @@ type ClientInterface interface {
 
 	// UpdateDatahubDatasetWithBody Update dataset
 	//
-	// Updates an existing DataHub dataset's metadata. The `description`, `displayName` and `logoName` fields can be updated.
+	// Updates an existing DataHub dataset's metadata. The `description`, `displayName`, `logoName` and `anomalyDetection` fields can be updated.
 	// Only the fields present in the request body are changed; an omitted field keeps its stored value, and an empty string clears it.
 	// The dataset `name` is immutable and serves as the resource identifier and the ingest `provider` value. To change how a dataset is displayed in the console and in report results, set `displayName`; saved reports, budgets, alerts and filters keep working because they reference `name`.
 	// If `name` is included in the request body, it must match the dataset name in the URL path. A mismatched name will be rejected with a 400 error.
@@ -19513,7 +19543,7 @@ type ClientInterface interface {
 
 	// UpdateDatahubDataset Update dataset
 	//
-	// Updates an existing DataHub dataset's metadata. The `description`, `displayName` and `logoName` fields can be updated.
+	// Updates an existing DataHub dataset's metadata. The `description`, `displayName`, `logoName` and `anomalyDetection` fields can be updated.
 	// Only the fields present in the request body are changed; an omitted field keeps its stored value, and an empty string clears it.
 	// The dataset `name` is immutable and serves as the resource identifier and the ingest `provider` value. To change how a dataset is displayed in the console and in report results, set `displayName`; saved reports, budgets, alerts and filters keep working because they reference `name`.
 	// If `name` is included in the request body, it must match the dataset name in the URL path. A mismatched name will be rejected with a 400 error.
@@ -23357,7 +23387,7 @@ func (c *Client) GetDatahubDataset(ctx context.Context, name string, reqEditors 
 
 // UpdateDatahubDatasetWithBody Update dataset
 //
-// Updates an existing DataHub dataset's metadata. The `description`, `displayName` and `logoName` fields can be updated.
+// Updates an existing DataHub dataset's metadata. The `description`, `displayName`, `logoName` and `anomalyDetection` fields can be updated.
 // Only the fields present in the request body are changed; an omitted field keeps its stored value, and an empty string clears it.
 // The dataset `name` is immutable and serves as the resource identifier and the ingest `provider` value. To change how a dataset is displayed in the console and in report results, set `displayName`; saved reports, budgets, alerts and filters keep working because they reference `name`.
 // If `name` is included in the request body, it must match the dataset name in the URL path. A mismatched name will be rejected with a 400 error.
@@ -23379,7 +23409,7 @@ func (c *Client) UpdateDatahubDatasetWithBody(ctx context.Context, name string, 
 
 // UpdateDatahubDataset Update dataset
 //
-// Updates an existing DataHub dataset's metadata. The `description`, `displayName` and `logoName` fields can be updated.
+// Updates an existing DataHub dataset's metadata. The `description`, `displayName`, `logoName` and `anomalyDetection` fields can be updated.
 // Only the fields present in the request body are changed; an omitted field keeps its stored value, and an empty string clears it.
 // The dataset `name` is immutable and serves as the resource identifier and the ingest `provider` value. To change how a dataset is displayed in the console and in report results, set `displayName`; saved reports, budgets, alerts and filters keep working because they reference `name`.
 // If `name` is included in the request body, it must match the dataset name in the URL path. A mismatched name will be rejected with a 400 error.
@@ -36266,7 +36296,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateDatahubDatasetWithBodyWithResponse Update dataset
 	//
-	// Updates an existing DataHub dataset's metadata. The `description`, `displayName` and `logoName` fields can be updated.
+	// Updates an existing DataHub dataset's metadata. The `description`, `displayName`, `logoName` and `anomalyDetection` fields can be updated.
 	// Only the fields present in the request body are changed; an omitted field keeps its stored value, and an empty string clears it.
 	// The dataset `name` is immutable and serves as the resource identifier and the ingest `provider` value. To change how a dataset is displayed in the console and in report results, set `displayName`; saved reports, budgets, alerts and filters keep working because they reference `name`.
 	// If `name` is included in the request body, it must match the dataset name in the URL path. A mismatched name will be rejected with a 400 error.
@@ -36278,7 +36308,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateDatahubDatasetWithResponse Update dataset
 	//
-	// Updates an existing DataHub dataset's metadata. The `description`, `displayName` and `logoName` fields can be updated.
+	// Updates an existing DataHub dataset's metadata. The `description`, `displayName`, `logoName` and `anomalyDetection` fields can be updated.
 	// Only the fields present in the request body are changed; an omitted field keeps its stored value, and an empty string clears it.
 	// The dataset `name` is immutable and serves as the resource identifier and the ingest `provider` value. To change how a dataset is displayed in the console and in report results, set `displayName`; saved reports, budgets, alerts and filters keep working because they reference `name`.
 	// If `name` is included in the request body, it must match the dataset name in the URL path. A mismatched name will be rejected with a 400 error.
@@ -54926,7 +54956,7 @@ func (c *ClientWithResponses) GetDatahubDatasetWithResponse(ctx context.Context,
 
 // UpdateDatahubDatasetWithBodyWithResponse Update dataset
 //
-// Updates an existing DataHub dataset's metadata. The `description`, `displayName` and `logoName` fields can be updated.
+// Updates an existing DataHub dataset's metadata. The `description`, `displayName`, `logoName` and `anomalyDetection` fields can be updated.
 // Only the fields present in the request body are changed; an omitted field keeps its stored value, and an empty string clears it.
 // The dataset `name` is immutable and serves as the resource identifier and the ingest `provider` value. To change how a dataset is displayed in the console and in report results, set `displayName`; saved reports, budgets, alerts and filters keep working because they reference `name`.
 // If `name` is included in the request body, it must match the dataset name in the URL path. A mismatched name will be rejected with a 400 error.
@@ -54944,7 +54974,7 @@ func (c *ClientWithResponses) UpdateDatahubDatasetWithBodyWithResponse(ctx conte
 
 // UpdateDatahubDatasetWithResponse Update dataset
 //
-// Updates an existing DataHub dataset's metadata. The `description`, `displayName` and `logoName` fields can be updated.
+// Updates an existing DataHub dataset's metadata. The `description`, `displayName`, `logoName` and `anomalyDetection` fields can be updated.
 // Only the fields present in the request body are changed; an omitted field keeps its stored value, and an empty string clears it.
 // The dataset `name` is immutable and serves as the resource identifier and the ingest `provider` value. To change how a dataset is displayed in the console and in report results, set `displayName`; saved reports, budgets, alerts and filters keep working because they reference `name`.
 // If `name` is included in the request body, it must match the dataset name in the URL path. A mismatched name will be rejected with a 400 error.

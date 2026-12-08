@@ -16,6 +16,10 @@ output "dataset_logo_name" {
   value = data.doit_datahub_dataset.example.logo_name
 }
 
+output "dataset_anomaly_detection" {
+  value = data.doit_datahub_dataset.example.anomaly_detection
+}
+
 output "dataset_records" {
   value = data.doit_datahub_dataset.example.records
 }
