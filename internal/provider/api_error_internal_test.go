@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -130,21 +131,25 @@ func TestRetryableFailure_Truncated(t *testing.T) {
 }
 
 // TestRetryableFailure_StalledBody checks that a body that never arrives is
-// reported as not received instead of holding the retry back.
+// reported as not received after retryableFailureReadTimeout instead of holding
+// the retry back. It runs on virtual time, so the wait is exact and free.
 func TestRetryableFailure_StalledBody(t *testing.T) {
-	t.Parallel()
-
-	stalled, writer := io.Pipe()
-	t.Cleanup(func() { _ = writer.Close() })
-	start := time.Now()
-	failure := retryableFailure(testResponse(503, &testBody{r: stalled}))
-	if failure.bodyNotReceivedWithin != retryableFailureReadTimeout {
-		t.Errorf("bodyNotReceivedWithin = %v, want %v", failure.bodyNotReceivedWithin, retryableFailureReadTimeout)
-	}
-	if failure.bodyReceived() {
-		t.Error("bodyReceived() = true for a stalled body")
-	}
-	if elapsed := time.Since(start); elapsed > 2*retryableFailureReadTimeout {
-		t.Errorf("retryableFailure took %v", elapsed)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		stalled, writer := io.Pipe()
+		start := time.Now()
+		failure := retryableFailure(testResponse(503, &testBody{r: stalled}))
+		if elapsed := time.Since(start); elapsed != retryableFailureReadTimeout {
+			t.Errorf("elapsed = %v, want retryableFailureReadTimeout (%v)", elapsed, retryableFailureReadTimeout)
+		}
+		if failure.bodyNotReceivedWithin != retryableFailureReadTimeout {
+			t.Errorf("bodyNotReceivedWithin = %v, want %v", failure.bodyNotReceivedWithin, retryableFailureReadTimeout)
+		}
+		if failure.bodyReceived() {
+			t.Error("bodyReceived() = true for a stalled body")
+		}
+		// End the abandoned read, as the attempt's cancellation does in Do, so
+		// the reading goroutine exits inside the bubble.
+		_ = writer.Close()
+		synctest.Wait()
+	})
 }

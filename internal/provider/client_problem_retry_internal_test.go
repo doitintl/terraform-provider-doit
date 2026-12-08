@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/cenkalti/backoff/v5"
@@ -58,12 +60,14 @@ func (s *scriptedServer) attempts() []string {
 }
 
 // doScripted sends one POST through the real retry client, waiting interval
-// between attempts.
-func doScripted(t *testing.T, script []scriptedResponse, idempotencyKey string, interval, timeout time.Duration) (*scriptedServer, *http.Response, error) {
+// between attempts, and reports how long the call took. Call it inside a
+// synctest bubble: the server, client and context are created here, with the
+// bubble's t, and the elapsed time is virtual and exact.
+func doScripted(t *testing.T, script []scriptedResponse, idempotencyKey string, interval, timeout time.Duration) (*scriptedServer, *http.Response, time.Duration, error) {
 	t.Helper()
 	scripted := &scriptedServer{script: script}
 	server := httptest.NewTestServer(t, scripted)
-	client := newTestRetryClient(server, 5*time.Second, func() backoff.BackOff {
+	client := newTestRetryClient(server, time.Minute, func() backoff.BackOff {
 		return backoff.NewConstantBackOff(interval)
 	})
 
@@ -76,84 +80,97 @@ func doScripted(t *testing.T, script []scriptedResponse, idempotencyKey string, 
 	if idempotencyKey != "" {
 		req.Header.Set("Idempotency-Key", idempotencyKey)
 	}
+	start := time.Now()
 	resp, err := client.Do(req)
+	elapsed := time.Since(start)
 	if resp != nil {
 		t.Cleanup(func() { _ = resp.Body.Close() })
 	}
-	return scripted, resp, err
+	return scripted, resp, elapsed, err
 }
+
+// retryInterval is the constant wait between attempts in these tests. No
+// deadline below is a multiple of it, so a timer and the deadline never come
+// due at the same virtual instant.
+const retryInterval = 3 * time.Second
 
 // TestDCIRetryClient_IdempotencyInProgress covers the 409 the API answers when
 // the Idempotency-Key belongs to a request that is still running, typically the
 // attempt a gateway timeout cut off.
 func TestDCIRetryClient_IdempotencyInProgress(t *testing.T) {
-	t.Parallel()
-
 	inProgress := scriptedResponse{http.StatusConflict, problemBody(409, problemCodeIdempotencyInProgress, new(true))}
 
 	t.Run("504 then in progress then created", func(t *testing.T) {
-		t.Parallel()
-		scripted, resp, err := doScripted(t, []scriptedResponse{
-			{http.StatusGatewayTimeout, ""},
-			inProgress,
-			{http.StatusCreated, ""},
-		}, "key-1", time.Millisecond, 5*time.Second)
-		if err != nil {
-			t.Fatalf("Do() error = %v, want the created response", err)
-		}
-		if resp.StatusCode != http.StatusCreated {
-			t.Errorf("status = %d, want 201", resp.StatusCode)
-		}
-		keys := scripted.attempts()
-		if len(keys) != 3 {
-			t.Fatalf("attempts = %d, want 3", len(keys))
-		}
-		for i, key := range keys {
-			if key != "key-1" {
-				t.Errorf("attempt %d sent Idempotency-Key %q, want the original key-1", i+1, key)
+		synctest.Test(t, func(t *testing.T) {
+			scripted, resp, elapsed, err := doScripted(t, []scriptedResponse{
+				{http.StatusGatewayTimeout, ""},
+				inProgress,
+				{http.StatusCreated, ""},
+			}, "key-1", retryInterval, time.Minute)
+			if err != nil {
+				t.Fatalf("Do() error = %v, want the created response", err)
 			}
-		}
+			if resp.StatusCode != http.StatusCreated {
+				t.Errorf("status = %d, want 201", resp.StatusCode)
+			}
+			if elapsed != 2*retryInterval {
+				t.Errorf("elapsed = %v, want two waits (%v)", elapsed, 2*retryInterval)
+			}
+			keys := scripted.attempts()
+			if len(keys) != 3 {
+				t.Fatalf("attempts = %d, want 3", len(keys))
+			}
+			for i, key := range keys {
+				if key != "key-1" {
+					t.Errorf("attempt %d sent Idempotency-Key %q, want the original key-1", i+1, key)
+				}
+			}
+		})
 	})
 
 	t.Run("without an Idempotency-Key it is final", func(t *testing.T) {
-		t.Parallel()
-		scripted, _, err := doScripted(t, []scriptedResponse{inProgress}, "", time.Millisecond, 5*time.Second)
-		if got := len(scripted.attempts()); got != 1 {
-			t.Errorf("attempts = %d, want 1", got)
-		}
-		if err == nil || !strings.HasPrefix(err.Error(), "non-retryable error: 409, body: ") {
-			t.Errorf("error = %v, want the permanent 409", err)
-		}
+		synctest.Test(t, func(t *testing.T) {
+			scripted, _, elapsed, err := doScripted(t, []scriptedResponse{inProgress}, "", retryInterval, time.Minute)
+			if got := len(scripted.attempts()); got != 1 || elapsed != 0 {
+				t.Errorf("attempts = %d, elapsed = %v; want 1 attempt and no wait", got, elapsed)
+			}
+			if err == nil || !strings.HasPrefix(err.Error(), "non-retryable error: 409, body: ") {
+				t.Errorf("error = %v, want the permanent 409", err)
+			}
+		})
 	})
 
 	t.Run("another conflict is final", func(t *testing.T) {
-		t.Parallel()
-		body := problemBody(409, "onboarding.connection_exists", new(false))
-		scripted, _, err := doScripted(t, []scriptedResponse{{http.StatusConflict, body}}, "key-1", time.Millisecond, 5*time.Second)
-		if got := len(scripted.attempts()); got != 1 {
-			t.Errorf("attempts = %d, want 1", got)
-		}
-		if want := "non-retryable error: 409, body: " + body; err == nil || err.Error() != want {
-			t.Errorf("error = %v, want %q", err, want)
-		}
+		synctest.Test(t, func(t *testing.T) {
+			body := problemBody(409, "onboarding.connection_exists", new(false))
+			scripted, _, elapsed, err := doScripted(t, []scriptedResponse{{http.StatusConflict, body}}, "key-1", retryInterval, time.Minute)
+			if got := len(scripted.attempts()); got != 1 || elapsed != 0 {
+				t.Errorf("attempts = %d, elapsed = %v; want 1 attempt and no wait", got, elapsed)
+			}
+			if want := "non-retryable error: 409, body: " + body; err == nil || err.Error() != want {
+				t.Errorf("error = %v, want %q", err, want)
+			}
+		})
 	})
 
 	t.Run("still in progress at the deadline", func(t *testing.T) {
-		t.Parallel()
-		// The deadline has to fall in the wait between two attempts: one that
-		// cuts an attempt off leaves no response to report (see Do).
-		// Attempts at 0 and 60ms, deadline at 100ms, next attempt due at 120ms.
-		scripted, _, err := doScripted(t, []scriptedResponse{inProgress}, "key-1", 60*time.Millisecond, 100*time.Millisecond)
-		if !errors.Is(err, context.DeadlineExceeded) {
-			t.Fatalf("error = %v, want the deadline", err)
-		}
-		var failure *apiError
-		if !errors.As(err, &failure) || failure.StatusCode != http.StatusConflict {
-			t.Errorf("error = %v, want the last 409 attached", err)
-		}
-		if got := len(scripted.attempts()); got < 2 {
-			t.Errorf("attempts = %d, want the request repeated", got)
-		}
+		synctest.Test(t, func(t *testing.T) {
+			// Attempts at 0, 3, 6 and 9s; the deadline at 10s falls in the
+			// wait before the next one, so the last 409 is attached.
+			scripted, _, elapsed, err := doScripted(t, []scriptedResponse{inProgress}, "key-1", retryInterval, 10*time.Second)
+			if !errors.Is(err, context.DeadlineExceeded) {
+				t.Fatalf("error = %v, want the deadline", err)
+			}
+			if failure, ok := asAPIError(err); !ok || failure.StatusCode != http.StatusConflict {
+				t.Errorf("error = %v, want the last 409 attached", err)
+			}
+			if got := len(scripted.attempts()); got != 4 {
+				t.Errorf("attempts = %d, want 4", got)
+			}
+			if elapsed != 10*time.Second {
+				t.Errorf("elapsed = %v, want the 10s deadline", elapsed)
+			}
+		})
 	})
 }
 
@@ -161,8 +178,6 @@ func TestDCIRetryClient_IdempotencyInProgress(t *testing.T) {
 // retried when its Problem Details body says retryable: false, and still is
 // when the body says true, omits the field, or is not a problem.
 func TestDCIRetryClient_RetryableFalse(t *testing.T) {
-	t.Parallel()
-
 	tests := []struct {
 		name         string
 		first        scriptedResponse
@@ -181,25 +196,127 @@ func TestDCIRetryClient_RetryableFalse(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			scripted, resp, err := doScripted(t, []scriptedResponse{tt.first, {http.StatusOK, ""}}, "key-1", time.Millisecond, 5*time.Second)
-			if got := len(scripted.attempts()); got != tt.wantAttempts {
-				t.Errorf("attempts = %d, want %d", got, tt.wantAttempts)
-			}
-			if tt.wantAttempts == 2 {
-				if err != nil || resp.StatusCode != http.StatusOK {
-					t.Errorf("Do() = %v, %v; want the 200 after the retry", resp, err)
+			synctest.Test(t, func(t *testing.T) {
+				scripted, resp, elapsed, err := doScripted(t, []scriptedResponse{tt.first, {http.StatusOK, ""}}, "key-1", retryInterval, time.Minute)
+				if got := len(scripted.attempts()); got != tt.wantAttempts {
+					t.Errorf("attempts = %d, want %d", got, tt.wantAttempts)
 				}
-				return
-			}
-			want := fmt.Sprintf("non-retryable error: %d, body: %s", tt.first.status, tt.first.body)
-			if err == nil || err.Error() != want {
-				t.Fatalf("error = %v, want %q", err, want)
-			}
-			var failure *apiError
-			if !errors.As(err, &failure) || failure.StatusCode != tt.first.status {
-				t.Errorf("errors.As(*apiError) = %v, status %d", failure, tt.first.status)
-			}
+				if want := time.Duration(tt.wantAttempts-1) * retryInterval; elapsed != want {
+					t.Errorf("elapsed = %v, want %v", elapsed, want)
+				}
+				if tt.wantAttempts == 2 {
+					if err != nil || resp.StatusCode != http.StatusOK {
+						t.Errorf("Do() = %v, %v; want the 200 after the retry", resp, err)
+					}
+					return
+				}
+				want := fmt.Sprintf("non-retryable error: %d, body: %s", tt.first.status, tt.first.body)
+				if err == nil || err.Error() != want {
+					t.Fatalf("error = %v, want %q", err, want)
+				}
+				if failure, ok := asAPIError(err); !ok || failure.StatusCode != tt.first.status {
+					t.Errorf("asAPIError() = %v, %v; want status %d", failure, ok, tt.first.status)
+				}
+			})
+		})
+	}
+}
+
+// replayingServer imitates the API's shared idempotency store: it refuses
+// every request until refuseUntil with refusal, stores each answer under its
+// Idempotency-Key, and replays the stored answer when a key comes back.
+type replayingServer struct {
+	mu          sync.Mutex
+	start       time.Time
+	refuseUntil time.Duration
+	refusal     scriptedResponse
+	stored      map[string]scriptedResponse
+	keys        []string
+}
+
+func (s *replayingServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	key := r.Header.Get("Idempotency-Key")
+	s.mu.Lock()
+	s.keys = append(s.keys, key)
+	answer, replay := s.stored[key]
+	if !replay {
+		answer = scriptedResponse{http.StatusCreated, ""}
+		if time.Since(s.start) < s.refuseUntil {
+			answer = s.refusal
+		}
+		s.stored[key] = answer
+	}
+	s.mu.Unlock()
+	if replay {
+		w.Header().Set("Idempotency-Replayed", "true")
+	}
+	if answer.body != "" {
+		w.Header().Set("Content-Type", "application/problem+json")
+	}
+	w.WriteHeader(answer.status)
+	_, _ = w.Write([]byte(answer.body))
+}
+
+// TestRetryOnProblemCodes_ThroughRetryClient runs retryOnProblemCodes on the
+// real retry client against a server that replays a stored refusal for a known
+// key, as the API's shared idempotency store does: only a new key per attempt
+// gets through once the refusal clears.
+func TestRetryOnProblemCodes_ThroughRetryClient(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		refusal scriptedResponse
+		code    string
+	}{
+		{"422 export not ready", scriptedResponse{422, problemBody(422, "onboarding.billing_export_not_ready", new(true))}, "onboarding.billing_export_not_ready"},
+		{"409 account busy", scriptedResponse{409, problemBody(409, "onboarding.billing_account_busy", new(true))}, "onboarding.billing_account_busy"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				// The refusal clears at 20s: attempts at 0 and 15s are refused,
+				// the one at 30s is accepted.
+				replaying := &replayingServer{start: time.Now(), refuseUntil: 20 * time.Second, refusal: tt.refusal, stored: map[string]scriptedResponse{}}
+				server := httptest.NewTestServer(t, replaying)
+				client := newTestRetryClient(server, time.Minute, func() backoff.BackOff {
+					return backoff.NewConstantBackOff(retryInterval)
+				})
+				ctx, cancel := context.WithTimeout(t.Context(), retryTripwire)
+				defer cancel()
+
+				start := time.Now()
+				err := retryOnProblemCodes(ctx, []string{tt.code}, func(key string) error {
+					req, err := http.NewRequestWithContext(ctx, http.MethodPost, server.URL+"/onboarding/v2/billing/gcp/accounts", strings.NewReader(`{}`))
+					if err != nil {
+						return err
+					}
+					req.Header.Set("Idempotency-Key", key)
+					resp, err := client.Do(req)
+					if err != nil {
+						return err
+					}
+					_ = resp.Body.Close()
+					if resp.StatusCode != http.StatusCreated {
+						return fmt.Errorf("status %d", resp.StatusCode)
+					}
+					return nil
+				})
+				if err != nil {
+					t.Fatalf("error = %v, want the create to succeed once the refusal clears", err)
+				}
+				if elapsed := time.Since(start); elapsed != 2*problemRetryInterval {
+					t.Errorf("elapsed = %v, want %v", elapsed, 2*problemRetryInterval)
+				}
+				replaying.mu.Lock()
+				keys := slices.Clone(replaying.keys)
+				replaying.mu.Unlock()
+				if len(keys) != 3 {
+					t.Fatalf("requests = %d, want 3", len(keys))
+				}
+				sorted := slices.Clone(keys)
+				slices.Sort(sorted)
+				if len(slices.Compact(sorted)) != 3 {
+					t.Errorf("keys = %q, want a new key per attempt (a reused key gets the stored refusal back)", keys)
+				}
+			})
 		})
 	}
 }
