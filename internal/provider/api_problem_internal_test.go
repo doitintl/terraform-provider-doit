@@ -103,6 +103,13 @@ func TestAPIErrorDetail(t *testing.T) {
 		t.Errorf("apiErrorDetail(request ID without docs) = %q, want %q", idOnly, want)
 	}
 
+	// The response status is what happened; a body that says otherwise must not
+	// turn a server failure into a client refusal.
+	mismatched := apiErrorDetail("Could not read", testFailure(500, nil, `{"status":422,"code":"bad"}`))
+	if want := "Could not read: The API refused the request (HTTP 500, bad)."; mismatched != want {
+		t.Errorf("apiErrorDetail(500 with body status 422) = %q, want %q", mismatched, want)
+	}
+
 	plain := apiErrorDetail("Could not read", errors.New("dial tcp: connection refused"))
 	if want := "Could not read: dial tcp: connection refused"; plain != want {
 		t.Errorf("apiErrorDetail(plain) = %q, want %q", plain, want)
@@ -212,6 +219,68 @@ func TestRetryOnProblemCodes(t *testing.T) {
 				t.Errorf("elapsed = %v, want the Retry-After of 7s", elapsed)
 			}
 		})
+	})
+
+	// An attempt that the context cuts off (as the retry client reports it:
+	// a context error, no response) keeps the previous refusal attached.
+	t.Run("attempt cut off by the context", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), retryTripwire)
+			defer cancel()
+			calls := 0
+			err := retryOnProblemCodes(ctx, codes, func(string) error {
+				calls++
+				if calls == 1 {
+					return problemRefusal("onboarding.billing_export_not_ready", new(true), nil)
+				}
+				cancel()
+				return fmt.Errorf("Post \"https://api.doit.com/x\": %w", ctx.Err())
+			})
+			if calls != 2 {
+				t.Errorf("calls = %d, want 2", calls)
+			}
+			if !errors.Is(err, context.Canceled) {
+				t.Errorf("errors.Is(%v, Canceled) = false", err)
+			}
+			if failure, ok := asAPIError(err); !ok || failure.StatusCode != 422 {
+				t.Errorf("error = %v, want the refusal attached", err)
+			}
+			if _, ok := problemFromError(err); ok {
+				t.Error("problemFromError() = true, want false for an error the context ended")
+			}
+		})
+	})
+
+	// The deadline and the retry timer come due at the same virtual instant
+	// (here on purpose), so the helper may wake for the retry and start an
+	// attempt that the deadline cuts off. Either way the result must be the
+	// deadline with the last refusal attached. Repeated, because a single run
+	// may pass by luck: the losing order showed up in about 2% of runs.
+	t.Run("deadline and retry due together", func(t *testing.T) {
+		for range 50 {
+			synctest.Test(t, func(t *testing.T) {
+				ctx, cancel := context.WithTimeout(t.Context(), problemRetryInterval)
+				defer cancel()
+				calls := 0
+				err := retryOnProblemCodes(ctx, codes, func(string) error {
+					calls++
+					if ctx.Err() != nil {
+						// What an HTTP call on an expired context returns.
+						return ctx.Err()
+					}
+					return problemRefusal("onboarding.billing_export_not_ready", new(true), nil)
+				})
+				if calls > 2 {
+					t.Errorf("calls = %d, want at most 2", calls)
+				}
+				if !errors.Is(err, context.DeadlineExceeded) {
+					t.Errorf("errors.Is(%v, DeadlineExceeded) = false", err)
+				}
+				if _, ok := asAPIError(err); !ok {
+					t.Errorf("error = %v, want the last refusal attached", err)
+				}
+			})
+		}
 	})
 
 	// The context ends during a wait. The result must say so, keep the last

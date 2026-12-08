@@ -16,8 +16,10 @@ import (
 // v2 package only contains what the configured operations reference, and the
 // spec requires clients to tolerate unknown fields.
 type apiProblem struct {
-	Type     string `json:"type"`
-	Title    string `json:"title"`
+	Type  string `json:"type"`
+	Title string `json:"title"`
+	// Status is the HTTP status of the response (problemFromError sets it from
+	// the response, not from the body's status field).
 	Status   int    `json:"status"`
 	Detail   string `json:"detail"`
 	Instance string `json:"instance"`
@@ -95,9 +97,10 @@ func problemFromError(err error) (*apiProblem, bool) {
 		return nil, false
 	}
 	problem.requestIDHeader = failure.Header.Get("Request-Id")
-	if problem.Status == 0 {
-		problem.Status = failure.StatusCode
-	}
+	// The response's status is what happened. The body's status field should
+	// match it, but a body that says otherwise must not turn a server failure
+	// into a client refusal.
+	problem.Status = failure.StatusCode
 	return problem, true
 }
 

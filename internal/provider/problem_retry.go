@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -34,18 +35,29 @@ import (
 // The wait between attempts is the response's Retry-After when usable, else
 // problemRetryInterval.
 //
-// When ctx ends during a wait, the result wraps ctx.Err() together with the
-// last refusal, as DCIRetryClient.Do does: errors.Is(err,
-// context.DeadlineExceeded) (or context.Canceled) holds, the refusal stays
-// reachable with errors.As for the message, and problemFromError reports false,
-// so a caller does not mistake a timeout for a final refusal.
+// When ctx ends after a refusal, during the wait or by cutting off the next
+// attempt, the result wraps ctx.Err() together with the last refusal:
+// errors.Is(err, context.DeadlineExceeded) (or context.Canceled) holds, the
+// refusal stays reachable with errors.As for the message, and problemFromError
+// reports false, so a caller does not mistake a timeout for a final refusal.
+// Unlike DCIRetryClient.Do, which drops an earlier response when a later
+// attempt is cut off, the refusal is kept even then: it is the API's last
+// answer, and a user who waited out the timeout needs it to see why the
+// retries never succeeded.
 func retryOnProblemCodes(ctx context.Context, codes []string, call func(idempotencyKey string) error) error {
+	var lastRefusal error
 	for {
 		err := call(newIdempotencyKey())
+		if lastRefusal != nil && ctx.Err() != nil && (errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled)) {
+			// The context cut this attempt off: report it with the refusal
+			// that kept the retries going.
+			return giveUpAfterRefusal(ctx, lastRefusal)
+		}
 		problem, ok := retryableRefusal(err, codes)
 		if !ok {
 			return err
 		}
+		lastRefusal = err
 
 		wait := problemRetryInterval
 		if retryAfter, ok := retryAfterOf(err); ok {
@@ -61,10 +73,22 @@ func retryOnProblemCodes(ctx context.Context, codes []string, call func(idempote
 		select {
 		case <-ctx.Done():
 			timer.Stop()
-			return fmt.Errorf("%w (last response before giving up: %w)", ctx.Err(), err)
+			return giveUpAfterRefusal(ctx, err)
 		case <-timer.C:
+			// The deadline may be due at the same instant, and select picks
+			// either ready case. Do not start an attempt on an expired context.
+			if ctx.Err() != nil {
+				return giveUpAfterRefusal(ctx, err)
+			}
 		}
 	}
+}
+
+// giveUpAfterRefusal is the result of retryOnProblemCodes when ctx ended after
+// refusal: the context error, with the refusal attached as DCIRetryClient.Do
+// attaches its last retried response.
+func giveUpAfterRefusal(ctx context.Context, refusal error) error {
+	return fmt.Errorf("%w (last response before giving up: %w)", ctx.Err(), refusal)
 }
 
 // retryableRefusal returns the Problem Details of err when err is a 4xx
