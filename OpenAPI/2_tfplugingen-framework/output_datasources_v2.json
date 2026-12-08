@@ -46,15 +46,55 @@
 							"description": "DoiT service account that reads the billing account and its export."
 						}
 					}
-				],
-				"description": "Resolve prerequisites and manage Google Cloud billing account connections.",
-				"markdown_description": "Resolve prerequisites and manage Google Cloud billing account connections."
+				]
 			}
 		},
 		{
 			"name": "cloudconnect_gcp_requirements",
 			"schema": {
 				"attributes": [
+					{
+						"name": "additional_scopes",
+						"list_nested": {
+							"computed_optional_required": "computed",
+							"nested_object": {
+								"attributes": [
+									{
+										"name": "permissions",
+										"list": {
+											"computed_optional_required": "computed",
+											"element_type": {
+												"string": {}
+											},
+											"description": "Cloud IAM permission strings required at the secondary scope."
+										}
+									},
+									{
+										"name": "phase",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Lifecycle phase when these permissions are required (for example `deployment` or `runtime`)."
+										}
+									},
+									{
+										"name": "recipient",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Principal that receives these permissions (for example `service_account`)."
+										}
+									},
+									{
+										"name": "scope_kind",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Secondary cloud scope kind where these additional permissions must be granted (for example `gcp_project`)."
+										}
+									}
+								]
+							},
+							"description": "Deduplicated union of secondary-scope permission prerequisites across selected features (empty on discovery calls)."
+						}
+					},
 					{
 						"name": "artifacts",
 						"list_nested": {
@@ -322,6 +362,106 @@
 										}
 									},
 									{
+										"name": "update",
+										"single_nested": {
+											"computed_optional_required": "computed",
+											"attributes": [
+												{
+													"name": "parameters",
+													"list_nested": {
+														"computed_optional_required": "computed",
+														"nested_object": {
+															"attributes": [
+																{
+																	"name": "parameter_key",
+																	"string": {
+																		"computed_optional_required": "computed"
+																	}
+																},
+																{
+																	"name": "parameter_value",
+																	"string": {
+																		"computed_optional_required": "computed"
+																	}
+																},
+																{
+																	"name": "use_previous_value",
+																	"bool": {
+																		"computed_optional_required": "computed"
+																	}
+																}
+															]
+														},
+														"description": "Full CloudFormation parameter list for updating the stack."
+													}
+												},
+												{
+													"name": "preserved_parameters",
+													"list": {
+														"computed_optional_required": "computed",
+														"element_type": {
+															"string": {}
+														},
+														"description": "Parameter keys preserved at their deployed values (for example externally provisioned `ExpertAdvice`)."
+													}
+												},
+												{
+													"name": "stack_name",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "Name of the existing CloudFormation stack to update."
+													}
+												},
+												{
+													"name": "stack_set",
+													"single_nested": {
+														"computed_optional_required": "computed",
+														"attributes": [
+															{
+																"name": "parameters",
+																"list_nested": {
+																	"computed_optional_required": "computed",
+																	"nested_object": {
+																		"attributes": [
+																			{
+																				"name": "parameter_key",
+																				"string": {
+																					"computed_optional_required": "computed"
+																				}
+																			},
+																			{
+																				"name": "parameter_value",
+																				"string": {
+																					"computed_optional_required": "computed"
+																				}
+																			},
+																			{
+																				"name": "use_previous_value",
+																				"bool": {
+																					"computed_optional_required": "computed"
+																				}
+																			}
+																		]
+																	},
+																	"description": "Full CloudFormation parameter list for updating the StackSet."
+																}
+															},
+															{
+																"name": "stack_set_name",
+																"string": {
+																	"computed_optional_required": "computed",
+																	"description": "Name of the CloudFormation StackSet to update."
+																}
+															}
+														],
+														"description": "Alternative members-only organization update instructions. No AWS mutation is performed. Choose this or the parent-stack update, which updates management resources and members. The member template URL comes from the parent artifact's `files` list (`member.yml`); callers format the `aws cloudformation update-stack-set` CLI using PascalCase AWS parameter keys (`ParameterKey`, `ParameterValue`, `UsePreviousValue`) in `us-east-1` with `--permission-model SERVICE_MANAGED`."
+													}
+												}
+											],
+											"description": "Data-only update instructions for an existing customer-owned stack in `us-east-1` using the canonical role, only when requirements are satisfied. Selected switches are enabled and deselected switches disabled; other parameters retain deployed values. Externally provisioned Expert Advice can be preserved (`preservedParameters`). The template URL comes from `artifact.templateUrl` (member) or `artifact.files` (`management.yml` for organization). Callers format their own AWS CLI (`CAPABILITY_NAMED_IAM`) or console links (console links cannot prefill parameters). No AWS mutation or customer-specific template upload occurs."
+										}
+									},
+									{
 										"name": "version",
 										"string": {
 											"computed_optional_required": "computed"
@@ -361,29 +501,34 @@
 															"computed_optional_required": "computed",
 															"element_type": {
 																"string": {}
-															}
+															},
+															"description": "Cloud IAM permission strings required at the secondary scope."
 														}
 													},
 													{
 														"name": "phase",
 														"string": {
-															"computed_optional_required": "computed"
+															"computed_optional_required": "computed",
+															"description": "Lifecycle phase when these permissions are required (for example `deployment` or `runtime`)."
 														}
 													},
 													{
 														"name": "recipient",
 														"string": {
-															"computed_optional_required": "computed"
+															"computed_optional_required": "computed",
+															"description": "Principal that receives these permissions (for example `service_account`)."
 														}
 													},
 													{
 														"name": "scope_kind",
 														"string": {
-															"computed_optional_required": "computed"
+															"computed_optional_required": "computed",
+															"description": "Secondary cloud scope kind where these additional permissions must be granted (for example `gcp_project`)."
 														}
 													}
 												]
-											}
+											},
+											"description": "Additional permission grants required on secondary scopes outside the primary target scope (for example GCP host-project permissions)."
 										}
 									},
 									{
@@ -435,7 +580,8 @@
 														}
 													}
 												]
-											}
+											},
+											"description": "Feature-specific prerequisite or validation findings."
 										}
 									},
 									{
@@ -451,7 +597,8 @@
 									{
 										"name": "id",
 										"string": {
-											"computed_optional_required": "computed"
+											"computed_optional_required": "computed",
+											"description": "Feature identifier evaluated at this scope."
 										}
 									},
 									{
@@ -470,7 +617,8 @@
 											"computed_optional_required": "computed",
 											"element_type": {
 												"string": {}
-											}
+											},
+											"description": "Cloud IAM permissions required at the primary target scope for this feature (GCP IAM permission strings or AWS IAM action names)."
 										}
 									},
 									{
@@ -485,47 +633,55 @@
 															"computed_optional_required": "computed",
 															"element_type": {
 																"string": {}
-															}
+															},
+															"description": "Enumerated valid values when `type` is `enum`."
 														}
 													},
 													{
 														"name": "default",
 														"string": {
-															"computed_optional_required": "computed"
+															"computed_optional_required": "computed",
+															"description": "Server default applied when the input is omitted or cleared."
 														}
 													},
 													{
 														"name": "description",
 														"string": {
-															"computed_optional_required": "computed"
+															"computed_optional_required": "computed",
+															"description": "Human-readable explanation of the input."
 														}
 													},
 													{
 														"name": "name",
 														"string": {
-															"computed_optional_required": "computed"
+															"computed_optional_required": "computed",
+															"description": "Input parameter name required by this feature."
 														}
 													},
 													{
 														"name": "required",
 														"bool": {
-															"computed_optional_required": "computed"
+															"computed_optional_required": "computed",
+															"description": "Whether this input must be supplied when selecting the feature."
 														}
 													},
 													{
 														"name": "type",
 														"string": {
-															"computed_optional_required": "computed"
+															"computed_optional_required": "computed",
+															"description": "Expected input value type (`string` or `enum`)."
 														}
 													}
 												]
-											}
+											},
+											"description": "Inputs that must be supplied before this feature's requirements are satisfied."
 										}
 									},
 									{
 										"name": "requirements_satisfied",
 										"bool": {
-											"computed_optional_required": "computed"
+											"computed_optional_required": "computed",
+											"description": "Whether all prerequisites and required inputs for this feature are satisfied."
 										}
 									},
 									{
@@ -547,23 +703,27 @@
 													{
 														"name": "name",
 														"string": {
-															"computed_optional_required": "computed"
+															"computed_optional_required": "computed",
+															"description": "Azure built-in role display name (for example `Reader`)."
 														}
 													},
 													{
 														"name": "role_definition_id",
 														"string": {
-															"computed_optional_required": "computed"
+															"computed_optional_required": "computed",
+															"description": "Azure built-in role definition UUID to assign at the management group scope."
 														}
 													}
 												]
-											}
+											},
+											"description": "Azure built-in roles required at the management group scope for this feature."
 										}
 									},
 									{
 										"name": "status",
 										"string": {
-											"computed_optional_required": "computed"
+											"computed_optional_required": "computed",
+											"description": "Availability and entitlement status of this feature for the customer and scope."
 										}
 									}
 								]
@@ -744,6 +904,23 @@
 						"name": "organization_id",
 						"string": {
 							"computed_optional_required": "computed"
+						}
+					},
+					{
+						"name": "permissions",
+						"list": {
+							"computed_optional_required": "computed",
+							"element_type": {
+								"string": {}
+							},
+							"description": "Deduplicated, canonically sorted union of required GCP IAM permissions across selected features (empty on discovery calls)."
+						}
+					},
+					{
+						"name": "policy_version",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Resolved immutable policy snapshot version (`YYYY-MM-DD`)."
 						}
 					},
 					{

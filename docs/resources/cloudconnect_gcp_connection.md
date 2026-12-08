@@ -82,6 +82,7 @@ resource "doit_cloudconnect_gcp_connection" "organization" {
 - `etag` (String) Current ETag of the connection. The provider sends it with updates and deletes to detect changes made outside Terraform.
 - `feature_verification` (Attributes) Summary of the last synchronous verification check recorded on the connection. (see [below for nested schema](#nestedatt--feature_verification))
 - `follow_ups` (Attributes List) (see [below for nested schema](#nestedatt--follow_ups))
+- `health` (Attributes) Last health check DoiT recorded for the connection, or null when there is none yet. DoiT updates it in the background, so it can change between refreshes. (see [below for nested schema](#nestedatt--health))
 - `id` (String) The ID of the connection.
 - `registered_via` (String) How the connection was registered: `api`, `console` or `cloudformation_callback`.
 - `registration` (Attributes) Registration status of the connection record. (see [below for nested schema](#nestedatt--registration))
@@ -109,7 +110,7 @@ Optional:
 
 Optional:
 
-- `location` (String) BigQuery location where the FinOps log-sink dataset is created (defaults to `US`). Validated server-side against the active catalog's supported BigQuery locations; pass `null` on `PATCH` to clear the override.
+- `location` (String) BigQuery location where the FinOps log-sink dataset is created (permanent default `US`). Validated server-side against the active catalog's supported BigQuery locations. When `bigquery-finops` is selected, omitting `location` or passing `null` resolves and stores `US`.
 
 
 
@@ -140,8 +141,22 @@ Read-Only:
 
 - `catalog_version` (String)
 - `checked_revision` (String)
+- `checks` (Attributes List) One cached entry per selected binding and feature, rather than individual live probe kinds. (see [below for nested schema](#nestedatt--feature_verification--checks))
 - `observation_time` (String)
 - `status` (String)
+
+<a id="nestedatt--feature_verification--checks"></a>
+### Nested Schema for `feature_verification.checks`
+
+Read-Only:
+
+- `binding_id` (String)
+- `error_code` (String)
+- `feature_id` (String)
+- `missing_permissions` (List of String)
+- `observation_time` (String)
+- `status` (String)
+
 
 
 <a id="nestedatt--follow_ups"></a>
@@ -163,6 +178,26 @@ Read-Only:
 - `code` (String)
 - `message` (String)
 - `operation` (String)
+
+
+
+<a id="nestedatt--health"></a>
+### Nested Schema for `health`
+
+Read-Only:
+
+- `features` (Attributes List) Last known health of each enabled feature. (see [below for nested schema](#nestedatt--health--features))
+- `status` (String) Last known overall health of the connection.
+- `vpc_service_controls` (String) Cached VPC Service Controls access status for BigQuery Lens.
+- `workload_identity_federation` (String) Cached workload identity federation health status.
+
+<a id="nestedatt--health--features"></a>
+### Nested Schema for `health.features`
+
+Read-Only:
+
+- `feature_id` (String) Canonical GCP Cloud Connect feature ID.
+- `status` (String) Last known health of the feature.
 
 
 

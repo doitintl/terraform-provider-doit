@@ -112,13 +112,11 @@ func (r *cloudconnectGcpConnectionResource) Schema(ctx context.Context, _ resour
 		}
 	}
 
-	// feature_inputs is cleared by omitting it (featureInputs: null). The read
-	// returns it only with a location, so a configured block must carry one.
+	// feature_inputs is cleared by omitting it (featureInputs: null).
 	if attr, ok := s.Attributes["feature_inputs"].(schema.SingleNestedAttribute); ok {
 		attr.PlanModifiers = append(attr.PlanModifiers, useNullForUnknownGcpFeatureInputsWhenConfigNull())
 		attr.Validators = append(attr.Validators, objectvalidator.AlsoRequires(path.MatchRelative().AtName("bigquery_finops")))
 		if finops, ok := attr.Attributes["bigquery_finops"].(schema.SingleNestedAttribute); ok {
-			finops.Validators = append(finops.Validators, objectvalidator.AlsoRequires(path.MatchRelative().AtName("location")))
 			finops.Description = "Inputs of the `bigquery-finops` feature. Requires `bigquery-finops` in `feature_ids`."
 			finops.MarkdownDescription = finops.Description
 			attr.Attributes["bigquery_finops"] = finops
@@ -135,7 +133,7 @@ func (r *cloudconnectGcpConnectionResource) Schema(ctx context.Context, _ resour
 		"role_id",                        // immutable; the API defaults it
 		"catalog_version",                // the API records the current catalog version on every write
 		"feature_inputs.bigquery_finops", // required by its validator while feature_inputs is set
-		"feature_inputs.bigquery_finops.location", // required by its validator while bigquery_finops is set
+		"feature_inputs.bigquery_finops.location", // defaults to US
 	)
 
 	setCostAnomalyDescriptions(s.Attributes, map[string]string{
@@ -153,6 +151,21 @@ func (r *cloudconnectGcpConnectionResource) Schema(ctx context.Context, _ resour
 		"service_account":   "The customer's Google Cloud service account that DoiT impersonates. One service account can hold only one connection. Changing it replaces the connection.",
 		"catalog_version":   "Catalog version from `doit_cloudconnect_gcp_requirements`. When set, the API refuses the change if the feature catalog changed since. When omitted, the provider stores the version the API recorded.",
 	})
+	if attr, ok := s.Attributes["health"].(schema.SingleNestedAttribute); ok {
+		if features, ok := attr.Attributes["features"].(schema.ListNestedAttribute); ok {
+			setCostAnomalyDescriptions(features.NestedObject.Attributes, map[string]string{
+				"status": "Last known health of the feature.",
+			})
+			attr.Attributes["features"] = features
+		}
+		setCostAnomalyDescriptions(attr.Attributes, map[string]string{
+			"features": "Last known health of each enabled feature.",
+			"status":   "Last known overall health of the connection.",
+		})
+		attr.Description = "Last health check DoiT recorded for the connection, or null when there is none yet. DoiT updates it in the background, so it can change between refreshes."
+		attr.MarkdownDescription = attr.Description
+		s.Attributes["health"] = attr
+	}
 	if attr, ok := s.Attributes["feature_ids"].(schema.SetAttribute); ok {
 		attr.Description = "Cloud Connect features to enable. Valid IDs depend on the customer and the scope; `doit_cloudconnect_gcp_requirements` lists them."
 		attr.MarkdownDescription = attr.Description
@@ -187,6 +200,7 @@ func (r *cloudconnectGcpConnectionResource) ModifyPlan(ctx context.Context, req 
 		path.Root("follow_ups"),
 		path.Root("baseline_checks"),
 		path.Root("feature_verification"),
+		path.Root("health"),
 	)
 }
 

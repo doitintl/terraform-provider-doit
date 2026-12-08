@@ -20,6 +20,13 @@ func mapCloudconnectGcpRequirementsToModel(ctx context.Context, resp *modelsv2.G
 	var d diag.Diagnostics
 
 	data.CatalogVersion = types.StringValue(resp.CatalogVersion)
+	data.PolicyVersion = types.StringValue(resp.PolicyVersion)
+
+	data.Permissions, d = mapStringList(ctx, &resp.Permissions)
+	diags.Append(d...)
+
+	data.AdditionalScopes, d = buildGcpRequirementsAdditionalScopes(ctx, resp.AdditionalScopes)
+	diags.Append(d...)
 
 	data.Preconditions, d = buildGcpRequirementsPreconditions(ctx, resp.Preconditions)
 	diags.Append(d...)
@@ -37,6 +44,32 @@ func mapCloudconnectGcpRequirementsToModel(ctx context.Context, resp *modelsv2.G
 	diags.Append(d...)
 
 	return diags
+}
+
+func buildGcpRequirementsAdditionalScopes(ctx context.Context, scopes []modelsv2.PermissionFragment) (types.List, diag.Diagnostics) {
+	var diags diag.Diagnostics
+	elemType := ds.AdditionalScopesValue{}.Type(ctx)
+
+	values := make([]ds.AdditionalScopesValue, 0, len(scopes))
+	for _, scope := range scopes {
+		permissions, d := mapStringList(ctx, &scope.Permissions)
+		diags.Append(d...)
+		value, d := ds.NewAdditionalScopesValue(ds.AdditionalScopesValue{}.AttributeTypes(ctx), map[string]attr.Value{
+			"permissions": permissions,
+			"phase":       types.StringValue(scope.Phase),
+			"recipient":   types.StringValue(scope.Recipient),
+			"scope_kind":  types.StringValue(scope.ScopeKind),
+		})
+		diags.Append(d...)
+		values = append(values, value)
+	}
+	if diags.HasError() {
+		return types.ListNull(elemType), diags
+	}
+
+	list, d := types.ListValueFrom(ctx, elemType, values)
+	diags.Append(d...)
+	return list, diags
 }
 
 func buildGcpRequirementsFindings(ctx context.Context, findings *[]modelsv2.OnboardingFinding) (types.List, diag.Diagnostics) {
@@ -354,7 +387,9 @@ func buildGcpRequirementsArtifact(ctx context.Context, artifact modelsv2.Require
 		"source":                 types.StringPointerValue(artifact.Source),
 		"template_url":           types.StringPointerValue(artifact.TemplateUrl),
 		"trust_statements":       trustStatementsList,
-		"version":                types.StringPointerValue(artifact.Version),
+		// CloudFormation stack updates exist only for AWS.
+		"update":  ds.NewUpdateValueNull(),
+		"version": types.StringPointerValue(artifact.Version),
 	})
 	diags.Append(d...)
 	return value, diags

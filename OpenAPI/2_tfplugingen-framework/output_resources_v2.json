@@ -84,29 +84,27 @@
 						}
 					},
 					{
-						"name": "failure_reason",
-						"string": {
-							"computed_optional_required": "computed",
-							"description": "Why the connection is `failed` and what to do next. Present only when `status` is `failed`."
-						}
-					},
-					{
 						"name": "id",
 						"string": {
 							"computed_optional_required": "computed",
-							"description": "Stable resource identifier, equal to `billingAccountId`."
+							"description": "Always `null` on a create dry-run preview."
 						}
 					},
 					{
 						"name": "status",
 						"string": {
 							"computed_optional_required": "computed",
-							"description": "Activation state. `pending` while DoiT activates the connection in\nthe background, `active` once billing import is set up, `failed`\nwith `failureReason` when activation or a disconnect did not\nfinish. A `failed` connection can be connected again.\n"
+							"description": "`pending` for a new connection. When the billing account is already\nconnected with the same export, the existing connection's status,\n`pending` or `active`.\n"
+						}
+					},
+					{
+						"name": "failure_reason",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Why the connection is `failed` and what to do next. Present only when `status` is `failed`."
 						}
 					}
-				],
-				"description": "Resolve prerequisites and manage Google Cloud billing account connections.",
-				"markdown_description": "Resolve prerequisites and manage Google Cloud billing account connections."
+				]
 			}
 		},
 		{
@@ -188,7 +186,10 @@
 												"name": "location",
 												"string": {
 													"computed_optional_required": "computed_optional",
-													"description": "BigQuery location where the FinOps log-sink dataset is created (defaults to `US`). Validated server-side against the active catalog's supported BigQuery locations; pass `null` on `PATCH` to clear the override.",
+													"default": {
+														"static": "US"
+													},
+													"description": "BigQuery location where the FinOps log-sink dataset is created (permanent default `US`). Validated server-side against the active catalog's supported BigQuery locations. When `bigquery-finops` is selected, omitting `location` or passing `null` resolves and stores `US`.",
 													"validators": [
 														{
 															"custom": {
@@ -204,11 +205,11 @@
 												}
 											}
 										],
-										"description": "BigQuery dataset inputs for the `bigquery-finops` feature, or `null` on `PATCH` to remove them."
+										"description": "Inputs for the `bigquery-finops` feature. Only valid when `scopeKind` is `gcp_organization` (the only scope that offers `bigquery-finops`) and `bigquery-finops` is in `featureIds`; otherwise rejected with `422 validation_failed`."
 									}
 								}
 							],
-							"description": "Optional typed per-feature inputs (for example `bigqueryFinops.location`)."
+							"description": "Optional typed per-feature inputs (for example `bigqueryFinops.location`). Supplying inputs for a feature not present in `featureIds` is rejected with `422 validation_failed`. When `bigquery-finops` is selected and `location` is omitted or `null`, the server resolves and stores `US`."
 						}
 					},
 					{
@@ -249,7 +250,7 @@
 												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 											}
 										],
-										"schema_definition": "stringvalidator.RegexMatches(regexp.MustCompile(\"^[a-z][a-z0-9-]{4,28}[a-z0-9]$\"), \"\")"
+										"schema_definition": "stringvalidator.RegexMatches(regexp.MustCompile(\"^([a-z][a-z0-9.-]{0,61}:)?[a-z][a-z0-9-]{4,28}[a-z0-9]$\"), \"\")"
 									}
 								}
 							]
@@ -317,7 +318,7 @@
 															"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 														}
 													],
-													"schema_definition": "stringvalidator.RegexMatches(regexp.MustCompile(\"^[a-z][a-z0-9-]{4,28}[a-z0-9]@[a-z][a-z0-9-]{4,28}[a-z0-9]\\\\.iam\\\\.gserviceaccount\\\\.com$\"), \"\")"
+													"schema_definition": "stringvalidator.RegexMatches(regexp.MustCompile(\"^[a-z][a-z0-9-]{4,28}[a-z0-9]@[a-z][a-z0-9-]{4,28}[a-z0-9](\\\\.[a-z0-9-]+)*\\\\.iam\\\\.gserviceaccount\\\\.com$\"), \"\")"
 												}
 											}
 										]
@@ -339,7 +340,7 @@
 															"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 														}
 													],
-													"schema_definition": "stringvalidator.RegexMatches(regexp.MustCompile(\"^[a-z][a-z0-9-]{4,28}[a-z0-9]$\"), \"\")"
+													"schema_definition": "stringvalidator.RegexMatches(regexp.MustCompile(\"^([a-z][a-z0-9.-]{0,61}:)?[a-z][a-z0-9-]{4,28}[a-z0-9]$\"), \"\")"
 												}
 											}
 										]
@@ -428,6 +429,56 @@
 									"name": "checked_revision",
 									"string": {
 										"computed_optional_required": "computed"
+									}
+								},
+								{
+									"name": "checks",
+									"list_nested": {
+										"computed_optional_required": "computed",
+										"nested_object": {
+											"attributes": [
+												{
+													"name": "binding_id",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "error_code",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "feature_id",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "missing_permissions",
+													"list": {
+														"computed_optional_required": "computed",
+														"element_type": {
+															"string": {}
+														}
+													}
+												},
+												{
+													"name": "observation_time",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "status",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												}
+											]
+										},
+										"description": "One cached entry per selected binding and feature, rather than individual live probe kinds."
 									}
 								},
 								{
@@ -547,6 +598,61 @@
 						"string": {
 							"computed_optional_required": "computed",
 							"description": "Always `null` on a create dry-run preview."
+						}
+					},
+					{
+						"name": "health",
+						"single_nested": {
+							"computed_optional_required": "computed",
+							"attributes": [
+								{
+									"name": "features",
+									"list_nested": {
+										"computed_optional_required": "computed",
+										"nested_object": {
+											"attributes": [
+												{
+													"name": "feature_id",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "Canonical GCP Cloud Connect feature ID."
+													}
+												},
+												{
+													"name": "status",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "Cached native status for this feature."
+													}
+												}
+											]
+										},
+										"description": "Cached native per-feature health statuses from Firestore."
+									}
+								},
+								{
+									"name": "status",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "Overall cached native health status."
+									}
+								},
+								{
+									"name": "vpc_service_controls",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "Cached VPC Service Controls access status for BigQuery Lens."
+									}
+								},
+								{
+									"name": "workload_identity_federation",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "Cached workload identity federation health status."
+									}
+								}
+							],
+							"description": "Cached native GCP health status from Firestore, or `null` when unavailable."
 						}
 					}
 				],

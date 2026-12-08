@@ -47,17 +47,15 @@ func BillingGcpAccountResourceSchema(ctx context.Context) schema.Schema {
 			},
 			"id": schema.StringAttribute{
 				Computed:            true,
-				Description:         "Stable resource identifier, equal to `billingAccountId`.",
-				MarkdownDescription: "Stable resource identifier, equal to `billingAccountId`.",
+				Description:         "Always `null` on a create dry-run preview.",
+				MarkdownDescription: "Always `null` on a create dry-run preview.",
 			},
 			"status": schema.StringAttribute{
 				Computed:            true,
-				Description:         "Activation state. `pending` while DoiT activates the connection in\nthe background, `active` once billing import is set up, `failed`\nwith `failureReason` when activation or a disconnect did not\nfinish. A `failed` connection can be connected again.\n",
-				MarkdownDescription: "Activation state. `pending` while DoiT activates the connection in\nthe background, `active` once billing import is set up, `failed`\nwith `failureReason` when activation or a disconnect did not\nfinish. A `failed` connection can be connected again.\n",
+				Description:         "`pending` for a new connection. When the billing account is already\nconnected with the same export, the existing connection's status,\n`pending` or `active`.\n",
+				MarkdownDescription: "`pending` for a new connection. When the billing account is already\nconnected with the same export, the existing connection's status,\n`pending` or `active`.\n",
 			},
 		},
-		Description:         "Resolve prerequisites and manage Google Cloud billing account connections.",
-		MarkdownDescription: "Resolve prerequisites and manage Google Cloud billing account connections.",
 	}
 }
 

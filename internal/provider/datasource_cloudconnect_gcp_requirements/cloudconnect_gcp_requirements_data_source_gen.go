@@ -19,6 +19,41 @@ import (
 func CloudconnectGcpRequirementsDataSourceSchema(ctx context.Context) schema.Schema {
 	return schema.Schema{
 		Attributes: map[string]schema.Attribute{
+			"additional_scopes": schema.ListNestedAttribute{
+				NestedObject: schema.NestedAttributeObject{
+					Attributes: map[string]schema.Attribute{
+						"permissions": schema.ListAttribute{
+							ElementType:         types.StringType,
+							Computed:            true,
+							Description:         "Cloud IAM permission strings required at the secondary scope.",
+							MarkdownDescription: "Cloud IAM permission strings required at the secondary scope.",
+						},
+						"phase": schema.StringAttribute{
+							Computed:            true,
+							Description:         "Lifecycle phase when these permissions are required (for example `deployment` or `runtime`).",
+							MarkdownDescription: "Lifecycle phase when these permissions are required (for example `deployment` or `runtime`).",
+						},
+						"recipient": schema.StringAttribute{
+							Computed:            true,
+							Description:         "Principal that receives these permissions (for example `service_account`).",
+							MarkdownDescription: "Principal that receives these permissions (for example `service_account`).",
+						},
+						"scope_kind": schema.StringAttribute{
+							Computed:            true,
+							Description:         "Secondary cloud scope kind where these additional permissions must be granted (for example `gcp_project`).",
+							MarkdownDescription: "Secondary cloud scope kind where these additional permissions must be granted (for example `gcp_project`).",
+						},
+					},
+					CustomType: AdditionalScopesType{
+						ObjectType: types.ObjectType{
+							AttrTypes: AdditionalScopesValue{}.AttributeTypes(ctx),
+						},
+					},
+				},
+				Computed:            true,
+				Description:         "Deduplicated union of secondary-scope permission prerequisites across selected features (empty on discovery calls).",
+				MarkdownDescription: "Deduplicated union of secondary-scope permission prerequisites across selected features (empty on discovery calls).",
+			},
 			"artifacts": schema.ListNestedAttribute{
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
@@ -187,6 +222,92 @@ func CloudconnectGcpRequirementsDataSourceSchema(ctx context.Context) schema.Sch
 							Description:         "Cross-account trust statements required by the artifact when declared separately.",
 							MarkdownDescription: "Cross-account trust statements required by the artifact when declared separately.",
 						},
+						"update": schema.SingleNestedAttribute{
+							Attributes: map[string]schema.Attribute{
+								"parameters": schema.ListNestedAttribute{
+									NestedObject: schema.NestedAttributeObject{
+										Attributes: map[string]schema.Attribute{
+											"parameter_key": schema.StringAttribute{
+												Computed: true,
+											},
+											"parameter_value": schema.StringAttribute{
+												Computed: true,
+											},
+											"use_previous_value": schema.BoolAttribute{
+												Computed: true,
+											},
+										},
+										CustomType: ParametersType{
+											ObjectType: types.ObjectType{
+												AttrTypes: ParametersValue{}.AttributeTypes(ctx),
+											},
+										},
+									},
+									Computed:            true,
+									Description:         "Full CloudFormation parameter list for updating the stack.",
+									MarkdownDescription: "Full CloudFormation parameter list for updating the stack.",
+								},
+								"preserved_parameters": schema.ListAttribute{
+									ElementType:         types.StringType,
+									Computed:            true,
+									Description:         "Parameter keys preserved at their deployed values (for example externally provisioned `ExpertAdvice`).",
+									MarkdownDescription: "Parameter keys preserved at their deployed values (for example externally provisioned `ExpertAdvice`).",
+								},
+								"stack_name": schema.StringAttribute{
+									Computed:            true,
+									Description:         "Name of the existing CloudFormation stack to update.",
+									MarkdownDescription: "Name of the existing CloudFormation stack to update.",
+								},
+								"stack_set": schema.SingleNestedAttribute{
+									Attributes: map[string]schema.Attribute{
+										"parameters": schema.ListNestedAttribute{
+											NestedObject: schema.NestedAttributeObject{
+												Attributes: map[string]schema.Attribute{
+													"parameter_key": schema.StringAttribute{
+														Computed: true,
+													},
+													"parameter_value": schema.StringAttribute{
+														Computed: true,
+													},
+													"use_previous_value": schema.BoolAttribute{
+														Computed: true,
+													},
+												},
+												CustomType: ParametersType{
+													ObjectType: types.ObjectType{
+														AttrTypes: ParametersValue{}.AttributeTypes(ctx),
+													},
+												},
+											},
+											Computed:            true,
+											Description:         "Full CloudFormation parameter list for updating the StackSet.",
+											MarkdownDescription: "Full CloudFormation parameter list for updating the StackSet.",
+										},
+										"stack_set_name": schema.StringAttribute{
+											Computed:            true,
+											Description:         "Name of the CloudFormation StackSet to update.",
+											MarkdownDescription: "Name of the CloudFormation StackSet to update.",
+										},
+									},
+									CustomType: StackSetType{
+										ObjectType: types.ObjectType{
+											AttrTypes: StackSetValue{}.AttributeTypes(ctx),
+										},
+									},
+									Computed:            true,
+									Description:         "Alternative members-only organization update instructions. No AWS mutation is performed. Choose this or the parent-stack update, which updates management resources and members. The member template URL comes from the parent artifact's `files` list (`member.yml`); callers format the `aws cloudformation update-stack-set` CLI using PascalCase AWS parameter keys (`ParameterKey`, `ParameterValue`, `UsePreviousValue`) in `us-east-1` with `--permission-model SERVICE_MANAGED`.",
+									MarkdownDescription: "Alternative members-only organization update instructions. No AWS mutation is performed. Choose this or the parent-stack update, which updates management resources and members. The member template URL comes from the parent artifact's `files` list (`member.yml`); callers format the `aws cloudformation update-stack-set` CLI using PascalCase AWS parameter keys (`ParameterKey`, `ParameterValue`, `UsePreviousValue`) in `us-east-1` with `--permission-model SERVICE_MANAGED`.",
+								},
+							},
+							CustomType: UpdateType{
+								ObjectType: types.ObjectType{
+									AttrTypes: UpdateValue{}.AttributeTypes(ctx),
+								},
+							},
+							Computed:            true,
+							Description:         "Data-only update instructions for an existing customer-owned stack in `us-east-1` using the canonical role, only when requirements are satisfied. Selected switches are enabled and deselected switches disabled; other parameters retain deployed values. Externally provisioned Expert Advice can be preserved (`preservedParameters`). The template URL comes from `artifact.templateUrl` (member) or `artifact.files` (`management.yml` for organization). Callers format their own AWS CLI (`CAPABILITY_NAMED_IAM`) or console links (console links cannot prefill parameters). No AWS mutation or customer-specific template upload occurs.",
+							MarkdownDescription: "Data-only update instructions for an existing customer-owned stack in `us-east-1` using the canonical role, only when requirements are satisfied. Selected switches are enabled and deselected switches disabled; other parameters retain deployed values. Externally provisioned Expert Advice can be preserved (`preservedParameters`). The template URL comes from `artifact.templateUrl` (member) or `artifact.files` (`management.yml` for organization). Callers format their own AWS CLI (`CAPABILITY_NAMED_IAM`) or console links (console links cannot prefill parameters). No AWS mutation or customer-specific template upload occurs.",
+						},
 						"version": schema.StringAttribute{
 							Computed: true,
 						},
@@ -212,17 +333,25 @@ func CloudconnectGcpRequirementsDataSourceSchema(ctx context.Context) schema.Sch
 							NestedObject: schema.NestedAttributeObject{
 								Attributes: map[string]schema.Attribute{
 									"permissions": schema.ListAttribute{
-										ElementType: types.StringType,
-										Computed:    true,
+										ElementType:         types.StringType,
+										Computed:            true,
+										Description:         "Cloud IAM permission strings required at the secondary scope.",
+										MarkdownDescription: "Cloud IAM permission strings required at the secondary scope.",
 									},
 									"phase": schema.StringAttribute{
-										Computed: true,
+										Computed:            true,
+										Description:         "Lifecycle phase when these permissions are required (for example `deployment` or `runtime`).",
+										MarkdownDescription: "Lifecycle phase when these permissions are required (for example `deployment` or `runtime`).",
 									},
 									"recipient": schema.StringAttribute{
-										Computed: true,
+										Computed:            true,
+										Description:         "Principal that receives these permissions (for example `service_account`).",
+										MarkdownDescription: "Principal that receives these permissions (for example `service_account`).",
 									},
 									"scope_kind": schema.StringAttribute{
-										Computed: true,
+										Computed:            true,
+										Description:         "Secondary cloud scope kind where these additional permissions must be granted (for example `gcp_project`).",
+										MarkdownDescription: "Secondary cloud scope kind where these additional permissions must be granted (for example `gcp_project`).",
 									},
 								},
 								CustomType: AdditionalScopesType{
@@ -231,7 +360,9 @@ func CloudconnectGcpRequirementsDataSourceSchema(ctx context.Context) schema.Sch
 									},
 								},
 							},
-							Computed: true,
+							Computed:            true,
+							Description:         "Additional permission grants required on secondary scopes outside the primary target scope (for example GCP host-project permissions).",
+							MarkdownDescription: "Additional permission grants required on secondary scopes outside the primary target scope (for example GCP host-project permissions).",
 						},
 						"findings": schema.ListNestedAttribute{
 							NestedObject: schema.NestedAttributeObject{
@@ -263,7 +394,9 @@ func CloudconnectGcpRequirementsDataSourceSchema(ctx context.Context) schema.Sch
 									},
 								},
 							},
-							Computed: true,
+							Computed:            true,
+							Description:         "Feature-specific prerequisite or validation findings.",
+							MarkdownDescription: "Feature-specific prerequisite or validation findings.",
 						},
 						"health_checks": schema.ListAttribute{
 							ElementType:         types.StringType,
@@ -272,7 +405,9 @@ func CloudconnectGcpRequirementsDataSourceSchema(ctx context.Context) schema.Sch
 							MarkdownDescription: "Health-check kinds evaluated for this feature.",
 						},
 						"id": schema.StringAttribute{
-							Computed: true,
+							Computed:            true,
+							Description:         "Feature identifier evaluated at this scope.",
+							MarkdownDescription: "Feature identifier evaluated at this scope.",
 						},
 						"managed_policies": schema.ListAttribute{
 							ElementType:         types.StringType,
@@ -281,30 +416,44 @@ func CloudconnectGcpRequirementsDataSourceSchema(ctx context.Context) schema.Sch
 							MarkdownDescription: "Accepted cloud managed policies for this feature.",
 						},
 						"permissions": schema.ListAttribute{
-							ElementType: types.StringType,
-							Computed:    true,
+							ElementType:         types.StringType,
+							Computed:            true,
+							Description:         "Cloud IAM permissions required at the primary target scope for this feature (GCP IAM permission strings or AWS IAM action names).",
+							MarkdownDescription: "Cloud IAM permissions required at the primary target scope for this feature (GCP IAM permission strings or AWS IAM action names).",
 						},
 						"required_inputs": schema.ListNestedAttribute{
 							NestedObject: schema.NestedAttributeObject{
 								Attributes: map[string]schema.Attribute{
 									"allowed_values": schema.ListAttribute{
-										ElementType: types.StringType,
-										Computed:    true,
+										ElementType:         types.StringType,
+										Computed:            true,
+										Description:         "Enumerated valid values when `type` is `enum`.",
+										MarkdownDescription: "Enumerated valid values when `type` is `enum`.",
 									},
 									"default": schema.StringAttribute{
-										Computed: true,
+										Computed:            true,
+										Description:         "Server default applied when the input is omitted or cleared.",
+										MarkdownDescription: "Server default applied when the input is omitted or cleared.",
 									},
 									"description": schema.StringAttribute{
-										Computed: true,
+										Computed:            true,
+										Description:         "Human-readable explanation of the input.",
+										MarkdownDescription: "Human-readable explanation of the input.",
 									},
 									"name": schema.StringAttribute{
-										Computed: true,
+										Computed:            true,
+										Description:         "Input parameter name required by this feature.",
+										MarkdownDescription: "Input parameter name required by this feature.",
 									},
 									"required": schema.BoolAttribute{
-										Computed: true,
+										Computed:            true,
+										Description:         "Whether this input must be supplied when selecting the feature.",
+										MarkdownDescription: "Whether this input must be supplied when selecting the feature.",
 									},
 									"type": schema.StringAttribute{
-										Computed: true,
+										Computed:            true,
+										Description:         "Expected input value type (`string` or `enum`).",
+										MarkdownDescription: "Expected input value type (`string` or `enum`).",
 									},
 								},
 								CustomType: RequiredInputsType{
@@ -313,10 +462,14 @@ func CloudconnectGcpRequirementsDataSourceSchema(ctx context.Context) schema.Sch
 									},
 								},
 							},
-							Computed: true,
+							Computed:            true,
+							Description:         "Inputs that must be supplied before this feature's requirements are satisfied.",
+							MarkdownDescription: "Inputs that must be supplied before this feature's requirements are satisfied.",
 						},
 						"requirements_satisfied": schema.BoolAttribute{
-							Computed: true,
+							Computed:            true,
+							Description:         "Whether all prerequisites and required inputs for this feature are satisfied.",
+							MarkdownDescription: "Whether all prerequisites and required inputs for this feature are satisfied.",
 						},
 						"resolved_inputs": schema.MapAttribute{
 							ElementType:         types.StringType,
@@ -328,10 +481,14 @@ func CloudconnectGcpRequirementsDataSourceSchema(ctx context.Context) schema.Sch
 							NestedObject: schema.NestedAttributeObject{
 								Attributes: map[string]schema.Attribute{
 									"name": schema.StringAttribute{
-										Computed: true,
+										Computed:            true,
+										Description:         "Azure built-in role display name (for example `Reader`).",
+										MarkdownDescription: "Azure built-in role display name (for example `Reader`).",
 									},
 									"role_definition_id": schema.StringAttribute{
-										Computed: true,
+										Computed:            true,
+										Description:         "Azure built-in role definition UUID to assign at the management group scope.",
+										MarkdownDescription: "Azure built-in role definition UUID to assign at the management group scope.",
 									},
 								},
 								CustomType: RolesType{
@@ -340,10 +497,14 @@ func CloudconnectGcpRequirementsDataSourceSchema(ctx context.Context) schema.Sch
 									},
 								},
 							},
-							Computed: true,
+							Computed:            true,
+							Description:         "Azure built-in roles required at the management group scope for this feature.",
+							MarkdownDescription: "Azure built-in roles required at the management group scope for this feature.",
 						},
 						"status": schema.StringAttribute{
-							Computed: true,
+							Computed:            true,
+							Description:         "Availability and entitlement status of this feature for the customer and scope.",
+							MarkdownDescription: "Availability and entitlement status of this feature for the customer and scope.",
 						},
 					},
 					CustomType: FeaturesType{
@@ -466,6 +627,17 @@ func CloudconnectGcpRequirementsDataSourceSchema(ctx context.Context) schema.Sch
 			"organization_id": schema.StringAttribute{
 				Computed: true,
 			},
+			"permissions": schema.ListAttribute{
+				ElementType:         types.StringType,
+				Computed:            true,
+				Description:         "Deduplicated, canonically sorted union of required GCP IAM permissions across selected features (empty on discovery calls).",
+				MarkdownDescription: "Deduplicated, canonically sorted union of required GCP IAM permissions across selected features (empty on discovery calls).",
+			},
+			"policy_version": schema.StringAttribute{
+				Computed:            true,
+				Description:         "Resolved immutable policy snapshot version (`YYYY-MM-DD`).",
+				MarkdownDescription: "Resolved immutable policy snapshot version (`YYYY-MM-DD`).",
+			},
 			"preconditions": schema.SingleNestedAttribute{
 				Attributes: map[string]schema.Attribute{
 					"findings": schema.ListNestedAttribute{
@@ -526,16 +698,545 @@ func CloudconnectGcpRequirementsDataSourceSchema(ctx context.Context) schema.Sch
 }
 
 type CloudconnectGcpRequirementsModel struct {
-	Artifacts      types.List         `tfsdk:"artifacts"`
-	CatalogVersion types.String       `tfsdk:"catalog_version"`
-	DatasetId      types.String       `tfsdk:"dataset_id"`
-	Features       types.List         `tfsdk:"features"`
-	FollowUps      types.List         `tfsdk:"follow_ups"`
-	Identity       IdentityValue      `tfsdk:"identity"`
-	OrganizationId types.String       `tfsdk:"organization_id"`
-	Preconditions  PreconditionsValue `tfsdk:"preconditions"`
-	ProjectId      types.String       `tfsdk:"project_id"`
-	ScopeKind      types.String       `tfsdk:"scope_kind"`
+	AdditionalScopes types.List         `tfsdk:"additional_scopes"`
+	Artifacts        types.List         `tfsdk:"artifacts"`
+	CatalogVersion   types.String       `tfsdk:"catalog_version"`
+	DatasetId        types.String       `tfsdk:"dataset_id"`
+	Features         types.List         `tfsdk:"features"`
+	FollowUps        types.List         `tfsdk:"follow_ups"`
+	Identity         IdentityValue      `tfsdk:"identity"`
+	OrganizationId   types.String       `tfsdk:"organization_id"`
+	Permissions      types.List         `tfsdk:"permissions"`
+	PolicyVersion    types.String       `tfsdk:"policy_version"`
+	Preconditions    PreconditionsValue `tfsdk:"preconditions"`
+	ProjectId        types.String       `tfsdk:"project_id"`
+	ScopeKind        types.String       `tfsdk:"scope_kind"`
+}
+
+var _ basetypes.ObjectTypable = AdditionalScopesType{}
+
+type AdditionalScopesType struct {
+	basetypes.ObjectType
+}
+
+func (t AdditionalScopesType) Equal(o attr.Type) bool {
+	other, ok := o.(AdditionalScopesType)
+
+	if !ok {
+		return false
+	}
+
+	return t.ObjectType.Equal(other.ObjectType)
+}
+
+func (t AdditionalScopesType) String() string {
+	return "AdditionalScopesType"
+}
+
+func (t AdditionalScopesType) ValueFromObject(ctx context.Context, in basetypes.ObjectValue) (basetypes.ObjectValuable, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	if in.IsNull() {
+		return NewAdditionalScopesValueNull(), diags
+	}
+
+	if in.IsUnknown() {
+		return NewAdditionalScopesValueUnknown(), diags
+	}
+
+	attributes := in.Attributes()
+
+	permissionsAttribute, ok := attributes["permissions"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`permissions is missing from object`)
+
+		return nil, diags
+	}
+
+	permissionsVal, ok := permissionsAttribute.(basetypes.ListValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`permissions expected to be basetypes.ListValue, was: %T`, permissionsAttribute))
+	}
+
+	phaseAttribute, ok := attributes["phase"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`phase is missing from object`)
+
+		return nil, diags
+	}
+
+	phaseVal, ok := phaseAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`phase expected to be basetypes.StringValue, was: %T`, phaseAttribute))
+	}
+
+	recipientAttribute, ok := attributes["recipient"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`recipient is missing from object`)
+
+		return nil, diags
+	}
+
+	recipientVal, ok := recipientAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`recipient expected to be basetypes.StringValue, was: %T`, recipientAttribute))
+	}
+
+	scopeKindAttribute, ok := attributes["scope_kind"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`scope_kind is missing from object`)
+
+		return nil, diags
+	}
+
+	scopeKindVal, ok := scopeKindAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`scope_kind expected to be basetypes.StringValue, was: %T`, scopeKindAttribute))
+	}
+
+	if diags.HasError() {
+		return nil, diags
+	}
+
+	return AdditionalScopesValue{
+		Permissions: permissionsVal,
+		Phase:       phaseVal,
+		Recipient:   recipientVal,
+		ScopeKind:   scopeKindVal,
+		state:       attr.ValueStateKnown,
+	}, diags
+}
+
+func NewAdditionalScopesValueNull() AdditionalScopesValue {
+	return AdditionalScopesValue{
+		state: attr.ValueStateNull,
+	}
+}
+
+func NewAdditionalScopesValueUnknown() AdditionalScopesValue {
+	return AdditionalScopesValue{
+		state: attr.ValueStateUnknown,
+	}
+}
+
+func NewAdditionalScopesValue(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) (AdditionalScopesValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	// Reference: https://github.com/hashicorp/terraform-plugin-framework/issues/521
+	ctx := context.Background()
+
+	for name, attributeType := range attributeTypes {
+		attribute, ok := attributes[name]
+
+		if !ok {
+			diags.AddError(
+				"Missing AdditionalScopesValue Attribute Value",
+				"While creating a AdditionalScopesValue value, a missing attribute value was detected. "+
+					"A AdditionalScopesValue must contain values for all attributes, even if null or unknown. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("AdditionalScopesValue Attribute Name (%s) Expected Type: %s", name, attributeType.String()),
+			)
+
+			continue
+		}
+
+		if !attributeType.Equal(attribute.Type(ctx)) {
+			diags.AddError(
+				"Invalid AdditionalScopesValue Attribute Type",
+				"While creating a AdditionalScopesValue value, an invalid attribute value was detected. "+
+					"A AdditionalScopesValue must use a matching attribute type for the value. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("AdditionalScopesValue Attribute Name (%s) Expected Type: %s\n", name, attributeType.String())+
+					fmt.Sprintf("AdditionalScopesValue Attribute Name (%s) Given Type: %s", name, attribute.Type(ctx)),
+			)
+		}
+	}
+
+	for name := range attributes {
+		_, ok := attributeTypes[name]
+
+		if !ok {
+			diags.AddError(
+				"Extra AdditionalScopesValue Attribute Value",
+				"While creating a AdditionalScopesValue value, an extra attribute value was detected. "+
+					"A AdditionalScopesValue must not contain values beyond the expected attribute types. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("Extra AdditionalScopesValue Attribute Name: %s", name),
+			)
+		}
+	}
+
+	if diags.HasError() {
+		return NewAdditionalScopesValueUnknown(), diags
+	}
+
+	permissionsAttribute, ok := attributes["permissions"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`permissions is missing from object`)
+
+		return NewAdditionalScopesValueUnknown(), diags
+	}
+
+	permissionsVal, ok := permissionsAttribute.(basetypes.ListValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`permissions expected to be basetypes.ListValue, was: %T`, permissionsAttribute))
+	}
+
+	phaseAttribute, ok := attributes["phase"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`phase is missing from object`)
+
+		return NewAdditionalScopesValueUnknown(), diags
+	}
+
+	phaseVal, ok := phaseAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`phase expected to be basetypes.StringValue, was: %T`, phaseAttribute))
+	}
+
+	recipientAttribute, ok := attributes["recipient"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`recipient is missing from object`)
+
+		return NewAdditionalScopesValueUnknown(), diags
+	}
+
+	recipientVal, ok := recipientAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`recipient expected to be basetypes.StringValue, was: %T`, recipientAttribute))
+	}
+
+	scopeKindAttribute, ok := attributes["scope_kind"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`scope_kind is missing from object`)
+
+		return NewAdditionalScopesValueUnknown(), diags
+	}
+
+	scopeKindVal, ok := scopeKindAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`scope_kind expected to be basetypes.StringValue, was: %T`, scopeKindAttribute))
+	}
+
+	if diags.HasError() {
+		return NewAdditionalScopesValueUnknown(), diags
+	}
+
+	return AdditionalScopesValue{
+		Permissions: permissionsVal,
+		Phase:       phaseVal,
+		Recipient:   recipientVal,
+		ScopeKind:   scopeKindVal,
+		state:       attr.ValueStateKnown,
+	}, diags
+}
+
+func NewAdditionalScopesValueMust(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) AdditionalScopesValue {
+	object, diags := NewAdditionalScopesValue(attributeTypes, attributes)
+
+	if diags.HasError() {
+		// This could potentially be added to the diag package.
+		diagsStrings := make([]string, 0, len(diags))
+
+		for _, diagnostic := range diags {
+			diagsStrings = append(diagsStrings, fmt.Sprintf(
+				"%s | %s | %s",
+				diagnostic.Severity(),
+				diagnostic.Summary(),
+				diagnostic.Detail()))
+		}
+
+		panic("NewAdditionalScopesValueMust received error(s): " + strings.Join(diagsStrings, "\n"))
+	}
+
+	return object
+}
+
+func (t AdditionalScopesType) ValueFromTerraform(ctx context.Context, in tftypes.Value) (attr.Value, error) {
+	if in.Type() == nil {
+		return NewAdditionalScopesValueNull(), nil
+	}
+
+	if !in.Type().Equal(t.TerraformType(ctx)) {
+		return nil, fmt.Errorf("expected %s, got %s", t.TerraformType(ctx), in.Type())
+	}
+
+	if !in.IsKnown() {
+		return NewAdditionalScopesValueUnknown(), nil
+	}
+
+	if in.IsNull() {
+		return NewAdditionalScopesValueNull(), nil
+	}
+
+	attributes := map[string]attr.Value{}
+
+	val := map[string]tftypes.Value{}
+
+	err := in.As(&val)
+
+	if err != nil {
+		return nil, err
+	}
+
+	for k, v := range val {
+		a, err := t.AttrTypes[k].ValueFromTerraform(ctx, v)
+
+		if err != nil {
+			return nil, err
+		}
+
+		attributes[k] = a
+	}
+
+	return NewAdditionalScopesValueMust(AdditionalScopesValue{}.AttributeTypes(ctx), attributes), nil
+}
+
+func (t AdditionalScopesType) ValueType(ctx context.Context) attr.Value {
+	return AdditionalScopesValue{}
+}
+
+var _ basetypes.ObjectValuable = AdditionalScopesValue{}
+
+type AdditionalScopesValue struct {
+	Permissions basetypes.ListValue   `tfsdk:"permissions"`
+	Phase       basetypes.StringValue `tfsdk:"phase"`
+	Recipient   basetypes.StringValue `tfsdk:"recipient"`
+	ScopeKind   basetypes.StringValue `tfsdk:"scope_kind"`
+	state       attr.ValueState
+}
+
+func (v AdditionalScopesValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
+	attrTypes := make(map[string]tftypes.Type, 4)
+
+	var val tftypes.Value
+	var err error
+
+	attrTypes["permissions"] = basetypes.ListType{
+		ElemType: types.StringType,
+	}.TerraformType(ctx)
+	attrTypes["phase"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["recipient"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["scope_kind"] = basetypes.StringType{}.TerraformType(ctx)
+
+	objectType := tftypes.Object{AttributeTypes: attrTypes}
+
+	switch v.state {
+	case attr.ValueStateKnown:
+		vals := make(map[string]tftypes.Value, 4)
+
+		val, err = v.Permissions.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["permissions"] = val
+
+		val, err = v.Phase.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["phase"] = val
+
+		val, err = v.Recipient.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["recipient"] = val
+
+		val, err = v.ScopeKind.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["scope_kind"] = val
+
+		if err := tftypes.ValidateValue(objectType, vals); err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		return tftypes.NewValue(objectType, vals), nil
+	case attr.ValueStateNull:
+		return tftypes.NewValue(objectType, nil), nil
+	case attr.ValueStateUnknown:
+		return tftypes.NewValue(objectType, tftypes.UnknownValue), nil
+	default:
+		panic(fmt.Sprintf("unhandled Object state in ToTerraformValue: %s", v.state))
+	}
+}
+
+func (v AdditionalScopesValue) IsNull() bool {
+	return v.state == attr.ValueStateNull
+}
+
+func (v AdditionalScopesValue) IsUnknown() bool {
+	return v.state == attr.ValueStateUnknown
+}
+
+func (v AdditionalScopesValue) String() string {
+	return "AdditionalScopesValue"
+}
+
+func (v AdditionalScopesValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	var permissionsVal basetypes.ListValue
+	switch {
+	case v.Permissions.IsUnknown():
+		permissionsVal = types.ListUnknown(types.StringType)
+	case v.Permissions.IsNull():
+		permissionsVal = types.ListNull(types.StringType)
+	default:
+		var d diag.Diagnostics
+		permissionsVal, d = types.ListValue(types.StringType, v.Permissions.Elements())
+		diags.Append(d...)
+	}
+
+	if diags.HasError() {
+		return types.ObjectUnknown(map[string]attr.Type{
+			"permissions": basetypes.ListType{
+				ElemType: types.StringType,
+			},
+			"phase":      basetypes.StringType{},
+			"recipient":  basetypes.StringType{},
+			"scope_kind": basetypes.StringType{},
+		}), diags
+	}
+
+	attributeTypes := map[string]attr.Type{
+		"permissions": basetypes.ListType{
+			ElemType: types.StringType,
+		},
+		"phase":      basetypes.StringType{},
+		"recipient":  basetypes.StringType{},
+		"scope_kind": basetypes.StringType{},
+	}
+
+	if v.IsNull() {
+		return types.ObjectNull(attributeTypes), diags
+	}
+
+	if v.IsUnknown() {
+		return types.ObjectUnknown(attributeTypes), diags
+	}
+
+	objVal, diags := types.ObjectValue(
+		attributeTypes,
+		map[string]attr.Value{
+			"permissions": permissionsVal,
+			"phase":       v.Phase,
+			"recipient":   v.Recipient,
+			"scope_kind":  v.ScopeKind,
+		})
+
+	return objVal, diags
+}
+
+func (v AdditionalScopesValue) Equal(o attr.Value) bool {
+	other, ok := o.(AdditionalScopesValue)
+
+	if !ok {
+		return false
+	}
+
+	if v.state != other.state {
+		return false
+	}
+
+	if v.state != attr.ValueStateKnown {
+		return true
+	}
+
+	if !v.Permissions.Equal(other.Permissions) {
+		return false
+	}
+
+	if !v.Phase.Equal(other.Phase) {
+		return false
+	}
+
+	if !v.Recipient.Equal(other.Recipient) {
+		return false
+	}
+
+	if !v.ScopeKind.Equal(other.ScopeKind) {
+		return false
+	}
+
+	return true
+}
+
+func (v AdditionalScopesValue) Type(ctx context.Context) attr.Type {
+	return AdditionalScopesType{
+		basetypes.ObjectType{
+			AttrTypes: v.AttributeTypes(ctx),
+		},
+	}
+}
+
+func (v AdditionalScopesValue) AttributeTypes(ctx context.Context) map[string]attr.Type {
+	return map[string]attr.Type{
+		"permissions": basetypes.ListType{
+			ElemType: types.StringType,
+		},
+		"phase":      basetypes.StringType{},
+		"recipient":  basetypes.StringType{},
+		"scope_kind": basetypes.StringType{},
+	}
 }
 
 var _ basetypes.ObjectTypable = ArtifactsType{}
@@ -867,6 +1568,50 @@ func (t ArtifactsType) ValueFromObject(ctx context.Context, in basetypes.ObjectV
 			fmt.Sprintf(`trust_statements expected to be basetypes.ListValue, was: %T`, trustStatementsAttribute))
 	}
 
+	updateAttribute, ok := attributes["update"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`update is missing from object`)
+
+		return nil, diags
+	}
+
+	updateValuable, ok := updateAttribute.(basetypes.ObjectValuable)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`update expected to be basetypes.ObjectValuable, was: %T`, updateAttribute))
+
+		return nil, diags
+	}
+
+	updateObjVal, updateObjValDiags := updateValuable.ToObjectValue(ctx)
+	diags.Append(updateObjValDiags...)
+
+	updateTypable, ok := t.AttrTypes["update"].(basetypes.ObjectTypable)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`update expected type to be basetypes.ObjectTypable, was: %T`, t.AttrTypes["update"]))
+
+		return nil, diags
+	}
+
+	updateConverted, updateConvertedDiags := updateTypable.ValueFromObject(ctx, updateObjVal)
+	diags.Append(updateConvertedDiags...)
+
+	updateVal, ok := updateConverted.(UpdateValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`update expected to be UpdateValue, was: %T`, updateConverted))
+	}
+
 	versionAttribute, ok := attributes["version"]
 
 	if !ok {
@@ -905,6 +1650,7 @@ func (t ArtifactsType) ValueFromObject(ctx context.Context, in basetypes.ObjectV
 		Source:                sourceVal,
 		TemplateUrl:           templateUrlVal,
 		TrustStatements:       trustStatementsVal,
+		Update:                updateVal,
 		Version:               versionVal,
 		state:                 attr.ValueStateKnown,
 	}, diags
@@ -1243,6 +1989,24 @@ func NewArtifactsValue(attributeTypes map[string]attr.Type, attributes map[strin
 			fmt.Sprintf(`trust_statements expected to be basetypes.ListValue, was: %T`, trustStatementsAttribute))
 	}
 
+	updateAttribute, ok := attributes["update"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`update is missing from object`)
+
+		return NewArtifactsValueUnknown(), diags
+	}
+
+	updateVal, ok := updateAttribute.(UpdateValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`update expected to be UpdateValue, was: %T`, updateAttribute))
+	}
+
 	versionAttribute, ok := attributes["version"]
 
 	if !ok {
@@ -1281,6 +2045,7 @@ func NewArtifactsValue(attributeTypes map[string]attr.Type, attributes map[strin
 		Source:                sourceVal,
 		TemplateUrl:           templateUrlVal,
 		TrustStatements:       trustStatementsVal,
+		Update:                updateVal,
 		Version:               versionVal,
 		state:                 attr.ValueStateKnown,
 	}, diags
@@ -1369,12 +2134,13 @@ type ArtifactsValue struct {
 	Source                basetypes.StringValue    `tfsdk:"source"`
 	TemplateUrl           basetypes.StringValue    `tfsdk:"template_url"`
 	TrustStatements       basetypes.ListValue      `tfsdk:"trust_statements"`
+	Update                UpdateValue              `tfsdk:"update"`
 	Version               basetypes.StringValue    `tfsdk:"version"`
 	state                 attr.ValueState
 }
 
 func (v ArtifactsValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
-	attrTypes := make(map[string]tftypes.Type, 16)
+	attrTypes := make(map[string]tftypes.Type, 17)
 
 	var val tftypes.Value
 	var err error
@@ -1408,13 +2174,18 @@ func (v ArtifactsValue) ToTerraformValue(ctx context.Context) (tftypes.Value, er
 	attrTypes["trust_statements"] = basetypes.ListType{
 		ElemType: TrustStatementsValue{}.Type(ctx),
 	}.TerraformType(ctx)
+	attrTypes["update"] = UpdateType{
+		basetypes.ObjectType{
+			AttrTypes: UpdateValue{}.AttributeTypes(ctx),
+		},
+	}.TerraformType(ctx)
 	attrTypes["version"] = basetypes.StringType{}.TerraformType(ctx)
 
 	objectType := tftypes.Object{AttributeTypes: attrTypes}
 
 	switch v.state {
 	case attr.ValueStateKnown:
-		vals := make(map[string]tftypes.Value, 16)
+		vals := make(map[string]tftypes.Value, 17)
 
 		val, err = v.ArtifactId.ToTerraformValue(ctx)
 
@@ -1536,6 +2307,14 @@ func (v ArtifactsValue) ToTerraformValue(ctx context.Context) (tftypes.Value, er
 
 		vals["trust_statements"] = val
 
+		val, err = v.Update.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["update"] = val
+
 		val, err = v.Version.ToTerraformValue(ctx)
 
 		if err != nil {
@@ -1603,6 +2382,12 @@ func (v ArtifactsValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValu
 		trustStatements = v.TrustStatements
 	}
 
+	var update attr.Value
+
+	{
+		update = v.Update
+	}
+
 	var requiredToolsVal basetypes.ListValue
 	switch {
 	case v.RequiredTools.IsUnknown():
@@ -1646,6 +2431,11 @@ func (v ArtifactsValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValu
 			"trust_statements": basetypes.ListType{
 				ElemType: TrustStatementsValue{}.Type(ctx),
 			},
+			"update": UpdateType{
+				basetypes.ObjectType{
+					AttrTypes: UpdateValue{}.AttributeTypes(ctx),
+				},
+			},
 			"version": basetypes.StringType{},
 		}), diags
 	}
@@ -1680,6 +2470,11 @@ func (v ArtifactsValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValu
 		"trust_statements": basetypes.ListType{
 			ElemType: TrustStatementsValue{}.Type(ctx),
 		},
+		"update": UpdateType{
+			basetypes.ObjectType{
+				AttrTypes: UpdateValue{}.AttributeTypes(ctx),
+			},
+		},
 		"version": basetypes.StringType{},
 	}
 
@@ -1709,6 +2504,7 @@ func (v ArtifactsValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValu
 			"source":                 v.Source,
 			"template_url":           v.TemplateUrl,
 			"trust_statements":       trustStatements,
+			"update":                 update,
 			"version":                v.Version,
 		})
 
@@ -1790,6 +2586,10 @@ func (v ArtifactsValue) Equal(o attr.Value) bool {
 		return false
 	}
 
+	if !v.Update.Equal(other.Update) {
+		return false
+	}
+
 	if !v.Version.Equal(other.Version) {
 		return false
 	}
@@ -1835,6 +2635,11 @@ func (v ArtifactsValue) AttributeTypes(ctx context.Context) map[string]attr.Type
 		"template_url":           basetypes.StringType{},
 		"trust_statements": basetypes.ListType{
 			ElemType: TrustStatementsValue{}.Type(ctx),
+		},
+		"update": UpdateType{
+			basetypes.ObjectType{
+				AttrTypes: UpdateValue{}.AttributeTypes(ctx),
+			},
 		},
 		"version": basetypes.StringType{},
 	}
@@ -4506,6 +5311,1435 @@ func (v TrustStatementsValue) AttributeTypes(ctx context.Context) map[string]att
 	}
 }
 
+var _ basetypes.ObjectTypable = UpdateType{}
+
+type UpdateType struct {
+	basetypes.ObjectType
+}
+
+func (t UpdateType) Equal(o attr.Type) bool {
+	other, ok := o.(UpdateType)
+
+	if !ok {
+		return false
+	}
+
+	return t.ObjectType.Equal(other.ObjectType)
+}
+
+func (t UpdateType) String() string {
+	return "UpdateType"
+}
+
+func (t UpdateType) ValueFromObject(ctx context.Context, in basetypes.ObjectValue) (basetypes.ObjectValuable, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	if in.IsNull() {
+		return NewUpdateValueNull(), diags
+	}
+
+	if in.IsUnknown() {
+		return NewUpdateValueUnknown(), diags
+	}
+
+	attributes := in.Attributes()
+
+	parametersAttribute, ok := attributes["parameters"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`parameters is missing from object`)
+
+		return nil, diags
+	}
+
+	parametersVal, ok := parametersAttribute.(basetypes.ListValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`parameters expected to be basetypes.ListValue, was: %T`, parametersAttribute))
+	}
+
+	preservedParametersAttribute, ok := attributes["preserved_parameters"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`preserved_parameters is missing from object`)
+
+		return nil, diags
+	}
+
+	preservedParametersVal, ok := preservedParametersAttribute.(basetypes.ListValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`preserved_parameters expected to be basetypes.ListValue, was: %T`, preservedParametersAttribute))
+	}
+
+	stackNameAttribute, ok := attributes["stack_name"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`stack_name is missing from object`)
+
+		return nil, diags
+	}
+
+	stackNameVal, ok := stackNameAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`stack_name expected to be basetypes.StringValue, was: %T`, stackNameAttribute))
+	}
+
+	stackSetAttribute, ok := attributes["stack_set"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`stack_set is missing from object`)
+
+		return nil, diags
+	}
+
+	stackSetValuable, ok := stackSetAttribute.(basetypes.ObjectValuable)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`stack_set expected to be basetypes.ObjectValuable, was: %T`, stackSetAttribute))
+
+		return nil, diags
+	}
+
+	stackSetObjVal, stackSetObjValDiags := stackSetValuable.ToObjectValue(ctx)
+	diags.Append(stackSetObjValDiags...)
+
+	stackSetTypable, ok := t.AttrTypes["stack_set"].(basetypes.ObjectTypable)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`stack_set expected type to be basetypes.ObjectTypable, was: %T`, t.AttrTypes["stack_set"]))
+
+		return nil, diags
+	}
+
+	stackSetConverted, stackSetConvertedDiags := stackSetTypable.ValueFromObject(ctx, stackSetObjVal)
+	diags.Append(stackSetConvertedDiags...)
+
+	stackSetVal, ok := stackSetConverted.(StackSetValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`stack_set expected to be StackSetValue, was: %T`, stackSetConverted))
+	}
+
+	if diags.HasError() {
+		return nil, diags
+	}
+
+	return UpdateValue{
+		Parameters:          parametersVal,
+		PreservedParameters: preservedParametersVal,
+		StackName:           stackNameVal,
+		StackSet:            stackSetVal,
+		state:               attr.ValueStateKnown,
+	}, diags
+}
+
+func NewUpdateValueNull() UpdateValue {
+	return UpdateValue{
+		state: attr.ValueStateNull,
+	}
+}
+
+func NewUpdateValueUnknown() UpdateValue {
+	return UpdateValue{
+		state: attr.ValueStateUnknown,
+	}
+}
+
+func NewUpdateValue(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) (UpdateValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	// Reference: https://github.com/hashicorp/terraform-plugin-framework/issues/521
+	ctx := context.Background()
+
+	for name, attributeType := range attributeTypes {
+		attribute, ok := attributes[name]
+
+		if !ok {
+			diags.AddError(
+				"Missing UpdateValue Attribute Value",
+				"While creating a UpdateValue value, a missing attribute value was detected. "+
+					"A UpdateValue must contain values for all attributes, even if null or unknown. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("UpdateValue Attribute Name (%s) Expected Type: %s", name, attributeType.String()),
+			)
+
+			continue
+		}
+
+		if !attributeType.Equal(attribute.Type(ctx)) {
+			diags.AddError(
+				"Invalid UpdateValue Attribute Type",
+				"While creating a UpdateValue value, an invalid attribute value was detected. "+
+					"A UpdateValue must use a matching attribute type for the value. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("UpdateValue Attribute Name (%s) Expected Type: %s\n", name, attributeType.String())+
+					fmt.Sprintf("UpdateValue Attribute Name (%s) Given Type: %s", name, attribute.Type(ctx)),
+			)
+		}
+	}
+
+	for name := range attributes {
+		_, ok := attributeTypes[name]
+
+		if !ok {
+			diags.AddError(
+				"Extra UpdateValue Attribute Value",
+				"While creating a UpdateValue value, an extra attribute value was detected. "+
+					"A UpdateValue must not contain values beyond the expected attribute types. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("Extra UpdateValue Attribute Name: %s", name),
+			)
+		}
+	}
+
+	if diags.HasError() {
+		return NewUpdateValueUnknown(), diags
+	}
+
+	parametersAttribute, ok := attributes["parameters"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`parameters is missing from object`)
+
+		return NewUpdateValueUnknown(), diags
+	}
+
+	parametersVal, ok := parametersAttribute.(basetypes.ListValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`parameters expected to be basetypes.ListValue, was: %T`, parametersAttribute))
+	}
+
+	preservedParametersAttribute, ok := attributes["preserved_parameters"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`preserved_parameters is missing from object`)
+
+		return NewUpdateValueUnknown(), diags
+	}
+
+	preservedParametersVal, ok := preservedParametersAttribute.(basetypes.ListValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`preserved_parameters expected to be basetypes.ListValue, was: %T`, preservedParametersAttribute))
+	}
+
+	stackNameAttribute, ok := attributes["stack_name"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`stack_name is missing from object`)
+
+		return NewUpdateValueUnknown(), diags
+	}
+
+	stackNameVal, ok := stackNameAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`stack_name expected to be basetypes.StringValue, was: %T`, stackNameAttribute))
+	}
+
+	stackSetAttribute, ok := attributes["stack_set"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`stack_set is missing from object`)
+
+		return NewUpdateValueUnknown(), diags
+	}
+
+	stackSetVal, ok := stackSetAttribute.(StackSetValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`stack_set expected to be StackSetValue, was: %T`, stackSetAttribute))
+	}
+
+	if diags.HasError() {
+		return NewUpdateValueUnknown(), diags
+	}
+
+	return UpdateValue{
+		Parameters:          parametersVal,
+		PreservedParameters: preservedParametersVal,
+		StackName:           stackNameVal,
+		StackSet:            stackSetVal,
+		state:               attr.ValueStateKnown,
+	}, diags
+}
+
+func NewUpdateValueMust(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) UpdateValue {
+	object, diags := NewUpdateValue(attributeTypes, attributes)
+
+	if diags.HasError() {
+		// This could potentially be added to the diag package.
+		diagsStrings := make([]string, 0, len(diags))
+
+		for _, diagnostic := range diags {
+			diagsStrings = append(diagsStrings, fmt.Sprintf(
+				"%s | %s | %s",
+				diagnostic.Severity(),
+				diagnostic.Summary(),
+				diagnostic.Detail()))
+		}
+
+		panic("NewUpdateValueMust received error(s): " + strings.Join(diagsStrings, "\n"))
+	}
+
+	return object
+}
+
+func (t UpdateType) ValueFromTerraform(ctx context.Context, in tftypes.Value) (attr.Value, error) {
+	if in.Type() == nil {
+		return NewUpdateValueNull(), nil
+	}
+
+	if !in.Type().Equal(t.TerraformType(ctx)) {
+		return nil, fmt.Errorf("expected %s, got %s", t.TerraformType(ctx), in.Type())
+	}
+
+	if !in.IsKnown() {
+		return NewUpdateValueUnknown(), nil
+	}
+
+	if in.IsNull() {
+		return NewUpdateValueNull(), nil
+	}
+
+	attributes := map[string]attr.Value{}
+
+	val := map[string]tftypes.Value{}
+
+	err := in.As(&val)
+
+	if err != nil {
+		return nil, err
+	}
+
+	for k, v := range val {
+		a, err := t.AttrTypes[k].ValueFromTerraform(ctx, v)
+
+		if err != nil {
+			return nil, err
+		}
+
+		attributes[k] = a
+	}
+
+	return NewUpdateValueMust(UpdateValue{}.AttributeTypes(ctx), attributes), nil
+}
+
+func (t UpdateType) ValueType(ctx context.Context) attr.Value {
+	return UpdateValue{}
+}
+
+var _ basetypes.ObjectValuable = UpdateValue{}
+
+type UpdateValue struct {
+	Parameters          basetypes.ListValue   `tfsdk:"parameters"`
+	PreservedParameters basetypes.ListValue   `tfsdk:"preserved_parameters"`
+	StackName           basetypes.StringValue `tfsdk:"stack_name"`
+	StackSet            StackSetValue         `tfsdk:"stack_set"`
+	state               attr.ValueState
+}
+
+func (v UpdateValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
+	attrTypes := make(map[string]tftypes.Type, 4)
+
+	var val tftypes.Value
+	var err error
+
+	attrTypes["parameters"] = basetypes.ListType{
+		ElemType: ParametersValue{}.Type(ctx),
+	}.TerraformType(ctx)
+	attrTypes["preserved_parameters"] = basetypes.ListType{
+		ElemType: types.StringType,
+	}.TerraformType(ctx)
+	attrTypes["stack_name"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["stack_set"] = StackSetType{
+		basetypes.ObjectType{
+			AttrTypes: StackSetValue{}.AttributeTypes(ctx),
+		},
+	}.TerraformType(ctx)
+
+	objectType := tftypes.Object{AttributeTypes: attrTypes}
+
+	switch v.state {
+	case attr.ValueStateKnown:
+		vals := make(map[string]tftypes.Value, 4)
+
+		val, err = v.Parameters.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["parameters"] = val
+
+		val, err = v.PreservedParameters.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["preserved_parameters"] = val
+
+		val, err = v.StackName.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["stack_name"] = val
+
+		val, err = v.StackSet.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["stack_set"] = val
+
+		if err := tftypes.ValidateValue(objectType, vals); err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		return tftypes.NewValue(objectType, vals), nil
+	case attr.ValueStateNull:
+		return tftypes.NewValue(objectType, nil), nil
+	case attr.ValueStateUnknown:
+		return tftypes.NewValue(objectType, tftypes.UnknownValue), nil
+	default:
+		panic(fmt.Sprintf("unhandled Object state in ToTerraformValue: %s", v.state))
+	}
+}
+
+func (v UpdateValue) IsNull() bool {
+	return v.state == attr.ValueStateNull
+}
+
+func (v UpdateValue) IsUnknown() bool {
+	return v.state == attr.ValueStateUnknown
+}
+
+func (v UpdateValue) String() string {
+	return "UpdateValue"
+}
+
+func (v UpdateValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	var parameters attr.Value
+
+	{
+		parameters = v.Parameters
+	}
+
+	var stackSet attr.Value
+
+	{
+		stackSet = v.StackSet
+	}
+
+	var preservedParametersVal basetypes.ListValue
+	switch {
+	case v.PreservedParameters.IsUnknown():
+		preservedParametersVal = types.ListUnknown(types.StringType)
+	case v.PreservedParameters.IsNull():
+		preservedParametersVal = types.ListNull(types.StringType)
+	default:
+		var d diag.Diagnostics
+		preservedParametersVal, d = types.ListValue(types.StringType, v.PreservedParameters.Elements())
+		diags.Append(d...)
+	}
+
+	if diags.HasError() {
+		return types.ObjectUnknown(map[string]attr.Type{
+			"parameters": basetypes.ListType{
+				ElemType: ParametersValue{}.Type(ctx),
+			},
+			"preserved_parameters": basetypes.ListType{
+				ElemType: types.StringType,
+			},
+			"stack_name": basetypes.StringType{},
+			"stack_set": StackSetType{
+				basetypes.ObjectType{
+					AttrTypes: StackSetValue{}.AttributeTypes(ctx),
+				},
+			},
+		}), diags
+	}
+
+	attributeTypes := map[string]attr.Type{
+		"parameters": basetypes.ListType{
+			ElemType: ParametersValue{}.Type(ctx),
+		},
+		"preserved_parameters": basetypes.ListType{
+			ElemType: types.StringType,
+		},
+		"stack_name": basetypes.StringType{},
+		"stack_set": StackSetType{
+			basetypes.ObjectType{
+				AttrTypes: StackSetValue{}.AttributeTypes(ctx),
+			},
+		},
+	}
+
+	if v.IsNull() {
+		return types.ObjectNull(attributeTypes), diags
+	}
+
+	if v.IsUnknown() {
+		return types.ObjectUnknown(attributeTypes), diags
+	}
+
+	objVal, diags := types.ObjectValue(
+		attributeTypes,
+		map[string]attr.Value{
+			"parameters":           parameters,
+			"preserved_parameters": preservedParametersVal,
+			"stack_name":           v.StackName,
+			"stack_set":            stackSet,
+		})
+
+	return objVal, diags
+}
+
+func (v UpdateValue) Equal(o attr.Value) bool {
+	other, ok := o.(UpdateValue)
+
+	if !ok {
+		return false
+	}
+
+	if v.state != other.state {
+		return false
+	}
+
+	if v.state != attr.ValueStateKnown {
+		return true
+	}
+
+	if !v.Parameters.Equal(other.Parameters) {
+		return false
+	}
+
+	if !v.PreservedParameters.Equal(other.PreservedParameters) {
+		return false
+	}
+
+	if !v.StackName.Equal(other.StackName) {
+		return false
+	}
+
+	if !v.StackSet.Equal(other.StackSet) {
+		return false
+	}
+
+	return true
+}
+
+func (v UpdateValue) Type(ctx context.Context) attr.Type {
+	return UpdateType{
+		basetypes.ObjectType{
+			AttrTypes: v.AttributeTypes(ctx),
+		},
+	}
+}
+
+func (v UpdateValue) AttributeTypes(ctx context.Context) map[string]attr.Type {
+	return map[string]attr.Type{
+		"parameters": basetypes.ListType{
+			ElemType: ParametersValue{}.Type(ctx),
+		},
+		"preserved_parameters": basetypes.ListType{
+			ElemType: types.StringType,
+		},
+		"stack_name": basetypes.StringType{},
+		"stack_set": StackSetType{
+			basetypes.ObjectType{
+				AttrTypes: StackSetValue{}.AttributeTypes(ctx),
+			},
+		},
+	}
+}
+
+var _ basetypes.ObjectTypable = ParametersType{}
+
+type ParametersType struct {
+	basetypes.ObjectType
+}
+
+func (t ParametersType) Equal(o attr.Type) bool {
+	other, ok := o.(ParametersType)
+
+	if !ok {
+		return false
+	}
+
+	return t.ObjectType.Equal(other.ObjectType)
+}
+
+func (t ParametersType) String() string {
+	return "ParametersType"
+}
+
+func (t ParametersType) ValueFromObject(ctx context.Context, in basetypes.ObjectValue) (basetypes.ObjectValuable, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	if in.IsNull() {
+		return NewParametersValueNull(), diags
+	}
+
+	if in.IsUnknown() {
+		return NewParametersValueUnknown(), diags
+	}
+
+	attributes := in.Attributes()
+
+	parameterKeyAttribute, ok := attributes["parameter_key"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`parameter_key is missing from object`)
+
+		return nil, diags
+	}
+
+	parameterKeyVal, ok := parameterKeyAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`parameter_key expected to be basetypes.StringValue, was: %T`, parameterKeyAttribute))
+	}
+
+	parameterValueAttribute, ok := attributes["parameter_value"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`parameter_value is missing from object`)
+
+		return nil, diags
+	}
+
+	parameterValueVal, ok := parameterValueAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`parameter_value expected to be basetypes.StringValue, was: %T`, parameterValueAttribute))
+	}
+
+	usePreviousValueAttribute, ok := attributes["use_previous_value"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`use_previous_value is missing from object`)
+
+		return nil, diags
+	}
+
+	usePreviousValueVal, ok := usePreviousValueAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`use_previous_value expected to be basetypes.BoolValue, was: %T`, usePreviousValueAttribute))
+	}
+
+	if diags.HasError() {
+		return nil, diags
+	}
+
+	return ParametersValue{
+		ParameterKey:     parameterKeyVal,
+		ParameterValue:   parameterValueVal,
+		UsePreviousValue: usePreviousValueVal,
+		state:            attr.ValueStateKnown,
+	}, diags
+}
+
+func NewParametersValueNull() ParametersValue {
+	return ParametersValue{
+		state: attr.ValueStateNull,
+	}
+}
+
+func NewParametersValueUnknown() ParametersValue {
+	return ParametersValue{
+		state: attr.ValueStateUnknown,
+	}
+}
+
+func NewParametersValue(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) (ParametersValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	// Reference: https://github.com/hashicorp/terraform-plugin-framework/issues/521
+	ctx := context.Background()
+
+	for name, attributeType := range attributeTypes {
+		attribute, ok := attributes[name]
+
+		if !ok {
+			diags.AddError(
+				"Missing ParametersValue Attribute Value",
+				"While creating a ParametersValue value, a missing attribute value was detected. "+
+					"A ParametersValue must contain values for all attributes, even if null or unknown. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("ParametersValue Attribute Name (%s) Expected Type: %s", name, attributeType.String()),
+			)
+
+			continue
+		}
+
+		if !attributeType.Equal(attribute.Type(ctx)) {
+			diags.AddError(
+				"Invalid ParametersValue Attribute Type",
+				"While creating a ParametersValue value, an invalid attribute value was detected. "+
+					"A ParametersValue must use a matching attribute type for the value. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("ParametersValue Attribute Name (%s) Expected Type: %s\n", name, attributeType.String())+
+					fmt.Sprintf("ParametersValue Attribute Name (%s) Given Type: %s", name, attribute.Type(ctx)),
+			)
+		}
+	}
+
+	for name := range attributes {
+		_, ok := attributeTypes[name]
+
+		if !ok {
+			diags.AddError(
+				"Extra ParametersValue Attribute Value",
+				"While creating a ParametersValue value, an extra attribute value was detected. "+
+					"A ParametersValue must not contain values beyond the expected attribute types. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("Extra ParametersValue Attribute Name: %s", name),
+			)
+		}
+	}
+
+	if diags.HasError() {
+		return NewParametersValueUnknown(), diags
+	}
+
+	parameterKeyAttribute, ok := attributes["parameter_key"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`parameter_key is missing from object`)
+
+		return NewParametersValueUnknown(), diags
+	}
+
+	parameterKeyVal, ok := parameterKeyAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`parameter_key expected to be basetypes.StringValue, was: %T`, parameterKeyAttribute))
+	}
+
+	parameterValueAttribute, ok := attributes["parameter_value"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`parameter_value is missing from object`)
+
+		return NewParametersValueUnknown(), diags
+	}
+
+	parameterValueVal, ok := parameterValueAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`parameter_value expected to be basetypes.StringValue, was: %T`, parameterValueAttribute))
+	}
+
+	usePreviousValueAttribute, ok := attributes["use_previous_value"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`use_previous_value is missing from object`)
+
+		return NewParametersValueUnknown(), diags
+	}
+
+	usePreviousValueVal, ok := usePreviousValueAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`use_previous_value expected to be basetypes.BoolValue, was: %T`, usePreviousValueAttribute))
+	}
+
+	if diags.HasError() {
+		return NewParametersValueUnknown(), diags
+	}
+
+	return ParametersValue{
+		ParameterKey:     parameterKeyVal,
+		ParameterValue:   parameterValueVal,
+		UsePreviousValue: usePreviousValueVal,
+		state:            attr.ValueStateKnown,
+	}, diags
+}
+
+func NewParametersValueMust(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) ParametersValue {
+	object, diags := NewParametersValue(attributeTypes, attributes)
+
+	if diags.HasError() {
+		// This could potentially be added to the diag package.
+		diagsStrings := make([]string, 0, len(diags))
+
+		for _, diagnostic := range diags {
+			diagsStrings = append(diagsStrings, fmt.Sprintf(
+				"%s | %s | %s",
+				diagnostic.Severity(),
+				diagnostic.Summary(),
+				diagnostic.Detail()))
+		}
+
+		panic("NewParametersValueMust received error(s): " + strings.Join(diagsStrings, "\n"))
+	}
+
+	return object
+}
+
+func (t ParametersType) ValueFromTerraform(ctx context.Context, in tftypes.Value) (attr.Value, error) {
+	if in.Type() == nil {
+		return NewParametersValueNull(), nil
+	}
+
+	if !in.Type().Equal(t.TerraformType(ctx)) {
+		return nil, fmt.Errorf("expected %s, got %s", t.TerraformType(ctx), in.Type())
+	}
+
+	if !in.IsKnown() {
+		return NewParametersValueUnknown(), nil
+	}
+
+	if in.IsNull() {
+		return NewParametersValueNull(), nil
+	}
+
+	attributes := map[string]attr.Value{}
+
+	val := map[string]tftypes.Value{}
+
+	err := in.As(&val)
+
+	if err != nil {
+		return nil, err
+	}
+
+	for k, v := range val {
+		a, err := t.AttrTypes[k].ValueFromTerraform(ctx, v)
+
+		if err != nil {
+			return nil, err
+		}
+
+		attributes[k] = a
+	}
+
+	return NewParametersValueMust(ParametersValue{}.AttributeTypes(ctx), attributes), nil
+}
+
+func (t ParametersType) ValueType(ctx context.Context) attr.Value {
+	return ParametersValue{}
+}
+
+var _ basetypes.ObjectValuable = ParametersValue{}
+
+type ParametersValue struct {
+	ParameterKey     basetypes.StringValue `tfsdk:"parameter_key"`
+	ParameterValue   basetypes.StringValue `tfsdk:"parameter_value"`
+	UsePreviousValue basetypes.BoolValue   `tfsdk:"use_previous_value"`
+	state            attr.ValueState
+}
+
+func (v ParametersValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
+	attrTypes := make(map[string]tftypes.Type, 3)
+
+	var val tftypes.Value
+	var err error
+
+	attrTypes["parameter_key"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["parameter_value"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["use_previous_value"] = basetypes.BoolType{}.TerraformType(ctx)
+
+	objectType := tftypes.Object{AttributeTypes: attrTypes}
+
+	switch v.state {
+	case attr.ValueStateKnown:
+		vals := make(map[string]tftypes.Value, 3)
+
+		val, err = v.ParameterKey.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["parameter_key"] = val
+
+		val, err = v.ParameterValue.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["parameter_value"] = val
+
+		val, err = v.UsePreviousValue.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["use_previous_value"] = val
+
+		if err := tftypes.ValidateValue(objectType, vals); err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		return tftypes.NewValue(objectType, vals), nil
+	case attr.ValueStateNull:
+		return tftypes.NewValue(objectType, nil), nil
+	case attr.ValueStateUnknown:
+		return tftypes.NewValue(objectType, tftypes.UnknownValue), nil
+	default:
+		panic(fmt.Sprintf("unhandled Object state in ToTerraformValue: %s", v.state))
+	}
+}
+
+func (v ParametersValue) IsNull() bool {
+	return v.state == attr.ValueStateNull
+}
+
+func (v ParametersValue) IsUnknown() bool {
+	return v.state == attr.ValueStateUnknown
+}
+
+func (v ParametersValue) String() string {
+	return "ParametersValue"
+}
+
+func (v ParametersValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	attributeTypes := map[string]attr.Type{
+		"parameter_key":      basetypes.StringType{},
+		"parameter_value":    basetypes.StringType{},
+		"use_previous_value": basetypes.BoolType{},
+	}
+
+	if v.IsNull() {
+		return types.ObjectNull(attributeTypes), diags
+	}
+
+	if v.IsUnknown() {
+		return types.ObjectUnknown(attributeTypes), diags
+	}
+
+	objVal, diags := types.ObjectValue(
+		attributeTypes,
+		map[string]attr.Value{
+			"parameter_key":      v.ParameterKey,
+			"parameter_value":    v.ParameterValue,
+			"use_previous_value": v.UsePreviousValue,
+		})
+
+	return objVal, diags
+}
+
+func (v ParametersValue) Equal(o attr.Value) bool {
+	other, ok := o.(ParametersValue)
+
+	if !ok {
+		return false
+	}
+
+	if v.state != other.state {
+		return false
+	}
+
+	if v.state != attr.ValueStateKnown {
+		return true
+	}
+
+	if !v.ParameterKey.Equal(other.ParameterKey) {
+		return false
+	}
+
+	if !v.ParameterValue.Equal(other.ParameterValue) {
+		return false
+	}
+
+	if !v.UsePreviousValue.Equal(other.UsePreviousValue) {
+		return false
+	}
+
+	return true
+}
+
+func (v ParametersValue) Type(ctx context.Context) attr.Type {
+	return ParametersType{
+		basetypes.ObjectType{
+			AttrTypes: v.AttributeTypes(ctx),
+		},
+	}
+}
+
+func (v ParametersValue) AttributeTypes(ctx context.Context) map[string]attr.Type {
+	return map[string]attr.Type{
+		"parameter_key":      basetypes.StringType{},
+		"parameter_value":    basetypes.StringType{},
+		"use_previous_value": basetypes.BoolType{},
+	}
+}
+
+var _ basetypes.ObjectTypable = StackSetType{}
+
+type StackSetType struct {
+	basetypes.ObjectType
+}
+
+func (t StackSetType) Equal(o attr.Type) bool {
+	other, ok := o.(StackSetType)
+
+	if !ok {
+		return false
+	}
+
+	return t.ObjectType.Equal(other.ObjectType)
+}
+
+func (t StackSetType) String() string {
+	return "StackSetType"
+}
+
+func (t StackSetType) ValueFromObject(ctx context.Context, in basetypes.ObjectValue) (basetypes.ObjectValuable, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	if in.IsNull() {
+		return NewStackSetValueNull(), diags
+	}
+
+	if in.IsUnknown() {
+		return NewStackSetValueUnknown(), diags
+	}
+
+	attributes := in.Attributes()
+
+	parametersAttribute, ok := attributes["parameters"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`parameters is missing from object`)
+
+		return nil, diags
+	}
+
+	parametersVal, ok := parametersAttribute.(basetypes.ListValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`parameters expected to be basetypes.ListValue, was: %T`, parametersAttribute))
+	}
+
+	stackSetNameAttribute, ok := attributes["stack_set_name"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`stack_set_name is missing from object`)
+
+		return nil, diags
+	}
+
+	stackSetNameVal, ok := stackSetNameAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`stack_set_name expected to be basetypes.StringValue, was: %T`, stackSetNameAttribute))
+	}
+
+	if diags.HasError() {
+		return nil, diags
+	}
+
+	return StackSetValue{
+		Parameters:   parametersVal,
+		StackSetName: stackSetNameVal,
+		state:        attr.ValueStateKnown,
+	}, diags
+}
+
+func NewStackSetValueNull() StackSetValue {
+	return StackSetValue{
+		state: attr.ValueStateNull,
+	}
+}
+
+func NewStackSetValueUnknown() StackSetValue {
+	return StackSetValue{
+		state: attr.ValueStateUnknown,
+	}
+}
+
+func NewStackSetValue(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) (StackSetValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	// Reference: https://github.com/hashicorp/terraform-plugin-framework/issues/521
+	ctx := context.Background()
+
+	for name, attributeType := range attributeTypes {
+		attribute, ok := attributes[name]
+
+		if !ok {
+			diags.AddError(
+				"Missing StackSetValue Attribute Value",
+				"While creating a StackSetValue value, a missing attribute value was detected. "+
+					"A StackSetValue must contain values for all attributes, even if null or unknown. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("StackSetValue Attribute Name (%s) Expected Type: %s", name, attributeType.String()),
+			)
+
+			continue
+		}
+
+		if !attributeType.Equal(attribute.Type(ctx)) {
+			diags.AddError(
+				"Invalid StackSetValue Attribute Type",
+				"While creating a StackSetValue value, an invalid attribute value was detected. "+
+					"A StackSetValue must use a matching attribute type for the value. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("StackSetValue Attribute Name (%s) Expected Type: %s\n", name, attributeType.String())+
+					fmt.Sprintf("StackSetValue Attribute Name (%s) Given Type: %s", name, attribute.Type(ctx)),
+			)
+		}
+	}
+
+	for name := range attributes {
+		_, ok := attributeTypes[name]
+
+		if !ok {
+			diags.AddError(
+				"Extra StackSetValue Attribute Value",
+				"While creating a StackSetValue value, an extra attribute value was detected. "+
+					"A StackSetValue must not contain values beyond the expected attribute types. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("Extra StackSetValue Attribute Name: %s", name),
+			)
+		}
+	}
+
+	if diags.HasError() {
+		return NewStackSetValueUnknown(), diags
+	}
+
+	parametersAttribute, ok := attributes["parameters"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`parameters is missing from object`)
+
+		return NewStackSetValueUnknown(), diags
+	}
+
+	parametersVal, ok := parametersAttribute.(basetypes.ListValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`parameters expected to be basetypes.ListValue, was: %T`, parametersAttribute))
+	}
+
+	stackSetNameAttribute, ok := attributes["stack_set_name"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`stack_set_name is missing from object`)
+
+		return NewStackSetValueUnknown(), diags
+	}
+
+	stackSetNameVal, ok := stackSetNameAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`stack_set_name expected to be basetypes.StringValue, was: %T`, stackSetNameAttribute))
+	}
+
+	if diags.HasError() {
+		return NewStackSetValueUnknown(), diags
+	}
+
+	return StackSetValue{
+		Parameters:   parametersVal,
+		StackSetName: stackSetNameVal,
+		state:        attr.ValueStateKnown,
+	}, diags
+}
+
+func NewStackSetValueMust(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) StackSetValue {
+	object, diags := NewStackSetValue(attributeTypes, attributes)
+
+	if diags.HasError() {
+		// This could potentially be added to the diag package.
+		diagsStrings := make([]string, 0, len(diags))
+
+		for _, diagnostic := range diags {
+			diagsStrings = append(diagsStrings, fmt.Sprintf(
+				"%s | %s | %s",
+				diagnostic.Severity(),
+				diagnostic.Summary(),
+				diagnostic.Detail()))
+		}
+
+		panic("NewStackSetValueMust received error(s): " + strings.Join(diagsStrings, "\n"))
+	}
+
+	return object
+}
+
+func (t StackSetType) ValueFromTerraform(ctx context.Context, in tftypes.Value) (attr.Value, error) {
+	if in.Type() == nil {
+		return NewStackSetValueNull(), nil
+	}
+
+	if !in.Type().Equal(t.TerraformType(ctx)) {
+		return nil, fmt.Errorf("expected %s, got %s", t.TerraformType(ctx), in.Type())
+	}
+
+	if !in.IsKnown() {
+		return NewStackSetValueUnknown(), nil
+	}
+
+	if in.IsNull() {
+		return NewStackSetValueNull(), nil
+	}
+
+	attributes := map[string]attr.Value{}
+
+	val := map[string]tftypes.Value{}
+
+	err := in.As(&val)
+
+	if err != nil {
+		return nil, err
+	}
+
+	for k, v := range val {
+		a, err := t.AttrTypes[k].ValueFromTerraform(ctx, v)
+
+		if err != nil {
+			return nil, err
+		}
+
+		attributes[k] = a
+	}
+
+	return NewStackSetValueMust(StackSetValue{}.AttributeTypes(ctx), attributes), nil
+}
+
+func (t StackSetType) ValueType(ctx context.Context) attr.Value {
+	return StackSetValue{}
+}
+
+var _ basetypes.ObjectValuable = StackSetValue{}
+
+type StackSetValue struct {
+	Parameters   basetypes.ListValue   `tfsdk:"parameters"`
+	StackSetName basetypes.StringValue `tfsdk:"stack_set_name"`
+	state        attr.ValueState
+}
+
+func (v StackSetValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
+	attrTypes := make(map[string]tftypes.Type, 2)
+
+	var val tftypes.Value
+	var err error
+
+	attrTypes["parameters"] = basetypes.ListType{
+		ElemType: ParametersValue{}.Type(ctx),
+	}.TerraformType(ctx)
+	attrTypes["stack_set_name"] = basetypes.StringType{}.TerraformType(ctx)
+
+	objectType := tftypes.Object{AttributeTypes: attrTypes}
+
+	switch v.state {
+	case attr.ValueStateKnown:
+		vals := make(map[string]tftypes.Value, 2)
+
+		val, err = v.Parameters.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["parameters"] = val
+
+		val, err = v.StackSetName.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["stack_set_name"] = val
+
+		if err := tftypes.ValidateValue(objectType, vals); err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		return tftypes.NewValue(objectType, vals), nil
+	case attr.ValueStateNull:
+		return tftypes.NewValue(objectType, nil), nil
+	case attr.ValueStateUnknown:
+		return tftypes.NewValue(objectType, tftypes.UnknownValue), nil
+	default:
+		panic(fmt.Sprintf("unhandled Object state in ToTerraformValue: %s", v.state))
+	}
+}
+
+func (v StackSetValue) IsNull() bool {
+	return v.state == attr.ValueStateNull
+}
+
+func (v StackSetValue) IsUnknown() bool {
+	return v.state == attr.ValueStateUnknown
+}
+
+func (v StackSetValue) String() string {
+	return "StackSetValue"
+}
+
+func (v StackSetValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	var parameters attr.Value
+
+	{
+		parameters = v.Parameters
+	}
+
+	attributeTypes := map[string]attr.Type{
+		"parameters": basetypes.ListType{
+			ElemType: ParametersValue{}.Type(ctx),
+		},
+		"stack_set_name": basetypes.StringType{},
+	}
+
+	if v.IsNull() {
+		return types.ObjectNull(attributeTypes), diags
+	}
+
+	if v.IsUnknown() {
+		return types.ObjectUnknown(attributeTypes), diags
+	}
+
+	objVal, diags := types.ObjectValue(
+		attributeTypes,
+		map[string]attr.Value{
+			"parameters":     parameters,
+			"stack_set_name": v.StackSetName,
+		})
+
+	return objVal, diags
+}
+
+func (v StackSetValue) Equal(o attr.Value) bool {
+	other, ok := o.(StackSetValue)
+
+	if !ok {
+		return false
+	}
+
+	if v.state != other.state {
+		return false
+	}
+
+	if v.state != attr.ValueStateKnown {
+		return true
+	}
+
+	if !v.Parameters.Equal(other.Parameters) {
+		return false
+	}
+
+	if !v.StackSetName.Equal(other.StackSetName) {
+		return false
+	}
+
+	return true
+}
+
+func (v StackSetValue) Type(ctx context.Context) attr.Type {
+	return StackSetType{
+		basetypes.ObjectType{
+			AttrTypes: v.AttributeTypes(ctx),
+		},
+	}
+}
+
+func (v StackSetValue) AttributeTypes(ctx context.Context) map[string]attr.Type {
+	return map[string]attr.Type{
+		"parameters": basetypes.ListType{
+			ElemType: ParametersValue{}.Type(ctx),
+		},
+		"stack_set_name": basetypes.StringType{},
+	}
+}
+
 var _ basetypes.ObjectTypable = FeaturesType{}
 
 type FeaturesType struct {
@@ -5633,532 +7867,6 @@ func (v FeaturesValue) AttributeTypes(ctx context.Context) map[string]attr.Type 
 			ElemType: RolesValue{}.Type(ctx),
 		},
 		"status": basetypes.StringType{},
-	}
-}
-
-var _ basetypes.ObjectTypable = AdditionalScopesType{}
-
-type AdditionalScopesType struct {
-	basetypes.ObjectType
-}
-
-func (t AdditionalScopesType) Equal(o attr.Type) bool {
-	other, ok := o.(AdditionalScopesType)
-
-	if !ok {
-		return false
-	}
-
-	return t.ObjectType.Equal(other.ObjectType)
-}
-
-func (t AdditionalScopesType) String() string {
-	return "AdditionalScopesType"
-}
-
-func (t AdditionalScopesType) ValueFromObject(ctx context.Context, in basetypes.ObjectValue) (basetypes.ObjectValuable, diag.Diagnostics) {
-	var diags diag.Diagnostics
-
-	if in.IsNull() {
-		return NewAdditionalScopesValueNull(), diags
-	}
-
-	if in.IsUnknown() {
-		return NewAdditionalScopesValueUnknown(), diags
-	}
-
-	attributes := in.Attributes()
-
-	permissionsAttribute, ok := attributes["permissions"]
-
-	if !ok {
-		diags.AddError(
-			"Attribute Missing",
-			`permissions is missing from object`)
-
-		return nil, diags
-	}
-
-	permissionsVal, ok := permissionsAttribute.(basetypes.ListValue)
-
-	if !ok {
-		diags.AddError(
-			"Attribute Wrong Type",
-			fmt.Sprintf(`permissions expected to be basetypes.ListValue, was: %T`, permissionsAttribute))
-	}
-
-	phaseAttribute, ok := attributes["phase"]
-
-	if !ok {
-		diags.AddError(
-			"Attribute Missing",
-			`phase is missing from object`)
-
-		return nil, diags
-	}
-
-	phaseVal, ok := phaseAttribute.(basetypes.StringValue)
-
-	if !ok {
-		diags.AddError(
-			"Attribute Wrong Type",
-			fmt.Sprintf(`phase expected to be basetypes.StringValue, was: %T`, phaseAttribute))
-	}
-
-	recipientAttribute, ok := attributes["recipient"]
-
-	if !ok {
-		diags.AddError(
-			"Attribute Missing",
-			`recipient is missing from object`)
-
-		return nil, diags
-	}
-
-	recipientVal, ok := recipientAttribute.(basetypes.StringValue)
-
-	if !ok {
-		diags.AddError(
-			"Attribute Wrong Type",
-			fmt.Sprintf(`recipient expected to be basetypes.StringValue, was: %T`, recipientAttribute))
-	}
-
-	scopeKindAttribute, ok := attributes["scope_kind"]
-
-	if !ok {
-		diags.AddError(
-			"Attribute Missing",
-			`scope_kind is missing from object`)
-
-		return nil, diags
-	}
-
-	scopeKindVal, ok := scopeKindAttribute.(basetypes.StringValue)
-
-	if !ok {
-		diags.AddError(
-			"Attribute Wrong Type",
-			fmt.Sprintf(`scope_kind expected to be basetypes.StringValue, was: %T`, scopeKindAttribute))
-	}
-
-	if diags.HasError() {
-		return nil, diags
-	}
-
-	return AdditionalScopesValue{
-		Permissions: permissionsVal,
-		Phase:       phaseVal,
-		Recipient:   recipientVal,
-		ScopeKind:   scopeKindVal,
-		state:       attr.ValueStateKnown,
-	}, diags
-}
-
-func NewAdditionalScopesValueNull() AdditionalScopesValue {
-	return AdditionalScopesValue{
-		state: attr.ValueStateNull,
-	}
-}
-
-func NewAdditionalScopesValueUnknown() AdditionalScopesValue {
-	return AdditionalScopesValue{
-		state: attr.ValueStateUnknown,
-	}
-}
-
-func NewAdditionalScopesValue(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) (AdditionalScopesValue, diag.Diagnostics) {
-	var diags diag.Diagnostics
-
-	// Reference: https://github.com/hashicorp/terraform-plugin-framework/issues/521
-	ctx := context.Background()
-
-	for name, attributeType := range attributeTypes {
-		attribute, ok := attributes[name]
-
-		if !ok {
-			diags.AddError(
-				"Missing AdditionalScopesValue Attribute Value",
-				"While creating a AdditionalScopesValue value, a missing attribute value was detected. "+
-					"A AdditionalScopesValue must contain values for all attributes, even if null or unknown. "+
-					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
-					fmt.Sprintf("AdditionalScopesValue Attribute Name (%s) Expected Type: %s", name, attributeType.String()),
-			)
-
-			continue
-		}
-
-		if !attributeType.Equal(attribute.Type(ctx)) {
-			diags.AddError(
-				"Invalid AdditionalScopesValue Attribute Type",
-				"While creating a AdditionalScopesValue value, an invalid attribute value was detected. "+
-					"A AdditionalScopesValue must use a matching attribute type for the value. "+
-					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
-					fmt.Sprintf("AdditionalScopesValue Attribute Name (%s) Expected Type: %s\n", name, attributeType.String())+
-					fmt.Sprintf("AdditionalScopesValue Attribute Name (%s) Given Type: %s", name, attribute.Type(ctx)),
-			)
-		}
-	}
-
-	for name := range attributes {
-		_, ok := attributeTypes[name]
-
-		if !ok {
-			diags.AddError(
-				"Extra AdditionalScopesValue Attribute Value",
-				"While creating a AdditionalScopesValue value, an extra attribute value was detected. "+
-					"A AdditionalScopesValue must not contain values beyond the expected attribute types. "+
-					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
-					fmt.Sprintf("Extra AdditionalScopesValue Attribute Name: %s", name),
-			)
-		}
-	}
-
-	if diags.HasError() {
-		return NewAdditionalScopesValueUnknown(), diags
-	}
-
-	permissionsAttribute, ok := attributes["permissions"]
-
-	if !ok {
-		diags.AddError(
-			"Attribute Missing",
-			`permissions is missing from object`)
-
-		return NewAdditionalScopesValueUnknown(), diags
-	}
-
-	permissionsVal, ok := permissionsAttribute.(basetypes.ListValue)
-
-	if !ok {
-		diags.AddError(
-			"Attribute Wrong Type",
-			fmt.Sprintf(`permissions expected to be basetypes.ListValue, was: %T`, permissionsAttribute))
-	}
-
-	phaseAttribute, ok := attributes["phase"]
-
-	if !ok {
-		diags.AddError(
-			"Attribute Missing",
-			`phase is missing from object`)
-
-		return NewAdditionalScopesValueUnknown(), diags
-	}
-
-	phaseVal, ok := phaseAttribute.(basetypes.StringValue)
-
-	if !ok {
-		diags.AddError(
-			"Attribute Wrong Type",
-			fmt.Sprintf(`phase expected to be basetypes.StringValue, was: %T`, phaseAttribute))
-	}
-
-	recipientAttribute, ok := attributes["recipient"]
-
-	if !ok {
-		diags.AddError(
-			"Attribute Missing",
-			`recipient is missing from object`)
-
-		return NewAdditionalScopesValueUnknown(), diags
-	}
-
-	recipientVal, ok := recipientAttribute.(basetypes.StringValue)
-
-	if !ok {
-		diags.AddError(
-			"Attribute Wrong Type",
-			fmt.Sprintf(`recipient expected to be basetypes.StringValue, was: %T`, recipientAttribute))
-	}
-
-	scopeKindAttribute, ok := attributes["scope_kind"]
-
-	if !ok {
-		diags.AddError(
-			"Attribute Missing",
-			`scope_kind is missing from object`)
-
-		return NewAdditionalScopesValueUnknown(), diags
-	}
-
-	scopeKindVal, ok := scopeKindAttribute.(basetypes.StringValue)
-
-	if !ok {
-		diags.AddError(
-			"Attribute Wrong Type",
-			fmt.Sprintf(`scope_kind expected to be basetypes.StringValue, was: %T`, scopeKindAttribute))
-	}
-
-	if diags.HasError() {
-		return NewAdditionalScopesValueUnknown(), diags
-	}
-
-	return AdditionalScopesValue{
-		Permissions: permissionsVal,
-		Phase:       phaseVal,
-		Recipient:   recipientVal,
-		ScopeKind:   scopeKindVal,
-		state:       attr.ValueStateKnown,
-	}, diags
-}
-
-func NewAdditionalScopesValueMust(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) AdditionalScopesValue {
-	object, diags := NewAdditionalScopesValue(attributeTypes, attributes)
-
-	if diags.HasError() {
-		// This could potentially be added to the diag package.
-		diagsStrings := make([]string, 0, len(diags))
-
-		for _, diagnostic := range diags {
-			diagsStrings = append(diagsStrings, fmt.Sprintf(
-				"%s | %s | %s",
-				diagnostic.Severity(),
-				diagnostic.Summary(),
-				diagnostic.Detail()))
-		}
-
-		panic("NewAdditionalScopesValueMust received error(s): " + strings.Join(diagsStrings, "\n"))
-	}
-
-	return object
-}
-
-func (t AdditionalScopesType) ValueFromTerraform(ctx context.Context, in tftypes.Value) (attr.Value, error) {
-	if in.Type() == nil {
-		return NewAdditionalScopesValueNull(), nil
-	}
-
-	if !in.Type().Equal(t.TerraformType(ctx)) {
-		return nil, fmt.Errorf("expected %s, got %s", t.TerraformType(ctx), in.Type())
-	}
-
-	if !in.IsKnown() {
-		return NewAdditionalScopesValueUnknown(), nil
-	}
-
-	if in.IsNull() {
-		return NewAdditionalScopesValueNull(), nil
-	}
-
-	attributes := map[string]attr.Value{}
-
-	val := map[string]tftypes.Value{}
-
-	err := in.As(&val)
-
-	if err != nil {
-		return nil, err
-	}
-
-	for k, v := range val {
-		a, err := t.AttrTypes[k].ValueFromTerraform(ctx, v)
-
-		if err != nil {
-			return nil, err
-		}
-
-		attributes[k] = a
-	}
-
-	return NewAdditionalScopesValueMust(AdditionalScopesValue{}.AttributeTypes(ctx), attributes), nil
-}
-
-func (t AdditionalScopesType) ValueType(ctx context.Context) attr.Value {
-	return AdditionalScopesValue{}
-}
-
-var _ basetypes.ObjectValuable = AdditionalScopesValue{}
-
-type AdditionalScopesValue struct {
-	Permissions basetypes.ListValue   `tfsdk:"permissions"`
-	Phase       basetypes.StringValue `tfsdk:"phase"`
-	Recipient   basetypes.StringValue `tfsdk:"recipient"`
-	ScopeKind   basetypes.StringValue `tfsdk:"scope_kind"`
-	state       attr.ValueState
-}
-
-func (v AdditionalScopesValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
-	attrTypes := make(map[string]tftypes.Type, 4)
-
-	var val tftypes.Value
-	var err error
-
-	attrTypes["permissions"] = basetypes.ListType{
-		ElemType: types.StringType,
-	}.TerraformType(ctx)
-	attrTypes["phase"] = basetypes.StringType{}.TerraformType(ctx)
-	attrTypes["recipient"] = basetypes.StringType{}.TerraformType(ctx)
-	attrTypes["scope_kind"] = basetypes.StringType{}.TerraformType(ctx)
-
-	objectType := tftypes.Object{AttributeTypes: attrTypes}
-
-	switch v.state {
-	case attr.ValueStateKnown:
-		vals := make(map[string]tftypes.Value, 4)
-
-		val, err = v.Permissions.ToTerraformValue(ctx)
-
-		if err != nil {
-			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
-		}
-
-		vals["permissions"] = val
-
-		val, err = v.Phase.ToTerraformValue(ctx)
-
-		if err != nil {
-			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
-		}
-
-		vals["phase"] = val
-
-		val, err = v.Recipient.ToTerraformValue(ctx)
-
-		if err != nil {
-			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
-		}
-
-		vals["recipient"] = val
-
-		val, err = v.ScopeKind.ToTerraformValue(ctx)
-
-		if err != nil {
-			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
-		}
-
-		vals["scope_kind"] = val
-
-		if err := tftypes.ValidateValue(objectType, vals); err != nil {
-			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
-		}
-
-		return tftypes.NewValue(objectType, vals), nil
-	case attr.ValueStateNull:
-		return tftypes.NewValue(objectType, nil), nil
-	case attr.ValueStateUnknown:
-		return tftypes.NewValue(objectType, tftypes.UnknownValue), nil
-	default:
-		panic(fmt.Sprintf("unhandled Object state in ToTerraformValue: %s", v.state))
-	}
-}
-
-func (v AdditionalScopesValue) IsNull() bool {
-	return v.state == attr.ValueStateNull
-}
-
-func (v AdditionalScopesValue) IsUnknown() bool {
-	return v.state == attr.ValueStateUnknown
-}
-
-func (v AdditionalScopesValue) String() string {
-	return "AdditionalScopesValue"
-}
-
-func (v AdditionalScopesValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue, diag.Diagnostics) {
-	var diags diag.Diagnostics
-
-	var permissionsVal basetypes.ListValue
-	switch {
-	case v.Permissions.IsUnknown():
-		permissionsVal = types.ListUnknown(types.StringType)
-	case v.Permissions.IsNull():
-		permissionsVal = types.ListNull(types.StringType)
-	default:
-		var d diag.Diagnostics
-		permissionsVal, d = types.ListValue(types.StringType, v.Permissions.Elements())
-		diags.Append(d...)
-	}
-
-	if diags.HasError() {
-		return types.ObjectUnknown(map[string]attr.Type{
-			"permissions": basetypes.ListType{
-				ElemType: types.StringType,
-			},
-			"phase":      basetypes.StringType{},
-			"recipient":  basetypes.StringType{},
-			"scope_kind": basetypes.StringType{},
-		}), diags
-	}
-
-	attributeTypes := map[string]attr.Type{
-		"permissions": basetypes.ListType{
-			ElemType: types.StringType,
-		},
-		"phase":      basetypes.StringType{},
-		"recipient":  basetypes.StringType{},
-		"scope_kind": basetypes.StringType{},
-	}
-
-	if v.IsNull() {
-		return types.ObjectNull(attributeTypes), diags
-	}
-
-	if v.IsUnknown() {
-		return types.ObjectUnknown(attributeTypes), diags
-	}
-
-	objVal, diags := types.ObjectValue(
-		attributeTypes,
-		map[string]attr.Value{
-			"permissions": permissionsVal,
-			"phase":       v.Phase,
-			"recipient":   v.Recipient,
-			"scope_kind":  v.ScopeKind,
-		})
-
-	return objVal, diags
-}
-
-func (v AdditionalScopesValue) Equal(o attr.Value) bool {
-	other, ok := o.(AdditionalScopesValue)
-
-	if !ok {
-		return false
-	}
-
-	if v.state != other.state {
-		return false
-	}
-
-	if v.state != attr.ValueStateKnown {
-		return true
-	}
-
-	if !v.Permissions.Equal(other.Permissions) {
-		return false
-	}
-
-	if !v.Phase.Equal(other.Phase) {
-		return false
-	}
-
-	if !v.Recipient.Equal(other.Recipient) {
-		return false
-	}
-
-	if !v.ScopeKind.Equal(other.ScopeKind) {
-		return false
-	}
-
-	return true
-}
-
-func (v AdditionalScopesValue) Type(ctx context.Context) attr.Type {
-	return AdditionalScopesType{
-		basetypes.ObjectType{
-			AttrTypes: v.AttributeTypes(ctx),
-		},
-	}
-}
-
-func (v AdditionalScopesValue) AttributeTypes(ctx context.Context) map[string]attr.Type {
-	return map[string]attr.Type{
-		"permissions": basetypes.ListType{
-			ElemType: types.StringType,
-		},
-		"phase":      basetypes.StringType{},
-		"recipient":  basetypes.StringType{},
-		"scope_kind": basetypes.StringType{},
 	}
 }
 

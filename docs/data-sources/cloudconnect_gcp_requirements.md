@@ -50,11 +50,14 @@ output "feature_permissions" {
 
 ### Read-Only
 
+- `additional_scopes` (Attributes List) Deduplicated union of secondary-scope permission prerequisites across selected features (empty on discovery calls). (see [below for nested schema](#nestedatt--additional_scopes))
 - `artifacts` (Attributes List) (see [below for nested schema](#nestedatt--artifacts))
 - `catalog_version` (String)
 - `features` (Attributes List) (see [below for nested schema](#nestedatt--features))
 - `follow_ups` (Attributes List) (see [below for nested schema](#nestedatt--follow_ups))
 - `identity` (Attributes) Resolved identity details required to grant Cloud Connect access. (see [below for nested schema](#nestedatt--identity))
+- `permissions` (List of String) Deduplicated, canonically sorted union of required GCP IAM permissions across selected features (empty on discovery calls).
+- `policy_version` (String) Resolved immutable policy snapshot version (`YYYY-MM-DD`).
 - `preconditions` (Attributes) Precondition evaluation summary for the target scope. (see [below for nested schema](#nestedatt--preconditions))
 
 <a id="nestedatt--feature_inputs"></a>
@@ -91,6 +94,17 @@ Optional:
 - `read` (String) A string that can be [parsed as a duration](https://pkg.go.dev/time#ParseDuration) consisting of numbers and unit suffixes, such as "30s" or "2h45m". Valid time units are "s" (seconds), "m" (minutes), "h" (hours).
 
 
+<a id="nestedatt--additional_scopes"></a>
+### Nested Schema for `additional_scopes`
+
+Read-Only:
+
+- `permissions` (List of String) Cloud IAM permission strings required at the secondary scope.
+- `phase` (String) Lifecycle phase when these permissions are required (for example `deployment` or `runtime`).
+- `recipient` (String) Principal that receives these permissions (for example `service_account`).
+- `scope_kind` (String) Secondary cloud scope kind where these additional permissions must be granted (for example `gcp_project`).
+
+
 <a id="nestedatt--artifacts"></a>
 ### Nested Schema for `artifacts`
 
@@ -111,6 +125,7 @@ Read-Only:
 - `source` (String)
 - `template_url` (String)
 - `trust_statements` (Attributes List) Cross-account trust statements required by the artifact when declared separately. (see [below for nested schema](#nestedatt--artifacts--trust_statements))
+- `update` (Attributes) Data-only update instructions for an existing customer-owned stack in `us-east-1` using the canonical role, only when requirements are satisfied. Selected switches are enabled and deselected switches disabled; other parameters retain deployed values. Externally provisioned Expert Advice can be preserved (`preservedParameters`). The template URL comes from `artifact.templateUrl` (member) or `artifact.files` (`management.yml` for organization). Callers format their own AWS CLI (`CAPABILITY_NAMED_IAM`) or console links (console links cannot prefill parameters). No AWS mutation or customer-specific template upload occurs. (see [below for nested schema](#nestedatt--artifacts--update))
 - `version` (String)
 
 <a id="nestedatt--artifacts--changes"></a>
@@ -169,33 +184,73 @@ Read-Only:
 - `principal` (String)
 
 
+<a id="nestedatt--artifacts--update"></a>
+### Nested Schema for `artifacts.update`
+
+Read-Only:
+
+- `parameters` (Attributes List) Full CloudFormation parameter list for updating the stack. (see [below for nested schema](#nestedatt--artifacts--update--parameters))
+- `preserved_parameters` (List of String) Parameter keys preserved at their deployed values (for example externally provisioned `ExpertAdvice`).
+- `stack_name` (String) Name of the existing CloudFormation stack to update.
+- `stack_set` (Attributes) Alternative members-only organization update instructions. No AWS mutation is performed. Choose this or the parent-stack update, which updates management resources and members. The member template URL comes from the parent artifact's `files` list (`member.yml`); callers format the `aws cloudformation update-stack-set` CLI using PascalCase AWS parameter keys (`ParameterKey`, `ParameterValue`, `UsePreviousValue`) in `us-east-1` with `--permission-model SERVICE_MANAGED`. (see [below for nested schema](#nestedatt--artifacts--update--stack_set))
+
+<a id="nestedatt--artifacts--update--parameters"></a>
+### Nested Schema for `artifacts.update.parameters`
+
+Read-Only:
+
+- `parameter_key` (String)
+- `parameter_value` (String)
+- `use_previous_value` (Boolean)
+
+
+<a id="nestedatt--artifacts--update--stack_set"></a>
+### Nested Schema for `artifacts.update.stack_set`
+
+Read-Only:
+
+- `parameters` (Attributes List) Full CloudFormation parameter list for updating the StackSet. (see [below for nested schema](#nestedatt--artifacts--update--stack_set--parameters))
+- `stack_set_name` (String) Name of the CloudFormation StackSet to update.
+
+<a id="nestedatt--artifacts--update--stack_set--parameters"></a>
+### Nested Schema for `artifacts.update.stack_set.parameters`
+
+Read-Only:
+
+- `parameter_key` (String)
+- `parameter_value` (String)
+- `use_previous_value` (Boolean)
+
+
+
+
 
 <a id="nestedatt--features"></a>
 ### Nested Schema for `features`
 
 Read-Only:
 
-- `additional_scopes` (Attributes List) (see [below for nested schema](#nestedatt--features--additional_scopes))
-- `findings` (Attributes List) (see [below for nested schema](#nestedatt--features--findings))
+- `additional_scopes` (Attributes List) Additional permission grants required on secondary scopes outside the primary target scope (for example GCP host-project permissions). (see [below for nested schema](#nestedatt--features--additional_scopes))
+- `findings` (Attributes List) Feature-specific prerequisite or validation findings. (see [below for nested schema](#nestedatt--features--findings))
 - `health_checks` (List of String) Health-check kinds evaluated for this feature.
-- `id` (String)
+- `id` (String) Feature identifier evaluated at this scope.
 - `managed_policies` (List of String) Accepted cloud managed policies for this feature.
-- `permissions` (List of String)
-- `required_inputs` (Attributes List) (see [below for nested schema](#nestedatt--features--required_inputs))
-- `requirements_satisfied` (Boolean)
+- `permissions` (List of String) Cloud IAM permissions required at the primary target scope for this feature (GCP IAM permission strings or AWS IAM action names).
+- `required_inputs` (Attributes List) Inputs that must be supplied before this feature's requirements are satisfied. (see [below for nested schema](#nestedatt--features--required_inputs))
+- `requirements_satisfied` (Boolean) Whether all prerequisites and required inputs for this feature are satisfied.
 - `resolved_inputs` (Map of String) Resolved per-input values including catalog defaults.
-- `roles` (Attributes List) (see [below for nested schema](#nestedatt--features--roles))
-- `status` (String)
+- `roles` (Attributes List) Azure built-in roles required at the management group scope for this feature. (see [below for nested schema](#nestedatt--features--roles))
+- `status` (String) Availability and entitlement status of this feature for the customer and scope.
 
 <a id="nestedatt--features--additional_scopes"></a>
 ### Nested Schema for `features.additional_scopes`
 
 Read-Only:
 
-- `permissions` (List of String)
-- `phase` (String)
-- `recipient` (String)
-- `scope_kind` (String)
+- `permissions` (List of String) Cloud IAM permission strings required at the secondary scope.
+- `phase` (String) Lifecycle phase when these permissions are required (for example `deployment` or `runtime`).
+- `recipient` (String) Principal that receives these permissions (for example `service_account`).
+- `scope_kind` (String) Secondary cloud scope kind where these additional permissions must be granted (for example `gcp_project`).
 
 
 <a id="nestedatt--features--findings"></a>
@@ -216,12 +271,12 @@ Read-Only:
 
 Read-Only:
 
-- `allowed_values` (List of String)
-- `default` (String)
-- `description` (String)
-- `name` (String)
-- `required` (Boolean)
-- `type` (String)
+- `allowed_values` (List of String) Enumerated valid values when `type` is `enum`.
+- `default` (String) Server default applied when the input is omitted or cleared.
+- `description` (String) Human-readable explanation of the input.
+- `name` (String) Input parameter name required by this feature.
+- `required` (Boolean) Whether this input must be supplied when selecting the feature.
+- `type` (String) Expected input value type (`string` or `enum`).
 
 
 <a id="nestedatt--features--roles"></a>
@@ -229,8 +284,8 @@ Read-Only:
 
 Read-Only:
 
-- `name` (String)
-- `role_definition_id` (String)
+- `name` (String) Azure built-in role display name (for example `Reader`).
+- `role_definition_id` (String) Azure built-in role definition UUID to assign at the management group scope.
 
 
 

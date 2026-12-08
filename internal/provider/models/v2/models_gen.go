@@ -58,6 +58,45 @@ func (e CloudCleanupScope) Valid() bool {
 	}
 }
 
+// Defines values for CloudFormationParameterUsePreviousValue.
+const (
+	CloudFormationParameterUsePreviousValueTrue CloudFormationParameterUsePreviousValue = true
+)
+
+// Valid indicates whether the value is a known member of the CloudFormationParameterUsePreviousValue enum.
+func (e CloudFormationParameterUsePreviousValue) Valid() bool {
+	switch e {
+	case CloudFormationParameterUsePreviousValueTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FeatureVerificationDetailStatus.
+const (
+	FeatureVerificationDetailStatusFailed     FeatureVerificationDetailStatus = "failed"
+	FeatureVerificationDetailStatusNotChecked FeatureVerificationDetailStatus = "not_checked"
+	FeatureVerificationDetailStatusPartial    FeatureVerificationDetailStatus = "partial"
+	FeatureVerificationDetailStatusPassed     FeatureVerificationDetailStatus = "passed"
+)
+
+// Valid indicates whether the value is a known member of the FeatureVerificationDetailStatus enum.
+func (e FeatureVerificationDetailStatus) Valid() bool {
+	switch e {
+	case FeatureVerificationDetailStatusFailed:
+		return true
+	case FeatureVerificationDetailStatusNotChecked:
+		return true
+	case FeatureVerificationDetailStatusPartial:
+		return true
+	case FeatureVerificationDetailStatusPassed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FollowUpStatus.
 const (
 	FollowUpStatusFailed     FollowUpStatus = "failed"
@@ -106,6 +145,24 @@ func (e GcpBillingAccountStatus) Valid() bool {
 	}
 }
 
+// Defines values for GcpBillingAccountPreviewStatus.
+const (
+	GcpBillingAccountPreviewStatusActive  GcpBillingAccountPreviewStatus = "active"
+	GcpBillingAccountPreviewStatusPending GcpBillingAccountPreviewStatus = "pending"
+)
+
+// Valid indicates whether the value is a known member of the GcpBillingAccountPreviewStatus enum.
+func (e GcpBillingAccountPreviewStatus) Valid() bool {
+	switch e {
+	case GcpBillingAccountPreviewStatusActive:
+		return true
+	case GcpBillingAccountPreviewStatusPending:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GcpBillingGrantTarget.
 const (
 	GcpBillingGrantTargetBillingAccount GcpBillingGrantTarget = "billing_account"
@@ -118,6 +175,126 @@ func (e GcpBillingGrantTarget) Valid() bool {
 	case GcpBillingGrantTargetBillingAccount:
 		return true
 	case GcpBillingGrantTargetExportDataset:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GcpCachedHealthStatus.
+const (
+	GcpCachedHealthStatusCritical      GcpCachedHealthStatus = "critical"
+	GcpCachedHealthStatusHealthy       GcpCachedHealthStatus = "healthy"
+	GcpCachedHealthStatusNotConfigured GcpCachedHealthStatus = "not_configured"
+	GcpCachedHealthStatusPartial       GcpCachedHealthStatus = "partial"
+	GcpCachedHealthStatusUnhealthy     GcpCachedHealthStatus = "unhealthy"
+	GcpCachedHealthStatusUnknown       GcpCachedHealthStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the GcpCachedHealthStatus enum.
+func (e GcpCachedHealthStatus) Valid() bool {
+	switch e {
+	case GcpCachedHealthStatusCritical:
+		return true
+	case GcpCachedHealthStatusHealthy:
+		return true
+	case GcpCachedHealthStatusNotConfigured:
+		return true
+	case GcpCachedHealthStatusPartial:
+		return true
+	case GcpCachedHealthStatusUnhealthy:
+		return true
+	case GcpCachedHealthStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GcpCachedHealthVpcServiceControls.
+const (
+	GcpCachedHealthVpcServiceControlsCritical      GcpCachedHealthVpcServiceControls = "critical"
+	GcpCachedHealthVpcServiceControlsHealthy       GcpCachedHealthVpcServiceControls = "healthy"
+	GcpCachedHealthVpcServiceControlsNotConfigured GcpCachedHealthVpcServiceControls = "not_configured"
+	GcpCachedHealthVpcServiceControlsPartial       GcpCachedHealthVpcServiceControls = "partial"
+	GcpCachedHealthVpcServiceControlsUnhealthy     GcpCachedHealthVpcServiceControls = "unhealthy"
+	GcpCachedHealthVpcServiceControlsUnknown       GcpCachedHealthVpcServiceControls = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the GcpCachedHealthVpcServiceControls enum.
+func (e GcpCachedHealthVpcServiceControls) Valid() bool {
+	switch e {
+	case GcpCachedHealthVpcServiceControlsCritical:
+		return true
+	case GcpCachedHealthVpcServiceControlsHealthy:
+		return true
+	case GcpCachedHealthVpcServiceControlsNotConfigured:
+		return true
+	case GcpCachedHealthVpcServiceControlsPartial:
+		return true
+	case GcpCachedHealthVpcServiceControlsUnhealthy:
+		return true
+	case GcpCachedHealthVpcServiceControlsUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GcpCachedHealthWorkloadIdentityFederation.
+const (
+	GcpCachedHealthWorkloadIdentityFederationCritical      GcpCachedHealthWorkloadIdentityFederation = "critical"
+	GcpCachedHealthWorkloadIdentityFederationHealthy       GcpCachedHealthWorkloadIdentityFederation = "healthy"
+	GcpCachedHealthWorkloadIdentityFederationNotConfigured GcpCachedHealthWorkloadIdentityFederation = "not_configured"
+	GcpCachedHealthWorkloadIdentityFederationPartial       GcpCachedHealthWorkloadIdentityFederation = "partial"
+	GcpCachedHealthWorkloadIdentityFederationUnhealthy     GcpCachedHealthWorkloadIdentityFederation = "unhealthy"
+	GcpCachedHealthWorkloadIdentityFederationUnknown       GcpCachedHealthWorkloadIdentityFederation = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the GcpCachedHealthWorkloadIdentityFederation enum.
+func (e GcpCachedHealthWorkloadIdentityFederation) Valid() bool {
+	switch e {
+	case GcpCachedHealthWorkloadIdentityFederationCritical:
+		return true
+	case GcpCachedHealthWorkloadIdentityFederationHealthy:
+		return true
+	case GcpCachedHealthWorkloadIdentityFederationNotConfigured:
+		return true
+	case GcpCachedHealthWorkloadIdentityFederationPartial:
+		return true
+	case GcpCachedHealthWorkloadIdentityFederationUnhealthy:
+		return true
+	case GcpCachedHealthWorkloadIdentityFederationUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GcpCachedHealthFeaturesItemStatus.
+const (
+	GcpCachedHealthFeaturesItemStatusCritical      GcpCachedHealthFeaturesItemStatus = "critical"
+	GcpCachedHealthFeaturesItemStatusHealthy       GcpCachedHealthFeaturesItemStatus = "healthy"
+	GcpCachedHealthFeaturesItemStatusNotConfigured GcpCachedHealthFeaturesItemStatus = "not_configured"
+	GcpCachedHealthFeaturesItemStatusPartial       GcpCachedHealthFeaturesItemStatus = "partial"
+	GcpCachedHealthFeaturesItemStatusUnhealthy     GcpCachedHealthFeaturesItemStatus = "unhealthy"
+	GcpCachedHealthFeaturesItemStatusUnknown       GcpCachedHealthFeaturesItemStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the GcpCachedHealthFeaturesItemStatus enum.
+func (e GcpCachedHealthFeaturesItemStatus) Valid() bool {
+	switch e {
+	case GcpCachedHealthFeaturesItemStatusCritical:
+		return true
+	case GcpCachedHealthFeaturesItemStatusHealthy:
+		return true
+	case GcpCachedHealthFeaturesItemStatusNotConfigured:
+		return true
+	case GcpCachedHealthFeaturesItemStatusPartial:
+		return true
+	case GcpCachedHealthFeaturesItemStatusUnhealthy:
+		return true
+	case GcpCachedHealthFeaturesItemStatusUnknown:
 		return true
 	default:
 		return false
@@ -576,64 +753,68 @@ func (e DeleteGcpCloudConnectConnectionParamsCleanupScope) Valid() bool {
 
 // ArtifactChange Declarative customer-side cloud change for IaC reconciliation.
 type ArtifactChange struct {
-	// Action Example: ensure_role_assignment
+	// Action Examples: ensure_role_assignment
 	Action string `json:"action"`
 
-	// Member Example: 22222222-2222-4222-8222-222222222222
+	// Member Examples: 22222222-2222-4222-8222-222222222222
 	Member *string `json:"member,omitempty"`
 
-	// Resource Example: /providers/Microsoft.Management/managementGroups/example-platform
+	// Resource Examples: /providers/Microsoft.Management/managementGroups/example-platform
 	Resource string `json:"resource"`
 
-	// Role Example: acdd72a7-3385-48ef-bd42-f606fba81ae7
+	// Role Examples: acdd72a7-3385-48ef-bd42-f606fba81ae7
 	Role *string `json:"role,omitempty"`
 
-	// Values Example: ["doit-cloud-connect:0123456789abcdef"]
+	// Values Examples: ["doit-cloud-connect:0123456789abcdef"]
 	Values *[]string `json:"values,omitempty"`
 }
 
 // ArtifactFile Published template or script file referenced by a deployment artifact.
 type ArtifactFile struct {
-	// Path Example: member.yml
+	// Path Examples: member.yml
 	Path string `json:"path"`
 
-	// Sha256 Example: 3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+	// Sha256 Examples: 3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
 	Sha256 string `json:"sha256"`
 
-	// Url Example: https://example.com/member.yml
+	// Url Examples: https://example.com/member.yml
 	Url string `json:"url"`
 }
 
 // AzureRoleRequirement Required Azure built-in role at the management group scope.
 type AzureRoleRequirement struct {
-	// Name Example: Reader
+	// Name Azure built-in role display name (for example `Reader`).
+	//
+	// Examples: Reader
 	Name string `json:"name"`
 
-	// RoleDefinitionId Example: acdd72a7-3385-48ef-bd42-f606fba81ae7
+	// RoleDefinitionId Azure built-in role definition UUID to assign at the management group scope.
+	//
+	// Examples: acdd72a7-3385-48ef-bd42-f606fba81ae7
 	RoleDefinitionId openapi_types.UUID `json:"roleDefinitionId"`
 }
 
 // BaselineChecks Latest background health check status.
 type BaselineChecks struct {
-	// CheckTime Example: 2026-11-23T12:00:00Z
+	// CheckTime Examples: 2026-11-23T12:00:00Z
 	CheckTime nullable.Nullable[time.Time] `json:"checkTime,omitempty"`
 
-	// Status Example: passed
+	// Status Examples: passed
 	Status BaselineChecksStatus `json:"status"`
 }
 
-// BaselineChecksStatus Example: passed
+// BaselineChecksStatus Examples: passed
 type BaselineChecksStatus string
 
 // CleanupResource Resource affected by disconnect cleanup.
 type CleanupResource struct {
-	// Kind Example: s3_notification
+	// Kind Examples: s3_notification
 	Kind string `json:"kind"`
 
-	// Status Example: would_remove
+	// Status Examples: would_remove
 	Status *string `json:"status,omitempty"`
 
-	// Target Example: example-cloudtrail-bucket
+	// Target Examples: example-cloudtrail-bucket
 	Target string `json:"target"`
 }
 
@@ -641,55 +822,133 @@ type CleanupResource struct {
 type CloudCleanup struct {
 	Resources []CleanupResource `json:"resources"`
 
-	// Scope Example: doit_only
+	// Scope Examples: doit_only
 	Scope CloudCleanupScope `json:"scope"`
 }
 
-// CloudCleanupScope Example: doit_only
+// CloudCleanupScope Examples: doit_only
 type CloudCleanupScope string
+
+// CloudFormationParameter API parameter fields use camelCase; callers formatting AWS CLI commands translate these to AWS-required PascalCase. Exactly one of parameterValue or usePreviousValue is populated; the latter preserves the deployed value.
+type CloudFormationParameter struct {
+	// ParameterKey Examples: Composer
+	ParameterKey string `json:"parameterKey"`
+
+	// ParameterValue Examples: false
+	ParameterValue *string `json:"parameterValue,omitempty"`
+
+	// UsePreviousValue Examples: true
+	UsePreviousValue *CloudFormationParameterUsePreviousValue `json:"usePreviousValue,omitempty"`
+}
+
+// CloudFormationParameterUsePreviousValue Examples: true
+type CloudFormationParameterUsePreviousValue bool
+
+// CloudFormationStackSetUpdate Alternative members-only organization update instructions. No AWS mutation is performed. Choose this or the parent-stack update, which updates management resources and members. The member template URL comes from the parent artifact's `files` list (`member.yml`); callers format the `aws cloudformation update-stack-set` CLI using PascalCase AWS parameter keys (`ParameterKey`, `ParameterValue`, `UsePreviousValue`) in `us-east-1` with `--permission-model SERVICE_MANAGED`.
+type CloudFormationStackSetUpdate struct {
+	// Parameters Full CloudFormation parameter list for updating the StackSet.
+	Parameters []CloudFormationParameter `json:"parameters"`
+
+	// StackSetName Name of the CloudFormation StackSet to update.
+	//
+	// Examples: DoiT-DCI-CloudConnect
+	StackSetName string `json:"stackSetName"`
+}
+
+// CloudFormationUpdate Data-only update instructions for an existing customer-owned stack in `us-east-1` using the canonical role, only when requirements are satisfied. Selected switches are enabled and deselected switches disabled; other parameters retain deployed values. Externally provisioned Expert Advice can be preserved (`preservedParameters`). The template URL comes from `artifact.templateUrl` (member) or `artifact.files` (`management.yml` for organization). Callers format their own AWS CLI (`CAPABILITY_NAMED_IAM`) or console links (console links cannot prefill parameters). No AWS mutation or customer-specific template upload occurs.
+type CloudFormationUpdate struct {
+	// Parameters Full CloudFormation parameter list for updating the stack.
+	Parameters []CloudFormationParameter `json:"parameters"`
+
+	// PreservedParameters Parameter keys preserved at their deployed values (for example externally provisioned `ExpertAdvice`).
+	//
+	// Examples: ["ExpertAdvice"]
+	PreservedParameters *[]string `json:"preservedParameters,omitempty"`
+
+	// StackName Name of the existing CloudFormation stack to update.
+	//
+	// Examples: test-stack
+	StackName string `json:"stackName"`
+
+	// StackSet Alternative members-only organization update instructions. No AWS mutation is performed. Choose this or the parent-stack update, which updates management resources and members. The member template URL comes from the parent artifact's `files` list (`member.yml`); callers format the `aws cloudformation update-stack-set` CLI using PascalCase AWS parameter keys (`ParameterKey`, `ParameterValue`, `UsePreviousValue`) in `us-east-1` with `--permission-model SERVICE_MANAGED`.
+	StackSet *CloudFormationStackSetUpdate `json:"stackSet,omitempty"`
+}
+
+// FeatureVerificationDetail Cached binding/feature result. Revision, catalog or registration-incarnation mismatches return not_checked without stale diagnostics; list and get do not run probes.
+type FeatureVerificationDetail struct {
+	// BindingId Examples: binding_aws_account_123456789012
+	BindingId string `json:"bindingId"`
+
+	// ErrorCode Examples: required_permission_missing
+	ErrorCode *string `json:"errorCode,omitempty"`
+
+	// FeatureId Examples: core
+	FeatureId string `json:"featureId"`
+
+	// MissingPermissions Examples: ["ec2:DescribeInstances"]
+	MissingPermissions *[]string `json:"missingPermissions,omitempty"`
+
+	// ObservationTime Examples: 2026-11-23T12:00:00Z
+	ObservationTime nullable.Nullable[time.Time] `json:"observationTime"`
+
+	// Status Examples: passed
+	Status FeatureVerificationDetailStatus `json:"status"`
+}
+
+// FeatureVerificationDetailStatus Examples: passed
+type FeatureVerificationDetailStatus string
 
 // FollowUp Backend follow-up step tracked for a connection revision.
 type FollowUp struct {
-	// BindingId Example: binding_aws_account_123456789012
+	// BindingId Examples: binding_aws_account_123456789012
 	BindingId string `json:"bindingId"`
 
-	// FeatureId Example: real-time-data
+	// FeatureId Examples: real-time-data
 	FeatureId nullable.Nullable[string] `json:"featureId,omitempty"`
 
-	// Kind Example: enable_feature_consumers
+	// Kind Examples: enable_feature_consumers
 	Kind      string                       `json:"kind"`
 	LastError nullable.Nullable[StepError] `json:"lastError,omitempty"`
 
-	// Status Example: succeeded
+	// Status Examples: succeeded
 	Status FollowUpStatus `json:"status"`
 }
 
-// FollowUpStatus Example: succeeded
+// FollowUpStatus Examples: succeeded
 type FollowUpStatus string
 
-// GcpBigQueryFinOpsInputs BigQuery dataset configuration for the `bigquery-finops` feature.
+// GcpBigQueryFinOpsCreateInputs BigQuery dataset configuration for the `bigquery-finops` feature on create.
 //
-// Example: {"location":"US"}
-type GcpBigQueryFinOpsInputs struct {
-	// Location BigQuery location where the FinOps log-sink dataset is created (defaults to `US`). Validated server-side against the active catalog's supported BigQuery locations; pass `null` on `PATCH` to clear the override.
+// Examples: {"location":"US"}
+type GcpBigQueryFinOpsCreateInputs struct {
+	// Location BigQuery location where the FinOps log-sink dataset is created (permanent default `US`). Validated server-side against the active catalog's supported BigQuery locations. When `bigquery-finops` is selected, omitting `location` or passing `null` resolves and stores `US`.
 	//
-	// Example: US
+	// Examples: US
 	Location nullable.Nullable[string] `json:"location,omitempty"`
 }
 
-// GcpBillingAccount Google Cloud billing account connection. It cannot be changed in place,
-// so it carries no `etag` and disconnecting it takes no `If-Match`.
+// GcpBigQueryFinOpsInputs BigQuery dataset configuration for the `bigquery-finops` feature.
+//
+// Examples: {"location":"US"}
+type GcpBigQueryFinOpsInputs struct {
+	// Location BigQuery location where the FinOps log-sink dataset is created. Validated server-side against the active catalog's supported BigQuery locations. When `bigquery-finops` is selected on `PATCH`, passing `null` clears the custom override and resolves back to the permanent default `US`.
+	//
+	// Examples: US
+	Location nullable.Nullable[string] `json:"location,omitempty"`
+}
+
+// GcpBillingAccount Google Cloud billing account connection.
 type GcpBillingAccount struct {
 	// BillingAccountId Google Cloud billing account ID.
 	//
-	// Example: 012345-6789AB-CDEF01
+	// Examples: 012345-6789AB-CDEF01
 	BillingAccountId string `json:"billingAccountId"`
 
 	// ExportDatasetId BigQuery dataset the detailed usage cost export writes to. Absent
 	// whenever `exportProjectId` is absent.
 	//
 	//
-	// Example: billing_export
+	// Examples: billing_export
 	ExportDatasetId *string `json:"exportDatasetId,omitempty"`
 
 	// ExportProjectId Google Cloud project holding the detailed usage cost export dataset.
@@ -697,17 +956,17 @@ type GcpBillingAccount struct {
 	// after a disconnect that removed its records did not complete.
 	//
 	//
-	// Example: example-billing-project
+	// Examples: example-billing-project
 	ExportProjectId *string `json:"exportProjectId,omitempty"`
 
 	// FailureReason Why the connection is `failed` and what to do next. Present only when `status` is `failed`.
 	//
-	// Example: DoiT could not finish checking the billing export, which is a problem on DoiT's side; connect again in a few minutes
+	// Examples: DoiT could not finish checking the billing export, which is a problem on DoiT's side; connect again in a few minutes
 	FailureReason *string `json:"failureReason,omitempty"`
 
 	// Id Stable resource identifier, equal to `billingAccountId`.
 	//
-	// Example: 012345-6789AB-CDEF01
+	// Examples: 012345-6789AB-CDEF01
 	Id *string `json:"id,omitempty"`
 
 	// Status Activation state. `pending` while DoiT activates the connection in
@@ -716,7 +975,7 @@ type GcpBillingAccount struct {
 	// finish. A `failed` connection can be connected again.
 	//
 	//
-	// Example: active
+	// Examples: active
 	Status *GcpBillingAccountStatus `json:"status,omitempty"`
 }
 
@@ -725,139 +984,245 @@ type GcpBillingAccount struct {
 // with `failureReason` when activation or a disconnect did not
 // finish. A `failed` connection can be connected again.
 //
-// Example: active
+// Examples: active
 type GcpBillingAccountStatus string
 
 // GcpBillingAccountCreate Request payload to connect a Google Cloud billing account.
 type GcpBillingAccountCreate struct {
 	// BillingAccountId Google Cloud billing account ID. Cannot be changed in place; disconnect and connect again.
 	//
-	// Example: 012345-6789AB-CDEF01
+	// Examples: 012345-6789AB-CDEF01
 	BillingAccountId string `json:"billingAccountId"`
 
 	// ExportDatasetId BigQuery dataset the detailed usage cost export writes to. Cannot be changed in place; disconnect and connect again.
 	//
-	// Example: billing_export
+	// Examples: billing_export
 	ExportDatasetId string `json:"exportDatasetId"`
 
 	// ExportProjectId Google Cloud project holding the detailed usage cost export dataset. Cannot be changed in place; disconnect and connect again.
 	//
-	// Example: example-billing-project
+	// Examples: example-billing-project
 	ExportProjectId string `json:"exportProjectId"`
 }
+
+// GcpBillingAccountPreview Dry-run preview of a GCP billing account connection returned by
+// `createGcpBillingAccount` with `dryRun=true` and `X-Dry-Run: true`.
+// Nothing is created, so `id` is `null`; the real connection's `id` is
+// its `billingAccountId`.
+type GcpBillingAccountPreview struct {
+	// BillingAccountId Google Cloud billing account ID.
+	//
+	// Examples: 012345-6789AB-CDEF01
+	BillingAccountId string `json:"billingAccountId"`
+
+	// ExportDatasetId BigQuery dataset the detailed usage cost export writes to.
+	//
+	// Examples: billing_export
+	ExportDatasetId string `json:"exportDatasetId"`
+
+	// ExportProjectId Google Cloud project holding the detailed usage cost export dataset.
+	//
+	// Examples: example-billing-project
+	ExportProjectId string `json:"exportProjectId"`
+
+	// Id Always `null` on a create dry-run preview.
+	//
+	// Examples: null
+	Id nullable.Nullable[string] `json:"id,omitempty"`
+
+	// Status `pending` for a new connection. When the billing account is already
+	// connected with the same export, the existing connection's status,
+	// `pending` or `active`.
+	//
+	//
+	// Examples: pending
+	Status *GcpBillingAccountPreviewStatus `json:"status,omitempty"`
+}
+
+// GcpBillingAccountPreviewStatus `pending` for a new connection. When the billing account is already
+// connected with the same export, the existing connection's status,
+// `pending` or `active`.
+//
+// Examples: pending
+type GcpBillingAccountPreviewStatus string
 
 // GcpBillingGrant IAM role the customer grants to DoiT's service account before connecting.
 type GcpBillingGrant struct {
 	// Role Google Cloud IAM role to grant.
 	//
-	// Example: roles/billing.viewer
+	// Examples: roles/billing.viewer
 	Role string `json:"role"`
 
 	// Target Where to grant the role. `billing_account` is the billing account being connected; `export_dataset` is the BigQuery dataset holding its detailed usage cost export.
 	//
-	// Example: billing_account
+	// Examples: billing_account
 	Target GcpBillingGrantTarget `json:"target"`
 }
 
 // GcpBillingGrantTarget Where to grant the role. `billing_account` is the billing account being connected; `export_dataset` is the BigQuery dataset holding its detailed usage cost export.
 //
-// Example: billing_account
+// Examples: billing_account
 type GcpBillingGrantTarget string
 
 // GcpBillingRequirementsResponse GCP billing onboarding requirements for the authenticated customer.
 type GcpBillingRequirementsResponse struct {
 	// Grants IAM roles to grant to `serviceAccountEmail` before connecting, always in this order.
 	//
-	// Example: [{"role":"roles/billing.viewer","target":"billing_account"},{"role":"roles/bigquery.dataViewer","target":"export_dataset"}]
+	// Examples: [{"role":"roles/billing.viewer","target":"billing_account"},{"role":"roles/bigquery.dataViewer","target":"export_dataset"}]
 	Grants []GcpBillingGrant `json:"grants"`
 
 	// Prerequisites Setup steps Google offers no API for, to complete before connecting.
 	//
-	// Example: ["Enable the Cloud Billing detailed usage cost export to a BigQuery dataset before connecting."]
+	// Examples: ["Enable the Cloud Billing detailed usage cost export to a BigQuery dataset before connecting."]
 	Prerequisites []string `json:"prerequisites"`
 
 	// ServiceAccountEmail DoiT service account that reads the billing account and its export.
 	//
-	// Example: billing-reader@example-project.iam.gserviceaccount.com
+	// Examples: billing-reader@example-project.iam.gserviceaccount.com
 	ServiceAccountEmail openapi_types.Email `json:"serviceAccountEmail"`
 }
 
+// GcpCachedHealth Cached native GCP health status from Firestore. May differ from v2 featureVerification; baselineChecks describes registration, not current health.
+type GcpCachedHealth struct {
+	// Features Cached native per-feature health statuses from Firestore.
+	Features []GcpCachedHealthFeaturesItem `json:"features"`
+
+	// Status Overall cached native health status.
+	//
+	// Examples: healthy
+	Status GcpCachedHealthStatus `json:"status"`
+
+	// VpcServiceControls Cached VPC Service Controls access status for BigQuery Lens.
+	//
+	// Examples: critical
+	VpcServiceControls *GcpCachedHealthVpcServiceControls `json:"vpcServiceControls,omitempty"`
+
+	// WorkloadIdentityFederation Cached workload identity federation health status.
+	//
+	// Examples: healthy
+	WorkloadIdentityFederation *GcpCachedHealthWorkloadIdentityFederation `json:"workloadIdentityFederation,omitempty"`
+}
+
+// GcpCachedHealthStatus Overall cached native health status.
+//
+// Examples: healthy
+type GcpCachedHealthStatus string
+
+// GcpCachedHealthVpcServiceControls Cached VPC Service Controls access status for BigQuery Lens.
+//
+// Examples: critical
+type GcpCachedHealthVpcServiceControls string
+
+// GcpCachedHealthWorkloadIdentityFederation Cached workload identity federation health status.
+//
+// Examples: healthy
+type GcpCachedHealthWorkloadIdentityFederation string
+
+// GcpCachedHealthFeaturesItem Cached native health status for one GCP feature.
+type GcpCachedHealthFeaturesItem struct {
+	// FeatureId Canonical GCP Cloud Connect feature ID.
+	//
+	// Examples: core
+	FeatureId string `json:"featureId"`
+
+	// Status Cached native status for this feature.
+	//
+	// Examples: healthy
+	Status GcpCachedHealthFeaturesItemStatus `json:"status"`
+}
+
+// GcpCachedHealthFeaturesItemStatus Cached native status for this feature.
+//
+// Examples: healthy
+type GcpCachedHealthFeaturesItemStatus string
+
 // GcpCloudConnectConnection Registered Google Cloud Connect resource. Each Google Cloud service account (`serviceAccount.uniqueId`) holds at most one connection (`409 onboarding.connection_exists` when registering a second scope with the same service account).
 type GcpCloudConnectConnection struct {
-	// BaselineChecks Example: {"checkTime":"2026-11-23T12:00:00Z","status":"passed"}
+	// BaselineChecks Examples: {"checkTime":"2026-11-23T12:00:00Z","status":"passed"}
 	BaselineChecks *BaselineChecks `json:"baselineChecks,omitempty"`
 
 	// BindingId Read-only deterministic GCP scope binding key used to correlate entries in `followUps`, `plannedFollowUps`, and verification `checks` back to this connection.
 	//
-	// Example: binding_gcp_project_0123456789abcdef0123456789abcdef
+	// Examples: binding_gcp_project_0123456789abcdef0123456789abcdef
 	BindingId *string `json:"bindingId,omitempty"`
 
 	// CatalogVersion Server catalog version recorded when this GCP connection was last created or patched (unchanged by `verify`, which records its own version under `featureVerification.catalogVersion`), or `null` for legacy records not yet mutated via v2.
 	//
-	// Example: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+	// Examples: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
 	CatalogVersion nullable.Nullable[string] `json:"catalogVersion,omitempty"`
 
 	// ClientUserAgent Bounded User-Agent of the client that last mutated the record.
 	//
-	// Example: terraform-provider-doit/1.6.0
+	// Examples: terraform-provider-doit/1.6.0
 	ClientUserAgent nullable.Nullable[string] `json:"clientUserAgent,omitempty"`
 
 	// DatasetId BigQuery dataset ID when `scopeKind` is `gcp_dataset`, otherwise `null`.
+	//
+	// Examples: null
 	DatasetId nullable.Nullable[string] `json:"datasetId,omitempty"`
 
 	// Etag Strong ETag matching the `ETag` response header for this GCP connection. Derived solely from configuration `revision` and document incarnation; background health checks, `verify` runs, and follow-up transitions do not change `etag`.
 	//
-	// Example: "1.b7c2d9e0"
+	// Examples: "1.b7c2d9e0"
 	Etag *string `json:"etag,omitempty"`
 
 	// FeatureIds Cloud Connect feature IDs enabled on this GCP scope, returned sorted in lexicographical ascending order (set semantics).
 	//
-	// Example: ["core","cloud-diagrams"]
+	// Examples: ["core","cloud-diagrams"]
 	FeatureIds []string `json:"featureIds"`
 
-	// FeatureInputs Typed per-feature inputs stored on this GCP connection, or `null` when none are set.
+	// FeatureInputs Typed per-feature inputs stored on this GCP connection (for legacy pre-v2 connections with `bigquery-finops`, hydrated on read from log-sink metadata when `projectLocation` is recorded), or `null` for connections whose `scopeKind` is not `gcp_organization` or when none are stored.
+	//
+	// Examples: null
 	FeatureInputs nullable.Nullable[GcpFeatureInputs] `json:"featureInputs,omitempty"`
 
-	// FeatureVerification Example: {"status":"not_checked"}
+	// FeatureVerification Examples: {"status":"not_checked"}
 	FeatureVerification *VerificationSummary `json:"featureVerification,omitempty"`
 
-	// FollowUps Example: []
+	// FollowUps Examples: []
 	FollowUps *[]FollowUp `json:"followUps,omitempty"`
+
+	// Health Cached native GCP health status from Firestore, or `null` when unavailable.
+	//
+	// Examples: {"features":[{"featureId":"core","status":"healthy"}],"status":"healthy","vpcServiceControls":"critical","workloadIdentityFederation":"healthy"}
+	Health nullable.Nullable[GcpCachedHealth] `json:"health,omitempty"`
 
 	// Id Opaque connection identifier.
 	//
-	// Example: google-cloud-100000000000000000001
+	// Examples: google-cloud-100000000000000000001
 	Id *string `json:"id,omitempty"`
 
 	// OrganizationId Numeric GCP organization ID when `scopeKind` is `gcp_organization`, otherwise `null`.
+	//
+	// Examples: null
 	OrganizationId nullable.Nullable[string] `json:"organizationId,omitempty"`
 
 	// ProjectId GCP project ID when `scopeKind` is `gcp_project` or `gcp_dataset`, otherwise `null`.
 	//
-	// Example: example-project
+	// Examples: example-project
 	ProjectId nullable.Nullable[string] `json:"projectId,omitempty"`
 
 	// RegisteredVia Writer that created the current record.
 	//
-	// Example: api
+	// Examples: api
 	RegisteredVia *GcpCloudConnectConnectionRegisteredVia `json:"registeredVia,omitempty"`
 
-	// Registration Example: {"registrationTime":"2026-11-23T12:00:00Z","status":"registered"}
+	// Registration Examples: {"registrationTime":"2026-11-23T12:00:00Z","status":"registered"}
 	Registration *Registration `json:"registration,omitempty"`
 
 	// Revision Opaque configuration revision.
 	//
-	// Example: 1
+	// Examples: 1
 	Revision *string `json:"revision,omitempty"`
 
 	// RoleId GCP IAM custom role ID associated with this connection, when recorded.
 	//
-	// Example: doit_cmp_role
+	// Examples: doit_cmp_role
 	RoleId nullable.Nullable[string] `json:"roleId,omitempty"`
 
 	// ScopeKind Google Cloud resource scope kind.
 	//
-	// Example: gcp_project
+	// Examples: gcp_project
 	ScopeKind GcpCloudConnectConnectionScopeKind `json:"scopeKind"`
 
 	// ServiceAccount Keyless Google Cloud service account descriptor authenticated through DoiT workload delegation.
@@ -866,12 +1231,12 @@ type GcpCloudConnectConnection struct {
 
 // GcpCloudConnectConnectionRegisteredVia Writer that created the current record.
 //
-// Example: api
+// Examples: api
 type GcpCloudConnectConnectionRegisteredVia string
 
 // GcpCloudConnectConnectionScopeKind Google Cloud resource scope kind.
 //
-// Example: gcp_project
+// Examples: gcp_project
 type GcpCloudConnectConnectionScopeKind string
 
 // GcpCloudConnectConnectionCreate Request body to register a Google Cloud Connect connection. Set
@@ -881,40 +1246,42 @@ type GcpCloudConnectConnectionScopeKind string
 type GcpCloudConnectConnectionCreate struct {
 	// CatalogVersion Optional catalog version from `resolveGcpCloudConnectRequirements` for an optimistic freshness check (`409 onboarding.catalog_version_stale` if stale). Whether supplied or omitted, the server persists the current active catalog version on the GCP connection; IaC providers should treat this as a write-only or computed precondition rather than a drift-tracked configured attribute.
 	//
-	// Example: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+	// Examples: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
 	CatalogVersion nullable.Nullable[string] `json:"catalogVersion,omitempty"`
 
 	// DatasetId BigQuery dataset ID when `scopeKind` is `gcp_dataset`.
 	//
-	// Example: billing_export
+	// Examples: billing_export
 	DatasetId nullable.Nullable[string] `json:"datasetId,omitempty"`
 
 	// FeatureIds GCP Cloud Connect feature IDs to enable (set semantics; duplicates return `400 validation_failed`, stored and returned sorted ascending). Valid IDs are dynamic per customer and scope; discover them by calling `resolveGcpCloudConnectRequirements` without `featureIds`.
 	//
-	// Example: ["core","cloud-diagrams"]
+	// Examples: ["core","cloud-diagrams"]
 	FeatureIds []string `json:"featureIds"`
 
-	// FeatureInputs Optional typed per-feature inputs (for example `bigqueryFinops.location`).
-	FeatureInputs nullable.Nullable[GcpFeatureInputs] `json:"featureInputs,omitempty"`
+	// FeatureInputs Optional typed per-feature inputs (for example `bigqueryFinops.location`). Supplying inputs for a feature not present in `featureIds` is rejected with `422 validation_failed`. When `bigquery-finops` is selected and `location` is omitted or `null`, the server resolves and stores `US`.
+	//
+	// Examples: null
+	FeatureInputs nullable.Nullable[GcpCreateFeatureInputs] `json:"featureInputs,omitempty"`
 
 	// OrganizationId Numeric GCP organization ID when `scopeKind` is `gcp_organization`.
 	//
-	// Example: 123456789012
+	// Examples: 123456789012
 	OrganizationId nullable.Nullable[string] `json:"organizationId,omitempty"`
 
 	// ProjectId GCP project ID when `scopeKind` is `gcp_project` or `gcp_dataset`.
 	//
-	// Example: example-project
+	// Examples: example-project
 	ProjectId nullable.Nullable[string] `json:"projectId,omitempty"`
 
 	// RoleId Optional custom GCP IAM role ID created for this connection (create-only; immutable on PATCH). Defaults to `doit_cmp_role` for organization/project scopes or a dataset-scoped default for `gcp_dataset`.
 	//
-	// Example: doit_cmp_role
+	// Examples: doit_cmp_role
 	RoleId nullable.Nullable[string] `json:"roleId,omitempty"`
 
 	// ScopeKind Google Cloud resource scope kind. Immutable after creation.
 	//
-	// Example: gcp_project
+	// Examples: gcp_project
 	ScopeKind GcpCloudConnectConnectionCreateScopeKind `json:"scopeKind"`
 
 	// ServiceAccount Keyless Google Cloud service account descriptor authenticated through DoiT workload delegation.
@@ -923,95 +1290,109 @@ type GcpCloudConnectConnectionCreate struct {
 
 // GcpCloudConnectConnectionCreateScopeKind Google Cloud resource scope kind. Immutable after creation.
 //
-// Example: gcp_project
+// Examples: gcp_project
 type GcpCloudConnectConnectionCreateScopeKind string
 
 // GcpCloudConnectConnectionPatch JSON Merge Patch body to update desired features or feature inputs on a GCP Cloud Connect connection.
 type GcpCloudConnectConnectionPatch struct {
 	// CatalogVersion Optional catalog version from `resolveGcpCloudConnectRequirements` for an optimistic freshness check (`409 onboarding.catalog_version_stale` if stale); the server always records its current active catalog version on commit.
 	//
-	// Example: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+	// Examples: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
 	CatalogVersion nullable.Nullable[string] `json:"catalogVersion,omitempty"`
 
 	// FeatureIds Full replacement set of desired GCP feature IDs (duplicates return `400 validation_failed`; stored and returned sorted ascending). Discover valid IDs via `resolveGcpCloudConnectRequirements`.
 	//
-	// Example: ["core","cloud-diagrams"]
+	// Examples: ["core","cloud-diagrams"]
 	FeatureIds *[]string `json:"featureIds,omitempty"`
 
-	// FeatureInputs Typed per-feature inputs merged into existing GCP inputs (set a property or `featureInputs` to `null` to clear; inputs for deselected features are dropped).
+	// FeatureInputs Typed per-feature inputs merged into existing GCP inputs (set a property or `featureInputs` to `null` to clear; inputs for deselected features are dropped). When `bigquery-finops` remains selected, clearing a previously recorded `location` resolves back to `US`; for legacy pre-v2 connections with `bigquery-finops` and no recorded `projectLocation`, omitting `location` leaves it unset without defaulting to `US` or re-running `create_bigquery_lens_log_sink`. Re-sending the same `location` does not re-run `create_bigquery_lens_log_sink` unless retrying a failed follow-up; changing `location` re-runs the follow-up.
+	//
+	// Examples: null
 	FeatureInputs nullable.Nullable[GcpFeatureInputs] `json:"featureInputs,omitempty"`
 }
 
 // GcpCloudConnectConnectionPreview Dry-run preview of a GCP Cloud Connect connection returned by `createGcpCloudConnectConnection` with `dryRun=true` and `X-Dry-Run: true`. Server-generated identity fields (`id`, `etag`, `revision`) are `null`.
 type GcpCloudConnectConnectionPreview struct {
-	// BaselineChecks Example: {"checkTime":null,"status":"passed"}
+	// BaselineChecks Examples: {"checkTime":null,"status":"passed"}
 	BaselineChecks *BaselineChecks `json:"baselineChecks,omitempty"`
 
 	// BindingId Deterministic GCP scope binding key for this connection.
 	//
-	// Example: binding_gcp_project_0123456789abcdef0123456789abcdef
+	// Examples: binding_gcp_project_0123456789abcdef0123456789abcdef
 	BindingId *string `json:"bindingId,omitempty"`
 
 	// CatalogVersion Active server catalog version that would be recorded on commit.
 	//
-	// Example: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+	// Examples: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
 	CatalogVersion nullable.Nullable[string] `json:"catalogVersion,omitempty"`
 
 	// ClientUserAgent Bounded User-Agent of the calling client.
 	//
-	// Example: terraform-provider-doit/1.6.0
+	// Examples: terraform-provider-doit/1.6.0
 	ClientUserAgent nullable.Nullable[string] `json:"clientUserAgent,omitempty"`
 
 	// DatasetId BigQuery dataset ID when `scopeKind` is `gcp_dataset`, otherwise `null`.
+	//
+	// Examples: null
 	DatasetId nullable.Nullable[string] `json:"datasetId,omitempty"`
 
 	// Etag Always `null` on a create dry-run preview.
+	//
+	// Examples: null
 	Etag nullable.Nullable[string] `json:"etag,omitempty"`
 
 	// FeatureIds GCP Cloud Connect feature IDs that would be enabled, sorted ascending (set semantics).
 	//
-	// Example: ["core","cloud-diagrams"]
+	// Examples: ["core","cloud-diagrams"]
 	FeatureIds []string `json:"featureIds"`
 
 	// FeatureInputs Typed per-feature inputs that would be stored, or `null` when none are set.
+	//
+	// Examples: null
 	FeatureInputs nullable.Nullable[GcpFeatureInputs] `json:"featureInputs,omitempty"`
 
-	// FeatureVerification Example: {"status":"not_checked"}
+	// FeatureVerification Examples: {"status":"not_checked"}
 	FeatureVerification *VerificationSummary `json:"featureVerification,omitempty"`
 
-	// FollowUps Example: []
+	// FollowUps Examples: []
 	FollowUps *[]FollowUp `json:"followUps,omitempty"`
 
 	// Id Always `null` on a create dry-run preview.
+	//
+	// Examples: null
 	Id nullable.Nullable[string] `json:"id,omitempty"`
 
 	// OrganizationId Numeric GCP organization ID when `scopeKind` is `gcp_organization`, otherwise `null`.
+	//
+	// Examples: null
 	OrganizationId nullable.Nullable[string] `json:"organizationId,omitempty"`
 
 	// ProjectId GCP project ID when `scopeKind` is `gcp_project` or `gcp_dataset`, otherwise `null`.
 	//
-	// Example: example-project
+	// Examples: example-project
 	ProjectId nullable.Nullable[string] `json:"projectId,omitempty"`
 
 	// RegisteredVia Writer that would create the record.
 	//
-	// Example: api
+	// Examples: api
 	RegisteredVia *GcpCloudConnectConnectionPreviewRegisteredVia `json:"registeredVia,omitempty"`
 
-	// Registration Example: {"registrationTime":null,"status":"registered"}
+	// Registration Examples: {"registrationTime":null,"status":"registered"}
 	Registration *Registration `json:"registration,omitempty"`
 
 	// Revision Always `null` on a create dry-run preview.
+	//
+	// Examples: null
 	Revision nullable.Nullable[string] `json:"revision,omitempty"`
 
 	// RoleId GCP IAM custom role ID associated with this connection, when recorded.
 	//
-	// Example: doit_cmp_role
+	// Examples: doit_cmp_role
 	RoleId nullable.Nullable[string] `json:"roleId,omitempty"`
 
 	// ScopeKind Google Cloud resource scope kind.
 	//
-	// Example: gcp_project
+	// Examples: gcp_project
 	ScopeKind GcpCloudConnectConnectionPreviewScopeKind `json:"scopeKind"`
 
 	// ServiceAccount Keyless Google Cloud service account descriptor authenticated through DoiT workload delegation.
@@ -1020,210 +1401,266 @@ type GcpCloudConnectConnectionPreview struct {
 
 // GcpCloudConnectConnectionPreviewRegisteredVia Writer that would create the record.
 //
-// Example: api
+// Examples: api
 type GcpCloudConnectConnectionPreviewRegisteredVia string
 
 // GcpCloudConnectConnectionPreviewScopeKind Google Cloud resource scope kind.
 //
-// Example: gcp_project
+// Examples: gcp_project
 type GcpCloudConnectConnectionPreviewScopeKind string
+
+// GcpCreateFeatureInputs Typed per-feature inputs for Google Cloud Connect features on create.
+//
+// Examples: {"bigqueryFinops":{"location":"US"}}
+type GcpCreateFeatureInputs struct {
+	// BigqueryFinops Inputs for the `bigquery-finops` feature. Only valid when `scopeKind` is `gcp_organization` (the only scope that offers `bigquery-finops`) and `bigquery-finops` is in `featureIds`; otherwise rejected with `422 validation_failed`.
+	//
+	// Examples: {"location":"US"}
+	BigqueryFinops nullable.Nullable[GcpBigQueryFinOpsCreateInputs] `json:"bigqueryFinops,omitempty"`
+}
 
 // GcpFeatureInputs Typed per-feature inputs for Google Cloud Connect features.
 //
-// Example: {"bigqueryFinops":{"location":"US"}}
+// Examples: {"bigqueryFinops":{"location":"US"}}
 type GcpFeatureInputs struct {
-	// BigqueryFinops BigQuery dataset inputs for the `bigquery-finops` feature, or `null` on `PATCH` to remove them.
+	// BigqueryFinops Inputs for the `bigquery-finops` feature. Only valid when `scopeKind` is `gcp_organization` (the only scope that offers `bigquery-finops`) and `bigquery-finops` is in `featureIds`; otherwise rejected with `422 validation_failed`. Pass `null` on `PATCH` to clear the override. On read, `null` for connections whose `scopeKind` is not `gcp_organization` or when no location is recorded.
 	//
-	// Example: {"location":"US"}
+	// Examples: {"location":"US"}
 	BigqueryFinops nullable.Nullable[GcpBigQueryFinOpsInputs] `json:"bigqueryFinops,omitempty"`
 }
 
-// GcpRequirementsRequest Request body to resolve Google Cloud Connect requirements.
+// GcpRequirementsRequest Request body to resolve Google Cloud Connect requirements. Scope identifiers (`organizationId`, `projectId`, `datasetId`) may be omitted to discover available catalog features before a target resource is selected.
 type GcpRequirementsRequest struct {
-	// DatasetId Example: billing_export
+	// DatasetId BigQuery dataset ID when `scopeKind` is `gcp_dataset` (optional when discovering catalog features before a target is selected).
+	//
+	// Examples: billing_export
 	DatasetId *string `json:"datasetId,omitempty"`
 
-	// FeatureIds Example: ["core","cloud-diagrams"]
+	// FeatureIds Examples: ["core","cloud-diagrams"]
 	FeatureIds *[]string `json:"featureIds,omitempty"`
 
 	// FeatureInputs Typed per-feature inputs for Google Cloud Connect features.
 	//
-	// Example: {"bigqueryFinops":{"location":"US"}}
+	// Examples: {"bigqueryFinops":{"location":"US"}}
 	FeatureInputs *GcpFeatureInputs `json:"featureInputs,omitempty"`
 
 	// IdentityInputs Optional GCP service-account placement inputs (`projectId` required for organization scope; `serviceAccountId` required for dataset scope).
 	IdentityInputs *GcpRequirementsRequestIdentityInputs `json:"identityInputs,omitempty"`
 
-	// OrganizationId Example: 123456789012
+	// OrganizationId Numeric GCP organization ID when `scopeKind` is `gcp_organization` (optional when discovering catalog features before a target is selected).
+	//
+	// Examples: 123456789012
 	OrganizationId *string `json:"organizationId,omitempty"`
 
-	// ProjectId Example: example-project
+	// PolicyVersion Optional immutable policy snapshot version (`YYYY-MM-DD`). Omit to resolve against the latest published snapshot. Pin a specific version in Terraform modules to avoid unexpected IAM diffs when new permissions are added.
+	//
+	// Examples: 2026-12-01
+	PolicyVersion *string `json:"policyVersion,omitempty"`
+
+	// ProjectId GCP project ID when `scopeKind` is `gcp_project` or `gcp_dataset` (optional when discovering catalog features before a target is selected).
+	//
+	// Examples: example-project
 	ProjectId *string `json:"projectId,omitempty"`
 
-	// ScopeKind Example: gcp_project
+	// ScopeKind Examples: gcp_project
 	ScopeKind GcpRequirementsRequestScopeKind `json:"scopeKind"`
 }
 
-// GcpRequirementsRequestScopeKind Example: gcp_project
+// GcpRequirementsRequestScopeKind Examples: gcp_project
 type GcpRequirementsRequestScopeKind string
 
 // GcpRequirementsRequestIdentityInputs Optional GCP service-account placement inputs (`projectId` required for organization scope; `serviceAccountId` required for dataset scope).
 type GcpRequirementsRequestIdentityInputs struct {
-	// ProjectId Example: example-host-project
+	// ProjectId Host GCP project ID where the DoiT service account lives; required when `scopeKind` is `gcp_organization` to resolve setup artifacts.
+	//
+	// Examples: example-host-project
 	ProjectId *string `json:"projectId,omitempty"`
 
-	// RoleId Example: doit_cmp_role
+	// RoleId Optional custom GCP IAM role ID to reuse when generating project or dataset setup instructions.
+	//
+	// Examples: doit_cmp_role
 	RoleId *string `json:"roleId,omitempty"`
 
-	// ServiceAccountId Example: doit-cmp
+	// ServiceAccountId Custom GCP service-account ID prefix (`<id>@<project>.iam.gserviceaccount.com`); required when `scopeKind` is `gcp_dataset` (optional otherwise, defaults to `doit-cmp`).
+	//
+	// Examples: doit-cmp
 	ServiceAccountId *string `json:"serviceAccountId,omitempty"`
 }
 
 // GcpRequirementsResponse Resolved Google Cloud Connect requirements.
 type GcpRequirementsResponse struct {
-	// Artifacts Example: []
+	// AdditionalScopes Deduplicated union of secondary-scope permission prerequisites across selected features (empty on discovery calls).
+	//
+	// Examples: []
+	AdditionalScopes []PermissionFragment `json:"additionalScopes"`
+
+	// Artifacts Examples: []
 	Artifacts []RequirementsArtifact `json:"artifacts"`
 
-	// CatalogVersion Example: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
-	CatalogVersion string                    `json:"catalogVersion"`
-	DatasetId      nullable.Nullable[string] `json:"datasetId,omitempty"`
+	// CatalogVersion Examples: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+	CatalogVersion string `json:"catalogVersion"`
 
-	// Features Example: []
+	// DatasetId Examples: null
+	DatasetId nullable.Nullable[string] `json:"datasetId,omitempty"`
+
+	// Features Examples: []
 	Features []RequirementsFeature `json:"features"`
 
-	// FollowUps Example: []
+	// FollowUps Examples: []
 	FollowUps []RequirementsFollowUp `json:"followUps"`
 
 	// Identity Resolved identity details required to grant Cloud Connect access.
-	Identity       RequirementsIdentity      `json:"identity"`
+	Identity RequirementsIdentity `json:"identity"`
+
+	// OrganizationId Examples: null
 	OrganizationId nullable.Nullable[string] `json:"organizationId,omitempty"`
+
+	// Permissions Deduplicated, canonically sorted union of required GCP IAM permissions across selected features (empty on discovery calls).
+	//
+	// Examples: []
+	Permissions []string `json:"permissions"`
+
+	// PolicyVersion Resolved immutable policy snapshot version (`YYYY-MM-DD`).
+	//
+	// Examples: 2026-12-01
+	PolicyVersion string `json:"policyVersion"`
 
 	// Preconditions Precondition evaluation summary for the target scope.
 	Preconditions RequirementsPreconditions `json:"preconditions"`
 
-	// ProjectId Example: example-project
+	// ProjectId Examples: example-project
 	ProjectId nullable.Nullable[string] `json:"projectId,omitempty"`
 
-	// ScopeKind Example: gcp_project
+	// ScopeKind Examples: gcp_project
 	ScopeKind GcpRequirementsResponseScopeKind `json:"scopeKind"`
 }
 
-// GcpRequirementsResponseScopeKind Example: gcp_project
+// GcpRequirementsResponseScopeKind Examples: gcp_project
 type GcpRequirementsResponseScopeKind string
 
 // GcpServiceAccount Keyless Google Cloud service account descriptor authenticated through DoiT workload delegation.
 type GcpServiceAccount struct {
 	// Email Customer service account email.
 	//
-	// Example: doit-cmp@example-project.iam.gserviceaccount.com
+	// Examples: doit-cmp@example-project.iam.gserviceaccount.com
 	Email string `json:"email"`
 
 	// ProjectId Google Cloud project hosting the service account.
 	//
-	// Example: example-project
+	// Examples: example-project
 	ProjectId string `json:"projectId"`
 
 	// UniqueId Immutable numeric Google service account unique ID.
 	//
-	// Example: 100000000000000000001
+	// Examples: 100000000000000000001
 	UniqueId string `json:"uniqueId"`
 }
 
 // MutationPreview Dry-run mutation preview returned when `dryRun=true` on delete.
 type MutationPreview struct {
-	// CatalogVersion Example: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
-	CatalogVersion *string                         `json:"catalogVersion,omitempty"`
-	CloudCleanup   nullable.Nullable[CloudCleanup] `json:"cloudCleanup,omitempty"`
+	// CatalogVersion Examples: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+	CatalogVersion *string `json:"catalogVersion,omitempty"`
 
-	// Findings Example: []
+	// CloudCleanup Examples: null
+	CloudCleanup nullable.Nullable[CloudCleanup] `json:"cloudCleanup,omitempty"`
+
+	// Findings Examples: []
 	Findings []OnboardingFinding `json:"findings"`
 
-	// Operation Example: delete
+	// Operation Examples: delete
 	Operation MutationPreviewOperation `json:"operation"`
 
-	// PlannedFollowUps Example: []
+	// PlannedFollowUps Examples: []
 	PlannedFollowUps []PlannedFollowUp `json:"plannedFollowUps"`
 
-	// Preconditions Example: []
+	// Preconditions Examples: []
 	Preconditions []Precondition `json:"preconditions"`
 
-	// WouldApply Example: true
+	// WouldApply Examples: true
 	WouldApply bool `json:"wouldApply"`
 }
 
-// MutationPreviewOperation Example: delete
+// MutationPreviewOperation Examples: delete
 type MutationPreviewOperation string
 
 // OnboardingFinding Structured finding reported by a dry-run preview or requirement check.
 type OnboardingFinding struct {
-	// Code Example: required_permission_missing
+	// Code Examples: required_permission_missing
 	Code string `json:"code"`
 
-	// FeatureId Example: advisor
+	// FeatureId Examples: advisor
 	FeatureId *string `json:"featureId,omitempty"`
 
-	// Field Example: featureIds
+	// Field Examples: featureIds
 	Field *string `json:"field,omitempty"`
 
-	// Message Example: Required permissions are missing on the target scope.
+	// Message Examples: Required permissions are missing on the target scope.
 	Message string `json:"message"`
 
-	// MissingInputs Example: ["bucketName","bucketRegion"]
+	// MissingInputs Examples: ["bucketName","bucketRegion"]
 	MissingInputs *[]string `json:"missingInputs,omitempty"`
 
-	// MissingPermissions Example: ["iam:GetRole"]
+	// MissingPermissions Examples: ["iam:GetRole"]
 	MissingPermissions *[]string `json:"missingPermissions,omitempty"`
 }
 
 // PermissionFragment Additional permission prerequisite outside the primary target scope.
 type PermissionFragment struct {
-	// Permissions Example: ["bigquery.jobs.create"]
+	// Permissions Cloud IAM permission strings required at the secondary scope.
+	//
+	// Examples: ["bigquery.jobs.create"]
 	Permissions []string `json:"permissions"`
 
-	// Phase Example: runtime
+	// Phase Lifecycle phase when these permissions are required (for example `deployment` or `runtime`).
+	//
+	// Examples: runtime
 	Phase string `json:"phase"`
 
-	// Recipient Example: service_account
+	// Recipient Principal that receives these permissions (for example `service_account`).
+	//
+	// Examples: service_account
 	Recipient string `json:"recipient"`
 
-	// ScopeKind Example: gcp_project
+	// ScopeKind Secondary cloud scope kind where these additional permissions must be granted (for example `gcp_project`).
+	//
+	// Examples: gcp_project
 	ScopeKind string `json:"scopeKind"`
 }
 
 // PlannedFollowUp Follow-up step that a live mutation would execute.
 type PlannedFollowUp struct {
-	// BindingId Example: binding_aws_account_123456789012
+	// BindingId Examples: binding_aws_account_123456789012
 	BindingId string `json:"bindingId"`
 
-	// FeatureId Example: real-time-data
+	// FeatureId Examples: real-time-data
 	FeatureId nullable.Nullable[string] `json:"featureId,omitempty"`
 
-	// Kind Example: enable_feature_consumers
+	// Kind Examples: enable_feature_consumers
 	Kind string `json:"kind"`
 
-	// Source Example: backend_code
+	// Source Examples: backend_code
 	Source string `json:"source"`
 
-	// Status Example: would_run
+	// Status Examples: would_run
 	Status PlannedFollowUpStatus `json:"status"`
 }
 
-// PlannedFollowUpStatus Example: would_run
+// PlannedFollowUpStatus Examples: would_run
 type PlannedFollowUpStatus string
 
 // Precondition Precondition evaluated during a mutation preview.
 type Precondition struct {
-	// Detail Example: Catalog version matches the live catalog.
+	// Detail Examples: Catalog version matches the live catalog.
 	Detail *string `json:"detail,omitempty"`
 
-	// Kind Example: connection_revision
+	// Kind Examples: connection_revision
 	Kind string `json:"kind"`
 
-	// Status Example: satisfied
+	// Status Examples: satisfied
 	Status PreconditionStatus `json:"status"`
 }
 
-// PreconditionStatus Example: satisfied
+// PreconditionStatus Examples: satisfied
 type PreconditionStatus string
 
 // ProblemDetails RFC 9457 Problem Details envelope with DoiT extensions. Every DoiT API
@@ -1328,37 +1765,37 @@ type ProblemDetailsDetailsItem struct {
 
 // Registration Registration status of the connection record.
 type Registration struct {
-	// RegistrationTime Example: 2026-11-23T12:00:00Z
+	// RegistrationTime Examples: 2026-11-23T12:00:00Z
 	RegistrationTime nullable.Nullable[time.Time] `json:"registrationTime,omitempty"`
 
-	// Status Example: registered
+	// Status Examples: registered
 	Status RegistrationStatus `json:"status"`
 }
 
-// RegistrationStatus Example: registered
+// RegistrationStatus Examples: registered
 type RegistrationStatus string
 
 // RegistrationHandoff Registration step to call after manual or shell artifact deployment.
 type RegistrationHandoff struct {
-	// ConnectionId Example: microsoft-azure-11111111-1111-4111-8111-111111111111
+	// ConnectionId Examples: microsoft-azure-11111111-1111-4111-8111-111111111111
 	ConnectionId *string `json:"connectionId,omitempty"`
 
-	// DescriptorFile Example: doit-cloud-connect-descriptor.json
+	// DescriptorFile Examples: doit-cloud-connect-descriptor.json
 	DescriptorFile *string `json:"descriptorFile,omitempty"`
 
-	// EndpointPath Example: /onboarding/v2/cloud-connect/azure/management-groups
+	// EndpointPath Examples: /onboarding/v2/cloud-connect/azure/management-groups
 	EndpointPath string `json:"endpointPath"`
 
 	// FormFields Optional additional registration form fields such as BigQuery location or dataset ID.
 	//
-	// Example: {"location":"EU"}
+	// Examples: {"location":"EU"}
 	FormFields *map[string]string `json:"formFields,omitempty"`
 
-	// Method Example: api_register
+	// Method Examples: api_register
 	Method RegistrationHandoffMethod `json:"method"`
 }
 
-// RegistrationHandoffMethod Example: api_register
+// RegistrationHandoffMethod Examples: api_register
 type RegistrationHandoffMethod string
 
 // RequestID DoiT request identifier. Every DoiT API response carries this value in
@@ -1373,230 +1810,267 @@ type RequestID = string
 
 // RequiredInput Customer input required by a feature.
 type RequiredInput struct {
-	// AllowedValues Example: ["us-east-1"]
+	// AllowedValues Enumerated valid values when `type` is `enum`.
+	//
+	// Examples: ["us-east-1"]
 	AllowedValues *[]string `json:"allowedValues,omitempty"`
 
-	// Default Example: US
+	// Default Server default applied when the input is omitted or cleared.
+	//
+	// Examples: US
 	Default *string `json:"default,omitempty"`
 
-	// Description Example: CloudTrail S3 bucket name.
+	// Description Human-readable explanation of the input.
+	//
+	// Examples: CloudTrail S3 bucket name.
 	Description *string `json:"description,omitempty"`
 
-	// Name Example: bucketName
+	// Name Input parameter name required by this feature.
+	//
+	// Examples: bucketName
 	Name string `json:"name"`
 
-	// Required Example: true
+	// Required Whether this input must be supplied when selecting the feature.
+	//
+	// Examples: true
 	Required bool `json:"required"`
 
-	// Type Example: string
+	// Type Expected input value type (`string` or `enum`).
+	//
+	// Examples: string
 	Type RequiredInputType `json:"type"`
 }
 
-// RequiredInputType Example: string
+// RequiredInputType Expected input value type (`string` or `enum`).
+//
+// Examples: string
 type RequiredInputType string
 
 // RequirementsArtifact Reference deployment artifact for the resolved requirements.
 type RequirementsArtifact struct {
-	// ArtifactId Example: azure-cli-management-group-setup
+	// ArtifactId Examples: azure-cli-management-group-setup
 	ArtifactId string            `json:"artifactId"`
 	Changes    *[]ArtifactChange `json:"changes,omitempty"`
 
-	// Entrypoint Example: management.yml
+	// Entrypoint Examples: management.yml
 	Entrypoint *string              `json:"entrypoint,omitempty"`
 	Files      *[]ArtifactFile      `json:"files,omitempty"`
 	Findings   *[]OnboardingFinding `json:"findings,omitempty"`
 
-	// InlineContent Example: #!/usr/bin/env bash
+	// InlineContent Examples: #!/usr/bin/env bash
 	InlineContent *string `json:"inlineContent,omitempty"`
 
-	// Kind Example: shell
+	// Kind Examples: shell
 	Kind RequirementsArtifactKind `json:"kind"`
 
 	// Parameters Resolved artifact parameters keyed by parameter name.
 	Parameters *map[string]any `json:"parameters,omitempty"`
 
-	// Registration Example: manual
+	// Registration Examples: manual
 	Registration        RequirementsArtifactRegistration       `json:"registration"`
 	RegistrationHandoff nullable.Nullable[RegistrationHandoff] `json:"registrationHandoff,omitempty"`
 
-	// RequiredTools Example: ["az"]
+	// RequiredTools Examples: ["az"]
 	RequiredTools *[]string `json:"requiredTools,omitempty"`
 
-	// RequirementsSatisfied Example: true
+	// RequirementsSatisfied Examples: true
 	RequirementsSatisfied bool `json:"requirementsSatisfied"`
 
-	// Source Example: registry.terraform.io/doitintl/cloudconnect/aws
+	// Source Examples: registry.terraform.io/doitintl/cloudconnect/aws
 	Source *string `json:"source,omitempty"`
 
-	// TemplateUrl Example: https://example.com/member.yml
+	// TemplateUrl Examples: https://example.com/member.yml
 	TemplateUrl *string `json:"templateUrl,omitempty"`
 
 	// TrustStatements Cross-account trust statements required by the artifact when declared separately.
 	TrustStatements *[]RequirementsArtifactTrustStatementsItem `json:"trustStatements,omitempty"`
 
-	// Version Example: 1.0.0
+	// Update Data-only update instructions for an existing customer-owned stack in `us-east-1` using the canonical role, only when requirements are satisfied. Selected switches are enabled and deselected switches disabled; other parameters retain deployed values. Externally provisioned Expert Advice can be preserved (`preservedParameters`). The template URL comes from `artifact.templateUrl` (member) or `artifact.files` (`management.yml` for organization). Callers format their own AWS CLI (`CAPABILITY_NAMED_IAM`) or console links (console links cannot prefill parameters). No AWS mutation or customer-specific template upload occurs.
+	Update *CloudFormationUpdate `json:"update,omitempty"`
+
+	// Version Examples: 1.0.0
 	Version *string `json:"version,omitempty"`
 }
 
-// RequirementsArtifactKind Example: shell
+// RequirementsArtifactKind Examples: shell
 type RequirementsArtifactKind string
 
-// RequirementsArtifactRegistration Example: manual
+// RequirementsArtifactRegistration Examples: manual
 type RequirementsArtifactRegistration string
 
 // RequirementsArtifactTrustStatementsItem defines model for RequirementsArtifactTrustStatementsItem.
 type RequirementsArtifactTrustStatementsItem struct {
-	// ExternalId Example: customer-external-id
+	// ExternalId Examples: customer-external-id
 	ExternalId *string `json:"externalId,omitempty"`
 
-	// Principal Example: arn:aws:iam::111111111111:root
+	// Principal Examples: arn:aws:iam::111111111111:root
 	Principal string `json:"principal"`
 }
 
 // RequirementsFeature Feature evaluation, entitlement, and permission details for the target scope.
 type RequirementsFeature struct {
+	// AdditionalScopes Additional permission grants required on secondary scopes outside the primary target scope (for example GCP host-project permissions).
 	AdditionalScopes *[]PermissionFragment `json:"additionalScopes,omitempty"`
-	Findings         *[]OnboardingFinding  `json:"findings,omitempty"`
+
+	// Findings Feature-specific prerequisite or validation findings.
+	Findings *[]OnboardingFinding `json:"findings,omitempty"`
 
 	// HealthChecks Health-check kinds evaluated for this feature.
 	//
-	// Example: ["feature_health_check"]
+	// Examples: ["feature_health_check"]
 	HealthChecks *[]string `json:"healthChecks,omitempty"`
 
-	// Id Example: advisor
+	// Id Feature identifier evaluated at this scope.
+	//
+	// Examples: advisor
 	Id string `json:"id"`
 
 	// ManagedPolicies Accepted cloud managed policies for this feature.
 	//
-	// Example: ["arn:aws:iam::aws:policy/SecurityAudit"]
+	// Examples: ["arn:aws:iam::aws:policy/SecurityAudit"]
 	ManagedPolicies *[]string `json:"managedPolicies,omitempty"`
 
-	// Permissions Example: ["iam:GetRole"]
-	Permissions    *[]string        `json:"permissions,omitempty"`
+	// Permissions Cloud IAM permissions required at the primary target scope for this feature (GCP IAM permission strings or AWS IAM action names).
+	//
+	// Examples: ["iam:GetRole"]
+	Permissions *[]string `json:"permissions,omitempty"`
+
+	// RequiredInputs Inputs that must be supplied before this feature's requirements are satisfied.
 	RequiredInputs *[]RequiredInput `json:"requiredInputs,omitempty"`
 
-	// RequirementsSatisfied Example: true
+	// RequirementsSatisfied Whether all prerequisites and required inputs for this feature are satisfied.
+	//
+	// Examples: true
 	RequirementsSatisfied bool `json:"requirementsSatisfied"`
 
 	// ResolvedInputs Resolved per-input values including catalog defaults.
 	//
-	// Example: {"location":"US"}
-	ResolvedInputs *map[string]string      `json:"resolvedInputs,omitempty"`
-	Roles          *[]AzureRoleRequirement `json:"roles,omitempty"`
+	// Examples: {"location":"US"}
+	ResolvedInputs *map[string]string `json:"resolvedInputs,omitempty"`
 
-	// Status Example: available
+	// Roles Azure built-in roles required at the management group scope for this feature.
+	Roles *[]AzureRoleRequirement `json:"roles,omitempty"`
+
+	// Status Availability and entitlement status of this feature for the customer and scope.
+	//
+	// Examples: available
 	Status RequirementsFeatureStatus `json:"status"`
 }
 
-// RequirementsFeatureStatus Example: available
+// RequirementsFeatureStatus Availability and entitlement status of this feature for the customer and scope.
+//
+// Examples: available
 type RequirementsFeatureStatus string
 
 // RequirementsFollowUp Follow-up step expected after deployment.
 type RequirementsFollowUp struct {
-	// Executor Example: doit_backend
+	// Executor Examples: doit_backend
 	Executor RequirementsFollowUpExecutor `json:"executor"`
 
-	// Kind Example: enable_feature_consumers
+	// Kind Examples: enable_feature_consumers
 	Kind string `json:"kind"`
 
-	// RequiredFor Example: ["real-time-data"]
+	// RequiredFor Examples: ["real-time-data"]
 	RequiredFor []string `json:"requiredFor"`
 }
 
-// RequirementsFollowUpExecutor Example: doit_backend
+// RequirementsFollowUpExecutor Examples: doit_backend
 type RequirementsFollowUpExecutor string
 
 // RequirementsIdentity Resolved identity details required to grant Cloud Connect access.
 type RequirementsIdentity struct {
 	// ApplicationId DoiT multi-tenant Microsoft Entra application UUID for Azure Cloud Connect.
 	//
-	// Example: 22222222-2222-4222-8222-222222222222
+	// Examples: 22222222-2222-4222-8222-222222222222
 	ApplicationId *string `json:"applicationId,omitempty"`
 
 	// CustomerBinding Required Azure role assignment description marker (`doit-cloud-connect:<sha256>`).
 	//
-	// Example: doit-cloud-connect:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+	// Examples: doit-cloud-connect:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 	CustomerBinding *string `json:"customerBinding,omitempty"`
 
 	// ExternalId Customer External ID for AWS IAM trust policy.
 	//
-	// Example: example-external-id
+	// Examples: example-external-id
 	ExternalId *string              `json:"externalId,omitempty"`
 	Findings   *[]OnboardingFinding `json:"findings,omitempty"`
 
-	// ImpersonationPrincipal Example: serviceAccount:doit-connect@example-doit-project.iam.gserviceaccount.com
+	// ImpersonationPrincipal Examples: serviceAccount:doit-connect@example-doit-project.iam.gserviceaccount.com
 	ImpersonationPrincipal *string `json:"impersonationPrincipal,omitempty"`
 
-	// ImpersonationRole Example: roles/iam.serviceAccountTokenCreator
+	// ImpersonationRole Examples: roles/iam.serviceAccountTokenCreator
 	ImpersonationRole *string `json:"impersonationRole,omitempty"`
 
-	// Kind Example: azure_service_principal
+	// Kind Examples: azure_service_principal
 	Kind *RequirementsIdentityKind `json:"kind,omitempty"`
 
-	// RoleName Example: doitintl_dci_cloudconnect
+	// RoleName Examples: doitintl_dci_cloudconnect
 	RoleName *string `json:"roleName,omitempty"`
 
-	// ServiceAccountEmail Example: doit-cmp@example-project.iam.gserviceaccount.com
+	// ServiceAccountEmail Examples: doit-cmp@example-project.iam.gserviceaccount.com
 	ServiceAccountEmail *string `json:"serviceAccountEmail,omitempty"`
 
-	// ServiceAccountId Example: doit-cmp
+	// ServiceAccountId Examples: doit-cmp
 	ServiceAccountId *string `json:"serviceAccountId,omitempty"`
 
-	// ServiceAccountProjectId Example: example-project
+	// ServiceAccountProjectId Examples: example-project
 	ServiceAccountProjectId *string `json:"serviceAccountProjectId,omitempty"`
 
-	// Status Example: resolved
+	// Status Examples: resolved
 	Status RequirementsIdentityStatus `json:"status"`
 
-	// TrustedPrincipals Example: ["arn:aws:iam::111111111111:root"]
+	// TrustedPrincipals Examples: ["arn:aws:iam::111111111111:root"]
 	TrustedPrincipals *[]string `json:"trustedPrincipals,omitempty"`
 }
 
-// RequirementsIdentityKind Example: azure_service_principal
+// RequirementsIdentityKind Examples: azure_service_principal
 type RequirementsIdentityKind string
 
-// RequirementsIdentityStatus Example: resolved
+// RequirementsIdentityStatus Examples: resolved
 type RequirementsIdentityStatus string
 
 // RequirementsPreconditions Precondition evaluation summary for the target scope.
 type RequirementsPreconditions struct {
 	Findings []OnboardingFinding `json:"findings"`
 
-	// Status Example: satisfied
+	// Status Examples: satisfied
 	Status RequirementsPreconditionsStatus `json:"status"`
 }
 
-// RequirementsPreconditionsStatus Example: satisfied
+// RequirementsPreconditionsStatus Examples: satisfied
 type RequirementsPreconditionsStatus string
 
 // StepError Sanitized error reported by a follow-up or verification step.
 type StepError struct {
-	// Code Example: required_permission_missing
+	// Code Examples: required_permission_missing
 	Code string `json:"code"`
 
-	// Message Example: Required permissions were not found on the role.
+	// Message Examples: Required permissions were not found on the role.
 	Message string `json:"message"`
 
-	// Operation Example: enable_feature_consumers
+	// Operation Examples: enable_feature_consumers
 	Operation *string `json:"operation,omitempty"`
 }
 
 // VerificationSummary Summary of the last synchronous verification check recorded on the connection.
 type VerificationSummary struct {
-	// CatalogVersion Example: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+	// CatalogVersion Examples: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
 	CatalogVersion nullable.Nullable[string] `json:"catalogVersion,omitempty"`
 
-	// CheckedRevision Example: 1
+	// CheckedRevision Examples: 1
 	CheckedRevision nullable.Nullable[string] `json:"checkedRevision,omitempty"`
 
-	// ObservationTime Example: 2026-11-23T12:00:00Z
+	// Checks One cached entry per selected binding and feature, rather than individual live probe kinds.
+	Checks *[]FeatureVerificationDetail `json:"checks,omitempty"`
+
+	// ObservationTime Examples: 2026-11-23T12:00:00Z
 	ObservationTime nullable.Nullable[time.Time] `json:"observationTime,omitempty"`
 
-	// Status Example: passed
+	// Status Examples: passed
 	Status VerificationSummaryStatus `json:"status"`
 }
 
-// VerificationSummaryStatus Example: passed
+// VerificationSummaryStatus Examples: passed
 type VerificationSummaryStatus string
 
 // CleanupScope defines model for CleanupScope.
@@ -1607,9 +2081,6 @@ type DryRun = bool
 
 // GcpBillingAccountId defines model for GcpBillingAccountId.
 type GcpBillingAccountId = string
-
-// IdempotencyKeyOptional Examples: 01H5X8Z2AB3CDEFGHJKMNP0QRS
-type IdempotencyKeyOptional = string
 
 // IdempotencyKeyRequired Examples: 01H5X8Z2AB3CDEFGHJKMNP0QRS
 type IdempotencyKeyRequired = string
@@ -1857,15 +2328,6 @@ type ResolveGcpBillingRequirementsParams struct {
 	// is a stable, opaque customer identifier (the service documents its exact
 	// shape in the per-endpoint description).
 	XTenantId *XTenantIDOptional `json:"X-Tenant-Id,omitempty"`
-
-	// IdempotencyKey Optional variant of the Idempotency-Key envelope for read-like POST
-	// operations (e.g. bulk-read endpoints exposed as POST because they carry
-	// a large request body). When provided, the server caches the response for
-	// a short window and replays it for identical retries; when absent, the
-	// operation is executed fresh each call.
-	//
-	// UUID v4 or ULID recommended for uniqueness. Max length 255.
-	IdempotencyKey *IdempotencyKeyOptional `json:"Idempotency-Key,omitempty"`
 }
 
 // CreateGcpCloudConnectConnectionParams defines parameters for CreateGcpCloudConnectConnection.
@@ -2029,15 +2491,6 @@ type ResolveGcpCloudConnectRequirementsParams struct {
 	// is a stable, opaque customer identifier (the service documents its exact
 	// shape in the per-endpoint description).
 	XTenantId *XTenantIDOptional `json:"X-Tenant-Id,omitempty"`
-
-	// IdempotencyKey Optional variant of the Idempotency-Key envelope for read-like POST
-	// operations (e.g. bulk-read endpoints exposed as POST because they carry
-	// a large request body). When provided, the server caches the response for
-	// a short window and replays it for identical retries; when absent, the
-	// operation is executed fresh each call.
-	//
-	// UUID v4 or ULID recommended for uniqueness. Max length 255.
-	IdempotencyKey *IdempotencyKeyOptional `json:"Idempotency-Key,omitempty"`
 }
 
 // CreateGcpBillingAccountJSONRequestBody defines body for CreateGcpBillingAccount for application/json ContentType.
@@ -2465,8 +2918,7 @@ type ClientInterface interface {
 
 	// GetGcpBillingAccount Get a GCP billing account connection
 	//
-	// Returns the billing account connection and its activation `status`
-	// (`pending`, `active` or `failed`, with `failureReason` when failed).
+	// Returns the billing account connection.
 	//
 	// Corresponds with GET /onboarding/v2/billing/gcp/accounts/{id} (the `GetGcpBillingAccount` operationId).
 	GetGcpBillingAccount(ctx context.Context, id GcpBillingAccountId, params *GetGcpBillingAccountParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -2693,8 +3145,7 @@ func (c *Client) DeleteGcpBillingAccount(ctx context.Context, id GcpBillingAccou
 
 // GetGcpBillingAccount Get a GCP billing account connection
 //
-// Returns the billing account connection and its activation `status`
-// (`pending`, `active` or `failed`, with `failureReason` when failed).
+// Returns the billing account connection.
 //
 // Corresponds with GET /onboarding/v2/billing/gcp/accounts/{id} (the `GetGcpBillingAccount` operationId).
 func (c *Client) GetGcpBillingAccount(ctx context.Context, id GcpBillingAccountId, params *GetGcpBillingAccountParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3195,17 +3646,6 @@ func NewResolveGcpBillingRequirementsRequest(server string, params *ResolveGcpBi
 			req.Header.Set("X-Tenant-Id", headerParam0)
 		}
 
-		if params.IdempotencyKey != nil {
-			var headerParam1 string
-
-			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-			if err != nil {
-				return nil, err
-			}
-
-			req.Header.Set("Idempotency-Key", headerParam1)
-		}
-
 	}
 
 	return req, nil
@@ -3637,17 +4077,6 @@ func NewResolveGcpCloudConnectRequirementsRequestWithBody(server string, params 
 			req.Header.Set("X-Tenant-Id", headerParam0)
 		}
 
-		if params.IdempotencyKey != nil {
-			var headerParam1 string
-
-			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-			if err != nil {
-				return nil, err
-			}
-
-			req.Header.Set("Idempotency-Key", headerParam1)
-		}
-
 	}
 
 	return req, nil
@@ -3783,8 +4212,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetGcpBillingAccountWithResponse Get a GCP billing account connection
 	//
-	// Returns the billing account connection and its activation `status`
-	// (`pending`, `active` or `failed`, with `failureReason` when failed).
+	// Returns the billing account connection.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -3971,6 +4399,15 @@ type CreateGcpBillingAccountResp413Headers struct {
 	XRateLimitReset     *int
 }
 
+// CreateGcpBillingAccountResp415Headers the declared response headers of an HTTP 415 response for CreateGcpBillingAccount
+type CreateGcpBillingAccountResp415Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
 // CreateGcpBillingAccountResp422Headers the declared response headers of an HTTP 422 response for CreateGcpBillingAccount
 type CreateGcpBillingAccountResp422Headers struct {
 	ContentLanguage     *string
@@ -4013,7 +4450,7 @@ type CreateGcpBillingAccountResp struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *GcpBillingAccount
+	JSON200 *GcpBillingAccountPreview
 	// JSON201 the response for an HTTP 201 `application/json` response
 	JSON201 *GcpBillingAccount
 	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
@@ -4026,6 +4463,8 @@ type CreateGcpBillingAccountResp struct {
 	ApplicationproblemJSON409 *Conflict
 	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
 	ApplicationproblemJSON413 *RequestTooLarge
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *UnsupportedMediaType
 	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
 	ApplicationproblemJSON422 *UnprocessableContent
 	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
@@ -4048,6 +4487,8 @@ type CreateGcpBillingAccountResp struct {
 	Headers409 *CreateGcpBillingAccountResp409Headers
 	// Headers413 the parsed response headers for an HTTP 413 response
 	Headers413 *CreateGcpBillingAccountResp413Headers
+	// Headers415 the parsed response headers for an HTTP 415 response
+	Headers415 *CreateGcpBillingAccountResp415Headers
 	// Headers422 the parsed response headers for an HTTP 422 response
 	Headers422 *CreateGcpBillingAccountResp422Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -4059,7 +4500,7 @@ type CreateGcpBillingAccountResp struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r CreateGcpBillingAccountResp) GetJSON200() *GcpBillingAccount {
+func (r CreateGcpBillingAccountResp) GetJSON200() *GcpBillingAccountPreview {
 	return r.JSON200
 }
 
@@ -4091,6 +4532,11 @@ func (r CreateGcpBillingAccountResp) GetApplicationproblemJSON409() *Conflict {
 // GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
 func (r CreateGcpBillingAccountResp) GetApplicationproblemJSON413() *RequestTooLarge {
 	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r CreateGcpBillingAccountResp) GetApplicationproblemJSON415() *UnsupportedMediaType {
+	return r.ApplicationproblemJSON415
 }
 
 // GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
@@ -4156,6 +4602,7 @@ type DeleteGcpBillingAccountResp200Headers struct {
 type DeleteGcpBillingAccountResp204Headers struct {
 	ContentLanguage     *string
 	RequestId           *RequestID
+	XDryRun             *bool
 	XRateLimitLimit     *int
 	XRateLimitRemaining *int
 	XRateLimitReset     *int
@@ -4765,6 +5212,15 @@ type CreateGcpCloudConnectConnectionResp413Headers struct {
 	XRateLimitReset     *int
 }
 
+// CreateGcpCloudConnectConnectionResp415Headers the declared response headers of an HTTP 415 response for CreateGcpCloudConnectConnection
+type CreateGcpCloudConnectConnectionResp415Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
 // CreateGcpCloudConnectConnectionResp422Headers the declared response headers of an HTTP 422 response for CreateGcpCloudConnectConnection
 type CreateGcpCloudConnectConnectionResp422Headers struct {
 	ContentLanguage     *string
@@ -4820,6 +5276,8 @@ type CreateGcpCloudConnectConnectionResp struct {
 	ApplicationproblemJSON409 *Conflict
 	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
 	ApplicationproblemJSON413 *RequestTooLarge
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *UnsupportedMediaType
 	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
 	ApplicationproblemJSON422 *UnprocessableContent
 	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
@@ -4842,6 +5300,8 @@ type CreateGcpCloudConnectConnectionResp struct {
 	Headers409 *CreateGcpCloudConnectConnectionResp409Headers
 	// Headers413 the parsed response headers for an HTTP 413 response
 	Headers413 *CreateGcpCloudConnectConnectionResp413Headers
+	// Headers415 the parsed response headers for an HTTP 415 response
+	Headers415 *CreateGcpCloudConnectConnectionResp415Headers
 	// Headers422 the parsed response headers for an HTTP 422 response
 	Headers422 *CreateGcpCloudConnectConnectionResp422Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -4885,6 +5345,11 @@ func (r CreateGcpCloudConnectConnectionResp) GetApplicationproblemJSON409() *Con
 // GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
 func (r CreateGcpCloudConnectConnectionResp) GetApplicationproblemJSON413() *RequestTooLarge {
 	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r CreateGcpCloudConnectConnectionResp) GetApplicationproblemJSON415() *UnsupportedMediaType {
+	return r.ApplicationproblemJSON415
 }
 
 // GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
@@ -4950,6 +5415,7 @@ type DeleteGcpCloudConnectConnectionResp200Headers struct {
 type DeleteGcpCloudConnectConnectionResp204Headers struct {
 	ContentLanguage     *string
 	RequestId           *RequestID
+	XDryRun             *bool
 	XRateLimitLimit     *int
 	XRateLimitRemaining *int
 	XRateLimitReset     *int
@@ -5730,6 +6196,24 @@ type ResolveGcpCloudConnectRequirementsResp413Headers struct {
 	XRateLimitReset     *int
 }
 
+// ResolveGcpCloudConnectRequirementsResp415Headers the declared response headers of an HTTP 415 response for ResolveGcpCloudConnectRequirements
+type ResolveGcpCloudConnectRequirementsResp415Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ResolveGcpCloudConnectRequirementsResp422Headers the declared response headers of an HTTP 422 response for ResolveGcpCloudConnectRequirements
+type ResolveGcpCloudConnectRequirementsResp422Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
 // ResolveGcpCloudConnectRequirementsResp429Headers the declared response headers of an HTTP 429 response for ResolveGcpCloudConnectRequirements
 type ResolveGcpCloudConnectRequirementsResp429Headers struct {
 	ContentLanguage     *string
@@ -5774,6 +6258,10 @@ type ResolveGcpCloudConnectRequirementsResp struct {
 	ApplicationproblemJSON409 *Conflict
 	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
 	ApplicationproblemJSON413 *RequestTooLarge
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *UnsupportedMediaType
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *UnprocessableContent
 	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
 	ApplicationproblemJSON429 *RateLimited
 	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
@@ -5792,6 +6280,10 @@ type ResolveGcpCloudConnectRequirementsResp struct {
 	Headers409 *ResolveGcpCloudConnectRequirementsResp409Headers
 	// Headers413 the parsed response headers for an HTTP 413 response
 	Headers413 *ResolveGcpCloudConnectRequirementsResp413Headers
+	// Headers415 the parsed response headers for an HTTP 415 response
+	Headers415 *ResolveGcpCloudConnectRequirementsResp415Headers
+	// Headers422 the parsed response headers for an HTTP 422 response
+	Headers422 *ResolveGcpCloudConnectRequirementsResp422Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *ResolveGcpCloudConnectRequirementsResp429Headers
 	// Headers500 the parsed response headers for an HTTP 500 response
@@ -5828,6 +6320,16 @@ func (r ResolveGcpCloudConnectRequirementsResp) GetApplicationproblemJSON409() *
 // GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
 func (r ResolveGcpCloudConnectRequirementsResp) GetApplicationproblemJSON413() *RequestTooLarge {
 	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r ResolveGcpCloudConnectRequirementsResp) GetApplicationproblemJSON415() *UnsupportedMediaType {
+	return r.ApplicationproblemJSON415
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r ResolveGcpCloudConnectRequirementsResp) GetApplicationproblemJSON422() *UnprocessableContent {
+	return r.ApplicationproblemJSON422
 }
 
 // GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
@@ -5978,8 +6480,7 @@ func (c *ClientWithResponses) DeleteGcpBillingAccountWithResponse(ctx context.Co
 
 // GetGcpBillingAccountWithResponse Get a GCP billing account connection
 //
-// Returns the billing account connection and its activation `status`
-// (`pending`, `active` or `failed`, with `failureReason` when failed).
+// Returns the billing account connection.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -6174,7 +6675,7 @@ func ParseCreateGcpBillingAccountResp(rsp *http.Response) (*CreateGcpBillingAcco
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest GcpBillingAccount
+		var dest GcpBillingAccountPreview
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -6221,6 +6722,13 @@ func ParseCreateGcpBillingAccountResp(rsp *http.Response) (*CreateGcpBillingAcco
 			return nil, err
 		}
 		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest UnsupportedMediaType
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest UnprocessableContent
@@ -6540,6 +7048,44 @@ func ParseCreateGcpBillingAccountResp(rsp *http.Response) (*CreateGcpBillingAcco
 			headers.XRateLimitReset = &value
 		}
 		response.Headers413 = &headers
+	case rsp.StatusCode == 415:
+		var headers CreateGcpBillingAccountResp415Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers415 = &headers
 	case rsp.StatusCode == 422:
 		var headers CreateGcpBillingAccountResp422Headers
 		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
@@ -6861,6 +7407,13 @@ func ParseDeleteGcpBillingAccountResp(rsp *http.Response) (*DeleteGcpBillingAcco
 				return nil, err
 			}
 			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-Dry-Run"); len(values) > 0 {
+			var value bool
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-Dry-Run", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XDryRun = &value
 		}
 		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
 			var value int
@@ -8038,6 +8591,13 @@ func ParseCreateGcpCloudConnectConnectionResp(rsp *http.Response) (*CreateGcpClo
 		}
 		response.ApplicationproblemJSON413 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest UnsupportedMediaType
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest UnprocessableContent
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -8363,6 +8923,44 @@ func ParseCreateGcpCloudConnectConnectionResp(rsp *http.Response) (*CreateGcpClo
 			headers.XRateLimitReset = &value
 		}
 		response.Headers413 = &headers
+	case rsp.StatusCode == 415:
+		var headers CreateGcpCloudConnectConnectionResp415Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers415 = &headers
 	case rsp.StatusCode == 422:
 		var headers CreateGcpCloudConnectConnectionResp422Headers
 		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
@@ -8698,6 +9296,13 @@ func ParseDeleteGcpCloudConnectConnectionResp(rsp *http.Response) (*DeleteGcpClo
 				return nil, err
 			}
 			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-Dry-Run"); len(values) > 0 {
+			var value bool
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-Dry-Run", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XDryRun = &value
 		}
 		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
 			var value int
@@ -10318,6 +10923,20 @@ func ParseResolveGcpCloudConnectRequirementsResp(rsp *http.Response) (*ResolveGc
 		}
 		response.ApplicationproblemJSON413 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest UnsupportedMediaType
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest UnprocessableContent
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest RateLimited
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -10584,6 +11203,82 @@ func ParseResolveGcpCloudConnectRequirementsResp(rsp *http.Response) (*ResolveGc
 			headers.XRateLimitReset = &value
 		}
 		response.Headers413 = &headers
+	case rsp.StatusCode == 415:
+		var headers ResolveGcpCloudConnectRequirementsResp415Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers415 = &headers
+	case rsp.StatusCode == 422:
+		var headers ResolveGcpCloudConnectRequirementsResp422Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers422 = &headers
 	case rsp.StatusCode == 429:
 		var headers ResolveGcpCloudConnectRequirementsResp429Headers
 		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
