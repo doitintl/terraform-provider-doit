@@ -341,11 +341,11 @@ func mapAlertScopes(ctx context.Context, scopes *[]models.ExternalScopeFilter, d
 			datasource_alerts.ScopesValue{}.AttributeTypes(ctx),
 			map[string]attr.Value{
 				"case_insensitive": types.BoolPointerValue(s.CaseInsensitive),
-				"id":               types.StringValue(s.Id),
+				"id":               types.StringValue(canonicalDimensionsID(s.Id, string(s.Type))),
 				"include_null":     types.BoolPointerValue(s.IncludeNull),
 				"inverse":          types.BoolPointerValue(s.Inverse),
 				"mode":             types.StringPointerValue((*string)(s.Mode)),
-				"type":             types.StringValue(string(s.Type)),
+				"type":             types.StringValue(canonicalDimensionsType(string(s.Type))),
 				"values":           valuesList,
 			},
 		)

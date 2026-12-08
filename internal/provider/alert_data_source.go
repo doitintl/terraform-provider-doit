@@ -323,9 +323,9 @@ func (ds *alertDataSource) mapScopeToModel(ctx context.Context, scope *models.Ex
 		datasource_alert.ScopesValue{}.AttributeTypes(ctx),
 		map[string]attr.Value{
 			"case_insensitive": types.BoolPointerValue(scope.CaseInsensitive),
-			"id":               types.StringValue(scope.Id),
+			"id":               types.StringValue(canonicalDimensionsID(scope.Id, string(scope.Type))),
 			"include_null":     types.BoolPointerValue(scope.IncludeNull),
-			"type":             types.StringValue(string(scope.Type)),
+			"type":             types.StringValue(canonicalDimensionsType(string(scope.Type))),
 			"mode":             mode,
 			"inverse":          inverse,
 			"values":           values,

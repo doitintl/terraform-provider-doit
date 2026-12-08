@@ -289,11 +289,11 @@ func (d *budgetDataSource) mapBudgetToModel(ctx context.Context, budget *models.
 
 			scopeAttrs := map[string]attr.Value{
 				"case_insensitive": types.BoolPointerValue(scope.CaseInsensitive),
-				"id":               types.StringValue(scope.Id),
+				"id":               types.StringValue(canonicalDimensionsID(scope.Id, string(scope.Type))),
 				"include_null":     types.BoolPointerValue(scope.IncludeNull),
 				"inverse":          types.BoolPointerValue(scope.Inverse),
 				"mode":             types.StringPointerValue((*string)(scope.Mode)),
-				"type":             types.StringValue(string(scope.Type)),
+				"type":             types.StringValue(canonicalDimensionsType(string(scope.Type))),
 				"values":           valuesVal,
 			}
 			var d diag.Diagnostics

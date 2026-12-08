@@ -16325,6 +16325,8 @@ components:
             - system_label
             - attribution
             - attribution_group
+            - allocation_rule
+            - allocation
             - gke
             - gke_label
             - unallocated
@@ -16477,6 +16479,8 @@ components:
             - system_label
             - attribution
             - attribution_group
+            - allocation_rule
+            - allocation
             - gke
             - gke_label
     ExternalSplitTarget:
@@ -16490,7 +16494,7 @@ components:
           type: string
           description: |-
             Type of the target.
-            If split type is "attribution_group", then target type must be "attribution".
+            If split type is "allocation" (or "attribution_group"), then target type must be "allocation_rule" (or "attribution").
             Otherwise split types and target types must be the same.
           example: "attribution"
           enum:
@@ -16503,6 +16507,8 @@ components:
             - system_label
             - attribution
             - attribution_group
+            - allocation_rule
+            - allocation
             - gke
             - gke_label
         value:

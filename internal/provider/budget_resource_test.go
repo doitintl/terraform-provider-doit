@@ -552,12 +552,9 @@ func TestAccBudget_Import(t *testing.T) {
 				ResourceName:      "doit_budget.this",
 				ImportState:       true,
 				ImportStateVerify: true,
-				// Import has no prior state for normalizeDimensionsType to compare
-				// against, so an aliased scope type is stored as the canonical name
-				// the API returns ("attribution" for the configured
-				// "allocation_rule"). Documented behavior, and it converges on the
-				// first apply; TestAccBudget_ScopesAliasTypes covers that path.
-				ImportStateVerifyIgnore: []string{"scopes.0.id", "scopes.0.type"},
+				// Import has no prior state; the scope type and id are read in
+				// the current spelling ("allocation_rule"), whichever spelling
+				// the API returns, so they match the configuration exactly.
 			},
 			// Configuration generated for the import (an import block with
 			// -generate-config-out) is valid and plans no change.
@@ -594,9 +591,6 @@ func TestAccBudget_ImportWithoutAlerts(t *testing.T) {
 				ResourceName:      "doit_budget.this",
 				ImportState:       true,
 				ImportStateVerify: true,
-				// Import has no prior state to keep the aliased scope type
-				// (see TestAccBudget_Import).
-				ImportStateVerifyIgnore: []string{"scopes.0.id", "scopes.0.type"},
 			},
 			{
 				ResourceName:    "doit_budget.this",
@@ -1176,10 +1170,9 @@ func TestAccBudget_OmittedCollaborators_Import(t *testing.T) {
 				Config: testAccBudgetOmittedCollaborators(n, "import"),
 			},
 			{
-				ResourceName:            "doit_budget.this",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"scopes.0.id", "scopes.0.type"},
+				ResourceName:      "doit_budget.this",
+				ImportState:       true,
+				ImportStateVerify: true,
 			},
 			{
 				Config: testAccBudgetOmittedCollaborators(n, "import"),
@@ -3290,8 +3283,10 @@ func TestAccBudget_LegacyScopeMigration(t *testing.T) {
 		PreCheck:                 testAccPreCheckFunc(t),
 		TerraformVersionChecks:   testAccTFVersionChecks,
 		Steps: []resource.TestStep{
-			// Adopt the out-of-band budget. The config spells the scope the way the
-			// API synthesizes it, so import lands on exactly the configured value.
+			// Adopt the out-of-band budget. The API synthesizes the scope with the
+			// legacy type names; import stores their current spelling
+			// ("allocation_rule"), which the config uses, so import lands on
+			// exactly the configured value.
 			{
 				PreConfig:    func() { budgetID = createLegacyScopeBudget(t, name) },
 				Config:       testAccBudgetLegacyScope(name),
@@ -3351,8 +3346,8 @@ resource "doit_budget" "legacy" {
   time_interval = "month"
   scopes = [
     {
-      type   = "attribution"
-      id     = "attribution"
+      type   = "allocation_rule"
+      id     = "allocation_rule"
       values = ["%s"]
     }
   ]

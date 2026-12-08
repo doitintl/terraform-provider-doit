@@ -54,7 +54,7 @@ func (d *dimensionDataSource) Schema(ctx context.Context, _ datasource.SchemaReq
 	// lists them only on the dimensions list endpoint, and whether this lookup
 	// resolves them is unverified (the CI tenant has no Attribute plan).
 	if typeAttr, ok := s.Attributes["type"].(dsschema.StringAttribute); ok {
-		typeAttr.Validators = append(typeAttr.Validators, deprecatedDimensionsTypeValidator{})
+		typeAttr.Validators = append(typeAttr.Validators, deprecatedDimensionsTypeValidator{idHint: true})
 		typeAttr.Description = appendDescriptionNote(typeAttr.Description, attributionTierDimensionPlainNote)
 		typeAttr.MarkdownDescription = appendDescriptionNote(typeAttr.MarkdownDescription, attributionTierDimensionNote)
 		s.Attributes["type"] = typeAttr
@@ -129,7 +129,13 @@ func (d *dimensionDataSource) Read(ctx context.Context, req datasource.ReadReque
 	userID := state.Id.ValueString()
 	state.Id = types.StringPointerValue(dimension.Id)
 	if dimension.Id != nil {
-		state.Id = types.StringValue(normalizeDimensionsType(*dimension.Id, userID))
+		// The response may omit the type; the lookup resolved the requested
+		// one, so it stands in for the type of the returned id.
+		apiType := userType
+		if dimension.Type != nil {
+			apiType = string(*dimension.Type)
+		}
+		state.Id = types.StringValue(normalizeDimensionsID(*dimension.Id, userID, apiType, userType))
 	}
 	state.Label = types.StringPointerValue(dimension.Label)
 	if dimension.Type != nil {

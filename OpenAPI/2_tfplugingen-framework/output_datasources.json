@@ -18904,7 +18904,7 @@
 																	"name": "type",
 																	"string": {
 																		"computed_optional_required": "computed",
-																		"description": "Type of the target.\nIf split type is \"attribution_group\", then target type must be \"attribution\".\nOtherwise split types and target types must be the same."
+																		"description": "Type of the target.\nIf split type is \"allocation\" (or \"attribution_group\"), then target type must be \"allocation_rule\" (or \"attribution\").\nOtherwise split types and target types must be the same."
 																	}
 																},
 																{

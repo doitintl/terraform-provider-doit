@@ -119,7 +119,7 @@ func TestReportQueryAcceptsAttributionValues(t *testing.T) {
 		if !validateStringValue(ctx, attribute.Validators, path.Root("type"), "not_a_type").HasError() {
 			t.Errorf("%s: an unknown type is accepted", attributePath)
 		}
-		assertHasDeprecatedDimensionsTypeValidator(t, attribute.Validators)
+		assertHasDeprecatedDimensionsTypeValidator(t, attribute.Validators, true)
 		if strings.Contains(attribute.MarkdownDescription, attributionTierTypeNote) {
 			t.Errorf("%s: carries the resource-only tier note", attributePath)
 		}

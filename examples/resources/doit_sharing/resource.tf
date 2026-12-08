@@ -65,10 +65,10 @@ resource "doit_budget" "example" {
   collaborators = [for p in local.permissions : { email = p.user, role = p.role }]
 
   scopes = [{
-    type   = "attribution"
-    id     = "attribution"
+    type   = "allocation_rule"
+    id     = "allocation_rule"
     mode   = "is"
-    values = ["your-attribution-id"]
+    values = ["your-allocation-id"]
   }]
 }
 

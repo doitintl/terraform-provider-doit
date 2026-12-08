@@ -400,7 +400,7 @@ Read-Only:
 
 - `id` (String) ID of the target.
 - `type` (String) Type of the target.
-If split type is "attribution_group", then target type must be "attribution".
+If split type is "allocation" (or "attribution_group"), then target type must be "allocation_rule" (or "attribution").
 Otherwise split types and target types must be the same.
 - `value` (Number) Percent of the target, represented in float format. E.g. 30% is 0.3. Required only if the Split Mode is custom.
 

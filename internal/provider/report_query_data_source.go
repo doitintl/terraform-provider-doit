@@ -66,6 +66,7 @@ func (d *reportQueryDataSource) Schema(ctx context.Context, _ datasource.SchemaR
 	reportSchema := resource_report.ReportResourceSchema(ctx)
 	allowAttributionQueryValues(reportSchema.Attributes)
 	appendDimensionsTypeDeprecationValidators(reportSchema.Attributes, reportDimensionsTypeAttributePaths...)
+	appendSplitTypeDeprecationValidators(reportSchema.Attributes)
 	rejectNullCollectionElements(reportSchema.Attributes)
 	describeExcludePartialIntervals(reportSchema.Attributes, excludePartialIntervalsQueryNote)
 	configAttr, ok := reportSchema.Attributes["config"].(rsschema.SingleNestedAttribute)

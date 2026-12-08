@@ -5022,7 +5022,7 @@
 																						"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 																					}
 																				],
-																				"schema_definition": "stringvalidator.OneOf(\n\"datetime\",\n\"fixed\",\n\"optional\",\n\"label\",\n\"tag\",\n\"project_label\",\n\"system_label\",\n\"attribution\",\n\"attribution_group\",\n\"gke\",\n\"gke_label\",\n\"unallocated\",\n)"
+																				"schema_definition": "stringvalidator.OneOf(\n\"datetime\",\n\"fixed\",\n\"optional\",\n\"label\",\n\"tag\",\n\"project_label\",\n\"system_label\",\n\"attribution\",\n\"attribution_group\",\n\"allocation_rule\",\n\"allocation\",\n\"gke\",\n\"gke_label\",\n\"unallocated\",\n)"
 																			}
 																		}
 																	]
@@ -5049,7 +5049,7 @@
 																	"name": "type",
 																	"string": {
 																		"computed_optional_required": "computed_optional",
-																		"description": "Type of the target.\nIf split type is \"attribution_group\", then target type must be \"attribution\".\nOtherwise split types and target types must be the same.",
+																		"description": "Type of the target.\nIf split type is \"allocation\" (or \"attribution_group\"), then target type must be \"allocation_rule\" (or \"attribution\").\nOtherwise split types and target types must be the same.",
 																		"validators": [
 																			{
 																				"custom": {
@@ -5058,7 +5058,7 @@
 																							"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 																						}
 																					],
-																					"schema_definition": "stringvalidator.OneOf(\n\"datetime\",\n\"fixed\",\n\"optional\",\n\"label\",\n\"tag\",\n\"project_label\",\n\"system_label\",\n\"attribution\",\n\"attribution_group\",\n\"gke\",\n\"gke_label\",\n)"
+																					"schema_definition": "stringvalidator.OneOf(\n\"datetime\",\n\"fixed\",\n\"optional\",\n\"label\",\n\"tag\",\n\"project_label\",\n\"system_label\",\n\"attribution\",\n\"attribution_group\",\n\"allocation_rule\",\n\"allocation\",\n\"gke\",\n\"gke_label\",\n)"
 																				}
 																			}
 																		]
@@ -5089,7 +5089,7 @@
 																			"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 																		}
 																	],
-																	"schema_definition": "stringvalidator.OneOf(\n\"datetime\",\n\"fixed\",\n\"optional\",\n\"label\",\n\"tag\",\n\"project_label\",\n\"system_label\",\n\"attribution\",\n\"attribution_group\",\n\"gke\",\n\"gke_label\",\n)"
+																	"schema_definition": "stringvalidator.OneOf(\n\"datetime\",\n\"fixed\",\n\"optional\",\n\"label\",\n\"tag\",\n\"project_label\",\n\"system_label\",\n\"attribution\",\n\"attribution_group\",\n\"allocation_rule\",\n\"allocation\",\n\"gke\",\n\"gke_label\",\n)"
 																}
 															}
 														]
