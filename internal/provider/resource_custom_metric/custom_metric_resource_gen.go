@@ -63,7 +63,10 @@ func CustomMetricResourceSchema(ctx context.Context) schema.Schema {
 				Computed:            true,
 				Description:         "Description of the metric.",
 				MarkdownDescription: "Description of the metric.",
-				Default:             stringdefault.StaticString(""),
+				Validators: []validator.String{
+					stringvalidator.UTF8LengthAtMost(2500),
+				},
+				Default: stringdefault.StaticString(""),
 			},
 			"etag": schema.StringAttribute{
 				Computed:            true,
@@ -89,7 +92,7 @@ func CustomMetricResourceSchema(ctx context.Context) schema.Schema {
 				Description:         "Name of the metric. It must contain a character other than a space. It is stored and returned exactly as sent, without trimming.",
 				MarkdownDescription: "Name of the metric. It must contain a character other than a space. It is stored and returned exactly as sent, without trimming.",
 				Validators: []validator.String{
-					stringvalidator.UTF8LengthAtLeast(1),
+					stringvalidator.UTF8LengthBetween(1, 256),
 					stringvalidator.RegexMatches(regexp.MustCompile("\\S"), ""),
 				},
 			},

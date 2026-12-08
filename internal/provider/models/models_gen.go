@@ -18225,6 +18225,7 @@ type ClientInterface interface {
 	//   - `value_not_in_enum`: a value outside its allowed set.
 	//   - `out_of_range`: a number outside its bounds, or `decimals.min`
 	//     greater than `decimals.max`.
+	//   - `too_long`: a string longer than its `maxLength`.
 	//   - `invalid_formula`: `formula` does not parse; `detail` says why.
 	//   - `unknown_variable`: `formula` uses a letter with no variable.
 	//   - `allocation_not_found`: no allocation with this id for the
@@ -18280,6 +18281,7 @@ type ClientInterface interface {
 	//   - `value_not_in_enum`: a value outside its allowed set.
 	//   - `out_of_range`: a number outside its bounds, or `decimals.min`
 	//     greater than `decimals.max`.
+	//   - `too_long`: a string longer than its `maxLength`.
 	//   - `invalid_formula`: `formula` does not parse; `detail` says why.
 	//   - `unknown_variable`: `formula` uses a letter with no variable.
 	//   - `allocation_not_found`: no allocation with this id for the
@@ -20941,6 +20943,7 @@ func (c *Client) ListCustomMetrics(ctx context.Context, params *ListCustomMetric
 //   - `value_not_in_enum`: a value outside its allowed set.
 //   - `out_of_range`: a number outside its bounds, or `decimals.min`
 //     greater than `decimals.max`.
+//   - `too_long`: a string longer than its `maxLength`.
 //   - `invalid_formula`: `formula` does not parse; `detail` says why.
 //   - `unknown_variable`: `formula` uses a letter with no variable.
 //   - `allocation_not_found`: no allocation with this id for the
@@ -21006,6 +21009,7 @@ func (c *Client) CreateCustomMetricWithBody(ctx context.Context, params *CreateC
 //   - `value_not_in_enum`: a value outside its allowed set.
 //   - `out_of_range`: a number outside its bounds, or `decimals.min`
 //     greater than `decimals.max`.
+//   - `too_long`: a string longer than its `maxLength`.
 //   - `invalid_formula`: `formula` does not parse; `detail` says why.
 //   - `unknown_variable`: `formula` uses a letter with no variable.
 //   - `allocation_not_found`: no allocation with this id for the
@@ -34870,6 +34874,7 @@ type ClientWithResponsesInterface interface {
 	//   - `value_not_in_enum`: a value outside its allowed set.
 	//   - `out_of_range`: a number outside its bounds, or `decimals.min`
 	//     greater than `decimals.max`.
+	//   - `too_long`: a string longer than its `maxLength`.
 	//   - `invalid_formula`: `formula` does not parse; `detail` says why.
 	//   - `unknown_variable`: `formula` uses a letter with no variable.
 	//   - `allocation_not_found`: no allocation with this id for the
@@ -34925,6 +34930,7 @@ type ClientWithResponsesInterface interface {
 	//   - `value_not_in_enum`: a value outside its allowed set.
 	//   - `out_of_range`: a number outside its bounds, or `decimals.min`
 	//     greater than `decimals.max`.
+	//   - `too_long`: a string longer than its `maxLength`.
 	//   - `invalid_formula`: `formula` does not parse; `detail` says why.
 	//   - `unknown_variable`: `formula` uses a letter with no variable.
 	//   - `allocation_not_found`: no allocation with this id for the
@@ -52846,6 +52852,7 @@ func (c *ClientWithResponses) ListCustomMetricsWithResponse(ctx context.Context,
 //   - `value_not_in_enum`: a value outside its allowed set.
 //   - `out_of_range`: a number outside its bounds, or `decimals.min`
 //     greater than `decimals.max`.
+//   - `too_long`: a string longer than its `maxLength`.
 //   - `invalid_formula`: `formula` does not parse; `detail` says why.
 //   - `unknown_variable`: `formula` uses a letter with no variable.
 //   - `allocation_not_found`: no allocation with this id for the
@@ -52907,6 +52914,7 @@ func (c *ClientWithResponses) CreateCustomMetricWithBodyWithResponse(ctx context
 //   - `value_not_in_enum`: a value outside its allowed set.
 //   - `out_of_range`: a number outside its bounds, or `decimals.min`
 //     greater than `decimals.max`.
+//   - `too_long`: a string longer than its `maxLength`.
 //   - `invalid_formula`: `formula` does not parse; `detail` says why.
 //   - `unknown_variable`: `formula` uses a letter with no variable.
 //   - `allocation_not_found`: no allocation with this id for the
