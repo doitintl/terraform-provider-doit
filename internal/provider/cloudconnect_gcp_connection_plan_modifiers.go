@@ -3,28 +3,78 @@ package provider
 import (
 	"context"
 
+	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_cloudconnect_gcp_connection"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
-// useNullForUnknownGcpFeatureInputsWhenConfigNull proposes null for
-// feature_inputs when it is omitted from configuration. Omitting the block
-// clears the stored inputs: the update request sends featureInputs: null.
-func useNullForUnknownGcpFeatureInputsWhenConfigNull() planmodifier.Object {
-	return useNullForUnknownGcpFeatureInputsWhenConfigNullModifier{}
+const gcpBigQueryFinOpsDefaultLocation = "US"
+
+// planGcpFeatureInputsDefaultsWhenConfigNull plans the inputs the API stores
+// when feature_inputs is omitted: the default location while feature_ids
+// contains "bigquery-finops", no inputs otherwise. Omitting the block resets
+// the stored inputs to these defaults.
+func planGcpFeatureInputsDefaultsWhenConfigNull() planmodifier.Object {
+	return planGcpFeatureInputsDefaultsWhenConfigNullModifier{}
 }
 
-type useNullForUnknownGcpFeatureInputsWhenConfigNullModifier struct{}
+type planGcpFeatureInputsDefaultsWhenConfigNullModifier struct{}
 
-func (m useNullForUnknownGcpFeatureInputsWhenConfigNullModifier) Description(_ context.Context) string {
-	return "Proposes null when feature_inputs is null so that omitting the block clears the stored inputs."
+func (m planGcpFeatureInputsDefaultsWhenConfigNullModifier) Description(_ context.Context) string {
+	return "Plans the default inputs when feature_inputs is omitted, so that omitting the block resets the stored inputs."
 }
 
-func (m useNullForUnknownGcpFeatureInputsWhenConfigNullModifier) MarkdownDescription(ctx context.Context) string {
+func (m planGcpFeatureInputsDefaultsWhenConfigNullModifier) MarkdownDescription(ctx context.Context) string {
 	return m.Description(ctx)
 }
 
-func (m useNullForUnknownGcpFeatureInputsWhenConfigNullModifier) PlanModifyObject(_ context.Context, req planmodifier.ObjectRequest, resp *planmodifier.ObjectResponse) {
-	if req.ConfigValue.IsNull() {
-		resp.PlanValue = req.ConfigValue
+func (m planGcpFeatureInputsDefaultsWhenConfigNullModifier) PlanModifyObject(ctx context.Context, req planmodifier.ObjectRequest, resp *planmodifier.ObjectResponse) {
+	if !req.ConfigValue.IsNull() {
+		return
 	}
+
+	var featureIDSet types.Set
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("feature_ids"), &featureIDSet)...)
+	if resp.Diagnostics.HasError() || featureIDSet.IsUnknown() {
+		return
+	}
+	var featureIDs []types.String
+	resp.Diagnostics.Append(featureIDSet.ElementsAs(ctx, &featureIDs, false)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	selected := false
+	for _, id := range featureIDs {
+		if id.IsUnknown() {
+			return
+		}
+		if id.ValueString() == gcpBigQueryFinOpsFeatureID {
+			selected = true
+		}
+	}
+	if !selected {
+		resp.PlanValue = req.ConfigValue
+		return
+	}
+
+	finops, diags := resource_cloudconnect_gcp_connection.NewBigqueryFinopsValue(
+		resource_cloudconnect_gcp_connection.BigqueryFinopsValue{}.AttributeTypes(ctx),
+		map[string]attr.Value{"location": types.StringValue(gcpBigQueryFinOpsDefaultLocation)},
+	)
+	resp.Diagnostics.Append(diags...)
+	inputs, diags := resource_cloudconnect_gcp_connection.NewFeatureInputsValue(
+		resource_cloudconnect_gcp_connection.FeatureInputsValue{}.AttributeTypes(ctx),
+		map[string]attr.Value{"bigquery_finops": finops},
+	)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	plan, diags := inputs.ToObjectValue(ctx)
+	resp.Diagnostics.Append(diags...)
+	resp.PlanValue = plan
 }

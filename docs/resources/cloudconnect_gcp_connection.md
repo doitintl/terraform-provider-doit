@@ -68,7 +68,7 @@ resource "doit_cloudconnect_gcp_connection" "organization" {
 
 - `catalog_version` (String) Catalog version from `doit_cloudconnect_gcp_requirements`. When set, the API refuses the change if the feature catalog changed since. When omitted, the provider stores the version the API recorded.
 - `dataset_id` (String) BigQuery dataset ID. Required when `scope_kind` is `gcp_dataset`. Changing it replaces the connection.
-- `feature_inputs` (Attributes) Inputs of features that need them. Omit it to use the API defaults; removing it clears the stored inputs. (see [below for nested schema](#nestedatt--feature_inputs))
+- `feature_inputs` (Attributes) Inputs of features that need them. Omit it to use the defaults (`US` for the `bigquery-finops` location); removing it resets the stored inputs to the defaults. (see [below for nested schema](#nestedatt--feature_inputs))
 - `organization_id` (String) Numeric Google Cloud organization ID. Required when `scope_kind` is `gcp_organization`. Changing it replaces the connection.
 - `project_id` (String) Google Cloud project ID. Required when `scope_kind` is `gcp_project` or `gcp_dataset`. Changing it replaces the connection.
 - `role_id` (String) ID of the custom IAM role created for the connection. Defaults to `doit_cmp_role` for an organization or project and to a dataset role for a dataset. Changing it replaces the connection.

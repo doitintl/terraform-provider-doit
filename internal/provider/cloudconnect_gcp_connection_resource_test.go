@@ -98,8 +98,9 @@ func TestAccCloudconnectGcpConnection_Basic(t *testing.T) {
 }
 
 // TestAccCloudconnectGcpConnection_FeatureInputs sets the BigQuery FinOps
-// inputs, changes them in place and clears them together with a change of
-// feature_ids. The service account needs the BigQuery FinOps permissions.
+// inputs, changes them in place, clears them together with a change of
+// feature_ids and resets them to the default location. The service account
+// needs the BigQuery FinOps permissions.
 func TestAccCloudconnectGcpConnection_FeatureInputs(t *testing.T) {
 	resource.Test(t, resource.TestCase{ //nolint:paralleltest // sequential: one connection per service account
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
@@ -163,7 +164,7 @@ func TestAccCloudconnectGcpConnection_FeatureInputs(t *testing.T) {
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
 				},
 			},
-			// Removing the inputs alone clears them too.
+			// Removing the inputs alone resets the location to the default.
 			{
 				Config: testAccCloudconnectGcpConnectionConfig(`["core", "bigquery-finops"]`, testAccGcpFeatureInputs("EU")),
 			},
@@ -175,7 +176,8 @@ func TestAccCloudconnectGcpConnection_FeatureInputs(t *testing.T) {
 					},
 				},
 				ConfigStateChecks: []statecheck.StateCheck{
-					statecheck.ExpectKnownValue(testAccGcpConnection, tfjsonpath.New("feature_inputs"), knownvalue.Null()),
+					statecheck.ExpectKnownValue(testAccGcpConnection, tfjsonpath.New("feature_inputs").AtMapKey("bigquery_finops").AtMapKey("location"),
+						knownvalue.StringExact("US")),
 				},
 			},
 			{

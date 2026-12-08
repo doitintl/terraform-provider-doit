@@ -112,16 +112,16 @@ func (r *cloudconnectGcpConnectionResource) Schema(ctx context.Context, _ resour
 		}
 	}
 
-	// feature_inputs is cleared by omitting it (featureInputs: null).
+	// Omitting feature_inputs resets the stored inputs to the API defaults.
 	if attr, ok := s.Attributes["feature_inputs"].(schema.SingleNestedAttribute); ok {
-		attr.PlanModifiers = append(attr.PlanModifiers, useNullForUnknownGcpFeatureInputsWhenConfigNull())
+		attr.PlanModifiers = append(attr.PlanModifiers, planGcpFeatureInputsDefaultsWhenConfigNull())
 		attr.Validators = append(attr.Validators, objectvalidator.AlsoRequires(path.MatchRelative().AtName("bigquery_finops")))
 		if finops, ok := attr.Attributes["bigquery_finops"].(schema.SingleNestedAttribute); ok {
 			finops.Description = "Inputs of the `bigquery-finops` feature. Requires `bigquery-finops` in `feature_ids`."
 			finops.MarkdownDescription = finops.Description
 			attr.Attributes["bigquery_finops"] = finops
 		}
-		attr.Description = "Inputs of features that need them. Omit it to use the API defaults; removing it clears the stored inputs."
+		attr.Description = "Inputs of features that need them. Omit it to use the defaults (`US` for the `bigquery-finops` location); removing it resets the stored inputs to the defaults."
 		attr.MarkdownDescription = attr.Description
 		s.Attributes["feature_inputs"] = attr
 	}

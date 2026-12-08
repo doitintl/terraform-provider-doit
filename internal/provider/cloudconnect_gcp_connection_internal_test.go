@@ -287,7 +287,7 @@ func TestBuildGcpFeatureInputs(t *testing.T) {
 	}
 }
 
-func TestUseNullForUnknownGcpFeatureInputsWhenConfigNull(t *testing.T) {
+func TestPlanGcpFeatureInputsDefaultsWhenConfigNull(t *testing.T) {
 	eu := gcpFeatureInputsValue(t, "EU")
 	us := gcpFeatureInputsValue(t, "US")
 	attrTypes := resource_cloudconnect_gcp_connection.FeatureInputsValue{}.AttributeTypes(t.Context())
@@ -302,24 +302,46 @@ func TestUseNullForUnknownGcpFeatureInputsWhenConfigNull(t *testing.T) {
 		return obj
 	}
 
+	s := gcpConnectionTestSchema(t)
+	setType := tftypes.Set{ElementType: tftypes.String}
+	featureIDs := func(ids ...string) tftypes.Value {
+		values := make([]tftypes.Value, 0, len(ids))
+		for _, id := range ids {
+			values = append(values, tftypes.NewValue(tftypes.String, id))
+		}
+		return tftypes.NewValue(setType, values)
+	}
+	core := featureIDs("core")
+	finops := featureIDs("core", "bigquery-finops")
+	unknownIDs := tftypes.NewValue(setType, tftypes.UnknownValue)
+	unknownElement := tftypes.NewValue(setType, []tftypes.Value{tftypes.NewValue(tftypes.String, tftypes.UnknownValue)})
+
 	tests := []struct {
-		name   string
-		config types.Object
-		plan   types.Object
-		state  types.Object
-		want   types.Object
+		name       string
+		featureIDs tftypes.Value
+		config     types.Object
+		plan       types.Object
+		state      types.Object
+		want       types.Object
 	}{
-		{name: "create, omitted: null instead of unknown", config: objectNull, plan: objectUnknown, state: objectNull, want: objectNull},
-		{name: "update, removed: null instead of the stored value", config: objectNull, plan: toObject(eu), state: toObject(eu), want: objectNull},
-		{name: "update, removed while another attribute changes", config: objectNull, plan: objectUnknown, state: toObject(eu), want: objectNull},
-		{name: "configured value is kept", config: toObject(us), plan: toObject(us), state: toObject(eu), want: toObject(us)},
-		{name: "unknown configured value is kept", config: objectUnknown, plan: objectUnknown, state: toObject(eu), want: objectUnknown},
+		{name: "create, omitted without bigquery-finops: null", featureIDs: core, config: objectNull, plan: objectUnknown, state: objectNull, want: objectNull},
+		{name: "create, omitted with bigquery-finops: default location", featureIDs: finops, config: objectNull, plan: objectUnknown, state: objectNull, want: toObject(us)},
+		{name: "update, removed with bigquery-finops: default location instead of the stored value", featureIDs: finops, config: objectNull, plan: toObject(eu), state: toObject(eu), want: toObject(us)},
+		{name: "update, removed together with bigquery-finops: null", featureIDs: core, config: objectNull, plan: objectUnknown, state: toObject(eu), want: objectNull},
+		{name: "unknown feature_ids: plan left unknown", featureIDs: unknownIDs, config: objectNull, plan: objectUnknown, state: toObject(eu), want: objectUnknown},
+		{name: "unknown feature ID: plan left unknown", featureIDs: unknownElement, config: objectNull, plan: objectUnknown, state: toObject(eu), want: objectUnknown},
+		{name: "configured value is kept", featureIDs: finops, config: toObject(us), plan: toObject(us), state: toObject(eu), want: toObject(us)},
+		{name: "unknown configured value is kept", featureIDs: finops, config: objectUnknown, plan: objectUnknown, state: toObject(eu), want: objectUnknown},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			req := planmodifier.ObjectRequest{ConfigValue: tt.config, PlanValue: tt.plan, StateValue: tt.state}
+			config := tfsdk.Config{Schema: s, Raw: onboardingTestRaw(t, s, map[string]tftypes.Value{
+				"feature_ids":    tt.featureIDs,
+				"feature_inputs": tfValue(t, tt.config),
+			})}
+			req := planmodifier.ObjectRequest{Config: config, ConfigValue: tt.config, PlanValue: tt.plan, StateValue: tt.state}
 			resp := &planmodifier.ObjectResponse{PlanValue: tt.plan}
-			useNullForUnknownGcpFeatureInputsWhenConfigNull().PlanModifyObject(t.Context(), req, resp)
+			planGcpFeatureInputsDefaultsWhenConfigNull().PlanModifyObject(t.Context(), req, resp)
 			if resp.Diagnostics.HasError() {
 				t.Fatalf("diagnostics: %v", resp.Diagnostics)
 			}
