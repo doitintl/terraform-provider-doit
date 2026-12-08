@@ -2,10 +2,10 @@ package provider
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"time"
 
-	"github.com/cenkalti/backoff/v5"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 )
 
@@ -31,19 +31,13 @@ import (
 //
 // The wait between attempts is the response's Retry-After when usable, else
 // problemRetryInterval.
+//
+// When ctx ends during a wait, the result wraps ctx.Err() together with the
+// last refusal, as DCIRetryClient.Do does: errors.Is(err,
+// context.DeadlineExceeded) (or context.Canceled) holds, the refusal stays
+// reachable with errors.As for the message, and problemFromError reports false,
+// so a caller does not mistake a timeout for a final refusal.
 func retryOnProblemCodes(ctx context.Context, codes []string, call func(idempotencyKey string) error) error {
-	return retryOnProblemCodesWith(ctx, codes, newProblemRetryBackOff, call)
-}
-
-// newProblemRetryBackOff is the production wait policy of retryOnProblemCodes.
-func newProblemRetryBackOff() backoff.BackOff {
-	return backoff.NewConstantBackOff(problemRetryInterval)
-}
-
-// retryOnProblemCodesWith is retryOnProblemCodes with an explicit wait policy,
-// so tests do not sleep for real.
-func retryOnProblemCodesWith(ctx context.Context, codes []string, newBackOff func() backoff.BackOff, call func(idempotencyKey string) error) error {
-	policy := newBackOff()
 	for {
 		err := call(newIdempotencyKey())
 		problem, ok := problemFromError(err)
@@ -51,10 +45,7 @@ func retryOnProblemCodesWith(ctx context.Context, codes []string, newBackOff fun
 			return err
 		}
 
-		wait := policy.NextBackOff()
-		if wait == backoff.Stop {
-			return err
-		}
+		wait := problemRetryInterval
 		if retryAfter, ok := retryAfterOf(err); ok {
 			wait = retryAfter
 		}
@@ -68,7 +59,7 @@ func retryOnProblemCodesWith(ctx context.Context, codes []string, newBackOff fun
 		select {
 		case <-ctx.Done():
 			timer.Stop()
-			return err
+			return fmt.Errorf("%w (last response before giving up: %w)", ctx.Err(), err)
 		case <-timer.C:
 		}
 	}

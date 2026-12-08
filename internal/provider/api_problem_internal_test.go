@@ -6,11 +6,9 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
-	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
-
-	"github.com/cenkalti/backoff/v5"
 )
 
 func testFailure(status int, header http.Header, body string) *apiError {
@@ -101,114 +99,163 @@ func TestAPIErrorDetail(t *testing.T) {
 	}
 }
 
-// fastProblemRetry is a wait policy for tests: no real sleeping.
-func fastProblemRetry() backoff.BackOff { return backoff.NewConstantBackOff(time.Millisecond) }
-
-func TestRetryOnProblemCodes(t *testing.T) {
-	t.Parallel()
-
-	refusal := func(code string, retryable *bool, header http.Header) error {
-		field := ""
-		if retryable != nil {
-			field = fmt.Sprintf(`,"retryable":%t`, *retryable)
-		}
-		return fmt.Errorf("creating: %w", testFailure(422, header, fmt.Sprintf(`{"code":%q%s}`, code, field)))
+// problemRefusal is an API refusal as the retry client reports it.
+func problemRefusal(code string, retryable *bool, header http.Header) error {
+	field := ""
+	if retryable != nil {
+		field = fmt.Sprintf(`,"retryable":%t`, *retryable)
 	}
+	return fmt.Errorf("creating: %w", testFailure(422, header, fmt.Sprintf(`{"code":%q%s}`, code, field)))
+}
+
+// retryTripwire bounds the contexts of the retry tests that are expected to
+// finish early. It is not a multiple of problemRetryInterval or of the
+// transport tests' retryInterval, so on a failure path the deadline and a
+// retry never come due at the same virtual instant.
+const retryTripwire = 10*time.Minute + 7*time.Second
+
+// TestRetryOnProblemCodes runs the helper on virtual time with its production
+// wait (problemRetryInterval), so the elapsed times are exact.
+func TestRetryOnProblemCodes(t *testing.T) {
 	codes := []string{"onboarding.billing_export_not_ready"}
 
 	t.Run("listed retryable code is retried with a new key each time", func(t *testing.T) {
-		t.Parallel()
-		var keys []string
-		err := retryOnProblemCodesWith(t.Context(), codes, fastProblemRetry, func(key string) error {
-			keys = append(keys, key)
-			if len(keys) < 3 {
-				return refusal("onboarding.billing_export_not_ready", new(true), nil)
+		synctest.Test(t, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), retryTripwire)
+			defer cancel()
+			var keys []string
+			start := time.Now()
+			err := retryOnProblemCodes(ctx, codes, func(key string) error {
+				keys = append(keys, key)
+				if len(keys) < 3 {
+					return problemRefusal("onboarding.billing_export_not_ready", new(true), nil)
+				}
+				return nil
+			})
+			if err != nil {
+				t.Fatalf("error = %v, want success on the third attempt", err)
 			}
-			return nil
+			if elapsed := time.Since(start); elapsed != 2*problemRetryInterval {
+				t.Errorf("elapsed = %v, want two waits of problemRetryInterval (%v)", elapsed, 2*problemRetryInterval)
+			}
+			if len(keys) != 3 {
+				t.Fatalf("attempts = %d, want 3", len(keys))
+			}
+			sorted := slices.Clone(keys)
+			slices.Sort(sorted)
+			if len(slices.Compact(sorted)) != 3 || slices.Contains(keys, "") {
+				t.Errorf("keys = %q, want three distinct non-empty keys", keys)
+			}
 		})
-		if err != nil {
-			t.Fatalf("error = %v, want success on the third attempt", err)
-		}
-		if len(keys) != 3 {
-			t.Fatalf("attempts = %d, want 3", len(keys))
-		}
-		sorted := slices.Clone(keys)
-		slices.Sort(sorted)
-		if len(slices.Compact(sorted)) != 3 || slices.Contains(keys, "") {
-			t.Errorf("keys = %q, want three distinct non-empty keys", keys)
-		}
 	})
 
 	for _, tt := range []struct {
 		name string
 		err  error
 	}{
-		{"unlisted code", refusal("onboarding.billing_connection_activating", new(true), nil)},
-		{"retryable false", refusal("onboarding.billing_export_not_ready", new(false), nil)},
-		{"retryable missing", refusal("onboarding.billing_export_not_ready", nil, nil)},
+		{"unlisted code", problemRefusal("onboarding.billing_connection_activating", new(true), nil)},
+		{"retryable false", problemRefusal("onboarding.billing_export_not_ready", new(false), nil)},
+		{"retryable missing", problemRefusal("onboarding.billing_export_not_ready", nil, nil)},
 		{"not a problem", errors.New("dial tcp: connection refused")},
 	} {
 		t.Run(tt.name+" is returned at once", func(t *testing.T) {
-			t.Parallel()
-			calls := 0
-			err := retryOnProblemCodesWith(t.Context(), codes, fastProblemRetry, func(string) error {
-				calls++
-				return tt.err
+			synctest.Test(t, func(t *testing.T) {
+				ctx, cancel := context.WithTimeout(t.Context(), retryTripwire)
+				defer cancel()
+				calls := 0
+				start := time.Now()
+				err := retryOnProblemCodes(ctx, codes, func(string) error {
+					calls++
+					return tt.err
+				})
+				if calls != 1 || err != tt.err { //nolint:errorlint // the very error must come back unwrapped
+					t.Errorf("calls = %d, error = %v; want 1 call returning the error", calls, err)
+				}
+				if elapsed := time.Since(start); elapsed != 0 {
+					t.Errorf("elapsed = %v, want no wait", elapsed)
+				}
 			})
-			if calls != 1 || !errors.Is(err, tt.err) {
-				t.Errorf("calls = %d, error = %v; want 1 call returning the error", calls, err)
-			}
 		})
 	}
 
 	t.Run("Retry-After is honored", func(t *testing.T) {
-		t.Parallel()
-		var mu sync.Mutex
-		var times []time.Time
-		err := retryOnProblemCodesWith(t.Context(), codes, fastProblemRetry, func(string) error {
-			mu.Lock()
-			defer mu.Unlock()
-			times = append(times, time.Now())
-			if len(times) == 1 {
-				return refusal("onboarding.billing_export_not_ready", new(true), http.Header{"Retry-After": {"2"}})
+		synctest.Test(t, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), retryTripwire)
+			defer cancel()
+			calls := 0
+			start := time.Now()
+			err := retryOnProblemCodes(ctx, codes, func(string) error {
+				calls++
+				if calls == 1 {
+					return problemRefusal("onboarding.billing_export_not_ready", new(true), http.Header{"Retry-After": {"7"}})
+				}
+				return nil
+			})
+			if err != nil {
+				t.Fatal(err)
 			}
-			return nil
+			if elapsed := time.Since(start); elapsed != 7*time.Second {
+				t.Errorf("elapsed = %v, want the Retry-After of 7s", elapsed)
+			}
 		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if gap := times[1].Sub(times[0]); gap < 2*time.Second {
-			t.Errorf("waited %v, want the Retry-After of 2s", gap)
-		}
 	})
 
-	t.Run("production policy", func(t *testing.T) {
-		t.Parallel()
-		if got := newProblemRetryBackOff().NextBackOff(); got != problemRetryInterval {
-			t.Errorf("wait = %v, want problemRetryInterval (%v)", got, problemRetryInterval)
-		}
-		// A final refusal returns at once through the production entry point,
-		// without waiting problemRetryInterval.
-		want := refusal("onboarding.billing_export_not_ready", new(false), nil)
-		calls := 0
-		err := retryOnProblemCodes(t.Context(), codes, func(string) error {
-			calls++
-			return want
+	// The context ends during a wait. The result must say so, keep the last
+	// refusal reachable for the message, and not read as a plain refusal.
+	for _, tt := range []struct {
+		name      string
+		stop      func(context.Context) (context.Context, context.CancelFunc)
+		wantErr   error
+		wantAt    time.Duration
+		wantCalls int
+	}{
+		{
+			name: "deadline",
+			stop: func(ctx context.Context) (context.Context, context.CancelFunc) {
+				return context.WithTimeout(ctx, 20*time.Second)
+			},
+			wantErr:   context.DeadlineExceeded,
+			wantAt:    20 * time.Second,
+			wantCalls: 2, // at 0s and 15s
+		},
+		{
+			name: "cancellation",
+			stop: func(ctx context.Context) (context.Context, context.CancelFunc) {
+				ctx, cancel := context.WithCancel(ctx)
+				time.AfterFunc(5*time.Second, cancel)
+				return ctx, cancel
+			},
+			wantErr:   context.Canceled,
+			wantAt:    5 * time.Second,
+			wantCalls: 1,
+		},
+	} {
+		t.Run("context "+tt.name+" during the wait", func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				ctx, cancel := tt.stop(t.Context())
+				defer cancel()
+				calls := 0
+				start := time.Now()
+				err := retryOnProblemCodes(ctx, codes, func(string) error {
+					calls++
+					return problemRefusal("onboarding.billing_export_not_ready", new(true), nil)
+				})
+				if elapsed := time.Since(start); elapsed != tt.wantAt {
+					t.Errorf("elapsed = %v, want %v", elapsed, tt.wantAt)
+				}
+				if calls != tt.wantCalls {
+					t.Errorf("calls = %d, want %d", calls, tt.wantCalls)
+				}
+				if !errors.Is(err, tt.wantErr) {
+					t.Errorf("errors.Is(%v, %v) = false", err, tt.wantErr)
+				}
+				if failure, ok := asAPIError(err); !ok || failure.StatusCode != 422 {
+					t.Errorf("error = %v, want the last refusal attached", err)
+				}
+				if problem, ok := problemFromError(err); ok {
+					t.Errorf("problemFromError() = %+v, want false for an error the context ended", problem)
+				}
+			})
 		})
-		if calls != 1 || !errors.Is(err, want) {
-			t.Errorf("calls = %d, error = %v; want 1 call returning the refusal", calls, err)
-		}
-	})
-
-	t.Run("context end returns the last error", func(t *testing.T) {
-		t.Parallel()
-		ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
-		defer cancel()
-		slow := func() backoff.BackOff { return backoff.NewConstantBackOff(time.Hour) }
-		want := refusal("onboarding.billing_export_not_ready", new(true), nil)
-		err := retryOnProblemCodesWith(ctx, codes, slow, func(string) error { return want })
-		if !errors.Is(err, want) {
-			t.Errorf("error = %v, want the last refusal", err)
-		}
-	})
+	}
 }
