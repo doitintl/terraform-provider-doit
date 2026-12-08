@@ -164,6 +164,7 @@ Some APIs return an object for every resource, even one that never configured it
 - **Read**: keep the API default out of state (null) unless the prior state or plan already holds the object. A disabled object is kept out of state whatever its leaves are (`{enabled: false, limit: 5}` too) while the prior is null or unknown; once the prior holds an object, it is mapped as returned. An enabled object is always mapped, so one enabled outside Terraform shows up as a change. `TestMapBudgetRollover` covers the prior × API matrix. Reference: `mapBudgetRollover` (`budget.go`).
 - **Removing a configured block** needs an object plan modifier that plans null when the configuration omits it (`useNullForOmittedBudgetRollover`, `budget_plan_modifiers.go`). Terraform proposes null for the removed block, but the framework (v1.19, `MarkComputedNilsAsUnknown`) turns that into Unknown because the attribute is Computed, and an unknown value is left out of the request, so the stored object survives. Have the request builder send the explicit "off" value for a null plan.
 - Test: omit the block on create (empty plan, no state entry), configure it, remove it, and configure the default value explicitly.
+- When the object with Required leaves sits inside a Category B wrapper that the configuration omits, the whole wrapper plans unknown. Handle it at the wrapper: see [Leaves below an omitted Category B wrapper](#leaves-below-an-omitted-category-b-wrapper).
 
 ### UseStateForUnknown for Stable Fields
 
@@ -379,7 +380,7 @@ A modifier runs for every plan, and for an omitted Optional+Computed attribute w
 2. **What omitting means:** clear (null or `[]`), keep the stored value, reset to a default, or defer (unknown). `useNullOrDefaultForForecastSettings` resets: with forecast on, dropping `forecast_settings` plans the default object even though the plan held the stored settings. Say it in `Description()`.
 3. **Act only on a null config value.** Return early for a configured or unknown value so what the user set, and an unknown reference, reach the plan unchanged.
 4. **Read siblings from the config first, then the plan.** The config tells whether the user omitted the sibling; the plan tells what it resolves to. Append the diagnostics of every `GetAttribute` to `resp.Diagnostics` and return on error. Never write `_ = req.Config.GetAttribute(...)`: a path that stops existing then turns into a silent null instead of an error. (`diagsuppressed` catches `x, _ :=`, `_ =` and bare calls.)
-5. **Know when it does not run.** The framework (v1.19.0, `NestedAttributeObjectPlanModify` in `internal/fwserver/attribute_plan_modification.go`) runs the modifiers of an object's children only when the planned object is known and not null; for a null or unknown one it returns first ("any plan modification from a null or unknown object into a known object must occur at the object level"). A custom-typed parent such as `config.*` does not stop it. Measured with instrumented modifiers on the CI tenant (`TestAccReport_PlanShapeOfOmittedConfig`): with `config` set, the modifiers of `config.count` and `config.metrics` ran on every plan; with `config` omitted they did not run on the create plan or on an update plan that changes another attribute (the plan of `config` is unknown there, so `report.go` fills these children in the overlay), and they did run on a plan without changes, where `config` is the stored one. Pin the plan shape of the case you rely on with an acceptance test.
+5. **Know when it does not run.** The framework (v1.19.0, `NestedAttributeObjectPlanModify` in `internal/fwserver/attribute_plan_modification.go`) runs the modifiers of an object's children only when the planned object is known and not null; for a null or unknown one it returns first ("any plan modification from a null or unknown object into a known object must occur at the object level"). A custom-typed parent such as `config.*` does not stop it. Measured with instrumented modifiers on the CI tenant (`TestAccReport_PlanShapeOfOmittedConfig`): with `config` set, the modifiers of `config.count` and `config.metrics` ran on every plan; with `config` omitted they did not run on the create plan or on an update plan that changes another attribute (the plan of `config` is unknown there, so `report.go` fills these children in the overlay), and they did run on a plan without changes, where `config` is the stored one. Pin the plan shape of the case you rely on with an acceptance test. When a stored Category B wrapper is omitted, the plan differs and the wrapper plans unknown. See [Leaves below an omitted Category B wrapper](#leaves-below-an-omitted-category-b-wrapper).
 6. **Keep the other layers in step.** The overlay, the Read mapping and the request builder must agree with the value the modifier plans (`useEmptyForUnconfiguredMetricsMirror` and `mapReportToModel`, the clearing table above).
 7. **Name it for what it does.** `clearableattr` classifies attributes by modifier names of the form `use{Empty,Null}ForUnknown*WhenConfigNull` as Category A. A modifier that clears nothing server-side (the metrics mirror) must not use such a name.
 
@@ -480,6 +481,25 @@ is skipped (only leaves are checked) for list containers and any object nested i
 Category C cannot target an individual element, so the list, not its element
 sub-objects, is the clearable unit.
 
+#### Leaves below an omitted Category B wrapper
+
+A Category B wrapper object (`config` on `doit_report`) is not managed while the configuration omits it. Once the resource has a stored value, the framework does not plan it that way (v1.19.0, `internal/fwserver/server_planresourcechange.go`):
+
+1. It applies every leaf's schema `Default` where the configuration is null, below an omitted wrapper too. A stored value that differs from the default (set in the console) makes the plan differ from the prior state.
+2. Terraform Core plans the Required leaves of a stored nested list as null below an omitted wrapper, which is what removing a configured block leaves (see [API Defaults for Objects with Required Leaves](#api-defaults-for-objects-with-required-leaves)). That also makes the plan differ.
+3. Because the plan differs, `MarkComputedNilsAsUnknown` marks the wrapper and every other unconfigured computed attribute unknown. The leaf modifiers below the wrapper do not run (point 5 under [Writing a custom plan modifier](#writing-a-custom-plan-modifier-decisions-to-make)).
+4. An update that leaves the unknown wrapper out of the request keeps the stored value, so every later plan shows the same change. It never converges.
+
+Follow the wrapper's category:
+
+- **Omitted Category B wrapper:** in `ModifyPlan`, plan the stored wrapper. When every other difference is an unknown on an attribute the configuration omits, plan the whole prior state, so the plan is empty. An unknown the configuration sets (a reference) is a change. Planning only the wrapper is not enough: the other computed attributes (`labels`) are already unknown, so every run would plan an empty update. The update request leaves the wrapper out. References: `planStoredReportConfigWhenOmitted` and `planUnchangedExceptUnconfiguredUnknowns` (`report_config_omitted.go`), and the `reportConfigOmitted` check in `Update` (`report_resource.go`).
+- **Configured wrapper:** keep the generated `Default`. An omitted leaf plans its default and the update sends it, so a value set in the console plans back to the default (Category A behavior).
+- **Omitted does not mean "reset the leaves to their defaults".** That contradicts the Category B classification, and stored settings can depend on each other: resetting one of them can make the API reject a stored combination it accepted before.
+- **Checks stop at an omitted wrapper.** After any read-only guard, when the configuration omits the wrapper or leaves it unknown, `ModifyPlan` skips every check of the values stored under it. Those values are not managed, and they were valid when the API stored them. Reference: the `config` wrapper guard in `ModifyPlan` (`report_resource.go`), `TestReportResource_ModifyPlan_ConfigOmittedStoredCumulativeComparison`.
+- **Never drop a generated `Default` in `Schema()`** to make such a diff go away. The `Default` is the API contract, and `requestguard` and `overlaycheck` read it, so an override that drops it needs a `//nolint`. Needing one is the sign that it is the wrong fix.
+
+Before you write attribute-specific code for a diff like this, check whether sibling attributes have the same diff (in #525 every defaulted leaf under `config` did), and decide what omitting should mean first. Tests: the Category B wrapper item in the [testing checklist](../testing/SKILL.md#checklist-for-new-tests).
+
 #### Classification rules
 
 | Question                                                                                                      | If yes →                                     |
@@ -528,9 +548,10 @@ Without it, a report declared without `config` whose value changed outside Terra
 plans an update to the cleared value on every plan. A shared generic modifier cannot
 know the wrapper, so wrap it (`useEmptyForUnknownBoolInReportConfigWhenConfigNull`; keep
 the `use…ForUnknown…WhenConfigNull` name shape, which `clearableattr` matches). Test it
-with an acceptance step that creates the resource without the wrapper, changes the value
-through the API in `PreConfig`, and expects an empty plan, plus a unit row whose
-`tfsdk.Config` has the wrapper null. Do not state what removing the whole object does from reasoning:
+with a unit row whose `tfsdk.Config` has the wrapper null, plus the Category B wrapper
+steps in the [testing checklist](../testing/SKILL.md#checklist-for-new-tests). See also
+[Leaves below an omitted Category B wrapper](#leaves-below-an-omitted-category-b-wrapper).
+Do not state what removing the whole object does from reasoning:
 measure it, then pin it with a test. The `clearableattr` linter reads the leaf names
 from a literal list, so keep the schema loop's names literal (a shared variable hides
 them).
@@ -599,7 +620,14 @@ An `IsUnknown()` check alone does not make a guard correct: deciding what unknow
 
 The same unknown reaches code outside `ModifyPlan`:
 
-- **Plan-time validators on update** that read `req.Plan` skip an omitted Category B attribute because it is unknown. Resolve it first: `plannedOrStoredGetter` (`report_validator.go`) returns the stored value when the plan is unknown and config omits the attribute. Without it, `layout = "cumulative_comparison"` on a stored report without `secondary_time_range` passed the plan and failed at the API (`TestAccReport_CumulativeComparisonOnUpdateRequiresSecondaryTimeRange`).
+- **Plan-time checks in `ModifyPlan` read the configuration on create and the plan on update.**
+  - **On update**, a check that reads `req.Plan` skips an omitted Category B attribute because it is unknown. Resolve it first: `plannedOrStoredGetter` (`report_validator.go`) returns the stored value when the plan is unknown and the configuration omits the attribute. Without it, `layout = "cumulative_comparison"` on a stored report without `secondary_time_range` passed the plan and failed at the API (`TestAccReport_CumulativeComparisonOnUpdateRequiresSecondaryTimeRange`).
+  - **On create** there is no stored value. An omitted Optional+Computed attribute plans whatever the framework and the attribute's plan modifiers made of it, and attribute modifiers run before `ModifyPlan`:
+    - a schema `Default`, or a value a modifier set, which can be null. `useNullOrDefaultForForecastSettings` plans `{mode = "totals"}` with forecast on and null with forecast off (`TestAccReport_PlanShapeOfForecastSettings`);
+    - unknown, either because nothing set it (`MarkComputedNilsAsUnknown`) or because a modifier deferred on an unknown dependency (the same modifier, while `forecast` is unknown).
+  - Decide on a known or null plan as planned. When the plan is unknown and the configuration is null, look at what the attribute's modifier depends on. If a dependency is unknown, defer. If the attribute has no such modifier, it is absent, so decide on absence: a check that requires `secondary_time_range` would otherwise never fire on create. An unknown the configuration sets (a reference) defers.
+  - A unit row for create with an omitted attribute gives the configuration value null and the plan value the framework would produce for that row (unknown, null or a known value). Take it from the attribute's plan-shape test or its modifier's decision table.
+- **A defaulted leaf on a merge PATCH:** the spec's `default` applies when the object is created, and an update keeps a field it leaves out. A schema `Default` plans the default, so the request builder must send it on every update. Otherwise removing the attribute never resets the stored value. If the generated description says that an update keeps the current value, replace that sentence in `Schema()` with what the resource does (`report_exclude_partial_intervals_schema.go`).
 - **Request builders**: `ValueStringPointer()` and the other pointer helpers return nil only for null. For an unknown they return a pointer to the zero value, so the request carries `""` or `false`. Guard every Optional+Computed read with `IsUnknown()` unless the zero value is meant.
 - **The API may reset an omitted field instead of keeping it.** When a request leaves out an unknown Category B attribute, check what the API does. For `config.data_source` it resets to the tenant default, so the stored `billing` silently became `billing-datahub`; `withStoredDataSource` (`report.go`) sends the stored value (`TestAccReport_OmittedDataSourceKeepsStoredValueOnUpdate`). Probe this on the CI tenant, with a control that shows the default differs from the value you store.
 - **An attribute the API requires but the spec marks Optional+Computed** (budget collaborator `role`: the API answers `400 invalid role`, there is no default) is caught at plan time with a validator, not by sending a different value (`budgetCollaboratorsRoleValidator`).

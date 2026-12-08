@@ -38,6 +38,7 @@ func (ds *reportDataSource) Metadata(_ context.Context, req datasource.MetadataR
 
 func (ds *reportDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	s := datasource_report.ReportDataSourceSchema(ctx)
+	describeExcludePartialIntervalsDataSource(s.Attributes)
 
 	s.Attributes["timeouts"] = timeouts.Attributes(ctx)
 
@@ -162,21 +163,25 @@ func (ds *reportDataSource) populateState(ctx context.Context, state *reportData
 
 	config := resp.Config
 
+	// Attributes with a schema default (exclude_partial_intervals, include_subtotals,
+	// sort_dimensions, sort_groups, limit_aggregation) map a nil API response to that
+	// default, not null: a null would differ from the default on every plan.
 	// Helper to create simple map for ConfigValue
 	configMap := map[string]attr.Value{
 		"aggregation":                 types.StringNull(),
 		"currency":                    types.StringNull(),
 		"data_source":                 types.StringNull(),
 		"display_values":              types.StringNull(),
+		"exclude_partial_intervals":   types.BoolValue(false),
 		"forecast_settings":           datasource_report.NewForecastSettingsValueNull(),
 		"include_promotional_credits": types.BoolNull(),
-		"include_subtotals":           types.BoolNull(),
+		"include_subtotals":           types.BoolValue(false),
 		"layout":                      types.StringNull(),
 		// limit_aggregation has the effective server default "none"; mirror the
 		// resource mapper and normalize a nil API response to that default.
 		"limit_aggregation": types.StringValue("none"),
-		"sort_dimensions":   types.StringNull(),
-		"sort_groups":       types.StringNull(),
+		"sort_dimensions":   types.StringValue("desc"),
+		"sort_groups":       types.StringValue("asc"),
 		"time_interval":     types.StringNull(),
 	}
 
@@ -205,6 +210,9 @@ func (ds *reportDataSource) populateState(ctx context.Context, state *reportData
 	}
 	if config.DisplayValues != nil {
 		configMap["display_values"] = types.StringValue(string(*config.DisplayValues))
+	}
+	if config.ExcludePartialIntervals != nil {
+		configMap["exclude_partial_intervals"] = types.BoolValue(*config.ExcludePartialIntervals)
 	}
 	if config.IncludePromotionalCredits != nil {
 		configMap["include_promotional_credits"] = types.BoolValue(*config.IncludePromotionalCredits)
@@ -326,9 +334,15 @@ func (ds *reportDataSource) populateState(ctx context.Context, state *reportData
 	if config.Dimensions != nil {
 		dims := make([]attr.Value, len(*config.Dimensions))
 		for i, dim := range *config.Dimensions {
+			// Data sources expose the current spelling of the legacy
+			// allocation types, whichever spelling the API returns.
+			dimID := dim.Id
+			if dimID != nil {
+				dimID = new(canonicalDimensionsID(*dimID, string(*dim.Type)))
+			}
 			m := map[string]attr.Value{
-				"id":   types.StringPointerValue(dim.Id),
-				"type": types.StringPointerValue(new(string(*dim.Type))),
+				"id":   types.StringPointerValue(dimID),
+				"type": types.StringValue(canonicalDimensionsType(string(*dim.Type))),
 			}
 			dimVal, dimDiags := datasource_report.NewDimensionsValue(datasource_report.DimensionsValue{}.AttributeTypes(ctx), m)
 			diags.Append(dimDiags...)
@@ -347,10 +361,10 @@ func (ds *reportDataSource) populateState(ctx context.Context, state *reportData
 	if config.Filters != nil {
 		filters := make([]attr.Value, len(*config.Filters))
 		for i, f := range *config.Filters {
-			fType := string(f.Type)
+			fType := canonicalDimensionsType(string(f.Type))
 			m := map[string]attr.Value{
 				"case_insensitive": types.BoolPointerValue(f.CaseInsensitive),
-				"id":               types.StringValue(f.Id),
+				"id":               types.StringValue(canonicalDimensionsID(f.Id, string(f.Type))),
 				"include_null":     types.BoolPointerValue(f.IncludeNull),
 				"inverse":          types.BoolPointerValue(f.Inverse),
 				"type":             types.StringValue(fType),
@@ -383,9 +397,13 @@ func (ds *reportDataSource) populateState(ctx context.Context, state *reportData
 	if config.Group != nil {
 		groups := make([]attr.Value, len(*config.Group))
 		for i, g := range *config.Group {
+			groupID := g.Id
+			if groupID != nil {
+				groupID = new(canonicalDimensionsID(*groupID, string(*g.Type)))
+			}
 			m := map[string]attr.Value{
-				"id":   types.StringPointerValue(g.Id),
-				"type": types.StringPointerValue(new(string(*g.Type))),
+				"id":   types.StringPointerValue(groupID),
+				"type": types.StringValue(canonicalDimensionsType(string(*g.Type))),
 			}
 			m["limit"] = datasource_report.NewLimitValueNull()
 
@@ -468,7 +486,7 @@ func (ds *reportDataSource) populateState(ctx context.Context, state *reportData
 		}
 		mfMap["metric"] = metricFilterMetricVal
 		if mf.Values != nil {
-			mfValues, mfValueDiags := types.ListValueFrom(ctx, types.Float64Type, mf.Values)
+			mfValues, mfValueDiags := float64DecimalList(mf.Values)
 			diags.Append(mfValueDiags...)
 			if diags.HasError() {
 				log.Println("Error creating metric filter values mfMap")
@@ -476,7 +494,7 @@ func (ds *reportDataSource) populateState(ctx context.Context, state *reportData
 			}
 			mfMap["values"] = mfValues
 		} else {
-			emptyList2, d := types.ListValueFrom(ctx, types.Float64Type, []float64{})
+			emptyList2, d := float64DecimalList([]float64{})
 			diags.Append(d...)
 			mfMap["values"] = emptyList2
 		}
@@ -499,7 +517,7 @@ func (ds *reportDataSource) populateState(ctx context.Context, state *reportData
 			log.Println("Error creating limit_by_change metric value")
 			return diags
 		}
-		lbcValues, lbcValuesDiags := types.ListValueFrom(ctx, types.Float64Type, lbc.Values)
+		lbcValues, lbcValuesDiags := float64DecimalList(lbc.Values)
 		diags.Append(lbcValuesDiags...)
 		if diags.HasError() {
 			log.Println("Error creating limit_by_change values")
@@ -531,7 +549,7 @@ func (ds *reportDataSource) populateState(ctx context.Context, state *reportData
 				"id":             types.StringPointerValue(s.Id),
 				"include_origin": types.BoolPointerValue(s.IncludeOrigin),
 				"mode":           types.StringValue(string(*s.Mode)),
-				"type":           types.StringValue(string(*s.Type)),
+				"type":           types.StringValue(canonicalDimensionsType(string(*s.Type))),
 			}
 
 			m["origin"] = datasource_report.NewOriginValueNull()
@@ -539,7 +557,7 @@ func (ds *reportDataSource) populateState(ctx context.Context, state *reportData
 			if s.Origin != nil {
 				oMap := map[string]attr.Value{
 					"id":   types.StringPointerValue(s.Origin.Id),
-					"type": types.StringValue(string(*s.Origin.Type)),
+					"type": types.StringValue(canonicalDimensionsType(string(*s.Origin.Type))),
 				}
 				originVal, originDiags := datasource_report.NewOriginValue(datasource_report.OriginValue{}.AttributeTypes(ctx), oMap)
 				diags.Append(originDiags...)
@@ -551,8 +569,8 @@ func (ds *reportDataSource) populateState(ctx context.Context, state *reportData
 				for j, t := range *s.Targets {
 					tMap := map[string]attr.Value{
 						"id":    types.StringPointerValue(t.Id),
-						"type":  types.StringValue(string(*t.Type)),
-						"value": types.Float64PointerValue(t.Value),
+						"type":  types.StringValue(canonicalDimensionsType(string(*t.Type))),
+						"value": float64DecimalPointer(t.Value),
 					}
 					targetVal, targetDiags := datasource_report.NewTargetsValue(datasource_report.TargetsValue{}.AttributeTypes(ctx), tMap)
 					diags.Append(targetDiags...)

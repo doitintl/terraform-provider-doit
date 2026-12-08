@@ -112,10 +112,9 @@ func TestAccBudget_DataSourceDefault(t *testing.T) {
 			dataSourceStep(testAccBudgetDataSource(n, ""), addr, path, billingDataSourceResolved),
 			driftStep(testAccBudgetDataSource(n, "")),
 			{
-				ResourceName:            addr,
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"scopes.0.id", "scopes.0.type"},
+				ResourceName:      addr,
+				ImportState:       true,
+				ImportStateVerify: true,
 			},
 			dataSourceStep(testAccBudgetDataSource(n, "billing"), addr, path, knownvalue.StringExact("billing")),
 			driftStep(testAccBudgetDataSource(n, "billing")),

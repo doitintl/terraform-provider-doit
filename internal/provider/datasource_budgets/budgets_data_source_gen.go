@@ -41,8 +41,8 @@ func BudgetsDataSourceSchema(ctx context.Context) schema.Schema {
 						},
 						"amount": schema.Float64Attribute{
 							Computed:            true,
-							Description:         "Budget period amount, as set on create or update. See `currentPeriodAmount` for the amount that applies to the current period. For budgets with `usePrevSpend`, this is the amount for the current period. Omitted for budgets with `seasonalAmounts`.",
-							MarkdownDescription: "Budget period amount, as set on create or update. See `currentPeriodAmount` for the amount that applies to the current period. For budgets with `usePrevSpend`, this is the amount for the current period. Omitted for budgets with `seasonalAmounts`.",
+							Description:         "Budget period amount, as set on create or update. See `currentPeriodAmount` for the amount that applies to the current period. Omitted for budgets with `usePrevSpend` or `seasonalAmounts`.",
+							MarkdownDescription: "Budget period amount, as set on create or update. See `currentPeriodAmount` for the amount that applies to the current period. Omitted for budgets with `usePrevSpend` or `seasonalAmounts`.",
 						},
 						"budget_name": schema.StringAttribute{
 							Computed: true,
@@ -55,8 +55,8 @@ func BudgetsDataSourceSchema(ctx context.Context) schema.Schema {
 						},
 						"current_period_amount": schema.Float64Attribute{
 							Computed:            true,
-							Description:         "Budget amount for the current period, after growth, rollover and seasonal amounts are applied. Alert thresholds are calculated from this amount.",
-							MarkdownDescription: "Budget amount for the current period, after growth, rollover and seasonal amounts are applied. Alert thresholds are calculated from this amount.",
+							Description:         "Budget amount for the current period, after previous spend, growth, rollover and seasonal amounts are applied. Alert thresholds are calculated from this amount.",
+							MarkdownDescription: "Budget amount for the current period, after previous spend, growth, rollover and seasonal amounts are applied. Alert thresholds are calculated from this amount.",
 						},
 						"current_utilization": schema.Float64Attribute{
 							Computed: true,

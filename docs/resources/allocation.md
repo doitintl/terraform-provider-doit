@@ -127,6 +127,61 @@ resource "doit_allocation" "allocation_by_region" {
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
+# Cost splits: distribute shared costs across the members of a group
+# ─────────────────────────────────────────────────────────────────────────────
+# A split takes the cost of one bucket of a group (a member rule, or the
+# group's unallocated costs) and distributes it across other members. Splits
+# are named by the ids of the selected allocations, so define each member as
+# its own doit_allocation and select it. Here the shared platform costs are
+# split across the regions in proportion to their own cost, and the
+# unallocated costs are split 60/40.
+resource "doit_allocation" "shared_platform" {
+  name        = "Shared Platform"
+  description = "Costs of the shared platform project"
+  rule = {
+    formula = "A"
+    components = [{
+      key    = "project_id"
+      mode   = "is"
+      type   = "fixed"
+      values = ["shared-platform"]
+    }]
+  }
+}
+
+resource "doit_allocation" "by_region_with_shared" {
+  name              = "By Region (shared costs split)"
+  description       = "Regional costs with the shared platform costs distributed"
+  unallocated_costs = "Other Regions"
+  rules = [
+    { action = "select", id = doit_allocation.region_us.id },
+    { action = "select", id = doit_allocation.region_europe.id },
+    { action = "select", id = doit_allocation.shared_platform.id },
+  ]
+  splits = [
+    {
+      # proportional: each target gets a share matching its own cost. Add
+      # driver = { type = "basic", value = "usage" } to weight by usage instead.
+      mode   = "proportional"
+      origin = { type = "allocation_rule", id = doit_allocation.shared_platform.id }
+      targets = [
+        { type = "allocation_rule", id = doit_allocation.region_us.id },
+        { type = "allocation_rule", id = doit_allocation.region_europe.id },
+      ]
+    },
+    {
+      # custom: fixed shares as fractions (0.6 is 60%).
+      mode   = "custom"
+      origin = { type = "unallocated" }
+      targets = [
+        { type = "allocation_rule", id = doit_allocation.region_us.id, value = 0.6 },
+        { type = "allocation_rule", id = doit_allocation.region_europe.id, value = 0.4 },
+      ]
+    },
+  ]
+}
+
+# ─────────────────────────────────────────────────────────────────────────────
 # Organizing allocations in folders
 # ─────────────────────────────────────────────────────────────────────────────
 # Use folder_id to place an allocation inside a Cloud Analytics folder.
@@ -388,6 +443,7 @@ resource "doit_allocation" "payments" {
 - `folder_id` (String) Identifier of the folder that contains the allocation. Set to "root" if the allocation is at the top level (not in a folder).
 - `rule` (Attributes) Single allocation rule. Components can reference other existing allocation rules by using the "allocation_rule" dimension type. (see [below for nested schema](#nestedatt--rule))
 - `rules` (Attributes List) (see [below for nested schema](#nestedatt--rules))
+- `splits` (Attributes List) Cost splits of a group allocation. A split takes the cost of one bucket (`origin`: a rule of this group, or its unallocated costs) and distributes it across other buckets of the same group (`targets`). Splits apply in order to every report that uses this allocation. A rule is named by its `id`, the id of the allocation the rule references: reference a rule with `action = "select"` and `id = doit_allocation.<name>.id`, and use the same reference in `origin.id` or `targets[*].id`. The ids of rules with `action = "create"` are only known after apply. Not allowed on single allocations. The configuration is the source of truth: removing this attribute removes the stored splits, including splits saved in the DoiT console. (see [below for nested schema](#nestedatt--splits))
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))
 - `unallocated_costs` (String) Custom label for values that do not fit into allocation (required for group type allocation).
 
@@ -546,6 +602,67 @@ Optional:
 
 
 
+<a id="nestedatt--splits"></a>
+### Nested Schema for `splits`
+
+Required:
+
+- `mode` (String) How the origin's cost is divided.
+Possible values: `custom`, `even`, `proportional`
+- `origin` (Attributes) The bucket whose cost is distributed. (see [below for nested schema](#nestedatt--splits--origin))
+- `targets` (Attributes List) The rules that receive the origin's cost. (see [below for nested schema](#nestedatt--splits--targets))
+
+Optional:
+
+- `driver` (Attributes) Weights a `proportional` split by this metric instead of by cost, so each
+target takes a share matching its own consumption. Omit it to weight by cost.
+`proportional` only. (see [below for nested schema](#nestedatt--splits--driver))
+
+<a id="nestedatt--splits--origin"></a>
+### Nested Schema for `splits.origin`
+
+Required:
+
+- `type` (String) `unallocated` is the residual cost left by the allocation's own rules.
+`allocation_rule` is one of the rules, named by `id`.
+Possible values: `unallocated`, `allocation_rule`
+
+Optional:
+
+- `id` (String) The rule to distribute. Required for `allocation_rule`, rejected for `unallocated`.
+
+
+<a id="nestedatt--splits--targets"></a>
+### Nested Schema for `splits.targets`
+
+Required:
+
+- `type` (String) `allocation_rule` is one of the allocation's rules, named by `id`.
+`unallocated` is the residual, which carries no `id`.
+Possible values: `allocation_rule`, `unallocated`
+
+Optional:
+
+- `id` (String) A rule of this same allocation. Required for `allocation_rule`, rejected for
+`unallocated` — name the residual with `type`, not with an id.
+- `value` (Number) Share as a fraction, so 0.3 is 30%. Required for `custom` mode, rejected otherwise. Each value must be between 0 and 1, and the values must total at most 1. Whatever the targets do not take stays in the origin, so 0.5 and 0.4 leave 0.1 in the origin.
+
+
+<a id="nestedatt--splits--driver"></a>
+### Nested Schema for `splits.driver`
+
+Required:
+
+- `type` (String) `basic` for a metric every report carries, `extended` for an ingested one,
+`custom` for a custom metric you defined.
+Possible values: `basic`, `extended`, `custom`
+- `value` (String) For `basic`, one of `cost`, `usage` or `savings`. For `extended`, an
+extended metric key. For `custom`, the id of a custom metric. A
+metric this customer cannot use is rejected, and an empty value is
+rejected for `extended` and `custom`.
+
+
+
 <a id="nestedatt--timeouts"></a>
 ### Nested Schema for `timeouts`
 
@@ -572,6 +689,16 @@ Because the API does not delete members together with a group, the provider dele
 - When an inline rule is removed from `rules`, after the group is updated.
 
 Rules with `action = "update"` are the same inline definitions (it is the verb the API expects to change a rule created earlier, and the provider sends it for `create` rules that already exist), so they are deleted the same way. Allocations referenced with `action = "select"` are never deleted by the group. Do not set `id` on a rule with `action = "create"` or `"update"` to point at an allocation managed elsewhere: the provider treats it as part of the group and deletes it with the group; use `action = "select"` for that. If deleting such an allocation fails (for example because something else still references it), the provider reports a warning with its id instead of an error. The group has already been deleted, or already updated so that it no longer references the allocation, and Terraform could not retry the cleanup afterwards. Delete the allocation manually. A group that was imported has every rule recorded as `select`, so destroying it leaves its members in place.
+
+### Cost Splits
+
+`splits` distributes the cost of one bucket of a group allocation (`origin`: one of its rules, or its unallocated costs with `type = "unallocated"`) across other buckets of the same group (`targets`). Splits apply in order to every report that uses the allocation. Only group allocations can have splits.
+
+- **Name rules by id.** `origin.id` and `targets[*].id` are the ids of the allocations the group's rules reference. Select separate `doit_allocation` resources (`action = "select"`) and use the same references, as in the example above. The id of a rule with `action = "create"` is only known after apply, and a resource cannot reference its own attributes.
+- **Modes.** `even` splits equally, `proportional` by each target's own cost (or by the metric in `driver`), and `custom` by each target's `value`, a fraction such as `0.3` for 30%. The values of one split can total at most 1; the API rejects a larger total. Only `custom` targets have a `value`, and only `proportional` splits have a `driver`.
+- **Rules the API checks.** Each target must be a rule of the group (or `unallocated`), a split cannot pay a bucket into itself, a bucket can be the origin of one split only, and a rule that receives from one split cannot be the origin of another. These are reported by the API at apply time.
+- **Removing a member.** Removing a rule that a split references fails unless the same apply also removes or changes the splits that name it.
+- **The configuration is the source of truth.** Removing `splits` (or setting `splits = []`) removes the stored splits, including splits saved in the DoiT console.
 
 ### Removing Selected Member Allocations from a Group
 

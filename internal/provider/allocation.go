@@ -77,6 +77,13 @@ func (r *allocationResource) overlayAllocationComputedFields(ctx context.Context
 		diags.Append(overlayListElements(ctx, &resolved.Rules, &plan.Rules, overlayAllocationRule)...)
 	}
 
+	// ── Splits (list): resolve whole list when Unknown, overlay elements when Known ──
+	if plan.Splits.IsUnknown() {
+		plan.Splits = resolved.Splits
+	} else if !plan.Splits.IsNull() {
+		diags.Append(overlayListElements(ctx, &resolved.Splits, &plan.Splits, overlayAllocationSplit)...)
+	}
+
 	return diags
 }
 
@@ -205,6 +212,10 @@ func (plan *allocationResourceModel) toCreateRequest(ctx context.Context) (req m
 	req.Rule = common.Rule
 	req.Rules = common.Rules
 	req.AnomalyDetection = common.AnomalyDetection
+	// An allocation is created without splits unless some are configured.
+	if splits := nullableToPointer(common.Splits); splits != nil && len(*splits) > 0 {
+		req.Splits = splits
+	}
 
 	return req, diags
 }
@@ -557,6 +568,24 @@ func (plan *allocationResourceModel) fillAllocationCommon(ctx context.Context, r
 			}
 			req.Rules = &rules
 		}
+
+		// Splits belong to group allocations only: the API rejects the field, even
+		// an empty list, on a single allocation update. The API replaces the stored
+		// splits with the list it receives, keeps them when the field is omitted
+		// (unknown plan) and also when it is null, so a null plan sends [] to clear.
+		// The clearing modifier plans [] rather than null, so null is a guard only.
+		if !plan.Splits.IsUnknown() {
+			splits := []models.AllocationSplit{}
+			if !plan.Splits.IsNull() {
+				var d diag.Diagnostics
+				splits, d = convertSplitsToModels(ctx, plan.Splits)
+				diags.Append(d...)
+				if diags.HasError() {
+					return diags
+				}
+			}
+			req.Splits.Set(splits)
+		}
 	}
 	return diags
 }
@@ -898,6 +927,14 @@ func mapAllocationToModel(ctx context.Context, client *models.ClientWithResponse
 		diags.Append(d...)
 		state.Rules = emptyRules
 	}
+
+	isGroup := nullableToPointer(resp.Rule) == nil
+	if resp.AllocationType != nil {
+		isGroup = *resp.AllocationType == models.AllocationAllocationTypeGroup
+	}
+	var d diag.Diagnostics
+	state.Splits, d = toAllocationSplitsListValue(ctx, resp.Splits, isGroup)
+	diags.Append(d...)
 	return
 }
 

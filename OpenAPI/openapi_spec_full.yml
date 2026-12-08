@@ -192,13 +192,19 @@ paths:
               schema:
                 $ref: "#/components/schemas/SignupProblem"
         "429":
-          description: Rate limited; retry after the Retry-After header.
+          description: Rate limited (rate_limited). Wait for Retry-After before retrying. Human signups share a code-send limit per email address.
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
           content:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/SignupProblem"
         "503":
           description: Signup temporarily unavailable (signup_disabled, limiter_unavailable, verification_unavailable); retryable.
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
           content:
             application/problem+json:
               schema:
@@ -288,7 +294,19 @@ paths:
               schema:
                 $ref: "#/components/schemas/SignupProblem"
         "429":
-          description: Too many attempts (verification_locked) or rate limited.
+          description: Too many attempts (verification_locked) or rate limited (rate_limited). For rate_limited, wait for Retry-After. Verification attempts share a limit per email address.
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/SignupProblem"
+        "503":
+          description: Signup temporarily unavailable (signup_disabled, verification_unavailable, limiter_unavailable). Retry later.
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
           content:
             application/problem+json:
               schema:
@@ -373,7 +391,22 @@ paths:
               schema:
                 $ref: "#/components/schemas/SignupProblem"
         "429":
-          description: Sent too recently (verification_resend_too_soon, retryable) or send limit reached (verification_locked).
+          description: >-
+            The resend cooldown (verification_resend_too_soon) or a shared limit (rate_limited) is active.
+            Wait for Retry-After before retrying. Initial sends and resends share a limit per email address.
+            A request that has used all its sends returns verification_locked.
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/SignupProblem"
+        "503":
+          description: Signup temporarily unavailable (signup_disabled, verification_unavailable, limiter_unavailable). Retry later.
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
           content:
             application/problem+json:
               schema:
@@ -5841,6 +5874,290 @@ paths:
           $ref: "#/components/responses/429"
         "500":
           $ref: "#/components/responses/500"
+  /datahub/v1/invoice-imports:
+    post:
+      tags:
+        - DataHub
+      summary: Import a PDF invoice
+      description: |-
+        Uploads one PDF invoice and imports it into a DataHub dataset in a single call; there is no confirm step. The call returns `202` with an import `id` straight away. Extraction and import continue in the background and usually finish within a minute: poll `getDatahubInvoiceImport` with the `id` until `status` is no longer `processing`.
+
+        Send the PDF either as `multipart/form-data` (`file` part) or as `application/json` (`fileName` plus `contentBase64`, the file bytes in standard base64). Both forms accept the same options and behave identically. The decoded file must be a PDF of at most 4,718,592 bytes (4.5 MB) and 20 pages.
+
+        Dataset choice: send `dataset` to import into an existing dataset, or `newDatasetName` to create one; the two are mutually exclusive. With neither, the suggested existing dataset is used if there is one, otherwise a dataset named after the vendor is created. `costDating` chooses one record per line per day over the service period (`daily`) or one record per line on the invoice date (`invoiceDate`). When omitted, `daily` is used if the invoice states a billing period, otherwise `invoiceDate`.
+
+        An identical file is refused with `409` `duplicate_invoice` unless `force` is `true`. A different file with the same vendor and invoice number as an earlier import is accepted with `202`, and the import then ends with status `duplicate` unless `force` is `true`. `force` replaces the earlier import, but DataHub only allows that 90 minutes after the earlier import; before that the import ends as `failed` with `errorCode` `replace_not_yet_available` and `retryAfter` set to the time it becomes available.
+
+        Because no person reviews an API import, automatic checks are its only guard: when the extracted lines do not add up to the invoice total, no exchange rate exists for the invoice currency and date, the vendor, invoice date, currency or total was read with low confidence, or a line amount is more than ten times the invoice total (often a quantity read as money), nothing is written and the import ends as `needsReview`. A DataHub Admin can fix and import it from the Invoice imports list in the DoiT console.
+
+        Requires the DataHub Admin permission and a customer entitled to DataHub. At most 50 invoices per customer per day are accepted.
+
+        Every error response has `code` (stable, machine-readable) and `error` (a message). Error codes and what to do:
+        - `invalid_request` (400): the body is malformed, `dataset` and `newDatasetName` were both sent, `costDating` is not `daily` or `invoiceDate`, `force` is not a boolean, or the file is missing or empty. Fix the request named in `error` and resend.
+        - `file_too_large` (400): the decoded file is over 4,718,592 bytes. Send a smaller PDF.
+        - `not_a_pdf` (400): the file is not a PDF. Send a PDF file.
+        - `invalid_dataset_name` (400): `newDatasetName` is not a valid dataset name. Use letters, digits, underscores, dashes and single spaces, and avoid names reserved for built-in providers, such as `google-cloud`. A `dataset` that does not exist is only detected after extraction and ends the import as `needsReview`; see `getDatahubInvoiceImport`.
+        - `unsupported_media_type` (415): the `Content-Type` is not `multipart/form-data` or `application/json`. Resend as one of them.
+        - `duplicate_invoice` (409): this exact file was already uploaded, and that import is imported, still processing or awaiting review; `existingImportId` names it and `error` says which. Read it with `getDatahubInvoiceImport`, or resend with `force` set to `true` to replace it.
+        - `daily_limit_reached` (429): the daily limit of 50 invoices per customer was reached. Retry the next day (UTC).
+      operationId: createDatahubInvoiceImport
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/DatahubInvoiceImportMultipartRequest"
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DatahubInvoiceImportJsonRequest"
+            example:
+              fileName: invoice-INV-1042.pdf
+              contentBase64: JVBERi0xLjQKJSVFT0YK
+              newDatasetName: Example Vendor
+              costDating: invoiceDate
+      responses:
+        "202":
+          description: Accepted - The PDF was stored and extraction has started. Poll `getDatahubInvoiceImport` with `id`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatahubInvoiceImportAccepted"
+              example:
+                id: 8f2c1a7e4b9d
+                status: processing
+        "400":
+          description: >-
+            Bad Request - `code` is one of `invalid_request`, `file_too_large`, `not_a_pdf`, `invalid_dataset_name`. See the operation description for how to fix each.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatahubInvoiceImportError"
+              example:
+                code: invalid_request
+                error: send either dataset or newDatasetName, not both
+        "401":
+          $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
+        "409":
+          description: >-
+            Conflict - `code` is `duplicate_invoice`: this exact file was already uploaded, and `existingImportId` names that import, which is imported, still processing or awaiting review. Nothing was started.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatahubInvoiceImportError"
+              example:
+                code: duplicate_invoice
+                error: this invoice was already imported
+                existingImportId: 3d9e5f0a1c2b
+        "415":
+          description: Unsupported Media Type - Send `multipart/form-data` or `application/json`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatahubInvoiceImportError"
+        "429":
+          description: Too Many Requests - `daily_limit_reached`. Retry the next day (UTC).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatahubInvoiceImportError"
+        "500":
+          $ref: "#/components/responses/500"
+    get:
+      tags:
+        - DataHub
+      summary: List invoice imports
+      description: |-
+        Returns the customer's PDF invoice imports, newest first, including those started from the DoiT console. Each item has the same shape as `getDatahubInvoiceImport`. Pass the returned `pageToken` back to read the next page; when `pageToken` is absent there are no more results.
+
+        Error codes: `invalid_request` (400) means `maxResults` is not a positive integer; send a whole number of 1 or more (at most 50 are returned). `not_found` (404) means `pageToken` is not one returned by this endpoint for this customer; restart without it.
+      operationId: listDatahubInvoiceImports
+      parameters:
+        - name: maxResults
+          in: query
+          description: Maximum number of imports to return, from 1. Values above 50 are treated as 50.
+          schema:
+            type: integer
+            minimum: 1
+            default: 25
+        - name: pageToken
+          in: query
+          description: The pageToken from the previous page. Omit it to read the first page.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK - A page of invoice imports.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatahubInvoiceImportList"
+              example:
+                invoiceImports:
+                  - id: 8f2c1a7e4b9d
+                    status: imported
+                    dataset: Example Vendor
+                    datasetCreated: true
+                    recordCount: 31
+                    invoice:
+                      vendor: Example Vendor
+                      invoiceNumber: INV-1042
+                      invoiceDate: "2026-11-01"
+                      currency: EUR
+                      total: 120
+                      lines:
+                        - description: Platform plan
+                          type: charge
+                          amount: 100
+                          includedInOtherLines: false
+                        - description: VAT 20%
+                          type: tax
+                          amount: 20
+                          includedInOtherLines: false
+                    createdAt: "2026-11-22T10:00:00Z"
+                    createdBy: user@example.com
+                pageToken: example-next-page-token
+        "400":
+          description: Bad Request - `invalid_request`. `maxResults` must be a whole number of 1 or more.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatahubInvoiceImportError"
+        "401":
+          $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          description: Not Found - `not_found`. The `pageToken` is not valid for this customer; restart without it.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatahubInvoiceImportError"
+        "500":
+          $ref: "#/components/responses/500"
+  "/datahub/v1/invoice-imports/{id}":
+    get:
+      tags:
+        - DataHub
+      summary: Retrieve an invoice import
+      description: |-
+        Returns the status and result of one PDF invoice import. While `status` is `processing`, call again after a few seconds. The other statuses are final:
+        - `imported`: records were written; `dataset`, `datasetCreated`, `recordCount` and `invoice` are set. An import whose records were later replaced by a newer import of the same invoice is also reported as `imported`, without `recordCount`.
+        - `duplicate`: the invoice was already imported and `force` was not set; `existingImportId` names the earlier import. Nothing was written.
+        - `needsReview`: extraction worked but an automatic check blocked the import (see `errorCode`); `invoice` holds what was read. Nothing was written. A DataHub Admin can fix and import it from the Invoice imports list in the DoiT console; to retry through the API, upload a corrected PDF.
+        - `failed`: nothing was written; `errorCode` and `errorMessage` say why.
+
+        `errorCode` values and what to do:
+        - `not_an_invoice`: the PDF is not an invoice. Upload an invoice PDF.
+        - `no_line_items`: no line items could be read. Upload a PDF that lists line items.
+        - `unreadable`: the PDF could not be read. Upload a clearer or text-based PDF.
+        - `encrypted`: the PDF is password-protected. Remove the password and upload again.
+        - `too_many_pages`: the PDF has more than 20 pages. Split it or upload a shorter invoice.
+        - `content_blocked`: the document was refused by content safety. Upload a different document.
+        - `lines_do_not_reconcile`: the line amounts do not add up to the invoice total (`needsReview`). Open it in the console to correct the lines.
+        - `no_exchange_rate`: no USD exchange rate exists for the invoice currency and date (`needsReview`). Open it in the console, or retry later.
+        - `low_confidence`: the vendor, invoice date, currency or total was read with low confidence (`needsReview`). Open it in the console to confirm the values.
+        - `amount_far_above_total`: a line amount is more than ten times the invoice total, which usually means a quantity was read as money (`needsReview`). Open it in the console, check the line against the PDF and import it; credit-heavy invoices whose lines add up can be imported as they are.
+        - `replace_not_yet_available`: `force` was used within 90 minutes of the earlier import. Resend after the time in `retryAfter`.
+        - `invalid_dataset_name`: the `dataset` does not exist, or the dataset name is not valid (`needsReview`). Upload again with an existing `dataset` or a valid `newDatasetName`.
+        - `import_in_progress`: another import of the same invoice was running at that moment (`needsReview`). Upload again shortly.
+        - `unfinished_import`: an earlier import of the same invoice was interrupted after some of its records were written, and must be finished first so the invoice is not counted twice (`needsReview`). `errorMessage` names that import; finish it from the Invoice imports list in the DoiT console, then upload again with `force` set to `true` if this file should replace it.
+        - `too_many_records`: the invoice would create too many records (`needsReview`). Upload with `costDating` set to `invoiceDate`, or split the invoice.
+        - `invalid_invoice`: the extracted invoice is not importable, for example a missing date or total (`needsReview`; `failed` when the PDF has more than 500 line items or an amount that is not a number). Open it in the console to correct it.
+        - `import_partially_written`: a write was interrupted after some records were written. Do not upload the invoice again: open the import from the Invoice imports list in the DoiT console and confirm it to finish the invoice. Until then, other imports of this invoice are refused with `unfinished_import`.
+        - `cancelled`: the import was cancelled in the console. Upload again if needed.
+        - `internal_error`: a temporary failure. Upload again.
+        - `duplicate_invoice`: see `duplicate` above.
+
+        Error responses have `code` and `error`; `not_found` (404) means no import with this `id` exists for the customer.
+      operationId: getDatahubInvoiceImport
+      parameters:
+        - name: id
+          in: path
+          description: The import id returned when the invoice was uploaded or in the list of invoice imports.
+          required: true
+          schema:
+            type: string
+          example: 8f2c1a7e4b9d
+      responses:
+        "200":
+          description: OK - The import.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatahubInvoiceImport"
+              examples:
+                imported:
+                  summary: Imported
+                  value:
+                    id: 8f2c1a7e4b9d
+                    status: imported
+                    dataset: Example Vendor
+                    datasetCreated: true
+                    recordCount: 31
+                    invoice:
+                      vendor: Example Vendor
+                      invoiceNumber: INV-1042
+                      invoiceDate: "2026-11-01"
+                      currency: EUR
+                      total: 120
+                      lines:
+                        - description: Platform plan
+                          type: charge
+                          amount: 100
+                          includedInOtherLines: false
+                        - description: VAT 20%
+                          type: tax
+                          amount: 20
+                          includedInOtherLines: false
+                    createdAt: "2026-11-22T10:00:00Z"
+                    createdBy: user@example.com
+                needsReview:
+                  summary: Needs review
+                  value:
+                    id: 5b7a9c3d1e0f
+                    status: needsReview
+                    errorCode: lines_do_not_reconcile
+                    errorMessage: the lines add up to 119.00 but the invoice total is 120.00
+                    invoice:
+                      vendor: Example Vendor
+                      invoiceNumber: INV-1043
+                      invoiceDate: "2026-11-01"
+                      currency: EUR
+                      total: 120
+                      lines:
+                        - description: Platform plan
+                          type: charge
+                          amount: 119
+                          includedInOtherLines: false
+                    createdAt: "2026-11-22T10:05:00Z"
+                    createdBy: user@example.com
+                replaceTooEarly:
+                  summary: Force used inside the 90-minute window
+                  value:
+                    id: 2c4e6a8b0d1f
+                    status: failed
+                    errorCode: replace_not_yet_available
+                    errorMessage: the earlier import can be replaced after the time in retryAfter
+                    retryAfter: "2026-11-22T12:00:00Z"
+                    createdAt: "2026-11-22T10:30:00Z"
+                    createdBy: user@example.com
+        "401":
+          $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          description: Not Found - `not_found`. No import with this `id` exists for the customer.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatahubInvoiceImportError"
+              example:
+                code: not_found
+                error: the import was not found
+        "500":
+          $ref: "#/components/responses/500"
   /billing/v1/invoices:
     get:
       tags:
@@ -8297,6 +8614,8 @@ paths:
           $ref: "#/components/responses/401"
         "403":
           $ref: "#/components/responses/403"
+        "409":
+          $ref: "#/components/responses/409"
         "500":
           $ref: "#/components/responses/500"
     patch:
@@ -8331,6 +8650,8 @@ paths:
           $ref: "#/components/responses/401"
         "403":
           $ref: "#/components/responses/403"
+        "409":
+          $ref: "#/components/responses/409"
         "500":
           $ref: "#/components/responses/500"
   /iam/v1/users/invite:
@@ -22795,6 +23116,15 @@ components:
           type: string
           description: Custom label for values that do not fit into allocation (required for group type allocation).
           nullable: true
+        splits:
+          type: array
+          description: |-
+            Cost splits saved on this allocation. Only group allocations may carry them.
+            A split takes the cost of one bucket and distributes it across rules of the
+            same allocation, and it then applies to every report that uses this
+            allocation — no per-report configuration is needed.
+          items:
+            $ref: "#/components/schemas/AllocationSplit"
         folderId:
           type: string
           description: Identifier of the folder that contains the allocation. Set to "root" if the allocation is at the top level (not in a folder).
@@ -22825,6 +23155,14 @@ components:
           type: string
           description: Custom label for values that do not fit into allocation (required for group type allocation).
           nullable: true
+        splits:
+          type: array
+          description: |-
+            Replaces the allocation's splits. Omit the field to leave the stored splits
+            untouched; send an empty array to remove them.
+          nullable: true
+          items:
+            $ref: "#/components/schemas/AllocationSplit"
         folderId:
           type: string
           description: Identifier of the folder that contains the allocation. Set to "root" if the allocation is at the top level (not in a folder).
@@ -22874,6 +23212,110 @@ components:
         anomalyDetection:
           type: boolean
           description: Whether anomaly detection is enabled for this allocation. Only applicable to single allocations.
+    AllocationSplit:
+      type: object
+      required:
+        - mode
+        - origin
+        - targets
+      description: |-
+        Distributes the cost of one bucket across rules of the same allocation.
+        Several splits apply in the order they appear in `splits`.
+      properties:
+        mode:
+          type: string
+          enum:
+            - custom
+            - even
+            - proportional
+          description: How the origin's cost is divided.
+          example: custom
+        driver:
+          type: object
+          required:
+            - type
+            - value
+          properties:
+            type:
+              type: string
+              enum:
+                - basic
+                - extended
+                - custom
+              description: |-
+                `basic` for a metric every report carries, `extended` for an ingested one,
+                `custom` for a custom metric you defined.
+              example: custom
+            value:
+              type: string
+              description: |-
+                For `basic`, one of `cost`, `usage` or `savings`. For `extended`, an
+                extended metric key. For `custom`, the id of a custom metric. A
+                metric this customer cannot use is rejected, and an empty value is
+                rejected for `extended` and `custom`.
+              example: y5tVBMPCVlyoVH9D7mJ3
+          description: |-
+            Weights a `proportional` split by this metric instead of by cost, so each
+            target takes a share matching its own consumption. Omit it to weight by cost.
+            `proportional` only.
+          example:
+            type: custom
+            value: y5tVBMPCVlyoVH9D7mJ3
+        origin:
+          $ref: "#/components/schemas/AllocationSplitOrigin"
+        targets:
+          type: array
+          minItems: 1
+          description: The rules that receive the origin's cost.
+          items:
+            $ref: "#/components/schemas/AllocationSplitTarget"
+    AllocationSplitOrigin:
+      type: object
+      required:
+        - type
+      description: The bucket whose cost is distributed.
+      properties:
+        type:
+          type: string
+          enum:
+            - unallocated
+            - allocation_rule
+          description: |-
+            `unallocated` is the residual cost left by the allocation's own rules.
+            `allocation_rule` is one of the rules, named by `id`.
+          example: unallocated
+        id:
+          type: string
+          description: The rule to distribute. Required for `allocation_rule`, rejected for `unallocated`.
+          example: gLMTGZn4Dmea1uyKzwzs
+    AllocationSplitTarget:
+      type: object
+      required:
+        - type
+      description: A bucket that receives part of the origin's cost.
+      properties:
+        type:
+          type: string
+          enum:
+            - allocation_rule
+            - unallocated
+          description: |-
+            `allocation_rule` is one of the allocation's rules, named by `id`.
+            `unallocated` is the residual, which carries no `id`.
+          example: allocation_rule
+        id:
+          type: string
+          description: |-
+            A rule of this same allocation. Required for `allocation_rule`, rejected for
+            `unallocated` — name the residual with `type`, not with an id.
+          example: gLMTGZn4Dmea1uyKzwzs
+        value:
+          type: number
+          format: double
+          description: Share as a fraction, so 0.3 is 30%. Required for `custom` mode, rejected otherwise. Each
+            value must be between 0 and 1, and the values must total at most 1. Whatever the targets do not take
+            stays in the origin, so 0.5 and 0.4 leave 0.1 in the origin.
+          example: 0.5
     AllocationRule:
       required:
         - components
@@ -23879,11 +24321,11 @@ components:
         amount:
           type: number
           description: |-
-            Budget period amount, as set on create or update. Growth and rollover do not change it; see `currentPeriodAmount` for the amount that applies to the current period. For budgets with `usePrevSpend`, this is the amount for the current period. Omitted for budgets with `seasonalAmounts`.
+            Budget period amount, as set on create or update. Growth and rollover do not change it; see `currentPeriodAmount` for the amount that applies to the current period. Omitted for budgets with `usePrevSpend` or `seasonalAmounts`.
           format: double
         currentPeriodAmount:
           type: number
-          description: Budget amount for the current period, after growth, rollover and seasonal amounts are applied. Alerts are evaluated against this amount.
+          description: Budget amount for the current period, after previous spend, growth, rollover and seasonal amounts are applied. Alerts are evaluated against this amount.
           format: double
           readOnly: true
         seasonalAmounts:
@@ -23992,11 +24434,11 @@ components:
             $ref: "#/components/schemas/AlertThreshold"
         amount:
           type: number
-          description: Budget period amount, as set on create or update. See `currentPeriodAmount` for the amount that applies to the current period. For budgets with `usePrevSpend`, this is the amount for the current period. Omitted for budgets with `seasonalAmounts`.
+          description: Budget period amount, as set on create or update. See `currentPeriodAmount` for the amount that applies to the current period. Omitted for budgets with `usePrevSpend` or `seasonalAmounts`.
           format: double
         currentPeriodAmount:
           type: number
-          description: Budget amount for the current period, after growth, rollover and seasonal amounts are applied. Alert thresholds are calculated from this amount.
+          description: Budget amount for the current period, after previous spend, growth, rollover and seasonal amounts are applied. Alert thresholds are calculated from this amount.
           format: double
         budgetName:
           type: string
@@ -24100,7 +24542,7 @@ components:
             $ref: "#/components/schemas/BudgetCreateUpdateAlert"
         amount:
           type: number
-          description: Budget period amount. Required unless `usePrevSpend` is true or `seasonalAmounts` is set. Must be omitted when `seasonalAmounts` is set. Not used when `usePrevSpend` is true.
+          description: Budget period amount. Required unless `usePrevSpend` is true or `seasonalAmounts` is set. Must be omitted when `usePrevSpend` is true or `seasonalAmounts` is set.
           format: double
         seasonalAmounts:
           type: array
@@ -24198,7 +24640,7 @@ components:
             $ref: "#/components/schemas/BudgetCreateUpdateAlert"
         amount:
           type: number
-          description: Budget period amount. Must be omitted when the budget has `seasonalAmounts`. Required when removing `seasonalAmounts`, unless `usePrevSpend` is true, and when turning `usePrevSpend` off, unless `seasonalAmounts` is set. Not used when the budget has `usePrevSpend`.
+          description: Budget period amount. Must be omitted when the budget has `seasonalAmounts`. Required when removing `seasonalAmounts`, unless `usePrevSpend` is true, and when turning `usePrevSpend` off, unless `seasonalAmounts` is set. Must be omitted when the budget has `usePrevSpend` after the update.
           format: double
         seasonalAmounts:
           type: array
@@ -24788,6 +25230,223 @@ components:
           description: Detailed error message.
       example:
         error: The request could not be completed.
+    DatahubInvoiceImportMultipartRequest:
+      type: object
+      required:
+        - file
+      properties:
+        file:
+          type: string
+          format: binary
+          description: The PDF invoice. At most 4,718,592 bytes and 20 pages.
+        dataset:
+          type: string
+          description: Import into this existing dataset. Mutually exclusive with `newDatasetName`; sending both returns `400` `invalid_request`.
+          example: Example Vendor
+        newDatasetName:
+          type: string
+          description: Create a dataset with this name and import into it. Mutually exclusive with `dataset`.
+          example: Example Vendor
+        costDating:
+          type: string
+          enum:
+            - daily
+            - invoiceDate
+          description: "`daily` writes one record per line per day of the service period; `invoiceDate` writes one record per line on the invoice date. When omitted, `daily` is used if the invoice states a billing period, otherwise `invoiceDate`."
+        force:
+          type: boolean
+          default: false
+          description: Replace an earlier import of the same invoice. Allowed only 90 minutes after that import; sooner, the import ends as `failed` with `errorCode` `replace_not_yet_available`.
+    DatahubInvoiceImportJsonRequest:
+      type: object
+      required:
+        - contentBase64
+      not:
+        required:
+          - dataset
+          - newDatasetName
+      properties:
+        fileName:
+          type: string
+          description: Name of the file, for display in the DoiT console. Defaults to `invoice.pdf`.
+          example: invoice-INV-1042.pdf
+        contentBase64:
+          type: string
+          format: byte
+          description: The PDF bytes in standard base64. The decoded file must be at most 4,718,592 bytes.
+        dataset:
+          type: string
+          description: Import into this existing dataset. Mutually exclusive with `newDatasetName`; sending both returns `400` `invalid_request`.
+          example: Example Vendor
+        newDatasetName:
+          type: string
+          description: Create a dataset with this name and import into it. Mutually exclusive with `dataset`.
+          example: Example Vendor
+        costDating:
+          type: string
+          enum:
+            - daily
+            - invoiceDate
+          description: "`daily` writes one record per line per day of the service period; `invoiceDate` writes one record per line on the invoice date. When omitted, `daily` is used if the invoice states a billing period, otherwise `invoiceDate`."
+        force:
+          type: boolean
+          default: false
+          description: Replace an earlier import of the same invoice. Allowed only 90 minutes after that import; sooner, the import ends as `failed` with `errorCode` `replace_not_yet_available`.
+    DatahubInvoiceImportAccepted:
+      type: object
+      required:
+        - id
+        - status
+      properties:
+        id:
+          type: string
+          description: The import id. Pass it to `getDatahubInvoiceImport`.
+          example: 8f2c1a7e4b9d
+        status:
+          type: string
+          enum:
+            - processing
+          description: Always `processing` on creation.
+    DatahubInvoiceImportLine:
+      type: object
+      properties:
+        description:
+          type: string
+          example: Platform plan
+        type:
+          type: string
+          enum:
+            - charge
+            - discount
+            - credit
+            - tax
+        amount:
+          type: number
+          description: Amount in the invoice currency. Discounts and credits are negative.
+          example: 100
+        includedInOtherLines:
+          type: boolean
+          description: "`true` for a tax or levy already included in the other lines' prices. Such a line is shown but not imported."
+    DatahubInvoice:
+      type: object
+      description: The invoice as extracted from the PDF, or as confirmed when the import completed.
+      properties:
+        vendor:
+          type: string
+          example: Example Vendor
+        invoiceNumber:
+          type: string
+          example: INV-1042
+        invoiceDate:
+          type: string
+          format: date
+          example: "2026-11-01"
+        currency:
+          type: string
+          description: ISO 4217 currency code of the invoice.
+          example: EUR
+        total:
+          type: number
+          example: 120
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/DatahubInvoiceImportLine"
+    DatahubInvoiceImport:
+      type: object
+      required:
+        - id
+        - status
+        - createdAt
+        - createdBy
+      properties:
+        id:
+          type: string
+          example: 8f2c1a7e4b9d
+        status:
+          type: string
+          enum:
+            - processing
+            - needsReview
+            - imported
+            - duplicate
+            - failed
+          description: "`processing` is the only non-final status. See `getDatahubInvoiceImport` for what each final status means."
+        errorCode:
+          type: string
+          description: Why the import did not complete, or why it needs review. Present for `duplicate` and `failed`, and for `needsReview` when the reason is known. See `getDatahubInvoiceImport` for the values and what to do.
+          example: lines_do_not_reconcile
+        errorMessage:
+          type: string
+          description: Human-readable detail for `errorCode`.
+        dataset:
+          type: string
+          description: The dataset the records were written to. Present when `status` is `imported`.
+          example: Example Vendor
+        datasetCreated:
+          type: boolean
+          description: "`true` when the import created `dataset`. Present when `status` is `imported`."
+        recordCount:
+          type: integer
+          description: Number of records written. Present when `status` is `imported`.
+          example: 31
+        existingImportId:
+          type: string
+          description: The earlier import of the same invoice. Present when `status` is `duplicate`.
+        retryAfter:
+          type: string
+          format: date-time
+          description: When a forced replace becomes allowed. Present with `errorCode` `replace_not_yet_available`.
+        invoice:
+          $ref: "#/components/schemas/DatahubInvoice"
+        suggestedIntegration:
+          type: string
+          description: "Key of the DoiT integration whose provider issued this invoice, for example `xai`, when one exists. Connecting that integration imports this vendor's costs daily and in more detail than an invoice; if it is already connected, importing the invoice may count the same costs twice. Absent when no integration matches. The key is not filtered by the customer's entitlements, so the integration may not be available to this customer. It never affects the import."
+          example: xai
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+          description: Email of the user, or identifier of the service account, that uploaded the invoice.
+          example: user@example.com
+    DatahubInvoiceImportList:
+      type: object
+      required:
+        - invoiceImports
+      properties:
+        invoiceImports:
+          type: array
+          items:
+            $ref: "#/components/schemas/DatahubInvoiceImport"
+        pageToken:
+          type: string
+          description: Pass as `pageToken` to read the next page. Absent when there are no more results.
+    DatahubInvoiceImportError:
+      type: object
+      required:
+        - code
+        - error
+      properties:
+        code:
+          type: string
+          description: Stable error code. See the operation description for what to do for each. New codes may be added; treat an unknown code by its HTTP status.
+        error:
+          type: string
+          description: Human-readable message.
+        existingImportId:
+          type: string
+          description: The earlier import. Present with `duplicate_invoice`.
+        importedBy:
+          type: string
+          description: Who imported the earlier invoice. Present with `duplicate_invoice`.
+        importedAt:
+          type: string
+          format: date-time
+          description: When the earlier invoice was imported. Present with `duplicate_invoice`.
+      example:
+        code: invalid_request
+        error: send either dataset or newDatasetName, not both
     ExternalAPIGetValue:
       type: object
       description: Single value entry used by some dimension endpoints.
@@ -24904,6 +25563,18 @@ components:
           type: boolean
           description: |-
             Whether to include subgroup totals in the report. This option has no impact when reading a report via API.
+          default: false
+        excludePartialIntervals:
+          type: boolean
+          description: |-
+            Whether to [exclude partial intervals](https://help.doit.com/docs/cloud-analytics/reports/editing-your-cloud-report#exclude-partial-intervals). If set to **true** and the time range reaches into the current, in-progress interval, the range ends at the last complete interval of `timeInterval` instead:
+
+            - `hour` and `day`: yesterday from 18:00 UTC, or the day before yesterday before 18:00 UTC.
+            - `week`: the previous Sunday.
+            - `month`: the last day of the previous month. With `secondaryTimeRange` set, the `day` rule applies.
+            - `quarter` and `year`: the last day of the previous quarter or year.
+
+            The same rule applies to `secondaryTimeRange`. The rule is calendar-based: it does not check whether billing data for the remaining intervals is complete. A time range that starts inside the current interval has no complete interval. Running such a report returns `404` with `no complete interval found`. When `secondaryTimeRange` is set, creating, updating or querying the report returns a `400` validation error instead. For `hour` and `day`, a range from yesterday to today returns no rows before 18:00 UTC. If omitted, a new report or query uses **false** and an update keeps the current value.
           default: false
         filters:
           type: array
@@ -25054,6 +25725,7 @@ components:
           unit: month
         includePromotionalCredits: false
         includeSubtotals: false
+        excludePartialIntervals: false
         filters:
           - id: attribution
             type: attribution
@@ -25159,6 +25831,18 @@ components:
           type: boolean
           description: |-
             Whether to include subgroup totals in the report. This option has no impact when reading a report via API.
+          default: false
+        excludePartialIntervals:
+          type: boolean
+          description: |-
+            Whether to [exclude partial intervals](https://help.doit.com/docs/cloud-analytics/reports/editing-your-cloud-report#exclude-partial-intervals). If set to **true** and the time range reaches into the current, in-progress interval, the range ends at the last complete interval of `timeInterval` instead:
+
+            - `hour` and `day`: yesterday from 18:00 UTC, or the day before yesterday before 18:00 UTC.
+            - `week`: the previous Sunday.
+            - `month`: the last day of the previous month. With `secondaryTimeRange` set, the `day` rule applies.
+            - `quarter` and `year`: the last day of the previous quarter or year.
+
+            The same rule applies to `secondaryTimeRange`. The rule is calendar-based: it does not check whether billing data for the remaining intervals is complete. A time range that starts inside the current interval has no complete interval. Running such a report returns `404` with `no complete interval found`. When `secondaryTimeRange` is set, creating, updating or querying the report returns a `400` validation error instead. For `hour` and `day`, a range from yesterday to today returns no rows before 18:00 UTC. If omitted, a new report or query uses **false** and an update keeps the current value.
           default: false
         filters:
           type: array
@@ -25309,6 +25993,7 @@ components:
           unit: month
         includePromotionalCredits: false
         includeSubtotals: false
+        excludePartialIntervals: false
         filters:
           - id: attribution
             type: attribution
@@ -25673,6 +26358,8 @@ components:
             - system_label
             - attribution
             - attribution_group
+            - allocation_rule
+            - allocation
             - gke
             - gke_label
             - unallocated
@@ -25828,6 +26515,8 @@ components:
             - system_label
             - attribution
             - attribution_group
+            - allocation_rule
+            - allocation
             - gke
             - gke_label
     ExternalSplitTarget:
@@ -25841,7 +26530,7 @@ components:
           type: string
           description: |-
             Type of the target.
-            If split type is "attribution_group", then target type must be "attribution".
+            If split type is "allocation" (or "attribution_group"), then target type must be "allocation_rule" (or "attribution").
             Otherwise split types and target types must be the same.
           example: "attribution"
           enum:
@@ -25854,6 +26543,8 @@ components:
             - system_label
             - attribution
             - attribution_group
+            - allocation_rule
+            - allocation
             - gke
             - gke_label
         value:
@@ -25936,6 +26627,11 @@ components:
           type: string
           description: Custom label for values that do not fit into allocation (required for group type allocation).
           nullable: true
+        splits:
+          type: array
+          description: Cost splits saved on this allocation.
+          items:
+            $ref: "#/components/schemas/AllocationSplit"
         folderId:
           type: string
           description: Identifier of the folder that contains the allocation. Set to "root" if the allocation is at the top level (not in a folder).

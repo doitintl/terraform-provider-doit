@@ -66,7 +66,9 @@ func (d *reportQueryDataSource) Schema(ctx context.Context, _ datasource.SchemaR
 	reportSchema := resource_report.ReportResourceSchema(ctx)
 	allowAttributionQueryValues(reportSchema.Attributes)
 	appendDimensionsTypeDeprecationValidators(reportSchema.Attributes, reportDimensionsTypeAttributePaths...)
+	appendSplitTypeDeprecationValidators(reportSchema.Attributes)
 	rejectNullCollectionElements(reportSchema.Attributes)
+	describeExcludePartialIntervals(reportSchema.Attributes, excludePartialIntervalsQueryNote)
 	configAttr, ok := reportSchema.Attributes["config"].(rsschema.SingleNestedAttribute)
 	if !ok {
 		resp.Diagnostics.AddError(
@@ -177,6 +179,8 @@ func (d *reportQueryDataSource) ConfigValidators(_ context.Context) []datasource
 		reportSecondaryTimeRangeDataSourceValidator{},
 		// time_range and secondary_time_range must set every field the API requires.
 		reportTimeRangeRequiredFieldsDataSourceValidator{},
+		// A comparative display_values needs sort_dimensions = "a_to_z" (an omitted one is "desc").
+		reportComparativeSortDataSourceValidator{},
 	}
 }
 

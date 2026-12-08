@@ -112,6 +112,61 @@ resource "doit_allocation" "allocation_by_region" {
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
+# Cost splits: distribute shared costs across the members of a group
+# ─────────────────────────────────────────────────────────────────────────────
+# A split takes the cost of one bucket of a group (a member rule, or the
+# group's unallocated costs) and distributes it across other members. Splits
+# are named by the ids of the selected allocations, so define each member as
+# its own doit_allocation and select it. Here the shared platform costs are
+# split across the regions in proportion to their own cost, and the
+# unallocated costs are split 60/40.
+resource "doit_allocation" "shared_platform" {
+  name        = "Shared Platform"
+  description = "Costs of the shared platform project"
+  rule = {
+    formula = "A"
+    components = [{
+      key    = "project_id"
+      mode   = "is"
+      type   = "fixed"
+      values = ["shared-platform"]
+    }]
+  }
+}
+
+resource "doit_allocation" "by_region_with_shared" {
+  name              = "By Region (shared costs split)"
+  description       = "Regional costs with the shared platform costs distributed"
+  unallocated_costs = "Other Regions"
+  rules = [
+    { action = "select", id = doit_allocation.region_us.id },
+    { action = "select", id = doit_allocation.region_europe.id },
+    { action = "select", id = doit_allocation.shared_platform.id },
+  ]
+  splits = [
+    {
+      # proportional: each target gets a share matching its own cost. Add
+      # driver = { type = "basic", value = "usage" } to weight by usage instead.
+      mode   = "proportional"
+      origin = { type = "allocation_rule", id = doit_allocation.shared_platform.id }
+      targets = [
+        { type = "allocation_rule", id = doit_allocation.region_us.id },
+        { type = "allocation_rule", id = doit_allocation.region_europe.id },
+      ]
+    },
+    {
+      # custom: fixed shares as fractions (0.6 is 60%).
+      mode   = "custom"
+      origin = { type = "unallocated" }
+      targets = [
+        { type = "allocation_rule", id = doit_allocation.region_us.id, value = 0.6 },
+        { type = "allocation_rule", id = doit_allocation.region_europe.id, value = 0.4 },
+      ]
+    },
+  ]
+}
+
+# ─────────────────────────────────────────────────────────────────────────────
 # Organizing allocations in folders
 # ─────────────────────────────────────────────────────────────────────────────
 # Use folder_id to place an allocation inside a Cloud Analytics folder.

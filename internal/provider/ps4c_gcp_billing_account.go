@@ -137,7 +137,7 @@ func mapGcpAccountStats30d(ctx context.Context, stats *[]models.GcpStats30dBySer
 			diags.Append(d...)
 
 			return map[string]attr.Value{
-				"esr":     types.Float64PointerValue(nullableToPointer(entry.Esr)),
+				"esr":     float64DecimalPointer(nullableToPointer(entry.Esr)),
 				"savings": savings,
 				"service": types.StringValue(string(entry.Service)),
 			}, diags
@@ -241,7 +241,7 @@ func gcpAccountMonthlyStatsEntryAttrs(ctx context.Context, e models.GcpMonthlySt
 
 	return map[string]attr.Value{
 		"cost_with_savings": costWithSavings,
-		"esr":               types.Float64Value(e.Esr),
+		"esr":               float64Decimal(e.Esr),
 		"month":             types.StringValue(e.Month),
 		"on_demand_cost":    onDemandCost,
 	}, diags

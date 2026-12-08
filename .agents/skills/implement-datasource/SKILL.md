@@ -61,6 +61,10 @@ companion file when the mapping is non-trivial.
 
 Simple data sources that only do a few scalar assignments may keep mapping logic inline in Read.
 
+### Input schemas derived from a resource
+
+A data source can build its input schema from a resource's schema, as `doit_report_query` builds its `config` from `doit_report`. Data source attributes have no `Default`, so an omitted defaulted input stays **null** in state while the API runs with its default. This is intended for an input-only configuration: state shows what was configured. Do not "fix" it by filling in the default. Say it in the attribute's description (`excludePartialIntervalsQueryNote`, `report_exclude_partial_intervals_schema.go`) and pin it with a state check that expects `knownvalue.Null()`.
+
 ### Implementation
 
 - Use `*models.ClientWithResponses` for client type
@@ -330,7 +334,7 @@ budgetVal, diags := datasource_budgets.NewBudgetsValue(
     map[string]attr.Value{
         "id":          types.StringPointerValue(budget.Id),
         "budget_name": types.StringPointerValue(budget.BudgetName),
-        "amount":      types.Float64PointerValue(budget.Amount),
+        "amount":      float64DecimalPointer(budget.Amount),
     },
 )
 ```
@@ -340,7 +344,8 @@ budgetVal, diags := datasource_budgets.NewBudgetsValue(
 1. **Pointer vs Non-Pointer**: Check `models_gen.go` — pointer (`*string`) → `types.StringPointerValue()`, non-pointer → `types.StringValue()`
 2. **Nullable fields**: `nullable.Nullable[T]` → wrap with `nullableToPointer()` before passing to `types.XxxPointerValue()`. Example: `types.StringPointerValue(nullableToPointer(resp.Field))`
 3. **Enum Types**: Convert to string first — `types.StringValue(string(s.Mode))`
-4. **Nested Lists**: Create helper functions to map nested structures
+4. **Floats**: Map API floats with `float64Decimal`, `float64DecimalPointer` and `float64DecimalList` (`float64_decimal.go`), never `types.Float64Value`, `types.Float64PointerValue` or `types.ListValueFrom(ctx, types.Float64Type, ...)`; see [go-conventions](../go-conventions/SKILL.md#floats-from-the-api)
+5. **Nested Lists**: Create helper functions to map nested structures
 
 ### Common Mistake
 

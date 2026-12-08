@@ -156,8 +156,9 @@ func overlayConfigFields(ctx context.Context, resolved *resource_report.ConfigVa
 		plan.LimitByChange = resolved.LimitByChange
 	}
 
-	// limit_aggregation is Optional+Computed with a Default — never Unknown at plan
-	// time, so no overlay is needed (layout/theme_id precedent).
+	// limit_aggregation and exclude_partial_intervals are Optional+Computed with a
+	// Default — never Unknown at plan time, so no overlay is needed (layout/theme_id
+	// precedent).
 
 	if plan.TimeRange.IsUnknown() {
 		plan.TimeRange = resolved.TimeRange
@@ -750,8 +751,20 @@ func toExternalConfig(ctx context.Context, config resource_report.ConfigValue) (
 	if !config.DisplayValues.IsNull() && !config.DisplayValues.IsUnknown() {
 		externalConfig.DisplayValues = new(models.ExternalConfigDisplayValues(config.DisplayValues.ValueString()))
 	}
+	// exclude_partial_intervals is Optional+Computed with a Default (false), so it is
+	// never Unknown at plan time. An explicit false is sent: a PATCH that omits the
+	// field keeps the stored value, so false is how removing the attribute switches a
+	// console-set true off. Null only occurs in the data source contexts.
+	if !config.ExcludePartialIntervals.IsNull() {
+		externalConfig.ExcludePartialIntervals = new(config.ExcludePartialIntervals.ValueBool())
+	}
 	if !config.IncludePromotionalCredits.IsNull() && !config.IncludePromotionalCredits.IsUnknown() {
 		externalConfig.IncludePromotionalCredits = new(config.IncludePromotionalCredits.ValueBool())
+	}
+	// include_subtotals has a schema Default (false), so it is never unknown at plan
+	// time. Null only occurs in the data source contexts.
+	if !config.IncludeSubtotals.IsNull() {
+		externalConfig.IncludeSubtotals = new(config.IncludeSubtotals.ValueBool())
 	}
 	if !config.Layout.IsNull() && !config.Layout.IsUnknown() {
 		externalConfig.Layout = new(models.ExternalRenderer(config.Layout.ValueString()))
@@ -1183,17 +1196,21 @@ func mapReportToModel(ctx context.Context, resp *models.ExternalReport, state *r
 
 	config := resp.Config
 
+	// Attributes with a schema default (exclude_partial_intervals, include_subtotals,
+	// sort_dimensions, sort_groups, limit_aggregation) map a nil API response to that
+	// default, not null: a null would differ from the default on every plan.
 	// Helper to create simple map for ConfigValue
 	configMap := map[string]attr.Value{
 		"aggregation":                 types.StringNull(),
 		"currency":                    types.StringNull(),
 		"data_source":                 types.StringNull(),
 		"display_values":              types.StringNull(),
+		"exclude_partial_intervals":   types.BoolValue(false),
 		"include_promotional_credits": types.BoolNull(),
-		"include_subtotals":           types.BoolNull(),
+		"include_subtotals":           types.BoolValue(false),
 		"layout":                      types.StringNull(),
-		"sort_dimensions":             types.StringNull(),
-		"sort_groups":                 types.StringNull(),
+		"sort_dimensions":             types.StringValue("desc"),
+		"sort_groups":                 types.StringValue("asc"),
 		"time_interval":               types.StringNull(),
 		"forecast_settings":           resource_report.NewForecastSettingsValueNull(),
 	}
@@ -1223,6 +1240,9 @@ func mapReportToModel(ctx context.Context, resp *models.ExternalReport, state *r
 	}
 	if config.DisplayValues != nil {
 		configMap["display_values"] = types.StringValue(string(*config.DisplayValues))
+	}
+	if config.ExcludePartialIntervals != nil {
+		configMap["exclude_partial_intervals"] = types.BoolValue(*config.ExcludePartialIntervals)
 	}
 	if config.IncludePromotionalCredits != nil {
 		configMap["include_promotional_credits"] = types.BoolValue(*config.IncludePromotionalCredits)
@@ -1308,28 +1328,33 @@ func mapReportToModel(ctx context.Context, resp *models.ExternalReport, state *r
 	// Nested List: Dimensions
 	// Note: For user-configurable lists, API treats empty list and nil as equivalent.
 	if config.Dimensions != nil && len(*config.Dimensions) > 0 {
-		// Get existing dimension types from state for alias normalization
+		// Get existing dimension types and IDs from state for alias normalization
 		var existingDimTypes []string
+		var existingDimIDs []string
 		if !state.Config.IsNull() && !state.Config.IsUnknown() &&
 			!state.Config.Dimensions.IsNull() && !state.Config.Dimensions.IsUnknown() {
 			var existingDims []resource_report.DimensionsValue
 			if d := state.Config.Dimensions.ElementsAs(ctx, &existingDims, false); !d.HasError() {
 				for _, ed := range existingDims {
 					existingDimTypes = append(existingDimTypes, ed.DimensionsType.ValueString())
+					existingDimIDs = append(existingDimIDs, ed.Id.ValueString())
 				}
 			}
 		}
 
 		dims := make([]attr.Value, len(*config.Dimensions))
 		for i, d := range *config.Dimensions {
-			dType := string(*d.Type)
-			// Normalize alias types to preserve user's configured value
-			if i < len(existingDimTypes) {
-				dType = normalizeDimensionsType(dType, existingDimTypes[i])
+			apiDimType := string(*d.Type)
+			// Keep the configured spelling of the type and of the id that goes
+			// with it; without a prior element, use the current spelling.
+			dType := normalizeDimensionsType(apiDimType, priorString(existingDimTypes, i))
+			dID := d.Id
+			if dID != nil {
+				dID = new(normalizeDimensionsID(*dID, priorString(existingDimIDs, i), apiDimType, priorString(existingDimTypes, i)))
 			}
 			m := map[string]attr.Value{
-				"id":   types.StringPointerValue(d.Id),
-				"type": types.StringPointerValue(&dType),
+				"id":   types.StringPointerValue(dID),
+				"type": types.StringValue(dType),
 			}
 			dimVal, d := resource_report.NewDimensionsValue(resource_report.DimensionsValue{}.AttributeTypes(ctx), m)
 			diags.Append(d...)
@@ -1374,17 +1399,12 @@ func mapReportToModel(ctx context.Context, resp *models.ExternalReport, state *r
 		}
 		filters := make([]attr.Value, len(*config.Filters))
 		for i, f := range *config.Filters {
-			fType := string(f.Type)
-			fID := f.Id
 			// Normalize alias types and IDs to preserve user's configured value.
 			// The filter ID can also be an alias (e.g. "allocation_rule" vs "attribution")
-			// when it references a dimension type directly.
-			if i < len(existingFilterTypes) {
-				fType = normalizeDimensionsType(fType, existingFilterTypes[i])
-			}
-			if i < len(existingFilterIDs) {
-				fID = normalizeDimensionsType(fID, existingFilterIDs[i])
-			}
+			// when it references a dimension type directly. Without a prior
+			// element, both get the current spelling.
+			fType := normalizeDimensionsType(string(f.Type), priorString(existingFilterTypes, i))
+			fID := normalizeDimensionsID(f.Id, priorString(existingFilterIDs, i), string(f.Type), priorString(existingFilterTypes, i))
 			// Prefer the plan/state value for includeNull when available, falling back to the
 			// API response. The API does echo includeNull correctly (e.g. it returns true when
 			// a NullFallback sentinel was stripped — see the sentinel restoration logic below),
@@ -1498,18 +1518,17 @@ func mapReportToModel(ctx context.Context, resp *models.ExternalReport, state *r
 
 		groups := make([]attr.Value, len(*config.Group))
 		for i, g := range *config.Group {
-			groupType := string(*g.Type)
+			// Normalize alias types and IDs to preserve user's configured value;
+			// without a prior element, both get the current spelling.
+			apiGroupType := string(*g.Type)
+			groupType := normalizeDimensionsType(apiGroupType, priorString(existingGroupTypes, i))
 			groupID := g.Id
-			// Normalize alias types and IDs to preserve user's configured value
-			if i < len(existingGroupTypes) {
-				groupType = normalizeDimensionsType(groupType, existingGroupTypes[i])
-			}
-			if groupID != nil && i < len(existingGroupIDs) {
-				groupID = new(normalizeDimensionsType(*groupID, existingGroupIDs[i]))
+			if groupID != nil {
+				groupID = new(normalizeDimensionsID(*groupID, priorString(existingGroupIDs, i), apiGroupType, priorString(existingGroupTypes, i)))
 			}
 			m := map[string]attr.Value{
 				"id":   types.StringPointerValue(groupID),
-				"type": types.StringPointerValue(&groupType),
+				"type": types.StringValue(groupType),
 			}
 			m["limit"] = resource_report.NewLimitValueNull()
 
@@ -1607,14 +1626,14 @@ func mapReportToModel(ctx context.Context, resp *models.ExternalReport, state *r
 		mfMap["metric"] = metricFilterMetricVal
 		if mf.Values != nil {
 			var mfValueDiags diag.Diagnostics
-			mfMap["values"], mfValueDiags = types.ListValueFrom(ctx, types.Float64Type, mf.Values)
+			mfMap["values"], mfValueDiags = float64DecimalList(mf.Values)
 			diags.Append(mfValueDiags...)
 			if diags.HasError() {
 				return diags
 			}
 		} else {
 			var emptyDiags diag.Diagnostics
-			mfMap["values"], emptyDiags = types.ListValueFrom(ctx, types.Float64Type, []float64{})
+			mfMap["values"], emptyDiags = float64DecimalList([]float64{})
 			diags.Append(emptyDiags...)
 		}
 		mfv, mfvDiags := resource_report.NewMetricFilterValue(resource_report.MetricFilterValue{}.AttributeTypes(ctx), mfMap)
@@ -1634,7 +1653,7 @@ func mapReportToModel(ctx context.Context, resp *models.ExternalReport, state *r
 		if diags.HasError() {
 			return diags
 		}
-		lbcValues, lbcValuesDiags := types.ListValueFrom(ctx, types.Float64Type, lbc.Values)
+		lbcValues, lbcValuesDiags := float64DecimalList(lbc.Values)
 		diags.Append(lbcValuesDiags...)
 		if diags.HasError() {
 			return diags
@@ -1659,13 +1678,26 @@ func mapReportToModel(ctx context.Context, resp *models.ExternalReport, state *r
 	// Nested List: Splits
 	// Note: For user-configurable lists, API treats empty list and nil as equivalent.
 	if config.Splits != nil && len(*config.Splits) > 0 {
+		priorSplits := priorReportSplitTypes(ctx, state)
 		splits := make([]attr.Value, len(*config.Splits))
 		for i, s := range *config.Splits {
+			// Keep the configured spelling of the split, origin and target
+			// types; without a prior element, use the current spelling. The
+			// ids stay as the API returns them: a split's id is the id of an
+			// allocation group (the API rejects a split of the rule type, and a
+			// group split whose id is a type name), and origin and target ids
+			// are allocation rule ids (probed on the CI tenant, 2026-12-07). If the
+			// API ever accepts a split id that is a type name, normalize it like
+			// a filter id (normalizeDimensionsID), here and in the data source.
+			var prior reportSplitTypes
+			if i < len(priorSplits) {
+				prior = priorSplits[i]
+			}
 			m := map[string]attr.Value{
 				"id":             types.StringPointerValue(s.Id),
 				"include_origin": types.BoolPointerValue(s.IncludeOrigin),
 				"mode":           types.StringValue(string(*s.Mode)),
-				"type":           types.StringValue(string(*s.Type)),
+				"type":           types.StringValue(normalizeDimensionsType(string(*s.Type), prior.splitType)),
 			}
 
 			m["origin"] = resource_report.NewOriginValueNull()
@@ -1673,7 +1705,7 @@ func mapReportToModel(ctx context.Context, resp *models.ExternalReport, state *r
 			if s.Origin != nil {
 				oMap := map[string]attr.Value{
 					"id":   types.StringPointerValue(s.Origin.Id),
-					"type": types.StringValue(string(*s.Origin.Type)),
+					"type": types.StringValue(normalizeDimensionsType(string(*s.Origin.Type), prior.originType)),
 				}
 				originVal, originDiags := resource_report.NewOriginValue(resource_report.OriginValue{}.AttributeTypes(ctx), oMap)
 				diags.Append(originDiags...)
@@ -1685,8 +1717,8 @@ func mapReportToModel(ctx context.Context, resp *models.ExternalReport, state *r
 				for j, t := range *s.Targets {
 					tMap := map[string]attr.Value{
 						"id":    types.StringPointerValue(t.Id),
-						"type":  types.StringValue(string(*t.Type)),
-						"value": types.Float64PointerValue(t.Value),
+						"type":  types.StringValue(normalizeDimensionsType(string(*t.Type), priorString(prior.targetTypes, j))),
+						"value": float64DecimalPointer(t.Value),
 					}
 					targetVal, targetDiags := resource_report.NewTargetsValue(resource_report.TargetsValue{}.AttributeTypes(ctx), tMap)
 					diags.Append(targetDiags...)
@@ -2006,4 +2038,44 @@ func externalMetricToBaseTypeObjectValue(ctx context.Context, metric *models.Ext
 		return metricValue, diags
 	}
 	return mv, diags
+}
+
+// reportSplitTypes holds the dimension types of one split in state: the split
+// type, the origin type and the type of each target, in order.
+type reportSplitTypes struct {
+	splitType   string
+	originType  string
+	targetTypes []string
+}
+
+// priorReportSplitTypes reads the split, origin and target types from the
+// prior state, so mapReportToModel can keep their configured spelling. It
+// returns nil when the state holds no splits.
+func priorReportSplitTypes(ctx context.Context, state *reportResourceModel) []reportSplitTypes {
+	if state.Config.IsNull() || state.Config.IsUnknown() ||
+		state.Config.Splits.IsNull() || state.Config.Splits.IsUnknown() {
+		return nil
+	}
+	var splits []resource_report.SplitsValue
+	if d := state.Config.Splits.ElementsAs(ctx, &splits, false); d.HasError() {
+		return nil
+	}
+	prior := make([]reportSplitTypes, len(splits))
+	for i, split := range splits {
+		prior[i].splitType = split.SplitsType.ValueString()
+		if !split.Origin.IsNull() && !split.Origin.IsUnknown() {
+			prior[i].originType = split.Origin.OriginType.ValueString()
+		}
+		if split.Targets.IsNull() || split.Targets.IsUnknown() {
+			continue
+		}
+		var targets []resource_report.TargetsValue
+		if d := split.Targets.ElementsAs(ctx, &targets, false); d.HasError() {
+			continue
+		}
+		for _, target := range targets {
+			prior[i].targetTypes = append(prior[i].targetTypes, target.TargetsType.ValueString())
+		}
+	}
+	return prior
 }

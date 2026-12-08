@@ -213,7 +213,7 @@ func (ds *alertDataSource) mapConfigToModel(ctx context.Context, config *models.
 	timeInterval := types.StringValue(string(config.TimeInterval))
 
 	// Map value
-	value := types.Float64Value(config.Value)
+	value := float64Decimal(config.Value)
 
 	// Map metric
 	metricVal, d := ds.mapMetricToModel(ctx, &config.Metric)
@@ -244,8 +244,8 @@ func (ds *alertDataSource) mapConfigToModel(ctx context.Context, config *models.
 		ignoreValuesRange, ivrDiags = datasource_alert.NewIgnoreValuesRangeValue(
 			datasource_alert.IgnoreValuesRangeValue{}.AttributeTypes(ctx),
 			map[string]attr.Value{
-				"lower_bound": types.Float64Value(ivr.LowerBound),
-				"upper_bound": types.Float64Value(ivr.UpperBound),
+				"lower_bound": float64Decimal(ivr.LowerBound),
+				"upper_bound": float64Decimal(ivr.UpperBound),
 			},
 		)
 		diags.Append(ivrDiags...)
@@ -323,9 +323,9 @@ func (ds *alertDataSource) mapScopeToModel(ctx context.Context, scope *models.Ex
 		datasource_alert.ScopesValue{}.AttributeTypes(ctx),
 		map[string]attr.Value{
 			"case_insensitive": types.BoolPointerValue(scope.CaseInsensitive),
-			"id":               types.StringValue(scope.Id),
+			"id":               types.StringValue(canonicalDimensionsID(scope.Id, string(scope.Type))),
 			"include_null":     types.BoolPointerValue(scope.IncludeNull),
-			"type":             types.StringValue(string(scope.Type)),
+			"type":             types.StringValue(canonicalDimensionsType(string(scope.Type))),
 			"mode":             mode,
 			"inverse":          inverse,
 			"values":           values,

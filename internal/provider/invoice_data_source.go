@@ -108,10 +108,10 @@ func (ds *invoiceDataSource) Read(ctx context.Context, req datasource.ReadReques
 
 	// Map fields from the anonymous struct response
 	state.Id = types.StringPointerValue(invoice.Id)
-	state.BalanceAmount = types.Float64PointerValue(invoice.BalanceAmount)
+	state.BalanceAmount = float64DecimalPointer(invoice.BalanceAmount)
 	state.DueDate = types.Int64PointerValue(invoice.DueDate)
 	state.InvoiceDate = types.Int64PointerValue(invoice.InvoiceDate)
-	state.TotalAmount = types.Float64PointerValue(invoice.TotalAmount)
+	state.TotalAmount = float64DecimalPointer(invoice.TotalAmount)
 	state.Url = types.StringPointerValue(invoice.Url)
 
 	if invoice.Currency != nil {
@@ -149,8 +149,8 @@ func (ds *invoiceDataSource) Read(ctx context.Context, req datasource.ReadReques
 					"currency":    types.StringPointerValue(li.Currency),
 					"description": types.StringPointerValue(li.Description),
 					"details":     types.StringPointerValue(li.Details),
-					"price":       types.Float64PointerValue(li.Price),
-					"qty":         types.Float64PointerValue(li.Qty),
+					"price":       float64DecimalPointer(li.Price),
+					"qty":         float64DecimalPointer(li.Qty),
 					"type":        liType,
 				},
 			)

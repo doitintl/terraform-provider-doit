@@ -88,6 +88,39 @@ resource "doit_report" "my_report" {
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
+# Excluding the current partial interval (exclude_partial_intervals)
+# ─────────────────────────────────────────────────────────────────────────────
+# With exclude_partial_intervals = true, a time range that reaches into the current,
+# in-progress interval ends at the last complete interval of time_interval instead.
+# This report covers the last two complete months, although include_current is true.
+# The attribute defaults to false, so removing it switches the option off again.
+
+resource "doit_report" "complete_months" {
+  name        = "Complete Months Report"
+  description = "Monthly cost without the current partial month"
+  config = {
+    metrics       = [{ type = "basic", value = "cost" }]
+    aggregation   = "total"
+    data_source   = "billing"
+    time_interval = "month"
+    dimensions = [
+      { id = "year", type = "datetime" },
+      { id = "month", type = "datetime" },
+    ]
+    time_range = {
+      mode            = "last"
+      amount          = 3
+      unit            = "month"
+      include_current = true
+    }
+    exclude_partial_intervals = true
+    display_values            = "actuals_only"
+    layout                    = "table"
+    currency                  = "USD"
+  }
+}
+
+# ─────────────────────────────────────────────────────────────────────────────
 # Limiting report rows (metric_filter, limit_by_change, limit_aggregation)
 # ─────────────────────────────────────────────────────────────────────────────
 # A report may configure at most two of these three limit types:
@@ -496,6 +529,14 @@ The DoiT Attribute `attribution` data source is only available in the `doit_repo
 - `display_settings` (Attributes) Display settings for the report. (see [below for nested schema](#nestedatt--config--display_settings))
 - `display_values` (String) See [View data as (Comparative report)](https://help.doit.com/docs/cloud-analytics/reports/editing-your-cloud-report#view-as).
 Possible values: `actuals_only`, `absolute_change`, `percentage_change`, `absolute_and_percentage`
+- `exclude_partial_intervals` (Boolean) Whether to [exclude partial intervals](https://help.doit.com/docs/cloud-analytics/reports/editing-your-cloud-report#exclude-partial-intervals). If set to **true** and the time range reaches into the current, in-progress interval, the range ends at the last complete interval of `timeInterval` instead:
+
+- `hour` and `day`: yesterday from 18:00 UTC, or the day before yesterday before 18:00 UTC.
+- `week`: the previous Sunday.
+- `month`: the last day of the previous month. With `secondaryTimeRange` set, the `day` rule applies.
+- `quarter` and `year`: the last day of the previous quarter or year.
+
+The same rule applies to `secondaryTimeRange`. The rule is calendar-based: it does not check whether billing data for the remaining intervals is complete. A time range that starts inside the current interval has no complete interval. Running such a report returns `404` with `no complete interval found`. When `secondaryTimeRange` is set, creating, updating or querying the report returns a `400` validation error instead. For `hour` and `day`, a range from yesterday to today returns no rows before 18:00 UTC. If omitted from the `config` block, the option is off (`false`): removing the attribute switches it off again, also when it was turned on in the console. A report declared without a `config` block keeps the stored option, like the rest of its configuration. While the option is on, the checks of `secondary_time_range` that compare the primary and secondary ranges as configured do not run, because the API checks the overlap after it has clipped both ranges. They read the configured value, so with `lifecycle { ignore_changes = [config.exclude_partial_intervals] }` keeping the option on, a configured `false` (or an omitted attribute) can still fail the plan with an overlap error that the API would not give: remove `ignore_changes` or set the attribute to the stored value.
 - `filters` (Attributes List) The filters to apply to the report. (see [below for nested schema](#nestedatt--config--filters))
 - `forecast_settings` (Attributes) Forecast configuration. On PATCH, omit to preserve existing settings; send null to clear/disable forecasting. (see [below for nested schema](#nestedatt--config--forecast_settings))
 - `group` (Attributes List) The rows that appear in the tabular format of the report. See [Group by](https://help.doit.com/docs/cloud-analytics/reports/editing-your-cloud-report#group-by). (see [below for nested schema](#nestedatt--config--group))
@@ -817,7 +858,7 @@ Optional:
 - `origin` (Attributes) Origin info for cost splitting. (see [below for nested schema](#nestedatt--config--splits--origin))
 - `targets` (Attributes List) Targets for the split. (see [below for nested schema](#nestedatt--config--splits--targets))
 - `type` (String) Type of the split.
-Possible values: `datetime`, `fixed`, `optional`, `label`, `tag`, `project_label`, `system_label`, `attribution`, `attribution_group`, `gke`, `gke_label`
+Possible values: `datetime`, `fixed`, `optional`, `label`, `tag`, `project_label`, `system_label`, `attribution`, `attribution_group`, `allocation_rule`, `allocation`, `gke`, `gke_label`
 
 <a id="nestedatt--config--splits--origin"></a>
 ### Nested Schema for `config.splits.origin`
@@ -826,7 +867,7 @@ Optional:
 
 - `id` (String) ID of the origin.
 - `type` (String) Type of the origin.
-Possible values: `datetime`, `fixed`, `optional`, `label`, `tag`, `project_label`, `system_label`, `attribution`, `attribution_group`, `gke`, `gke_label`, `unallocated`
+Possible values: `datetime`, `fixed`, `optional`, `label`, `tag`, `project_label`, `system_label`, `attribution`, `attribution_group`, `allocation_rule`, `allocation`, `gke`, `gke_label`, `unallocated`
 
 
 <a id="nestedatt--config--splits--targets"></a>
@@ -836,9 +877,9 @@ Optional:
 
 - `id` (String) ID of the target.
 - `type` (String) Type of the target.
-If split type is "attribution_group", then target type must be "attribution".
+If split type is "allocation" (or "attribution_group"), then target type must be "allocation_rule" (or "attribution").
 Otherwise split types and target types must be the same.
-Possible values: `datetime`, `fixed`, `optional`, `label`, `tag`, `project_label`, `system_label`, `attribution`, `attribution_group`, `gke`, `gke_label`
+Possible values: `datetime`, `fixed`, `optional`, `label`, `tag`, `project_label`, `system_label`, `attribution`, `attribution_group`, `allocation_rule`, `allocation`, `gke`, `gke_label`
 - `value` (Number) Percent of the target, represented in float format. E.g. 30% is 0.3. Required only if the Split Mode is custom.
 
 

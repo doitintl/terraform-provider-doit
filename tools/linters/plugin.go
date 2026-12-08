@@ -12,6 +12,7 @@ import (
 	"github.com/doitintl/terraform-provider-doit/tools/linters/diagdrop"
 	"github.com/doitintl/terraform-provider-doit/tools/linters/diagsuppressed"
 	"github.com/doitintl/terraform-provider-doit/tools/linters/errformat"
+	"github.com/doitintl/terraform-provider-doit/tools/linters/float64decimal"
 	"github.com/doitintl/terraform-provider-doit/tools/linters/interfacestyle"
 	"github.com/doitintl/terraform-provider-doit/tools/linters/listnullread"
 	"github.com/doitintl/terraform-provider-doit/tools/linters/methodreceiver"
@@ -116,6 +117,9 @@ func init() {
 
 	register.Plugin("errformat", func(_ any) (register.LinterPlugin, error) {
 		return &analyzerPlugin{analyzers: []*analysis.Analyzer{errformat.Analyzer}}, nil
+	})
+	register.Plugin("float64decimal", func(_ any) (register.LinterPlugin, error) {
+		return &analyzerPlugin{analyzers: []*analysis.Analyzer{float64decimal.Analyzer}}, nil
 	})
 
 	register.Plugin("listnullread", func(_ any) (register.LinterPlugin, error) {

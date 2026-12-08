@@ -97,6 +97,25 @@ func TestClearingPlanModifiers(t *testing.T) {
 		}
 	})
 
+	t.Run("float64", func(t *testing.T) {
+		mod := useNullForUnknownFloat64WhenConfigNull()
+		for _, s := range scenarios(types.Float64Value(0.3), types.Float64Unknown(), types.Float64Null()) {
+			t.Run(s.name, func(t *testing.T) {
+				resp := &planmodifier.Float64Response{PlanValue: s.in.(types.Float64)}
+				mod.PlanModifyFloat64(ctx, planmodifier.Float64Request{
+					ConfigValue: s.config.(types.Float64), StateValue: s.state.(types.Float64), PlanValue: s.in.(types.Float64),
+				}, resp)
+				want := s.in
+				if s.wantCleared {
+					want = types.Float64Null()
+				}
+				if !resp.PlanValue.Equal(want) {
+					t.Errorf("plan = %s, want %s", resp.PlanValue, want)
+				}
+			})
+		}
+	})
+
 	t.Run("list", func(t *testing.T) {
 		known := types.ListValueMust(types.StringType, []attr.Value{types.StringValue("x")})
 		unknown, null := types.ListUnknown(types.StringType), types.ListNull(types.StringType)

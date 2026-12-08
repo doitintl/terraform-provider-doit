@@ -283,6 +283,84 @@ func (e AllocationListItemAllocationType) Valid() bool {
 	}
 }
 
+// Defines values for AllocationSplitMode.
+const (
+	AllocationSplitModeCustom       AllocationSplitMode = "custom"
+	AllocationSplitModeEven         AllocationSplitMode = "even"
+	AllocationSplitModeProportional AllocationSplitMode = "proportional"
+)
+
+// Valid indicates whether the value is a known member of the AllocationSplitMode enum.
+func (e AllocationSplitMode) Valid() bool {
+	switch e {
+	case AllocationSplitModeCustom:
+		return true
+	case AllocationSplitModeEven:
+		return true
+	case AllocationSplitModeProportional:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AllocationSplitDriverType.
+const (
+	AllocationSplitDriverTypeBasic    AllocationSplitDriverType = "basic"
+	AllocationSplitDriverTypeCustom   AllocationSplitDriverType = "custom"
+	AllocationSplitDriverTypeExtended AllocationSplitDriverType = "extended"
+)
+
+// Valid indicates whether the value is a known member of the AllocationSplitDriverType enum.
+func (e AllocationSplitDriverType) Valid() bool {
+	switch e {
+	case AllocationSplitDriverTypeBasic:
+		return true
+	case AllocationSplitDriverTypeCustom:
+		return true
+	case AllocationSplitDriverTypeExtended:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AllocationSplitOriginType.
+const (
+	AllocationSplitOriginTypeAllocationRule AllocationSplitOriginType = "allocation_rule"
+	AllocationSplitOriginTypeUnallocated    AllocationSplitOriginType = "unallocated"
+)
+
+// Valid indicates whether the value is a known member of the AllocationSplitOriginType enum.
+func (e AllocationSplitOriginType) Valid() bool {
+	switch e {
+	case AllocationSplitOriginTypeAllocationRule:
+		return true
+	case AllocationSplitOriginTypeUnallocated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AllocationSplitTargetType.
+const (
+	AllocationSplitTargetTypeAllocationRule AllocationSplitTargetType = "allocation_rule"
+	AllocationSplitTargetTypeUnallocated    AllocationSplitTargetType = "unallocated"
+)
+
+// Valid indicates whether the value is a known member of the AllocationSplitTargetType enum.
+func (e AllocationSplitTargetType) Valid() bool {
+	switch e {
+	case AllocationSplitTargetTypeAllocationRule:
+		return true
+	case AllocationSplitTargetTypeUnallocated:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AllocationValueExtractionOnMissing.
 const (
 	AllocationValueExtractionOnMissingNextRule    AllocationValueExtractionOnMissing = "nextRule"
@@ -3129,6 +3207,8 @@ func (e ExternalMetricType) Valid() bool {
 
 // Defines values for ExternalOriginType.
 const (
+	ExternalOriginTypeAllocation       ExternalOriginType = "allocation"
+	ExternalOriginTypeAllocationRule   ExternalOriginType = "allocation_rule"
 	ExternalOriginTypeAttribution      ExternalOriginType = "attribution"
 	ExternalOriginTypeAttributionGroup ExternalOriginType = "attribution_group"
 	ExternalOriginTypeDatetime         ExternalOriginType = "datetime"
@@ -3146,6 +3226,10 @@ const (
 // Valid indicates whether the value is a known member of the ExternalOriginType enum.
 func (e ExternalOriginType) Valid() bool {
 	switch e {
+	case ExternalOriginTypeAllocation:
+		return true
+	case ExternalOriginTypeAllocationRule:
+		return true
 	case ExternalOriginTypeAttribution:
 		return true
 	case ExternalOriginTypeAttributionGroup:
@@ -3312,6 +3396,8 @@ func (e ExternalSplitMode) Valid() bool {
 
 // Defines values for ExternalSplitType.
 const (
+	ExternalSplitTypeAllocation       ExternalSplitType = "allocation"
+	ExternalSplitTypeAllocationRule   ExternalSplitType = "allocation_rule"
 	ExternalSplitTypeAttribution      ExternalSplitType = "attribution"
 	ExternalSplitTypeAttributionGroup ExternalSplitType = "attribution_group"
 	ExternalSplitTypeDatetime         ExternalSplitType = "datetime"
@@ -3328,6 +3414,10 @@ const (
 // Valid indicates whether the value is a known member of the ExternalSplitType enum.
 func (e ExternalSplitType) Valid() bool {
 	switch e {
+	case ExternalSplitTypeAllocation:
+		return true
+	case ExternalSplitTypeAllocationRule:
+		return true
 	case ExternalSplitTypeAttribution:
 		return true
 	case ExternalSplitTypeAttributionGroup:
@@ -3357,6 +3447,8 @@ func (e ExternalSplitType) Valid() bool {
 
 // Defines values for ExternalSplitTargetType.
 const (
+	ExternalSplitTargetTypeAllocation       ExternalSplitTargetType = "allocation"
+	ExternalSplitTargetTypeAllocationRule   ExternalSplitTargetType = "allocation_rule"
 	ExternalSplitTargetTypeAttribution      ExternalSplitTargetType = "attribution"
 	ExternalSplitTargetTypeAttributionGroup ExternalSplitTargetType = "attribution_group"
 	ExternalSplitTargetTypeDatetime         ExternalSplitTargetType = "datetime"
@@ -3373,6 +3465,10 @@ const (
 // Valid indicates whether the value is a known member of the ExternalSplitTargetType enum.
 func (e ExternalSplitTargetType) Valid() bool {
 	switch e {
+	case ExternalSplitTargetTypeAllocation:
+		return true
+	case ExternalSplitTargetTypeAllocationRule:
+		return true
 	case ExternalSplitTargetTypeAttribution:
 		return true
 	case ExternalSplitTargetTypeAttributionGroup:
@@ -6427,6 +6523,9 @@ type Allocation struct {
 	Rule  nullable.Nullable[AllocationRule]         `json:"rule,omitempty"`
 	Rules *[]nullable.Nullable[GroupAllocationRule] `json:"rules,omitempty"`
 
+	// Splits Cost splits saved on this allocation.
+	Splits *[]AllocationSplit `json:"splits,omitempty"`
+
 	// Type Type of allocation (preset or custom).
 	Type *string `json:"type,omitempty"`
 
@@ -6561,6 +6660,104 @@ type AllocationRulePeriod struct {
 	// Example: 2026-03-15
 	StartDate nullable.Nullable[string] `json:"startDate,omitempty"`
 }
+
+// AllocationSplit Distributes the cost of one bucket across rules of the same allocation.
+// Several splits apply in the order they appear in `splits`.
+type AllocationSplit struct {
+	// Driver Weights a `proportional` split by this metric instead of by cost, so each
+	// target takes a share matching its own consumption. Omit it to weight by cost.
+	// `proportional` only.
+	Driver *AllocationSplitDriver `json:"driver,omitempty"`
+
+	// Mode How the origin's cost is divided.
+	//
+	// Example: custom
+	Mode AllocationSplitMode `json:"mode"`
+
+	// Origin The bucket whose cost is distributed.
+	Origin AllocationSplitOrigin `json:"origin"`
+
+	// Targets The rules that receive the origin's cost.
+	Targets []AllocationSplitTarget `json:"targets"`
+}
+
+// AllocationSplitMode How the origin's cost is divided.
+//
+// Example: custom
+type AllocationSplitMode string
+
+// AllocationSplitDriver Weights a `proportional` split by this metric instead of by cost, so each
+// target takes a share matching its own consumption. Omit it to weight by cost.
+// `proportional` only.
+//
+// Example: {"type":"custom","value":"y5tVBMPCVlyoVH9D7mJ3"}
+type AllocationSplitDriver struct {
+	// Type `basic` for a metric every report carries, `extended` for an ingested one,
+	// `custom` for a custom metric you defined.
+	//
+	// Example: custom
+	Type AllocationSplitDriverType `json:"type"`
+
+	// Value For `basic`, one of `cost`, `usage` or `savings`. For `extended`, an
+	// extended metric key. For `custom`, the id of a custom metric. A
+	// metric this customer cannot use is rejected, and an empty value is
+	// rejected for `extended` and `custom`.
+	//
+	// Example: y5tVBMPCVlyoVH9D7mJ3
+	Value string `json:"value"`
+}
+
+// AllocationSplitDriverType `basic` for a metric every report carries, `extended` for an ingested one,
+// `custom` for a custom metric you defined.
+//
+// Example: custom
+type AllocationSplitDriverType string
+
+// AllocationSplitOrigin The bucket whose cost is distributed.
+type AllocationSplitOrigin struct {
+	// Id The rule to distribute. Required for `allocation_rule`, rejected for `unallocated`.
+	//
+	// Example: gLMTGZn4Dmea1uyKzwzs
+	Id *string `json:"id,omitempty"`
+
+	// Type `unallocated` is the residual cost left by the allocation's own rules.
+	// `allocation_rule` is one of the rules, named by `id`.
+	//
+	// Example: unallocated
+	Type AllocationSplitOriginType `json:"type"`
+}
+
+// AllocationSplitOriginType `unallocated` is the residual cost left by the allocation's own rules.
+// `allocation_rule` is one of the rules, named by `id`.
+//
+// Example: unallocated
+type AllocationSplitOriginType string
+
+// AllocationSplitTarget A bucket that receives part of the origin's cost.
+type AllocationSplitTarget struct {
+	// Id A rule of this same allocation. Required for `allocation_rule`, rejected for
+	// `unallocated` — name the residual with `type`, not with an id.
+	//
+	// Example: gLMTGZn4Dmea1uyKzwzs
+	Id *string `json:"id,omitempty"`
+
+	// Type `allocation_rule` is one of the allocation's rules, named by `id`.
+	// `unallocated` is the residual, which carries no `id`.
+	//
+	// Example: allocation_rule
+	Type AllocationSplitTargetType `json:"type"`
+
+	// Value Share as a fraction, so 0.3 is 30%. Required for `custom` mode, rejected otherwise. Each value must be between 0 and 1, and the values must total at most 1. Whatever the targets do not take stays in the origin, so 0.5 and 0.4 leave 0.1 in the origin.
+	//
+	// Example: 0.5
+	Value *float64 `json:"value,omitempty"`
+}
+
+// AllocationSplitTargetType `allocation_rule` is one of the allocation's rules, named by `id`.
+// `unallocated` is the residual, which carries no `id`.
+//
+// Example: allocation_rule
+type AllocationSplitTargetType string
 
 // AllocationValueExtraction Makes the rule emit a value extracted from the first non-empty source instead of the rule name.
 type AllocationValueExtraction struct {
@@ -6975,7 +7172,7 @@ type AsyncOperationResponseStatus string
 type AsyncRunInlineRequestBody struct {
 	// Config Report configuration.
 	//
-	// Example: {"advancedAnalysis":{"forecast":false,"notTrending":false,"trendingDown":false,"trendingUp":false},"aggregation":"total","currency":"USD","dimensions":[{"id":"year","type":"datetime"},{"id":"month","type":"datetime"}],"displayValues":"actuals_only","filters":[{"id":"attribution","inverse":true,"type":"attribution","values":["RB8DndcxODriK83IBXXf","D7r4znsTj2UC95zGnunW"]},{"id":"cloud_provider","type":"fixed","values":["amazon-web-services","google-cloud","microsoft-azure"]}],"forecastSettings":{"futureTimeIntervals":3,"mode":"totals"},"group":[{"id":"service_description","limit":{"metric":{"type":"basic","value":"cost"},"sort":"a_to_z","value":0},"type":"fixed"}],"includePromotionalCredits":false,"includeSubtotals":false,"layout":"table","limitAggregation":"top","limitByChange":{"changeType":"percentage","includeIncompleteData":false,"metric":{"type":"basic","value":"cost"},"operator":"gte","values":[50]},"metricFilter":{"metric":{"type":"basic","value":"cost"},"operand":"series_total","operator":"nb","values":[-1,1]},"metrics":[{"type":"basic","value":"cost"},{"type":"basic","value":"usage"},{"type":"extended","value":"amortized_cost"}],"sortDimensions":"a_to_z","sortGroups":"a_to_z","timeInterval":"month","timeRange":{"amount":3,"includeCurrent":false,"mode":"last","unit":"month"}}
+	// Example: {"advancedAnalysis":{"forecast":false,"notTrending":false,"trendingDown":false,"trendingUp":false},"aggregation":"total","currency":"USD","dimensions":[{"id":"year","type":"datetime"},{"id":"month","type":"datetime"}],"displayValues":"actuals_only","excludePartialIntervals":false,"filters":[{"id":"attribution","inverse":true,"type":"attribution","values":["RB8DndcxODriK83IBXXf","D7r4znsTj2UC95zGnunW"]},{"id":"cloud_provider","type":"fixed","values":["amazon-web-services","google-cloud","microsoft-azure"]}],"forecastSettings":{"futureTimeIntervals":3,"mode":"totals"},"group":[{"id":"service_description","limit":{"metric":{"type":"basic","value":"cost"},"sort":"a_to_z","value":0},"type":"fixed"}],"includePromotionalCredits":false,"includeSubtotals":false,"layout":"table","limitAggregation":"top","limitByChange":{"changeType":"percentage","includeIncompleteData":false,"metric":{"type":"basic","value":"cost"},"operator":"gte","values":[50]},"metricFilter":{"metric":{"type":"basic","value":"cost"},"operand":"series_total","operator":"nb","values":[-1,1]},"metrics":[{"type":"basic","value":"cost"},{"type":"basic","value":"usage"},{"type":"extended","value":"amortized_cost"}],"sortDimensions":"a_to_z","sortGroups":"a_to_z","timeInterval":"month","timeRange":{"amount":3,"includeCurrent":false,"mode":"last","unit":"month"}}
 	Config *ExternalConfig `json:"config,omitempty"`
 }
 
@@ -7342,7 +7539,7 @@ type BudgetAPI struct {
 	// AllowGrowth Whether `growthPerPeriod` is applied to the amount each period. Not allowed for fixed budgets.
 	AllowGrowth *bool `json:"allowGrowth,omitempty"`
 
-	// Amount Budget period amount, as set on create or update. Growth and rollover do not change it; see `currentPeriodAmount` for the amount that applies to the current period. For budgets with `usePrevSpend`, this is the amount for the current period. Omitted for budgets with `seasonalAmounts`.
+	// Amount Budget period amount, as set on create or update. Growth and rollover do not change it; see `currentPeriodAmount` for the amount that applies to the current period. Omitted for budgets with `usePrevSpend` or `seasonalAmounts`.
 	Amount *float64 `json:"amount,omitempty"`
 
 	// Collaborators List of permitted users to view/edit the report.
@@ -7354,7 +7551,7 @@ type BudgetAPI struct {
 	// Currency Currency code for monetary values.
 	Currency Currency `json:"currency"`
 
-	// CurrentPeriodAmount Budget amount for the current period, after growth, rollover and seasonal amounts are applied. Alerts are evaluated against this amount.
+	// CurrentPeriodAmount Budget amount for the current period, after previous spend, growth, rollover and seasonal amounts are applied. Alerts are evaluated against this amount.
 	CurrentPeriodAmount *float64 `json:"currentPeriodAmount,omitempty"`
 	CurrentUtilization  *float64 `json:"currentUtilization,omitempty"`
 
@@ -7427,7 +7624,7 @@ type BudgetCreateRequest struct {
 	// AllowGrowth Apply `growthPerPeriod` to the amount each period. If omitted, it is true when `growthPerPeriod` is above 0. Must be true when `growthPerPeriod` is not 0. Cannot be true together with `seasonalAmounts`. Not allowed for fixed budgets.
 	AllowGrowth *bool `json:"allowGrowth,omitempty"`
 
-	// Amount Budget period amount. Required unless `usePrevSpend` is true or `seasonalAmounts` is set. Must be omitted when `seasonalAmounts` is set. Not used when `usePrevSpend` is true.
+	// Amount Budget period amount. Required unless `usePrevSpend` is true or `seasonalAmounts` is set. Must be omitted when `usePrevSpend` is true or `seasonalAmounts` is set.
 	Amount *float64 `json:"amount,omitempty"`
 
 	// Collaborators List of permitted users to view/edit the report.
@@ -7501,13 +7698,13 @@ type BudgetCreateUpdateAlert struct {
 type BudgetListItem struct {
 	AlertThresholds *[]AlertThreshold `json:"alertThresholds,omitempty"`
 
-	// Amount Budget period amount, as set on create or update. See `currentPeriodAmount` for the amount that applies to the current period. For budgets with `usePrevSpend`, this is the amount for the current period. Omitted for budgets with `seasonalAmounts`.
+	// Amount Budget period amount, as set on create or update. See `currentPeriodAmount` for the amount that applies to the current period. Omitted for budgets with `usePrevSpend` or `seasonalAmounts`.
 	Amount     *float64 `json:"amount,omitempty"`
 	BudgetName *string  `json:"budgetName,omitempty"`
 	CreateTime *int64   `json:"createTime,omitempty"`
 	Currency   *string  `json:"currency,omitempty"`
 
-	// CurrentPeriodAmount Budget amount for the current period, after growth, rollover and seasonal amounts are applied. Alert thresholds are calculated from this amount.
+	// CurrentPeriodAmount Budget amount for the current period, after previous spend, growth, rollover and seasonal amounts are applied. Alert thresholds are calculated from this amount.
 	CurrentPeriodAmount       *float64 `json:"currentPeriodAmount,omitempty"`
 	CurrentUtilization        *float64 `json:"currentUtilization,omitempty"`
 	EndPeriod                 *int64   `json:"endPeriod,omitempty"`
@@ -7598,7 +7795,7 @@ type BudgetUpdateRequest struct {
 	// AllowGrowth Apply `growthPerPeriod` to the amount each period. To turn growth off on a budget with a `growthPerPeriod` other than 0, also send `growthPerPeriod` 0. Cannot be true together with `seasonalAmounts`; to switch a budget with growth to seasonal amounts, send `allowGrowth` false and `growthPerPeriod` 0 in the same request. Not allowed for fixed budgets; to switch a budget with growth to `fixed`, also send `allowGrowth` false and `growthPerPeriod` 0.
 	AllowGrowth *bool `json:"allowGrowth,omitempty"`
 
-	// Amount Budget period amount. Must be omitted when the budget has `seasonalAmounts`. Required when removing `seasonalAmounts`, unless `usePrevSpend` is true, and when turning `usePrevSpend` off, unless `seasonalAmounts` is set. Not used when the budget has `usePrevSpend`.
+	// Amount Budget period amount. Must be omitted when the budget has `seasonalAmounts`. Required when removing `seasonalAmounts`, unless `usePrevSpend` is true, and when turning `usePrevSpend` off, unless `seasonalAmounts` is set. Must be omitted when the budget has `usePrevSpend` after the update.
 	Amount *float64 `json:"amount,omitempty"`
 
 	// Collaborators List of permitted users to view/edit the report.
@@ -9390,6 +9587,12 @@ type CreateAllocationRequest struct {
 	Rule  nullable.Nullable[AllocationRule]         `json:"rule,omitempty"`
 	Rules *[]nullable.Nullable[GroupAllocationRule] `json:"rules,omitempty"`
 
+	// Splits Cost splits saved on this allocation. Only group allocations may carry them.
+	// A split takes the cost of one bucket and distributes it across rules of the
+	// same allocation, and it then applies to every report that uses this
+	// allocation — no per-report configuration is needed.
+	Splits *[]AllocationSplit `json:"splits,omitempty"`
+
 	// UnallocatedCosts Custom label for values that do not fit into allocation (required for group type allocation).
 	UnallocatedCosts nullable.Nullable[string] `json:"unallocatedCosts,omitempty"`
 }
@@ -9579,7 +9782,7 @@ type CreateLabelRequestColor string
 type CreateReportRequestBody struct {
 	// Config Report configuration for creating or updating a report.
 	//
-	// Example: {"advancedAnalysis":{"forecast":false,"notTrending":false,"trendingDown":false,"trendingUp":false},"aggregation":"total","currency":"USD","dimensions":[{"id":"year","type":"datetime"},{"id":"month","type":"datetime"}],"displayValues":"actuals_only","filters":[{"id":"attribution","inverse":true,"type":"attribution","values":["RB8DndcxODriK83IBXXf","D7r4znsTj2UC95zGnunW"]},{"id":"cloud_provider","type":"fixed","values":["amazon-web-services","google-cloud","microsoft-azure"]}],"forecastSettings":{"futureTimeIntervals":3,"mode":"totals"},"group":[{"id":"service_description","limit":{"metric":{"type":"basic","value":"cost"},"sort":"a_to_z","value":0},"type":"fixed"}],"includePromotionalCredits":false,"includeSubtotals":false,"layout":"table","limitAggregation":"top","limitByChange":{"changeType":"percentage","includeIncompleteData":false,"metric":{"type":"basic","value":"cost"},"operator":"gte","values":[50]},"metricFilter":{"metric":{"type":"basic","value":"cost"},"operand":"series_total","operator":"nb","values":[-1,1]},"metrics":[{"type":"basic","value":"cost"},{"type":"basic","value":"usage"},{"type":"extended","value":"amortized_cost"}],"sortDimensions":"a_to_z","sortGroups":"a_to_z","timeInterval":"month","timeRange":{"amount":3,"includeCurrent":false,"mode":"last","unit":"month"}}
+	// Example: {"advancedAnalysis":{"forecast":false,"notTrending":false,"trendingDown":false,"trendingUp":false},"aggregation":"total","currency":"USD","dimensions":[{"id":"year","type":"datetime"},{"id":"month","type":"datetime"}],"displayValues":"actuals_only","excludePartialIntervals":false,"filters":[{"id":"attribution","inverse":true,"type":"attribution","values":["RB8DndcxODriK83IBXXf","D7r4znsTj2UC95zGnunW"]},{"id":"cloud_provider","type":"fixed","values":["amazon-web-services","google-cloud","microsoft-azure"]}],"forecastSettings":{"futureTimeIntervals":3,"mode":"totals"},"group":[{"id":"service_description","limit":{"metric":{"type":"basic","value":"cost"},"sort":"a_to_z","value":0},"type":"fixed"}],"includePromotionalCredits":false,"includeSubtotals":false,"layout":"table","limitAggregation":"top","limitByChange":{"changeType":"percentage","includeIncompleteData":false,"metric":{"type":"basic","value":"cost"},"operator":"gte","values":[50]},"metricFilter":{"metric":{"type":"basic","value":"cost"},"operand":"series_total","operator":"nb","values":[-1,1]},"metrics":[{"type":"basic","value":"cost"},{"type":"basic","value":"usage"},{"type":"extended","value":"amortized_cost"}],"sortDimensions":"a_to_z","sortGroups":"a_to_z","timeInterval":"month","timeRange":{"amount":3,"includeCurrent":false,"mode":"last","unit":"month"}}
 	Config *ExternalConfigWrite `json:"config,omitempty"`
 
 	// Description Report description.
@@ -10936,7 +11139,7 @@ type ExternalBudgetAlert struct {
 
 // ExternalConfig Report configuration.
 //
-// Example: {"advancedAnalysis":{"forecast":false,"notTrending":false,"trendingDown":false,"trendingUp":false},"aggregation":"total","currency":"USD","dimensions":[{"id":"year","type":"datetime"},{"id":"month","type":"datetime"}],"displayValues":"actuals_only","filters":[{"id":"attribution","inverse":true,"type":"attribution","values":["RB8DndcxODriK83IBXXf","D7r4znsTj2UC95zGnunW"]},{"id":"cloud_provider","type":"fixed","values":["amazon-web-services","google-cloud","microsoft-azure"]}],"forecastSettings":{"futureTimeIntervals":3,"mode":"totals"},"group":[{"id":"service_description","limit":{"metric":{"type":"basic","value":"cost"},"sort":"a_to_z","value":0},"type":"fixed"}],"includePromotionalCredits":false,"includeSubtotals":false,"layout":"table","limitAggregation":"top","limitByChange":{"changeType":"percentage","includeIncompleteData":false,"metric":{"type":"basic","value":"cost"},"operator":"gte","values":[50]},"metricFilter":{"metric":{"type":"basic","value":"cost"},"operand":"series_total","operator":"nb","values":[-1,1]},"metrics":[{"type":"basic","value":"cost"},{"type":"basic","value":"usage"},{"type":"extended","value":"amortized_cost"}],"sortDimensions":"a_to_z","sortGroups":"a_to_z","timeInterval":"month","timeRange":{"amount":3,"includeCurrent":false,"mode":"last","unit":"month"}}
+// Example: {"advancedAnalysis":{"forecast":false,"notTrending":false,"trendingDown":false,"trendingUp":false},"aggregation":"total","currency":"USD","dimensions":[{"id":"year","type":"datetime"},{"id":"month","type":"datetime"}],"displayValues":"actuals_only","excludePartialIntervals":false,"filters":[{"id":"attribution","inverse":true,"type":"attribution","values":["RB8DndcxODriK83IBXXf","D7r4znsTj2UC95zGnunW"]},{"id":"cloud_provider","type":"fixed","values":["amazon-web-services","google-cloud","microsoft-azure"]}],"forecastSettings":{"futureTimeIntervals":3,"mode":"totals"},"group":[{"id":"service_description","limit":{"metric":{"type":"basic","value":"cost"},"sort":"a_to_z","value":0},"type":"fixed"}],"includePromotionalCredits":false,"includeSubtotals":false,"layout":"table","limitAggregation":"top","limitByChange":{"changeType":"percentage","includeIncompleteData":false,"metric":{"type":"basic","value":"cost"},"operator":"gte","values":[50]},"metricFilter":{"metric":{"type":"basic","value":"cost"},"operand":"series_total","operator":"nb","values":[-1,1]},"metrics":[{"type":"basic","value":"cost"},{"type":"basic","value":"usage"},{"type":"extended","value":"amortized_cost"}],"sortDimensions":"a_to_z","sortGroups":"a_to_z","timeInterval":"month","timeRange":{"amount":3,"includeCurrent":false,"mode":"last","unit":"month"}}
 type ExternalConfig struct {
 	// AdvancedAnalysis Advanced analysis options. Each can be set independently.
 	AdvancedAnalysis *AdvancedAnalysis `json:"advancedAnalysis,omitempty"`
@@ -10970,6 +11173,16 @@ type ExternalConfig struct {
 
 	// DisplayValues See [View data as (Comparative report)](https://help.doit.com/docs/cloud-analytics/reports/editing-your-cloud-report#view-as).
 	DisplayValues *ExternalConfigDisplayValues `json:"displayValues,omitempty"`
+
+	// ExcludePartialIntervals Whether to [exclude partial intervals](https://help.doit.com/docs/cloud-analytics/reports/editing-your-cloud-report#exclude-partial-intervals). If set to **true** and the time range reaches into the current, in-progress interval, the range ends at the last complete interval of `timeInterval` instead:
+	//
+	// - `hour` and `day`: yesterday from 18:00 UTC, or the day before yesterday before 18:00 UTC.
+	// - `week`: the previous Sunday.
+	// - `month`: the last day of the previous month. With `secondaryTimeRange` set, the `day` rule applies.
+	// - `quarter` and `year`: the last day of the previous quarter or year.
+	//
+	// The same rule applies to `secondaryTimeRange`. The rule is calendar-based: it does not check whether billing data for the remaining intervals is complete. A time range that starts inside the current interval has no complete interval. Running such a report returns `404` with `no complete interval found`. When `secondaryTimeRange` is set, creating, updating or querying the report returns a `400` validation error instead. For `hour` and `day`, a range from yesterday to today returns no rows before 18:00 UTC. If omitted, a new report or query uses **false** and an update keeps the current value.
+	ExcludePartialIntervals *bool `json:"excludePartialIntervals,omitempty"`
 
 	// Filters The filters to apply to the report.
 	Filters *[]ExternalConfigFilter `json:"filters,omitempty"`
@@ -11161,7 +11374,7 @@ type ExternalConfigMetricFilterOperator string
 
 // ExternalConfigWrite Report configuration for creating or updating a report.
 //
-// Example: {"advancedAnalysis":{"forecast":false,"notTrending":false,"trendingDown":false,"trendingUp":false},"aggregation":"total","currency":"USD","dimensions":[{"id":"year","type":"datetime"},{"id":"month","type":"datetime"}],"displayValues":"actuals_only","filters":[{"id":"attribution","inverse":true,"type":"attribution","values":["RB8DndcxODriK83IBXXf","D7r4znsTj2UC95zGnunW"]},{"id":"cloud_provider","type":"fixed","values":["amazon-web-services","google-cloud","microsoft-azure"]}],"forecastSettings":{"futureTimeIntervals":3,"mode":"totals"},"group":[{"id":"service_description","limit":{"metric":{"type":"basic","value":"cost"},"sort":"a_to_z","value":0},"type":"fixed"}],"includePromotionalCredits":false,"includeSubtotals":false,"layout":"table","limitAggregation":"top","limitByChange":{"changeType":"percentage","includeIncompleteData":false,"metric":{"type":"basic","value":"cost"},"operator":"gte","values":[50]},"metricFilter":{"metric":{"type":"basic","value":"cost"},"operand":"series_total","operator":"nb","values":[-1,1]},"metrics":[{"type":"basic","value":"cost"},{"type":"basic","value":"usage"},{"type":"extended","value":"amortized_cost"}],"sortDimensions":"a_to_z","sortGroups":"a_to_z","timeInterval":"month","timeRange":{"amount":3,"includeCurrent":false,"mode":"last","unit":"month"}}
+// Example: {"advancedAnalysis":{"forecast":false,"notTrending":false,"trendingDown":false,"trendingUp":false},"aggregation":"total","currency":"USD","dimensions":[{"id":"year","type":"datetime"},{"id":"month","type":"datetime"}],"displayValues":"actuals_only","excludePartialIntervals":false,"filters":[{"id":"attribution","inverse":true,"type":"attribution","values":["RB8DndcxODriK83IBXXf","D7r4znsTj2UC95zGnunW"]},{"id":"cloud_provider","type":"fixed","values":["amazon-web-services","google-cloud","microsoft-azure"]}],"forecastSettings":{"futureTimeIntervals":3,"mode":"totals"},"group":[{"id":"service_description","limit":{"metric":{"type":"basic","value":"cost"},"sort":"a_to_z","value":0},"type":"fixed"}],"includePromotionalCredits":false,"includeSubtotals":false,"layout":"table","limitAggregation":"top","limitByChange":{"changeType":"percentage","includeIncompleteData":false,"metric":{"type":"basic","value":"cost"},"operator":"gte","values":[50]},"metricFilter":{"metric":{"type":"basic","value":"cost"},"operand":"series_total","operator":"nb","values":[-1,1]},"metrics":[{"type":"basic","value":"cost"},{"type":"basic","value":"usage"},{"type":"extended","value":"amortized_cost"}],"sortDimensions":"a_to_z","sortGroups":"a_to_z","timeInterval":"month","timeRange":{"amount":3,"includeCurrent":false,"mode":"last","unit":"month"}}
 type ExternalConfigWrite struct {
 	// AdvancedAnalysis Advanced analysis options. Each can be set independently.
 	AdvancedAnalysis *AdvancedAnalysis `json:"advancedAnalysis,omitempty"`
@@ -11196,6 +11409,16 @@ type ExternalConfigWrite struct {
 
 	// DisplayValues See [View data as (Comparative report)](https://help.doit.com/docs/cloud-analytics/reports/editing-your-cloud-report#view-as).
 	DisplayValues *ExternalConfigWriteDisplayValues `json:"displayValues,omitempty"`
+
+	// ExcludePartialIntervals Whether to [exclude partial intervals](https://help.doit.com/docs/cloud-analytics/reports/editing-your-cloud-report#exclude-partial-intervals). If set to **true** and the time range reaches into the current, in-progress interval, the range ends at the last complete interval of `timeInterval` instead:
+	//
+	// - `hour` and `day`: yesterday from 18:00 UTC, or the day before yesterday before 18:00 UTC.
+	// - `week`: the previous Sunday.
+	// - `month`: the last day of the previous month. With `secondaryTimeRange` set, the `day` rule applies.
+	// - `quarter` and `year`: the last day of the previous quarter or year.
+	//
+	// The same rule applies to `secondaryTimeRange`. The rule is calendar-based: it does not check whether billing data for the remaining intervals is complete. A time range that starts inside the current interval has no complete interval. Running such a report returns `404` with `no complete interval found`. When `secondaryTimeRange` is set, creating, updating or querying the report returns a `400` validation error instead. For `hour` and `day`, a range from yesterday to today returns no rows before 18:00 UTC. If omitted, a new report or query uses **false** and an update keeps the current value.
+	ExcludePartialIntervals *bool `json:"excludePartialIntervals,omitempty"`
 
 	// Filters The filters to apply to the report.
 	Filters *[]ExternalScopeFilter `json:"filters,omitempty"`
@@ -11499,7 +11722,7 @@ type ExternalRenderer string
 type ExternalReport struct {
 	// Config Report configuration.
 	//
-	// Example: {"advancedAnalysis":{"forecast":false,"notTrending":false,"trendingDown":false,"trendingUp":false},"aggregation":"total","currency":"USD","dimensions":[{"id":"year","type":"datetime"},{"id":"month","type":"datetime"}],"displayValues":"actuals_only","filters":[{"id":"attribution","inverse":true,"type":"attribution","values":["RB8DndcxODriK83IBXXf","D7r4znsTj2UC95zGnunW"]},{"id":"cloud_provider","type":"fixed","values":["amazon-web-services","google-cloud","microsoft-azure"]}],"forecastSettings":{"futureTimeIntervals":3,"mode":"totals"},"group":[{"id":"service_description","limit":{"metric":{"type":"basic","value":"cost"},"sort":"a_to_z","value":0},"type":"fixed"}],"includePromotionalCredits":false,"includeSubtotals":false,"layout":"table","limitAggregation":"top","limitByChange":{"changeType":"percentage","includeIncompleteData":false,"metric":{"type":"basic","value":"cost"},"operator":"gte","values":[50]},"metricFilter":{"metric":{"type":"basic","value":"cost"},"operand":"series_total","operator":"nb","values":[-1,1]},"metrics":[{"type":"basic","value":"cost"},{"type":"basic","value":"usage"},{"type":"extended","value":"amortized_cost"}],"sortDimensions":"a_to_z","sortGroups":"a_to_z","timeInterval":"month","timeRange":{"amount":3,"includeCurrent":false,"mode":"last","unit":"month"}}
+	// Example: {"advancedAnalysis":{"forecast":false,"notTrending":false,"trendingDown":false,"trendingUp":false},"aggregation":"total","currency":"USD","dimensions":[{"id":"year","type":"datetime"},{"id":"month","type":"datetime"}],"displayValues":"actuals_only","excludePartialIntervals":false,"filters":[{"id":"attribution","inverse":true,"type":"attribution","values":["RB8DndcxODriK83IBXXf","D7r4znsTj2UC95zGnunW"]},{"id":"cloud_provider","type":"fixed","values":["amazon-web-services","google-cloud","microsoft-azure"]}],"forecastSettings":{"futureTimeIntervals":3,"mode":"totals"},"group":[{"id":"service_description","limit":{"metric":{"type":"basic","value":"cost"},"sort":"a_to_z","value":0},"type":"fixed"}],"includePromotionalCredits":false,"includeSubtotals":false,"layout":"table","limitAggregation":"top","limitByChange":{"changeType":"percentage","includeIncompleteData":false,"metric":{"type":"basic","value":"cost"},"operator":"gte","values":[50]},"metricFilter":{"metric":{"type":"basic","value":"cost"},"operand":"series_total","operator":"nb","values":[-1,1]},"metrics":[{"type":"basic","value":"cost"},{"type":"basic","value":"usage"},{"type":"extended","value":"amortized_cost"}],"sortDimensions":"a_to_z","sortGroups":"a_to_z","timeInterval":"month","timeRange":{"amount":3,"includeCurrent":false,"mode":"last","unit":"month"}}
 	Config *ExternalConfig `json:"config,omitempty"`
 
 	// Description Report description.
@@ -11592,7 +11815,7 @@ type ExternalSplitTarget struct {
 	Id *string `json:"id,omitempty"`
 
 	// Type Type of the target.
-	// If split type is "attribution_group", then target type must be "attribution".
+	// If split type is "allocation" (or "attribution_group"), then target type must be "allocation_rule" (or "attribution").
 	// Otherwise split types and target types must be the same.
 	//
 	// Example: attribution
@@ -11603,7 +11826,7 @@ type ExternalSplitTarget struct {
 }
 
 // ExternalSplitTargetType Type of the target.
-// If split type is "attribution_group", then target type must be "attribution".
+// If split type is "allocation" (or "attribution_group"), then target type must be "allocation_rule" (or "attribution").
 // Otherwise split types and target types must be the same.
 //
 // Example: attribution
@@ -11615,7 +11838,7 @@ type ExternalSplitTargetType string
 type ExternalUpdateReport struct {
 	// Config Report configuration for creating or updating a report.
 	//
-	// Example: {"advancedAnalysis":{"forecast":false,"notTrending":false,"trendingDown":false,"trendingUp":false},"aggregation":"total","currency":"USD","dimensions":[{"id":"year","type":"datetime"},{"id":"month","type":"datetime"}],"displayValues":"actuals_only","filters":[{"id":"attribution","inverse":true,"type":"attribution","values":["RB8DndcxODriK83IBXXf","D7r4znsTj2UC95zGnunW"]},{"id":"cloud_provider","type":"fixed","values":["amazon-web-services","google-cloud","microsoft-azure"]}],"forecastSettings":{"futureTimeIntervals":3,"mode":"totals"},"group":[{"id":"service_description","limit":{"metric":{"type":"basic","value":"cost"},"sort":"a_to_z","value":0},"type":"fixed"}],"includePromotionalCredits":false,"includeSubtotals":false,"layout":"table","limitAggregation":"top","limitByChange":{"changeType":"percentage","includeIncompleteData":false,"metric":{"type":"basic","value":"cost"},"operator":"gte","values":[50]},"metricFilter":{"metric":{"type":"basic","value":"cost"},"operand":"series_total","operator":"nb","values":[-1,1]},"metrics":[{"type":"basic","value":"cost"},{"type":"basic","value":"usage"},{"type":"extended","value":"amortized_cost"}],"sortDimensions":"a_to_z","sortGroups":"a_to_z","timeInterval":"month","timeRange":{"amount":3,"includeCurrent":false,"mode":"last","unit":"month"}}
+	// Example: {"advancedAnalysis":{"forecast":false,"notTrending":false,"trendingDown":false,"trendingUp":false},"aggregation":"total","currency":"USD","dimensions":[{"id":"year","type":"datetime"},{"id":"month","type":"datetime"}],"displayValues":"actuals_only","excludePartialIntervals":false,"filters":[{"id":"attribution","inverse":true,"type":"attribution","values":["RB8DndcxODriK83IBXXf","D7r4znsTj2UC95zGnunW"]},{"id":"cloud_provider","type":"fixed","values":["amazon-web-services","google-cloud","microsoft-azure"]}],"forecastSettings":{"futureTimeIntervals":3,"mode":"totals"},"group":[{"id":"service_description","limit":{"metric":{"type":"basic","value":"cost"},"sort":"a_to_z","value":0},"type":"fixed"}],"includePromotionalCredits":false,"includeSubtotals":false,"layout":"table","limitAggregation":"top","limitByChange":{"changeType":"percentage","includeIncompleteData":false,"metric":{"type":"basic","value":"cost"},"operator":"gte","values":[50]},"metricFilter":{"metric":{"type":"basic","value":"cost"},"operand":"series_total","operator":"nb","values":[-1,1]},"metrics":[{"type":"basic","value":"cost"},{"type":"basic","value":"usage"},{"type":"extended","value":"amortized_cost"}],"sortDimensions":"a_to_z","sortGroups":"a_to_z","timeInterval":"month","timeRange":{"amount":3,"includeCurrent":false,"mode":"last","unit":"month"}}
 	Config *ExternalConfigWrite `json:"config,omitempty"`
 
 	// Description Report description
@@ -14223,6 +14446,10 @@ type UpdateAllocationRequest struct {
 	Rule  nullable.Nullable[AllocationRule]         `json:"rule,omitempty"`
 	Rules *[]nullable.Nullable[GroupAllocationRule] `json:"rules,omitempty"`
 
+	// Splits Replaces the allocation's splits. Omit the field to leave the stored splits
+	// untouched; send an empty array to remove them.
+	Splits nullable.Nullable[[]AllocationSplit] `json:"splits,omitempty"`
+
 	// UnallocatedCosts Custom label for values that do not fit into allocation (required for group type allocation).
 	UnallocatedCosts nullable.Nullable[string] `json:"unallocatedCosts,omitempty"`
 }
@@ -15031,6 +15258,11 @@ type N403ResourceOrForbidden = Error
 //
 // Example: {"error":"The request could not be completed."}
 type N404 = Error
+
+// N409 Standard error response structure.
+//
+// Example: {"error":"The request could not be completed."}
+type N409 = Error
 
 // N422 Standard error response structure.
 //
@@ -48347,6 +48579,8 @@ type DeleteUserResp struct {
 	JSON401 *N401
 	// JSON403 the response for an HTTP 403 `application/json` response
 	JSON403 *N403
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *N409
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *N500
 }
@@ -48369,6 +48603,11 @@ func (r DeleteUserResp) GetJSON401() *N401 {
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
 func (r DeleteUserResp) GetJSON403() *N403 {
 	return r.JSON403
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r DeleteUserResp) GetJSON409() *N409 {
+	return r.JSON409
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -48416,6 +48655,8 @@ type UpdateUserResp struct {
 	JSON401 *N401
 	// JSON403 the response for an HTTP 403 `application/json` response
 	JSON403 *N403
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *N409
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *N500
 }
@@ -48438,6 +48679,11 @@ func (r UpdateUserResp) GetJSON401() *N401 {
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
 func (r UpdateUserResp) GetJSON403() *N403 {
 	return r.JSON403
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r UpdateUserResp) GetJSON409() *N409 {
+	return r.JSON409
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -68028,6 +68274,13 @@ func ParseDeleteUserResp(rsp *http.Response) (*DeleteUserResp, error) {
 		}
 		response.JSON403 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest N409
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest N500
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -68081,6 +68334,13 @@ func ParseUpdateUserResp(rsp *http.Response) (*UpdateUserResp, error) {
 			return nil, err
 		}
 		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest N409
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest N500

@@ -270,9 +270,14 @@ resource "doit_report" "test" {
 				},
 			},
 			{
-				// Another attribute changes: config is unknown again.
-				Config:           config("two"),
-				ConfigPlanChecks: unknownConfig,
+				// Another attribute changes: the framework plans config unknown, and
+				// ModifyPlan plans the stored one instead (config is Category B, see
+				// planStoredReportConfigWhenOmitted).
+				Config: config("two"),
+				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+					plancheck.ExpectKnownValue(resourceName, configPath.AtMapKey("metrics"), knownvalue.ListExact([]knownvalue.Check{})),
+					plancheck.ExpectKnownValue(resourceName, configPath.AtMapKey("exclude_partial_intervals"), knownvalue.Bool(false)),
+				}},
 			},
 			{
 				// Nothing changes: config is the stored one and the plan is empty.

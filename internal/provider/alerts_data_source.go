@@ -270,8 +270,8 @@ func mapAlertConfig(ctx context.Context, config *models.AlertConfig, diagnostics
 		ignoreValuesRange, d = datasource_alerts.NewIgnoreValuesRangeValue(
 			datasource_alerts.IgnoreValuesRangeValue{}.AttributeTypes(ctx),
 			map[string]attr.Value{
-				"lower_bound": types.Float64Value(ivr.LowerBound),
-				"upper_bound": types.Float64Value(ivr.UpperBound),
+				"lower_bound": float64Decimal(ivr.LowerBound),
+				"upper_bound": float64Decimal(ivr.UpperBound),
 			},
 		)
 		diagnostics.Append(d...)
@@ -291,7 +291,7 @@ func mapAlertConfig(ctx context.Context, config *models.AlertConfig, diagnostics
 			"operator":            types.StringValue(string(config.Operator)),
 			"scopes":              scopesList,
 			"time_interval":       types.StringValue(string(config.TimeInterval)),
-			"value":               types.Float64Value(config.Value),
+			"value":               float64Decimal(config.Value),
 		},
 	)
 	diagnostics.Append(diags...)
@@ -341,11 +341,11 @@ func mapAlertScopes(ctx context.Context, scopes *[]models.ExternalScopeFilter, d
 			datasource_alerts.ScopesValue{}.AttributeTypes(ctx),
 			map[string]attr.Value{
 				"case_insensitive": types.BoolPointerValue(s.CaseInsensitive),
-				"id":               types.StringValue(s.Id),
+				"id":               types.StringValue(canonicalDimensionsID(s.Id, string(s.Type))),
 				"include_null":     types.BoolPointerValue(s.IncludeNull),
 				"inverse":          types.BoolPointerValue(s.Inverse),
 				"mode":             types.StringPointerValue((*string)(s.Mode)),
-				"type":             types.StringValue(string(s.Type)),
+				"type":             types.StringValue(canonicalDimensionsType(string(s.Type))),
 				"values":           valuesList,
 			},
 		)

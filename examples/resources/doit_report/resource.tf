@@ -73,6 +73,39 @@ resource "doit_report" "my_report" {
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
+# Excluding the current partial interval (exclude_partial_intervals)
+# ─────────────────────────────────────────────────────────────────────────────
+# With exclude_partial_intervals = true, a time range that reaches into the current,
+# in-progress interval ends at the last complete interval of time_interval instead.
+# This report covers the last two complete months, although include_current is true.
+# The attribute defaults to false, so removing it switches the option off again.
+
+resource "doit_report" "complete_months" {
+  name        = "Complete Months Report"
+  description = "Monthly cost without the current partial month"
+  config = {
+    metrics       = [{ type = "basic", value = "cost" }]
+    aggregation   = "total"
+    data_source   = "billing"
+    time_interval = "month"
+    dimensions = [
+      { id = "year", type = "datetime" },
+      { id = "month", type = "datetime" },
+    ]
+    time_range = {
+      mode            = "last"
+      amount          = 3
+      unit            = "month"
+      include_current = true
+    }
+    exclude_partial_intervals = true
+    display_values            = "actuals_only"
+    layout                    = "table"
+    currency                  = "USD"
+  }
+}
+
+# ─────────────────────────────────────────────────────────────────────────────
 # Limiting report rows (metric_filter, limit_by_change, limit_aggregation)
 # ─────────────────────────────────────────────────────────────────────────────
 # A report may configure at most two of these three limit types:

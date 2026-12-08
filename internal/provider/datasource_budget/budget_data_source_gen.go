@@ -48,8 +48,8 @@ func BudgetDataSourceSchema(ctx context.Context) schema.Schema {
 			},
 			"amount": schema.Float64Attribute{
 				Computed:            true,
-				Description:         "Budget period amount, as set on create or update. Growth and rollover do not change it; see `currentPeriodAmount` for the amount that applies to the current period. For budgets with `usePrevSpend`, this is the amount for the current period. Omitted for budgets with `seasonalAmounts`.",
-				MarkdownDescription: "Budget period amount, as set on create or update. Growth and rollover do not change it; see `currentPeriodAmount` for the amount that applies to the current period. For budgets with `usePrevSpend`, this is the amount for the current period. Omitted for budgets with `seasonalAmounts`.",
+				Description:         "Budget period amount, as set on create or update. Growth and rollover do not change it; see `currentPeriodAmount` for the amount that applies to the current period. Omitted for budgets with `usePrevSpend` or `seasonalAmounts`.",
+				MarkdownDescription: "Budget period amount, as set on create or update. Growth and rollover do not change it; see `currentPeriodAmount` for the amount that applies to the current period. Omitted for budgets with `usePrevSpend` or `seasonalAmounts`.",
 			},
 			"collaborators": schema.ListNestedAttribute{
 				NestedObject: schema.NestedAttributeObject{
@@ -83,8 +83,8 @@ func BudgetDataSourceSchema(ctx context.Context) schema.Schema {
 			},
 			"current_period_amount": schema.Float64Attribute{
 				Computed:            true,
-				Description:         "Budget amount for the current period, after growth, rollover and seasonal amounts are applied. Alerts are evaluated against this amount.",
-				MarkdownDescription: "Budget amount for the current period, after growth, rollover and seasonal amounts are applied. Alerts are evaluated against this amount.",
+				Description:         "Budget amount for the current period, after previous spend, growth, rollover and seasonal amounts are applied. Alerts are evaluated against this amount.",
+				MarkdownDescription: "Budget amount for the current period, after previous spend, growth, rollover and seasonal amounts are applied. Alerts are evaluated against this amount.",
 			},
 			"current_utilization": schema.Float64Attribute{
 				Computed: true,

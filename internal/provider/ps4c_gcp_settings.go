@@ -66,8 +66,8 @@ func mapGcpSettingsDetails(ctx context.Context, s models.GcpBillingAccountSettin
 		datasource_ps4c_gcp_settings.SettingsValue{}.AttributeTypes(ctx),
 		map[string]attr.Value{
 			"last_day_of_month_for_purchase": types.Int64Value(int64(s.LastDayOfMonthForPurchase)),
-			"maximum_commitment":             types.Float64Value(s.MaximumCommitment),
-			"minimum_commitment":             types.Float64Value(s.MinimumCommitment),
+			"maximum_commitment":             float64Decimal(s.MaximumCommitment),
+			"minimum_commitment":             float64Decimal(s.MinimumCommitment),
 			"policy":                         types.StringValue(s.Policy),
 			"purchase_mode":                  types.StringValue(string(s.PurchaseMode)),
 			"term":                           types.StringValue(string(s.Term)),

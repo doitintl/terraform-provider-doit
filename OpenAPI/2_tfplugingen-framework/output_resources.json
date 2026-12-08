@@ -991,6 +991,162 @@
 						}
 					},
 					{
+						"name": "splits",
+						"list_nested": {
+							"computed_optional_required": "computed_optional",
+							"nested_object": {
+								"attributes": [
+									{
+										"name": "driver",
+										"single_nested": {
+											"computed_optional_required": "computed_optional",
+											"attributes": [
+												{
+													"name": "type",
+													"string": {
+														"computed_optional_required": "required",
+														"description": "`basic` for a metric every report carries, `extended` for an ingested one,\n`custom` for a custom metric you defined.",
+														"validators": [
+															{
+																"custom": {
+																	"imports": [
+																		{
+																			"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+																		}
+																	],
+																	"schema_definition": "stringvalidator.OneOf(\n\"basic\",\n\"extended\",\n\"custom\",\n)"
+																}
+															}
+														]
+													}
+												},
+												{
+													"name": "value",
+													"string": {
+														"computed_optional_required": "required",
+														"description": "For `basic`, one of `cost`, `usage` or `savings`. For `extended`, an\nextended metric key. For `custom`, the id of a custom metric. A\nmetric this customer cannot use is rejected, and an empty value is\nrejected for `extended` and `custom`."
+													}
+												}
+											],
+											"description": "Weights a `proportional` split by this metric instead of by cost, so each\ntarget takes a share matching its own consumption. Omit it to weight by cost.\n`proportional` only."
+										}
+									},
+									{
+										"name": "mode",
+										"string": {
+											"computed_optional_required": "required",
+											"description": "How the origin's cost is divided.",
+											"validators": [
+												{
+													"custom": {
+														"imports": [
+															{
+																"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+															}
+														],
+														"schema_definition": "stringvalidator.OneOf(\n\"custom\",\n\"even\",\n\"proportional\",\n)"
+													}
+												}
+											]
+										}
+									},
+									{
+										"name": "origin",
+										"single_nested": {
+											"computed_optional_required": "required",
+											"attributes": [
+												{
+													"name": "id",
+													"string": {
+														"computed_optional_required": "computed_optional",
+														"description": "The rule to distribute. Required for `allocation_rule`, rejected for `unallocated`."
+													}
+												},
+												{
+													"name": "type",
+													"string": {
+														"computed_optional_required": "required",
+														"description": "`unallocated` is the residual cost left by the allocation's own rules.\n`allocation_rule` is one of the rules, named by `id`.",
+														"validators": [
+															{
+																"custom": {
+																	"imports": [
+																		{
+																			"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+																		}
+																	],
+																	"schema_definition": "stringvalidator.OneOf(\n\"unallocated\",\n\"allocation_rule\",\n)"
+																}
+															}
+														]
+													}
+												}
+											],
+											"description": "The bucket whose cost is distributed."
+										}
+									},
+									{
+										"name": "targets",
+										"list_nested": {
+											"computed_optional_required": "required",
+											"nested_object": {
+												"attributes": [
+													{
+														"name": "id",
+														"string": {
+															"computed_optional_required": "computed_optional",
+															"description": "A rule of this same allocation. Required for `allocation_rule`, rejected for\n`unallocated` — name the residual with `type`, not with an id."
+														}
+													},
+													{
+														"name": "type",
+														"string": {
+															"computed_optional_required": "required",
+															"description": "`allocation_rule` is one of the allocation's rules, named by `id`.\n`unallocated` is the residual, which carries no `id`.",
+															"validators": [
+																{
+																	"custom": {
+																		"imports": [
+																			{
+																				"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+																			}
+																		],
+																		"schema_definition": "stringvalidator.OneOf(\n\"allocation_rule\",\n\"unallocated\",\n)"
+																	}
+																}
+															]
+														}
+													},
+													{
+														"name": "value",
+														"float64": {
+															"computed_optional_required": "computed_optional",
+															"description": "Share as a fraction, so 0.3 is 30%. Required for `custom` mode, rejected otherwise. Each value must be between 0 and 1, and the values must total at most 1. Whatever the targets do not take stays in the origin, so 0.5 and 0.4 leave 0.1 in the origin."
+														}
+													}
+												]
+											},
+											"description": "The rules that receive the origin's cost.",
+											"validators": [
+												{
+													"custom": {
+														"imports": [
+															{
+																"path": "github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+															}
+														],
+														"schema_definition": "listvalidator.SizeAtLeast(1)"
+													}
+												}
+											]
+										}
+									}
+								]
+							},
+							"description": "Cost splits saved on this allocation. Only group allocations may carry them.\nA split takes the cost of one bucket and distributes it across rules of the\nsame allocation, and it then applies to every report that uses this\nallocation — no per-report configuration is needed."
+						}
+					},
+					{
 						"name": "unallocated_costs",
 						"string": {
 							"computed_optional_required": "computed_optional",
@@ -1406,7 +1562,7 @@
 						"name": "amount",
 						"float64": {
 							"computed_optional_required": "computed_optional",
-							"description": "Budget period amount. Required unless `usePrevSpend` is true or `seasonalAmounts` is set. Must be omitted when `seasonalAmounts` is set. Not used when `usePrevSpend` is true."
+							"description": "Budget period amount. Required unless `usePrevSpend` is true or `seasonalAmounts` is set. Must be omitted when `usePrevSpend` is true or `seasonalAmounts` is set."
 						}
 					},
 					{
@@ -1806,7 +1962,7 @@
 						"name": "current_period_amount",
 						"float64": {
 							"computed_optional_required": "computed",
-							"description": "Budget amount for the current period, after growth, rollover and seasonal amounts are applied. Alerts are evaluated against this amount."
+							"description": "Budget amount for the current period, after previous spend, growth, rollover and seasonal amounts are applied. Alerts are evaluated against this amount."
 						}
 					},
 					{
@@ -4107,6 +4263,16 @@
 									}
 								},
 								{
+									"name": "exclude_partial_intervals",
+									"bool": {
+										"computed_optional_required": "computed_optional",
+										"default": {
+											"static": false
+										},
+										"description": "Whether to [exclude partial intervals](https://help.doit.com/docs/cloud-analytics/reports/editing-your-cloud-report#exclude-partial-intervals). If set to **true** and the time range reaches into the current, in-progress interval, the range ends at the last complete interval of `timeInterval` instead:\n\n- `hour` and `day`: yesterday from 18:00 UTC, or the day before yesterday before 18:00 UTC.\n- `week`: the previous Sunday.\n- `month`: the last day of the previous month. With `secondaryTimeRange` set, the `day` rule applies.\n- `quarter` and `year`: the last day of the previous quarter or year.\n\nThe same rule applies to `secondaryTimeRange`. The rule is calendar-based: it does not check whether billing data for the remaining intervals is complete. A time range that starts inside the current interval has no complete interval. Running such a report returns `404` with `no complete interval found`. When `secondaryTimeRange` is set, creating, updating or querying the report returns a `400` validation error instead. For `hour` and `day`, a range from yesterday to today returns no rows before 18:00 UTC. If omitted, a new report or query uses **false** and an update keeps the current value."
+									}
+								},
+								{
 									"name": "filters",
 									"list_nested": {
 										"computed_optional_required": "computed_optional",
@@ -4856,7 +5022,7 @@
 																						"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 																					}
 																				],
-																				"schema_definition": "stringvalidator.OneOf(\n\"datetime\",\n\"fixed\",\n\"optional\",\n\"label\",\n\"tag\",\n\"project_label\",\n\"system_label\",\n\"attribution\",\n\"attribution_group\",\n\"gke\",\n\"gke_label\",\n\"unallocated\",\n)"
+																				"schema_definition": "stringvalidator.OneOf(\n\"datetime\",\n\"fixed\",\n\"optional\",\n\"label\",\n\"tag\",\n\"project_label\",\n\"system_label\",\n\"attribution\",\n\"attribution_group\",\n\"allocation_rule\",\n\"allocation\",\n\"gke\",\n\"gke_label\",\n\"unallocated\",\n)"
 																			}
 																		}
 																	]
@@ -4883,7 +5049,7 @@
 																	"name": "type",
 																	"string": {
 																		"computed_optional_required": "computed_optional",
-																		"description": "Type of the target.\nIf split type is \"attribution_group\", then target type must be \"attribution\".\nOtherwise split types and target types must be the same.",
+																		"description": "Type of the target.\nIf split type is \"allocation\" (or \"attribution_group\"), then target type must be \"allocation_rule\" (or \"attribution\").\nOtherwise split types and target types must be the same.",
 																		"validators": [
 																			{
 																				"custom": {
@@ -4892,7 +5058,7 @@
 																							"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 																						}
 																					],
-																					"schema_definition": "stringvalidator.OneOf(\n\"datetime\",\n\"fixed\",\n\"optional\",\n\"label\",\n\"tag\",\n\"project_label\",\n\"system_label\",\n\"attribution\",\n\"attribution_group\",\n\"gke\",\n\"gke_label\",\n)"
+																					"schema_definition": "stringvalidator.OneOf(\n\"datetime\",\n\"fixed\",\n\"optional\",\n\"label\",\n\"tag\",\n\"project_label\",\n\"system_label\",\n\"attribution\",\n\"attribution_group\",\n\"allocation_rule\",\n\"allocation\",\n\"gke\",\n\"gke_label\",\n)"
 																				}
 																			}
 																		]
@@ -4923,7 +5089,7 @@
 																			"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 																		}
 																	],
-																	"schema_definition": "stringvalidator.OneOf(\n\"datetime\",\n\"fixed\",\n\"optional\",\n\"label\",\n\"tag\",\n\"project_label\",\n\"system_label\",\n\"attribution\",\n\"attribution_group\",\n\"gke\",\n\"gke_label\",\n)"
+																	"schema_definition": "stringvalidator.OneOf(\n\"datetime\",\n\"fixed\",\n\"optional\",\n\"label\",\n\"tag\",\n\"project_label\",\n\"system_label\",\n\"attribution\",\n\"attribution_group\",\n\"allocation_rule\",\n\"allocation\",\n\"gke\",\n\"gke_label\",\n)"
 																}
 															}
 														]

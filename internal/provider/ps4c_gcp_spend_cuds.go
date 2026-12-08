@@ -44,7 +44,7 @@ func gcpSpendCudItemAttrs(_ context.Context, cud models.GcpSpendCud) (map[string
 	}
 
 	return map[string]attr.Value{
-		"commitment_amount":      types.Float64PointerValue(cud.CommitmentAmount),
+		"commitment_amount":      float64DecimalPointer(cud.CommitmentAmount),
 		"commitment_unit":        types.StringPointerValue(cud.CommitmentUnit),
 		"consumption_model_id":   types.StringPointerValue(cud.ConsumptionModelId),
 		"cud_id":                 types.StringValue(cud.CudId),
@@ -54,8 +54,8 @@ func gcpSpendCudItemAttrs(_ context.Context, cud models.GcpSpendCud) (map[string
 		"end_time":               endTime,
 		"entitlement_scope":      types.StringPointerValue(cud.EntitlementScope),
 		"export_date":            exportDate,
-		"last_month_savings":     types.Float64PointerValue(cud.LastMonthSavings),
-		"last_month_utilization": types.Float64PointerValue(cud.LastMonthUtilization),
+		"last_month_savings":     float64DecimalPointer(cud.LastMonthSavings),
+		"last_month_utilization": float64DecimalPointer(cud.LastMonthUtilization),
 		"name":                   types.StringPointerValue(cud.Name),
 		"region":                 types.StringPointerValue(cud.Region),
 		"start_time":             startTime,

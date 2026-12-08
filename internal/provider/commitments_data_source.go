@@ -239,28 +239,28 @@ func mapCommitmentListItem(ctx context.Context, c models.CommitmentExternalListI
 
 	var totalCommitmentValue types.Float64
 	if c.TotalCommitmentValue != nil {
-		totalCommitmentValue = types.Float64Value(*c.TotalCommitmentValue)
+		totalCommitmentValue = float64Decimal(*c.TotalCommitmentValue)
 	} else {
 		totalCommitmentValue = types.Float64Null()
 	}
 
 	var totalCurrentAttainment types.Float64
 	if c.TotalCurrentAttainment != nil {
-		totalCurrentAttainment = types.Float64Value(*c.TotalCurrentAttainment)
+		totalCurrentAttainment = float64Decimal(*c.TotalCurrentAttainment)
 	} else {
 		totalCurrentAttainment = types.Float64Null()
 	}
 
 	var totalForecastValue types.Float64
 	if c.TotalForecastValue != nil {
-		totalForecastValue = types.Float64Value(*c.TotalForecastValue)
+		totalForecastValue = float64Decimal(*c.TotalForecastValue)
 	} else {
 		totalForecastValue = types.Float64Null()
 	}
 
 	var totalMarketplaceSpend types.Float64
 	if c.TotalMarketplaceSpend != nil {
-		totalMarketplaceSpend = types.Float64Value(*c.TotalMarketplaceSpend)
+		totalMarketplaceSpend = float64Decimal(*c.TotalMarketplaceSpend)
 	} else {
 		totalMarketplaceSpend = types.Float64Null()
 	}
@@ -322,21 +322,21 @@ func mapCommitmentsListPeriods(ctx context.Context, periods *[]models.Commitment
 	for _, p := range *periods {
 		var cashAttainment types.Float64
 		if p.CashAttainment != nil {
-			cashAttainment = types.Float64Value(*p.CashAttainment)
+			cashAttainment = float64Decimal(*p.CashAttainment)
 		} else {
 			cashAttainment = types.Float64Null()
 		}
 
 		var commitmentValue types.Float64
 		if p.CommitmentValue != nil {
-			commitmentValue = types.Float64Value(*p.CommitmentValue)
+			commitmentValue = float64Decimal(*p.CommitmentValue)
 		} else {
 			commitmentValue = types.Float64Null()
 		}
 
 		var marketplaceLimitPercentage types.Float64
 		if p.MarketplaceLimitPercentage != nil {
-			marketplaceLimitPercentage = types.Float64Value(*p.MarketplaceLimitPercentage)
+			marketplaceLimitPercentage = float64Decimal(*p.MarketplaceLimitPercentage)
 		} else {
 			marketplaceLimitPercentage = types.Float64Null()
 		}
@@ -357,35 +357,35 @@ func mapCommitmentsListPeriods(ctx context.Context, periods *[]models.Commitment
 
 		var forecastValue types.Float64
 		if p.ForecastValue != nil {
-			forecastValue = types.Float64Value(*p.ForecastValue)
+			forecastValue = float64Decimal(*p.ForecastValue)
 		} else {
 			forecastValue = types.Float64Null()
 		}
 
 		var marketplaceLimitAmount types.Float64
 		if p.MarketplaceLimitAmount != nil {
-			marketplaceLimitAmount = types.Float64Value(*p.MarketplaceLimitAmount)
+			marketplaceLimitAmount = float64Decimal(*p.MarketplaceLimitAmount)
 		} else {
 			marketplaceLimitAmount = types.Float64Null()
 		}
 
 		var marketplaceSpend types.Float64
 		if p.MarketplaceSpend != nil {
-			marketplaceSpend = types.Float64Value(*p.MarketplaceSpend)
+			marketplaceSpend = float64Decimal(*p.MarketplaceSpend)
 		} else {
 			marketplaceSpend = types.Float64Null()
 		}
 
 		var rolloverFromPrevPeriod types.Float64
 		if p.RolloverFromPrevPeriod != nil {
-			rolloverFromPrevPeriod = types.Float64Value(*p.RolloverFromPrevPeriod)
+			rolloverFromPrevPeriod = float64Decimal(*p.RolloverFromPrevPeriod)
 		} else {
 			rolloverFromPrevPeriod = types.Float64Null()
 		}
 
 		var shortfallRollover types.Float64
 		if p.ShortfallRollover != nil {
-			shortfallRollover = types.Float64Value(*p.ShortfallRollover)
+			shortfallRollover = float64Decimal(*p.ShortfallRollover)
 		} else {
 			shortfallRollover = types.Float64Null()
 		}
