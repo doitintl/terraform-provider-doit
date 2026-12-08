@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -155,4 +156,9 @@ func declinedRetry(failure **apiError) error {
 	*failure = nil
 	final.retried = false
 	return backoff.Permanent(final)
+}
+
+// asAPIError returns the *apiError in err's chain.
+func asAPIError(err error) (*apiError, bool) {
+	return errors.AsType[*apiError](err)
 }

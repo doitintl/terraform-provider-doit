@@ -1,7 +1,11 @@
 package provider
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
 )
 
 // apiProblem is an RFC 9457 Problem Details body with the DoiT extensions
@@ -25,6 +29,9 @@ type apiProblem struct {
 	Retryable *bool              `json:"retryable"`
 	Details   []apiProblemDetail `json:"details"`
 	DocsURL   string             `json:"docsUrl"`
+
+	// requestIDHeader is the response's Request-Id header; see RequestID.
+	requestIDHeader string
 }
 
 // apiProblemDetail is one entry of a Problem Details body's details array.
@@ -68,4 +75,89 @@ func (e *apiError) problem() (*apiProblem, bool) {
 func (e *apiError) declinesRetry() bool {
 	problem, ok := e.problem()
 	return ok && problem.Retryable != nil && !*problem.Retryable
+}
+
+// problemFromError returns the Problem Details body of the API response that
+// err reports. It reports false when err does not come from a response, when
+// the body is incomplete or not a problem, and when the context ended err: a
+// deadline error carries the last retried response only as background, and
+// that response must not be mistaken for the result of the call.
+func problemFromError(err error) (*apiProblem, bool) {
+	if err == nil || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+		return nil, false
+	}
+	failure, ok := asAPIError(err)
+	if !ok {
+		return nil, false
+	}
+	problem, ok := failure.problem()
+	if !ok {
+		return nil, false
+	}
+	problem.requestIDHeader = failure.Header.Get("Request-Id")
+	if problem.Status == 0 {
+		problem.Status = failure.StatusCode
+	}
+	return problem, true
+}
+
+// RequestID returns the DoiT request ID of the response, for support: the
+// Request-Id header, else the last path segment of instance
+// (https://api.doit.com/requests/{requestId}).
+func (p *apiProblem) RequestID() string {
+	if p.requestIDHeader != "" {
+		return p.requestIDHeader
+	}
+	if i := strings.LastIndex(p.Instance, "/requests/"); i >= 0 {
+		return p.Instance[i+len("/requests/"):]
+	}
+	return ""
+}
+
+// apiErrorDetail describes err for a diagnostic's detail. action says what
+// failed ("Could not connect the billing account"). For an API response with a
+// Problem Details body it shows the title, the detail, the status and code,
+// one line per details entry, the request ID and the documentation link:
+//
+//	Could not connect the billing account: Billing export not ready (HTTP 422, onboarding.billing_export_not_ready).
+//
+//	The export table does not exist yet.
+//
+//	- exportDatasetId: table_missing
+//
+//	Request ID: req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+//
+// Any other error is appended as it is: "<action>: <err>".
+func apiErrorDetail(action string, err error) string {
+	problem, ok := problemFromError(err)
+	if !ok {
+		return fmt.Sprintf("%s: %v", action, err)
+	}
+
+	var b strings.Builder
+	title := problem.Title
+	if title == "" {
+		title = "The API refused the request"
+	}
+	fmt.Fprintf(&b, "%s: %s (HTTP %d, %s).", action, strings.TrimSuffix(title, "."), problem.Status, problem.Code)
+	if problem.Detail != "" {
+		fmt.Fprintf(&b, "\n\n%s", problem.Detail)
+	}
+	if len(problem.Details) > 0 {
+		b.WriteString("\n")
+		for _, d := range problem.Details {
+			if d.Field != "" {
+				fmt.Fprintf(&b, "\n- %s: %s", d.Field, d.Issue)
+			} else {
+				fmt.Fprintf(&b, "\n- %s", d.Issue)
+			}
+		}
+	}
+	if id := problem.RequestID(); id != "" {
+		fmt.Fprintf(&b, "\n\nRequest ID: %s", id)
+	}
+	if problem.DocsURL != "" {
+		fmt.Fprintf(&b, "\nDocumentation: %s", problem.DocsURL)
+	}
+	return b.String()
 }

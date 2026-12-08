@@ -83,6 +83,14 @@ const (
 	asyncCancelGrace = 10 * time.Second
 )
 
+// problemRetryInterval is the wait between two attempts of retryOnProblemCodes
+// when the refusal carries no usable Retry-After: a request refused with a
+// retryable Problem code that waits on something outside the API, such as IAM
+// access granted seconds earlier that has not propagated yet. It is fixed,
+// not exponential, because the condition clears at an unknown moment and a
+// growing wait would only add latency after it has.
+const problemRetryInterval = 15 * time.Second
+
 // Default timeouts. See the ordering invariant above before changing these.
 const (
 	// DefaultRequestTimeout bounds a single HTTP request to the DoiT API.
