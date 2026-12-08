@@ -595,7 +595,7 @@ func getAlertCount(t *testing.T) int {
 - [ ] Set attributes: change one element of two and assert the other keeps its computed values
 - [ ] Use unique resource names
 - [ ] Cache expensive helpers with `sync.Once`
-- [ ] Error-status handling: test through `newClientWithHTTPClient`, not only a plain generated client
+- [ ] Error-status handling: test through `newClientWithHTTPClient` (v1) or `newAPIClientsWithHTTPClient` (`.v2`), not only a plain generated client
 - [ ] New paged list data source: add it to `listDataSourceCases` with its measured row-count kind
 - [ ] `row_count` assertions in acceptance tests: one branch per kind, covered by a table test
 - [ ] Before changing a rate-limit `t.Skip`, measure the endpoint cold
