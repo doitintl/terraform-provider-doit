@@ -356,17 +356,21 @@ For a cached endpoint, run the crawl cold, after the cache TTL (see the testing 
 
 - [ ] Does a GET of an unknown or deleted ID return a real **404**? Not 200 with an error body, and not 403 for "not yours". The provider removes the resource from state on a read 404; anything else leaves a deleted resource in state.
 - [ ] Is delete idempotent (204 or 404 for an already-deleted resource)?
-- [ ] Are error messages useful for debugging? The client surfaces the raw body of every non-retried error.
+- [ ] Are error messages useful for debugging? v2 resources show the decoded Problem Details (title, detail, code, `details[]`, request ID) through `apiErrorDetail`; v1 resources show the raw body of every non-retried error.
 - [ ] `ETag` / `If-Match`: the provider sends the `etag` from state on update and delete. On a 412, a delete refetches the current ETag and retries once; other callers report the 412. Required and optional `If-Match` both work for the provider. Making it required later is a breaking change for other clients, so new contracts should decide now.
 - [ ] `Idempotency-Key`: the provider mints a key per request. Keys are not kept in state, so re-running `terraform apply` uses new ones.
-  - **Transport retries reuse the key.** `DCIRetryClient.Do` resends the same request, body and headers, on 429 and 502/503/504.
+  - **Transport retries reuse the key.** `DCIRetryClient.Do` resends the same request, body and headers, on 429, 502/503/504 and `409 idempotency_request_in_progress`.
+  - **Resource-level retries of a refusal get a new key.** `retryOnProblemCodes` retries listed codes with `"retryable": true` and mints a key per attempt, because the shared idempotency store keeps a refused (non-5xx) response for 24 hours. A contract whose retryable refusal should be retried with the same key needs its store to skip such responses.
   - **A request the provider changes gets a new key.** For example, the delete retried after a 412 with a refreshed `If-Match` (`user_notification_resource.go`, `service_account_resource.go`).
   - **Async report submits replay theirs.** After a timed-out submit, the provider resends with the same key to recover a run the server may already have created (`async_report.go`).
 
   So the API must return the original response for a replayed key and its original body (§10), and accept a fresh key on a changed request. `dryRun` is not used by the provider.
 - [ ] Retries (`DCIRetryClient.Do`):
-  - 429 is retried, honouring `Retry-After` when it parses, otherwise with exponential backoff.
-  - 502/503/504 are retried with exponential backoff only; their `Retry-After` is not read, so the API cannot count on it.
+  - 429 and 503 are retried, honouring `Retry-After` when it parses, otherwise with exponential backoff.
+  - 502/504 are retried with exponential backoff only; their `Retry-After` is not read, so the API cannot count on it.
+  - A 429/502/503/504 whose Problem Details body says `"retryable": false` is not retried. A body without the field is retried, so a contract that wants a refusal to be final must say `false`.
+  - `409 idempotency_request_in_progress` on a request with an `Idempotency-Key` is retried with the same request; every other 409 is final.
+  - `500` is never retried, whatever its body says.
   - 404, 412 and 425 are passed to the caller for resource-specific handling: drop state, refetch the ETag, or poll an async result.
   - Any other status ≥ 400 is a permanent error carrying the raw body.
 - [ ] Long-running create, update or delete: is there an operation resource or a state field to wait on? Is the resource readable right after create?
