@@ -79,7 +79,7 @@ func ServiceAccountTokensDataSourceSchema(ctx context.Context) schema.Schema {
 				Description:         "ID of the service account that owns the token, as returned in the id field by the service account list and create operations.",
 				MarkdownDescription: "ID of the service account that owns the token, as returned in the id field by the service account list and create operations.",
 				Validators: []validator.String{
-					stringvalidator.LengthAtLeast(1),
+					stringvalidator.UTF8LengthAtLeast(1),
 				},
 			},
 		},

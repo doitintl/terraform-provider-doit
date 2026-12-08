@@ -308,7 +308,7 @@
 												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 											}
 										],
-										"schema_definition": "stringvalidator.LengthBetween(1, 64)"
+										"schema_definition": "stringvalidator.UTF8LengthBetween(1, 64)"
 									}
 								}
 							]
@@ -342,7 +342,7 @@
 																"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 															}
 														],
-														"schema_definition": "stringvalidator.LengthAtLeast(1)"
+														"schema_definition": "stringvalidator.UTF8LengthAtLeast(1)"
 													}
 												}
 											]
@@ -360,7 +360,7 @@
 																"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 															}
 														],
-														"schema_definition": "stringvalidator.LengthAtLeast(1)"
+														"schema_definition": "stringvalidator.UTF8LengthAtLeast(1)"
 													}
 												}
 											]
@@ -1700,7 +1700,7 @@
 												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 											}
 										],
-										"schema_definition": "stringvalidator.LengthAtLeast(1)"
+										"schema_definition": "stringvalidator.UTF8LengthAtLeast(1)"
 									}
 								}
 							]
@@ -2149,7 +2149,7 @@
 												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 											}
 										],
-										"schema_definition": "stringvalidator.LengthAtLeast(1)"
+										"schema_definition": "stringvalidator.UTF8LengthAtLeast(1)"
 									}
 								},
 								{
@@ -2181,7 +2181,7 @@
 												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 											}
 										],
-										"schema_definition": "stringvalidator.LengthAtLeast(1)"
+										"schema_definition": "stringvalidator.UTF8LengthAtLeast(1)"
 									}
 								},
 								{
@@ -2287,7 +2287,7 @@
 																			"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 																		}
 																	],
-																	"schema_definition": "stringvalidator.LengthAtLeast(1)"
+																	"schema_definition": "stringvalidator.UTF8LengthAtLeast(1)"
 																}
 															}
 														]
@@ -2431,7 +2431,7 @@
 												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 											}
 										],
-										"schema_definition": "stringvalidator.LengthAtMost(200)"
+										"schema_definition": "stringvalidator.UTF8LengthAtMost(200)"
 									}
 								}
 							]
@@ -2695,7 +2695,7 @@
 												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 											}
 										],
-										"schema_definition": "stringvalidator.LengthBetween(1, 200)"
+										"schema_definition": "stringvalidator.UTF8LengthBetween(1, 200)"
 									}
 								}
 							]
@@ -3467,7 +3467,7 @@
 																			"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 																		}
 																	],
-																	"schema_definition": "stringvalidator.LengthAtLeast(1)"
+																	"schema_definition": "stringvalidator.UTF8LengthAtLeast(1)"
 																}
 															}
 														]
@@ -3502,7 +3502,7 @@
 																			"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 																		}
 																	],
-																	"schema_definition": "stringvalidator.LengthAtLeast(1)"
+																	"schema_definition": "stringvalidator.UTF8LengthAtLeast(1)"
 																}
 															}
 														]
@@ -3649,7 +3649,7 @@
 												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 											}
 										],
-										"schema_definition": "stringvalidator.LengthAtMost(64)"
+										"schema_definition": "stringvalidator.UTF8LengthAtMost(64)"
 									}
 								}
 							]
@@ -5280,7 +5280,7 @@
 												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 											}
 										],
-										"schema_definition": "stringvalidator.LengthAtLeast(1)"
+										"schema_definition": "stringvalidator.UTF8LengthAtLeast(1)"
 									}
 								}
 							]
@@ -5365,7 +5365,7 @@
 												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 											}
 										],
-										"schema_definition": "stringvalidator.LengthBetween(1, 100)"
+										"schema_definition": "stringvalidator.UTF8LengthBetween(1, 100)"
 									}
 								}
 							]
@@ -5466,7 +5466,7 @@
 												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 											}
 										],
-										"schema_definition": "stringvalidator.LengthBetween(1, 100)"
+										"schema_definition": "stringvalidator.UTF8LengthBetween(1, 100)"
 									}
 								}
 							]
@@ -5982,7 +5982,7 @@
 												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 											}
 										],
-										"schema_definition": "stringvalidator.LengthBetween(1, 200)"
+										"schema_definition": "stringvalidator.UTF8LengthBetween(1, 200)"
 									}
 								}
 							]
@@ -6606,7 +6606,7 @@
 												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 											}
 										],
-										"schema_definition": "stringvalidator.LengthAtLeast(1)"
+										"schema_definition": "stringvalidator.UTF8LengthAtLeast(1)"
 									}
 								}
 							]

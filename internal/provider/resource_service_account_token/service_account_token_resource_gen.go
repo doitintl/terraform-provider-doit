@@ -51,7 +51,7 @@ func ServiceAccountTokenResourceSchema(ctx context.Context) schema.Schema {
 				Description:         "Name, unique among the service account's tokens. Leading or trailing whitespace returns `400`.",
 				MarkdownDescription: "Name, unique among the service account's tokens. Leading or trailing whitespace returns `400`.",
 				Validators: []validator.String{
-					stringvalidator.LengthBetween(1, 100),
+					stringvalidator.UTF8LengthBetween(1, 100),
 				},
 			},
 			"service_account_id": schema.StringAttribute{
