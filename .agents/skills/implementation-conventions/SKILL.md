@@ -252,9 +252,18 @@ Every new endpoint is in the v2 spec (`OpenAPI/openapi_spec_v2.yml`, api-specs `
 
 - **Client:** `clients.v2` from `Configure` (above). There is no separate constructor.
 - **Errors:** v2 errors are RFC 9457 Problem Details. Show them with `apiErrorDetail("Could not create the thing", err)`, which renders title, detail, status, code, field details and the request ID, instead of the raw body. Decide on `problemFromError(err).Code`.
-- **`Idempotency-Key`** (required on every side-effecting v2 call): mint it once per request with `newIdempotencyKey()` and put it in the generated params. Transport retries (429, 502–504, 409 `idempotency_request_in_progress`) resend the same request and key, which is what makes them safe. A request you change (a new `If-Match` after a 412) needs a new key: the API fingerprints the request and answers a reused key with a different request with `422 idempotency_key_reused`.
+- **Headers come from the operation, not the HTTP method.** Send exactly the headers the generated `...Params` struct of the operation declares; a field that is not there must not be invented, and the resource keeps no state for it. In the onboarding spec (2.4.0), for example:
+
+  | Operations | `Idempotency-Key` | `If-Match` |
+  |---|---|---|
+  | Cloud Connect AWS / GCP / Azure: create | yes | no |
+  | Cloud Connect: PATCH, DELETE; Azure billing subscriptions: PATCH, DELETE | yes | yes (strong `etag`) |
+  | GCP billing accounts: create, DELETE; Azure billing: create, `enable-amortized-cost` | yes | no (GCP billing accounts have no `etag`) |
+  | `.../requirements` and `.../actions/verify` POSTs | no | no |
+
+- **`Idempotency-Key`**, where the operation declares it: mint it once per request with `newIdempotencyKey()` and put it in the generated params. Transport retries (429, 502–504, 409 `idempotency_request_in_progress`) resend the same request and key, which is what makes them safe. A request you change (a new `If-Match` after a 412) needs a new key: the API fingerprints the request and answers a reused key with a different request with `422 idempotency_key_reused`.
 - **Refusals that clear by themselves** (IAM access that has not propagated, a busy account): wrap the call in `retryOnProblemCodes(ctx, []string{"<service>.<code>"}, func(key string) error {...})`. It retries only the listed codes with `"retryable": true`, waits `Retry-After` or `problemRetryInterval`, and passes a new key per attempt, because the API's idempotency store replays a refused response for the same key for 24 hours. List codes deliberately: some retryable codes last far longer than an apply should wait.
-- **`If-Match`:** send the strong `etag` from state on PATCH and DELETE. A 412 comes back as a response (see above).
+- **`If-Match`**, where the operation declares it: keep the strong `etag` from the response in state and send it. A stale one answers `412 precondition_failed`, which comes back as a response (see above): refetch the current `etag`, and retry a DELETE once with it and a new key; for a PATCH, report the conflict instead of retrying, so a concurrent change is not overwritten silently. A missing one answers `428`. An operation without `If-Match` (GCP billing DELETE) has no ETag to track.
 - **PATCH** bodies are `application/merge-patch+json`: use the generated `...WithApplicationMergePatchPlusJSONBody` method. An omitted key is untouched and `null` removes it (nullable fields are `nullable.Nullable`).
 
 ## Interface Satisfaction Style
