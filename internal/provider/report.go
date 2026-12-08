@@ -1686,7 +1686,9 @@ func mapReportToModel(ctx context.Context, resp *models.ExternalReport, state *r
 			// ids stay as the API returns them: a split's id is the id of an
 			// allocation group (the API rejects a split of the rule type, and a
 			// group split whose id is a type name), and origin and target ids
-			// are allocation rule ids (see TestAccReport_APISplitIDsAreAllocationGroupIDs).
+			// are allocation rule ids (probed on the CI tenant, 2026-12-07). If the
+			// API ever accepts a split id that is a type name, normalize it like
+			// a filter id (normalizeDimensionsID), here and in the data source.
 			var prior reportSplitTypes
 			if i < len(priorSplits) {
 				prior = priorSplits[i]
