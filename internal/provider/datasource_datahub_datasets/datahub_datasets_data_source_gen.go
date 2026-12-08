@@ -21,6 +21,11 @@ func DatahubDatasetsDataSourceSchema(ctx context.Context) schema.Schema {
 			"datasets": schema.ListNestedAttribute{
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
+						"anomaly_detection": schema.BoolAttribute{
+							Computed:            true,
+							Description:         "Whether cost anomaly detection is turned on for the dataset.",
+							MarkdownDescription: "Whether cost anomaly detection is turned on for the dataset.",
+						},
 						"description": schema.StringAttribute{
 							Computed:            true,
 							Description:         "The description of the dataset.",
@@ -108,6 +113,24 @@ func (t DatasetsType) ValueFromObject(ctx context.Context, in basetypes.ObjectVa
 
 	attributes := in.Attributes()
 
+	anomalyDetectionAttribute, ok := attributes["anomaly_detection"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`anomaly_detection is missing from object`)
+
+		return nil, diags
+	}
+
+	anomalyDetectionVal, ok := anomalyDetectionAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`anomaly_detection expected to be basetypes.BoolValue, was: %T`, anomalyDetectionAttribute))
+	}
+
 	descriptionAttribute, ok := attributes["description"]
 
 	if !ok {
@@ -239,14 +262,15 @@ func (t DatasetsType) ValueFromObject(ctx context.Context, in basetypes.ObjectVa
 	}
 
 	return DatasetsValue{
-		Description: descriptionVal,
-		DisplayName: displayNameVal,
-		LastUpdated: lastUpdatedVal,
-		LogoName:    logoNameVal,
-		Name:        nameVal,
-		Records:     recordsVal,
-		UpdatedBy:   updatedByVal,
-		state:       attr.ValueStateKnown,
+		AnomalyDetection: anomalyDetectionVal,
+		Description:      descriptionVal,
+		DisplayName:      displayNameVal,
+		LastUpdated:      lastUpdatedVal,
+		LogoName:         logoNameVal,
+		Name:             nameVal,
+		Records:          recordsVal,
+		UpdatedBy:        updatedByVal,
+		state:            attr.ValueStateKnown,
 	}, diags
 }
 
@@ -313,6 +337,24 @@ func NewDatasetsValue(attributeTypes map[string]attr.Type, attributes map[string
 		return NewDatasetsValueUnknown(), diags
 	}
 
+	anomalyDetectionAttribute, ok := attributes["anomaly_detection"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`anomaly_detection is missing from object`)
+
+		return NewDatasetsValueUnknown(), diags
+	}
+
+	anomalyDetectionVal, ok := anomalyDetectionAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`anomaly_detection expected to be basetypes.BoolValue, was: %T`, anomalyDetectionAttribute))
+	}
+
 	descriptionAttribute, ok := attributes["description"]
 
 	if !ok {
@@ -444,14 +486,15 @@ func NewDatasetsValue(attributeTypes map[string]attr.Type, attributes map[string
 	}
 
 	return DatasetsValue{
-		Description: descriptionVal,
-		DisplayName: displayNameVal,
-		LastUpdated: lastUpdatedVal,
-		LogoName:    logoNameVal,
-		Name:        nameVal,
-		Records:     recordsVal,
-		UpdatedBy:   updatedByVal,
-		state:       attr.ValueStateKnown,
+		AnomalyDetection: anomalyDetectionVal,
+		Description:      descriptionVal,
+		DisplayName:      displayNameVal,
+		LastUpdated:      lastUpdatedVal,
+		LogoName:         logoNameVal,
+		Name:             nameVal,
+		Records:          recordsVal,
+		UpdatedBy:        updatedByVal,
+		state:            attr.ValueStateKnown,
 	}, diags
 }
 
@@ -523,22 +566,24 @@ func (t DatasetsType) ValueType(ctx context.Context) attr.Value {
 var _ basetypes.ObjectValuable = DatasetsValue{}
 
 type DatasetsValue struct {
-	Description basetypes.StringValue `tfsdk:"description"`
-	DisplayName basetypes.StringValue `tfsdk:"display_name"`
-	LastUpdated basetypes.StringValue `tfsdk:"last_updated"`
-	LogoName    basetypes.StringValue `tfsdk:"logo_name"`
-	Name        basetypes.StringValue `tfsdk:"name"`
-	Records     basetypes.Int64Value  `tfsdk:"records"`
-	UpdatedBy   basetypes.StringValue `tfsdk:"updated_by"`
-	state       attr.ValueState
+	AnomalyDetection basetypes.BoolValue   `tfsdk:"anomaly_detection"`
+	Description      basetypes.StringValue `tfsdk:"description"`
+	DisplayName      basetypes.StringValue `tfsdk:"display_name"`
+	LastUpdated      basetypes.StringValue `tfsdk:"last_updated"`
+	LogoName         basetypes.StringValue `tfsdk:"logo_name"`
+	Name             basetypes.StringValue `tfsdk:"name"`
+	Records          basetypes.Int64Value  `tfsdk:"records"`
+	UpdatedBy        basetypes.StringValue `tfsdk:"updated_by"`
+	state            attr.ValueState
 }
 
 func (v DatasetsValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
-	attrTypes := make(map[string]tftypes.Type, 7)
+	attrTypes := make(map[string]tftypes.Type, 8)
 
 	var val tftypes.Value
 	var err error
 
+	attrTypes["anomaly_detection"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["description"] = basetypes.StringType{}.TerraformType(ctx)
 	attrTypes["display_name"] = basetypes.StringType{}.TerraformType(ctx)
 	attrTypes["last_updated"] = basetypes.StringType{}.TerraformType(ctx)
@@ -551,7 +596,15 @@ func (v DatasetsValue) ToTerraformValue(ctx context.Context) (tftypes.Value, err
 
 	switch v.state {
 	case attr.ValueStateKnown:
-		vals := make(map[string]tftypes.Value, 7)
+		vals := make(map[string]tftypes.Value, 8)
+
+		val, err = v.AnomalyDetection.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["anomaly_detection"] = val
 
 		val, err = v.Description.ToTerraformValue(ctx)
 
@@ -639,13 +692,14 @@ func (v DatasetsValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue
 	var diags diag.Diagnostics
 
 	attributeTypes := map[string]attr.Type{
-		"description":  basetypes.StringType{},
-		"display_name": basetypes.StringType{},
-		"last_updated": basetypes.StringType{},
-		"logo_name":    basetypes.StringType{},
-		"name":         basetypes.StringType{},
-		"records":      basetypes.Int64Type{},
-		"updated_by":   basetypes.StringType{},
+		"anomaly_detection": basetypes.BoolType{},
+		"description":       basetypes.StringType{},
+		"display_name":      basetypes.StringType{},
+		"last_updated":      basetypes.StringType{},
+		"logo_name":         basetypes.StringType{},
+		"name":              basetypes.StringType{},
+		"records":           basetypes.Int64Type{},
+		"updated_by":        basetypes.StringType{},
 	}
 
 	if v.IsNull() {
@@ -659,13 +713,14 @@ func (v DatasetsValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue
 	objVal, diags := types.ObjectValue(
 		attributeTypes,
 		map[string]attr.Value{
-			"description":  v.Description,
-			"display_name": v.DisplayName,
-			"last_updated": v.LastUpdated,
-			"logo_name":    v.LogoName,
-			"name":         v.Name,
-			"records":      v.Records,
-			"updated_by":   v.UpdatedBy,
+			"anomaly_detection": v.AnomalyDetection,
+			"description":       v.Description,
+			"display_name":      v.DisplayName,
+			"last_updated":      v.LastUpdated,
+			"logo_name":         v.LogoName,
+			"name":              v.Name,
+			"records":           v.Records,
+			"updated_by":        v.UpdatedBy,
 		})
 
 	return objVal, diags
@@ -684,6 +739,10 @@ func (v DatasetsValue) Equal(o attr.Value) bool {
 
 	if v.state != attr.ValueStateKnown {
 		return true
+	}
+
+	if !v.AnomalyDetection.Equal(other.AnomalyDetection) {
+		return false
 	}
 
 	if !v.Description.Equal(other.Description) {
@@ -727,12 +786,13 @@ func (v DatasetsValue) Type(ctx context.Context) attr.Type {
 
 func (v DatasetsValue) AttributeTypes(ctx context.Context) map[string]attr.Type {
 	return map[string]attr.Type{
-		"description":  basetypes.StringType{},
-		"display_name": basetypes.StringType{},
-		"last_updated": basetypes.StringType{},
-		"logo_name":    basetypes.StringType{},
-		"name":         basetypes.StringType{},
-		"records":      basetypes.Int64Type{},
-		"updated_by":   basetypes.StringType{},
+		"anomaly_detection": basetypes.BoolType{},
+		"description":       basetypes.StringType{},
+		"display_name":      basetypes.StringType{},
+		"last_updated":      basetypes.StringType{},
+		"logo_name":         basetypes.StringType{},
+		"name":              basetypes.StringType{},
+		"records":           basetypes.Int64Type{},
+		"updated_by":        basetypes.StringType{},
 	}
 }

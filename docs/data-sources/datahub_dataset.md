@@ -31,6 +31,10 @@ output "dataset_logo_name" {
   value = data.doit_datahub_dataset.example.logo_name
 }
 
+output "dataset_anomaly_detection" {
+  value = data.doit_datahub_dataset.example.anomaly_detection
+}
+
 output "dataset_records" {
   value = data.doit_datahub_dataset.example.records
 }
@@ -57,6 +61,7 @@ output "dataset_last_updated" {
 
 ### Read-Only
 
+- `anomaly_detection` (Boolean) Whether cost anomaly detection is turned on for the dataset.
 - `description` (String) The description of the dataset.
 - `display_name` (String) Human-readable name shown in the DoiT console and in report results instead of `name`. Absent when the dataset is displayed by its `name`. Does not affect ingest, which always uses `name` as the provider.
 - `last_updated` (String) The timestamp of the last update.

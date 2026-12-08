@@ -42,6 +42,8 @@ output "dataset_details" {
     display_name = ds.display_name
     logo_name    = ds.logo_name
     records      = ds.records
+
+    anomaly_detection = ds.anomaly_detection
   }]
 }
 ```
@@ -70,6 +72,7 @@ Optional:
 
 Read-Only:
 
+- `anomaly_detection` (Boolean) Whether cost anomaly detection is turned on for the dataset.
 - `description` (String) The description of the dataset.
 - `display_name` (String) Human-readable name shown in the DoiT console and in report results instead of `name`. Absent when the dataset is displayed by its `name`. Does not affect ingest, which always uses `name` as the provider.
 - `last_updated` (String) The timestamp of the last update.

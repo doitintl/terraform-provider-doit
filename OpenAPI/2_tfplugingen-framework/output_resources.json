@@ -3623,6 +3623,13 @@
 			"schema": {
 				"attributes": [
 					{
+						"name": "anomaly_detection",
+						"bool": {
+							"computed_optional_required": "computed_optional",
+							"description": "Set to `true` to turn on cost anomaly detection for the dataset when it is created. Same requirements as on update: the `governance:costAnomalies` entitlement, and a `name` with no two consecutive underscores and no leading or trailing underscore. Defaults to off."
+						}
+					},
+					{
 						"name": "description",
 						"string": {
 							"computed_optional_required": "computed_optional",

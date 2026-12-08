@@ -37,16 +37,17 @@ func (r *datahubDatasetResource) populateState(ctx context.Context, state *datah
 		}
 	}
 
-	mapDatahubDatasetToModel(datasetResp.JSON200.Name, datasetResp.JSON200.Description, datasetResp.JSON200.DisplayName, datasetResp.JSON200.LogoName, datasetResp.JSON200.Records, datasetResp.JSON200.UpdatedBy, datasetResp.JSON200.LastUpdated, state)
+	mapDatahubDatasetToModel(datasetResp.JSON200.Name, datasetResp.JSON200.Description, datasetResp.JSON200.DisplayName, datasetResp.JSON200.LogoName, datasetResp.JSON200.AnomalyDetection, datasetResp.JSON200.Records, datasetResp.JSON200.UpdatedBy, datasetResp.JSON200.LastUpdated, state)
 	return nil
 }
 
 // mapDatahubDatasetToModel maps the API response to the Terraform model.
-func mapDatahubDatasetToModel(name, description, displayName, logoName *string, records *int64, updatedBy, lastUpdated *string, state *datahubDatasetResourceModel) {
+func mapDatahubDatasetToModel(name, description, displayName, logoName *string, anomalyDetection *bool, records *int64, updatedBy, lastUpdated *string, state *datahubDatasetResourceModel) {
 	state.Name = types.StringPointerValue(name)
 	state.Description = types.StringPointerValue(description)
 	state.DisplayName = types.StringPointerValue(displayName)
 	state.LogoName = types.StringPointerValue(logoName)
+	state.AnomalyDetection = types.BoolPointerValue(anomalyDetection)
 	state.Records = types.Int64PointerValue(records)
 	state.UpdatedBy = types.StringPointerValue(updatedBy)
 	state.LastUpdated = types.StringPointerValue(lastUpdated)
@@ -54,10 +55,10 @@ func mapDatahubDatasetToModel(name, description, displayName, logoName *string, 
 
 // overlayDatahubDatasetComputedFields uses the two-phase overlay pattern to
 // reconcile the Terraform plan with the API response after Create/Update.
-func overlayDatahubDatasetComputedFields(name, description, displayName, logoName *string, records *int64, updatedBy, lastUpdated *string, plan *datahubDatasetResourceModel) {
+func overlayDatahubDatasetComputedFields(name, description, displayName, logoName *string, anomalyDetection *bool, records *int64, updatedBy, lastUpdated *string, plan *datahubDatasetResourceModel) {
 	// Phase 1: Build fully-resolved state from API response.
 	resolved := *plan
-	mapDatahubDatasetToModel(name, description, displayName, logoName, records, updatedBy, lastUpdated, &resolved)
+	mapDatahubDatasetToModel(name, description, displayName, logoName, anomalyDetection, records, updatedBy, lastUpdated, &resolved)
 
 	// Phase 2: Overlay.
 	// Name: Required — never touch.
@@ -80,6 +81,12 @@ func overlayDatahubDatasetComputedFields(name, description, displayName, logoNam
 	if plan.LogoName.IsUnknown() {
 		plan.LogoName = resolved.LogoName
 	}
+
+	// AnomalyDetection: Optional+Computed — resolve when Unknown (create with the
+	// attribute omitted; the clearing modifier plans a known false on update).
+	if plan.AnomalyDetection.IsUnknown() {
+		plan.AnomalyDetection = resolved.AnomalyDetection
+	}
 }
 
 // toCreateRequest converts the TF model to a CreateDatahubDatasetRequestBody.
@@ -96,11 +103,20 @@ func (plan *datahubDatasetResourceModel) toCreateRequest() models.CreateDatahubD
 	if !plan.LogoName.IsNull() && !plan.LogoName.IsUnknown() {
 		req.LogoName = new(models.CreateDatahubDatasetRequestBodyLogoName(plan.LogoName.ValueString()))
 	}
+	if !plan.AnomalyDetection.IsNull() && !plan.AnomalyDetection.IsUnknown() {
+		req.AnomalyDetection = new(plan.AnomalyDetection.ValueBool())
+	}
 	return req
 }
 
 // toUpdateRequest converts the TF model to an UpdateDatahubDatasetRequestBody.
-func (plan *datahubDatasetResourceModel) toUpdateRequest() models.UpdateDatahubDatasetRequestBody {
+//
+// anomaly_detection is sent only when the plan changes it. The API checks the
+// entitlement and the dataset name only when detection is turned on, and the
+// update is a merge PATCH (an omitted field keeps its value, an explicit null is
+// ignored), so leaving an unchanged value out keeps a description-only edit
+// independent of both. Turning it off needs an explicit false.
+func (plan *datahubDatasetResourceModel) toUpdateRequest(state *datahubDatasetResourceModel) models.UpdateDatahubDatasetRequestBody {
 	req := models.UpdateDatahubDatasetRequestBody{}
 	if !plan.Description.IsNull() && !plan.Description.IsUnknown() {
 		req.Description = new(plan.Description.ValueString())
@@ -110,6 +126,9 @@ func (plan *datahubDatasetResourceModel) toUpdateRequest() models.UpdateDatahubD
 	}
 	if !plan.LogoName.IsNull() && !plan.LogoName.IsUnknown() {
 		req.LogoName = new(models.UpdateDatahubDatasetRequestBodyLogoName(plan.LogoName.ValueString()))
+	}
+	if !plan.AnomalyDetection.IsNull() && !plan.AnomalyDetection.IsUnknown() && !plan.AnomalyDetection.Equal(state.AnomalyDetection) {
+		req.AnomalyDetection = new(plan.AnomalyDetection.ValueBool())
 	}
 	return req
 }

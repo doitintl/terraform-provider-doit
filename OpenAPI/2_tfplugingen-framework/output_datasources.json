@@ -13429,6 +13429,13 @@
 						}
 					},
 					{
+						"name": "anomaly_detection",
+						"bool": {
+							"computed_optional_required": "computed",
+							"description": "Whether cost anomaly detection is turned on for the dataset."
+						}
+					},
+					{
 						"name": "description",
 						"string": {
 							"computed_optional_required": "computed",
@@ -13485,6 +13492,13 @@
 							"computed_optional_required": "computed",
 							"nested_object": {
 								"attributes": [
+									{
+										"name": "anomaly_detection",
+										"bool": {
+											"computed_optional_required": "computed",
+											"description": "Whether cost anomaly detection is turned on for the dataset."
+										}
+									},
 									{
 										"name": "description",
 										"string": {
