@@ -67,7 +67,7 @@ func CustomThemeResourceSchema(ctx context.Context) schema.Schema {
 				Description:         "The display name of the custom theme.",
 				MarkdownDescription: "The display name of the custom theme.",
 				Validators: []validator.String{
-					stringvalidator.LengthAtMost(200),
+					stringvalidator.UTF8LengthAtMost(200),
 				},
 			},
 			"primary_color": schema.StringAttribute{

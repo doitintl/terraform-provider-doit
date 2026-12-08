@@ -195,7 +195,7 @@ func BudgetResourceSchema(ctx context.Context) schema.Schema {
 				Description:         "Budget Name.",
 				MarkdownDescription: "Budget Name.",
 				Validators: []validator.String{
-					stringvalidator.LengthAtLeast(1),
+					stringvalidator.UTF8LengthAtLeast(1),
 				},
 			},
 			"public": schema.StringAttribute{

@@ -327,7 +327,7 @@ func TestAccBudget_InvalidRequiredValues(t *testing.T) {
   end_period = 1761955200000
   %s
 }`, budgetRequiredScopesBlock()),
-			`string length must be at least 1`,
+			`must be at least 1`,
 		},
 		{
 			"empty scopes",

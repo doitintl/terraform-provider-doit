@@ -145,7 +145,7 @@ func WidgetDataSourceSchema(ctx context.Context) schema.Schema {
 				Description:         "Stable widget alias or customer-specific widget ID returned by listWidgets. Use\ncurrent-month-cloud-spend for current-month accumulated spend or\ncurrent-month-cloud-forecast for the current-month forecast.",
 				MarkdownDescription: "Stable widget alias or customer-specific widget ID returned by listWidgets. Use\ncurrent-month-cloud-spend for current-month accumulated spend or\ncurrent-month-cloud-forecast for the current-month forecast.",
 				Validators: []validator.String{
-					stringvalidator.LengthAtLeast(1),
+					stringvalidator.UTF8LengthAtLeast(1),
 				},
 			},
 		},

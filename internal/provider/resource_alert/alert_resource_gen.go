@@ -277,7 +277,7 @@ func AlertResourceSchema(ctx context.Context) schema.Schema {
 				Description:         "Name of the alert.",
 				MarkdownDescription: "Name of the alert.",
 				Validators: []validator.String{
-					stringvalidator.LengthBetween(1, 64),
+					stringvalidator.UTF8LengthBetween(1, 64),
 				},
 			},
 			"recipients": schema.ListAttribute{
@@ -294,13 +294,13 @@ func AlertResourceSchema(ctx context.Context) schema.Schema {
 							Optional: true,
 							Computed: true,
 							Validators: []validator.String{
-								stringvalidator.LengthAtLeast(1),
+								stringvalidator.UTF8LengthAtLeast(1),
 							},
 						},
 						"id": schema.StringAttribute{
 							Required: true,
 							Validators: []validator.String{
-								stringvalidator.LengthAtLeast(1),
+								stringvalidator.UTF8LengthAtLeast(1),
 							},
 						},
 						"name": schema.StringAttribute{

@@ -54,7 +54,7 @@ func ServiceAccountDataSourceSchema(ctx context.Context) schema.Schema {
 				Description:         "Service account ID, as returned in the id field by the list and create operations.",
 				MarkdownDescription: "Service account ID, as returned in the id field by the list and create operations.",
 				Validators: []validator.String{
-					stringvalidator.LengthAtLeast(1),
+					stringvalidator.UTF8LengthAtLeast(1),
 				},
 			},
 			"name": schema.StringAttribute{

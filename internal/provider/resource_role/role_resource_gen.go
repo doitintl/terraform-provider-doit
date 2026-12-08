@@ -41,7 +41,7 @@ func RoleResourceSchema(ctx context.Context) schema.Schema {
 				Description:         "The name of the role. Must be nonblank, contain no leading or trailing whitespace, and be unique among the customer's roles, including preset roles.",
 				MarkdownDescription: "The name of the role. Must be nonblank, contain no leading or trailing whitespace, and be unique among the customer's roles, including preset roles.",
 				Validators: []validator.String{
-					stringvalidator.LengthAtLeast(1),
+					stringvalidator.UTF8LengthAtLeast(1),
 				},
 			},
 			"permissions": schema.ListAttribute{

@@ -59,7 +59,7 @@ func UserNotificationDataSourceSchema(ctx context.Context) schema.Schema {
 				Description:         "The unique ID of the notification config returned by create or list.",
 				MarkdownDescription: "The unique ID of the notification config returned by create or list.",
 				Validators: []validator.String{
-					stringvalidator.LengthAtLeast(1),
+					stringvalidator.UTF8LengthAtLeast(1),
 				},
 			},
 			"name": schema.StringAttribute{
@@ -524,7 +524,7 @@ func UserNotificationDataSourceSchema(ctx context.Context) schema.Schema {
 				Description:         "The unique ID of the user. Must belong to the tenant resolved from the bearer token and optional `X-Tenant-Id`.",
 				MarkdownDescription: "The unique ID of the user. Must belong to the tenant resolved from the bearer token and optional `X-Tenant-Id`.",
 				Validators: []validator.String{
-					stringvalidator.LengthAtLeast(1),
+					stringvalidator.UTF8LengthAtLeast(1),
 				},
 			},
 		},
