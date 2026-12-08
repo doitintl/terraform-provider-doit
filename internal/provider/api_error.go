@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -145,6 +146,18 @@ func retryableFailure(resp *http.Response) *apiError {
 		failure.bodyNotReceivedWithin = retryableFailureReadTimeout
 	}
 	return failure
+}
+
+// capForRetry marks a response the client is about to retry, after it has been
+// classified from its full body: like every retried response, it keeps at most
+// maxRetryableFailureBody bytes (copied, so the full body can be released) and
+// is flagged Truncated when cut.
+func (e *apiError) capForRetry() {
+	e.retried = true
+	if len(e.Body) > maxRetryableFailureBody {
+		e.Body = bytes.Clone(e.Body[:maxRetryableFailureBody])
+		e.Truncated = true
+	}
 }
 
 // declinedRetry turns the retryable response *failure into the permanent error

@@ -342,7 +342,7 @@ func (c *DCIRetryClient) Do(req *http.Request) (*http.Response, error) {
 			failure := permanentFailure(resp)
 			if req.Header.Get("Idempotency-Key") != "" {
 				if problem, ok := failure.problem(); ok && problem.Code == problemCodeIdempotencyInProgress && !failure.declinesRetry() {
-					failure.retried = true
+					failure.capForRetry()
 					lastFailure = failure
 					tflog.Debug(req.Context(), "Request with this Idempotency-Key still in progress, retrying", map[string]any{
 						"url": req.URL.String(),

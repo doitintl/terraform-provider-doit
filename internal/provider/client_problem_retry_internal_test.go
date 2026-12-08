@@ -140,6 +140,21 @@ func TestDCIRetryClient_IdempotencyInProgress(t *testing.T) {
 		})
 	})
 
+	t.Run("a large in-progress body is capped like other retried bodies", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			// JSON allows trailing whitespace, so the padded body still decodes.
+			padded := scriptedResponse{http.StatusConflict, problemBody(409, problemCodeIdempotencyInProgress, new(true)) + strings.Repeat(" ", 3*maxRetryableFailureBody)}
+			_, _, _, err := doScripted(t, []scriptedResponse{padded}, "key-1", retryInterval, 10*time.Second)
+			failure, ok := asAPIError(err)
+			if !errors.Is(err, context.DeadlineExceeded) || !ok {
+				t.Fatalf("error = %v, want the deadline with the last 409 attached", err)
+			}
+			if len(failure.Body) > maxRetryableFailureBody || !failure.Truncated {
+				t.Errorf("attached body = %d bytes, Truncated = %v; want at most %d bytes and Truncated", len(failure.Body), failure.Truncated, maxRetryableFailureBody)
+			}
+		})
+	})
+
 	t.Run("in progress with retryable false is final", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			body := problemBody(409, problemCodeIdempotencyInProgress, new(false))
