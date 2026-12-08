@@ -236,7 +236,7 @@ func (c *DCIRetryClient) Do(req *http.Request) (*http.Response, error) {
 	// The retry loop reports only the context error when the deadline ends it,
 	// which hides why every attempt was refused, so it is attached to that error
 	// below. The operation closure runs sequentially, so no lock is needed.
-	var lastFailure error
+	var lastFailure *apiError
 
 	// doAttempt sends one attempt and classifies the response. It returns a
 	// response only for the statuses handed back to the caller.
@@ -339,15 +339,7 @@ func (c *DCIRetryClient) Do(req *http.Request) (*http.Response, error) {
 			//   time out again. Failing fast here is what surfaces the 524 to
 			//   the user instead of an opaque deadline error.
 			if resp.StatusCode >= 400 {
-				respBodyBytes, readErr := io.ReadAll(resp.Body)
-				closeErr := resp.Body.Close()
-				if readErr != nil {
-					return nil, backoff.Permanent(fmt.Errorf("non-retryable error: %d, failed to read body: %w", resp.StatusCode, readErr))
-				}
-				if closeErr != nil {
-					return nil, backoff.Permanent(fmt.Errorf("non-retryable error: %d, body: %s, failed to close body: %w", resp.StatusCode, string(respBodyBytes), closeErr))
-				}
-				return nil, backoff.Permanent(fmt.Errorf("non-retryable error: %d, body: %s", resp.StatusCode, string(respBodyBytes)))
+				return nil, backoff.Permanent(permanentFailure(resp))
 			}
 			// 2xx and 3xx codes that aren't explicitly handled above
 			return resp, nil
@@ -412,51 +404,6 @@ func (b *cancelOnCloseBody) Close() error {
 	err := b.ReadCloser.Close()
 	b.cancel()
 	return err
-}
-
-// maxRetryableFailureBody bounds how much of a retryable response is kept for
-// the error that reports it.
-const maxRetryableFailureBody = 4096
-
-// retryableFailureReadTimeout bounds how long capturing a retryable response's
-// body may hold the retry back. The body only enriches an error, so a server
-// that sends headers and then stalls must not cost the request timeout.
-const retryableFailureReadTimeout = 2 * time.Second
-
-// retryableFailure reads the body of a response that is about to be retried and
-// describes the response as an error: its status and what the API said.
-//
-// The body is read and closed on a goroutine, and the wait for it is bounded.
-// Closing a body from another goroutine cannot interrupt a stalled read (Close
-// waits for the reader), so a stalled body is abandoned instead: the goroutine
-// ends, and closes the body, when the attempt's context is cancelled, which Do
-// does as soon as the attempt is over.
-func retryableFailure(resp *http.Response) error {
-	type captured struct {
-		body []byte
-		err  error
-	}
-	done := make(chan captured, 1)
-	go func() {
-		body, err := io.ReadAll(io.LimitReader(resp.Body, maxRetryableFailureBody))
-		if closeErr := resp.Body.Close(); closeErr != nil {
-			log.Printf("[WARN] Error closing response body: %v", closeErr)
-		}
-		done <- captured{body: body, err: err}
-	}()
-
-	timer := time.NewTimer(retryableFailureReadTimeout)
-	defer timer.Stop()
-
-	select {
-	case c := <-done:
-		if c.err != nil {
-			return fmt.Errorf("status: %d, failed to read body: %w", resp.StatusCode, c.err)
-		}
-		return fmt.Errorf("status: %d, body: %s", resp.StatusCode, string(c.body))
-	case <-timer.C:
-		return fmt.Errorf("status: %d, body: not received within %s", resp.StatusCode, retryableFailureReadTimeout)
-	}
 }
 
 // NewClient creates a new API client with retry logic.
