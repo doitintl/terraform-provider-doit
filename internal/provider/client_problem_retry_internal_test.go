@@ -355,3 +355,41 @@ func TestRetryOnProblemCodes_ThroughRetryClient(t *testing.T) {
 		})
 	}
 }
+
+// TestRetryOnProblemCodes_KeepsNewerTransportFailure: when a refusal is
+// followed by an attempt that the retry client retries (429) until the
+// deadline, the result must report that newer 429, which is why the operation
+// ended, not the earlier refusal.
+func TestRetryOnProblemCodes_KeepsNewerTransportFailure(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		scripted := &scriptedServer{script: []scriptedResponse{
+			{422, problemBody(422, "onboarding.billing_export_not_ready", new(true))},
+			{429, problemBody(429, "rate_limited", new(true))},
+		}}
+		server := httptest.NewTestServer(t, scripted)
+		client := newTestRetryClient(server, time.Minute, func() backoff.BackOff {
+			return backoff.NewConstantBackOff(retryInterval)
+		})
+		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Second)
+		defer cancel()
+		err := retryOnProblemCodes(ctx, []string{"onboarding.billing_export_not_ready"}, func(key string) error {
+			req, err := http.NewRequestWithContext(ctx, http.MethodPost, server.URL+"/v2/things", strings.NewReader(`{}`))
+			if err != nil {
+				return err
+			}
+			req.Header.Set("Idempotency-Key", key)
+			resp, err := client.Do(req)
+			if err != nil {
+				return err
+			}
+			_ = resp.Body.Close()
+			return nil
+		})
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("error = %v, want the deadline", err)
+		}
+		if failure, ok := asAPIError(err); !ok || failure.StatusCode != http.StatusTooManyRequests {
+			t.Errorf("error = %v, want the newer 429 attached, not the earlier 422", err)
+		}
+	})
+}

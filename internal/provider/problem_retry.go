@@ -36,12 +36,14 @@ import (
 // problemRetryInterval.
 //
 // When ctx ends after a refusal, during the wait or by cutting off the next
-// attempt, the result wraps ctx.Err() together with the last refusal:
-// errors.Is(err, context.DeadlineExceeded) (or context.Canceled) holds, the
-// refusal stays reachable with errors.As for the message, and problemFromError
-// reports false, so a caller does not mistake a timeout for a final refusal.
-// Unlike DCIRetryClient.Do, which drops an earlier response when a later
-// attempt is cut off, the refusal is kept even then: it is the API's last
+// attempt, the result wraps ctx.Err() together with the last response: the
+// refusal, or a newer response that the cut-off attempt got (a 429 or 503
+// that the retry client was still retrying). errors.Is(err,
+// context.DeadlineExceeded) (or context.Canceled) holds, the response stays
+// reachable with errors.As for the message, and problemFromError reports
+// false, so a caller does not mistake a timeout for a final refusal. Unlike
+// DCIRetryClient.Do, which drops an earlier response when a later attempt is
+// cut off without one, the refusal is kept even then: it is the API's last
 // answer, and a user who waited out the timeout needs it to see why the
 // retries never succeeded.
 func retryOnProblemCodes(ctx context.Context, codes []string, call func(idempotencyKey string) error) error {
@@ -49,8 +51,14 @@ func retryOnProblemCodes(ctx context.Context, codes []string, call func(idempote
 	for {
 		err := call(newIdempotencyKey())
 		if lastRefusal != nil && ctx.Err() != nil && (errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled)) {
-			// The context cut this attempt off: report it with the refusal
-			// that kept the retries going.
+			// The context cut this attempt off. If the attempt got a response
+			// (the retry client attaches its last retried 429 or 503 to the
+			// deadline error), that newer response is why the operation ended
+			// and stays. Otherwise report the refusal that kept the retries
+			// going.
+			if _, answered := asAPIError(err); answered {
+				return err
+			}
 			return giveUpAfterRefusal(ctx, lastRefusal)
 		}
 		problem, ok := retryableRefusal(err, codes)
