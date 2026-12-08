@@ -172,15 +172,17 @@ func TestProviderConfigureContract(t *testing.T) {
 		var meta resource.MetadataResponse
 		r.Metadata(ctx, resource.MetadataRequest{ProviderTypeName: "doit"}, &meta)
 
-		var resp resource.ConfigureResponse
-		configurable.Configure(ctx, resource.ConfigureRequest{ProviderData: clients}, &resp)
-		if resp.Diagnostics.HasError() {
-			t.Errorf("%s: Configure(*apiClients) = %v", meta.TypeName, resp.Diagnostics)
-		}
-		resp = resource.ConfigureResponse{}
-		configurable.Configure(ctx, resource.ConfigureRequest{ProviderData: clients.v1}, &resp)
-		if !resp.Diagnostics.HasError() {
-			t.Errorf("%s: Configure(*models.ClientWithResponses) accepted a bare v1 client", meta.TypeName)
+		for _, tt := range []struct {
+			data        any
+			wantSummary string // empty: no diagnostics
+		}{
+			{data: nil}, // as during validation, before the provider is configured
+			{data: clients},
+			{data: clients.v1, wantSummary: "Unexpected Resource Configure Type"},
+		} {
+			var resp resource.ConfigureResponse
+			configurable.Configure(ctx, resource.ConfigureRequest{ProviderData: tt.data}, &resp)
+			checkConfigureDiagnostics(t, meta.TypeName, tt.data, resp.Diagnostics, tt.wantSummary)
 		}
 	}
 
@@ -193,15 +195,33 @@ func TestProviderConfigureContract(t *testing.T) {
 		var meta datasource.MetadataResponse
 		d.Metadata(ctx, datasource.MetadataRequest{ProviderTypeName: "doit"}, &meta)
 
-		var resp datasource.ConfigureResponse
-		configurable.Configure(ctx, datasource.ConfigureRequest{ProviderData: clients}, &resp)
-		if resp.Diagnostics.HasError() {
-			t.Errorf("%s: Configure(*apiClients) = %v", meta.TypeName, resp.Diagnostics)
+		for _, tt := range []struct {
+			data        any
+			wantSummary string // empty: no diagnostics
+		}{
+			{data: nil}, // as during validation, before the provider is configured
+			{data: clients},
+			{data: clients.v1, wantSummary: "Unexpected Data Source Configure Type"},
+		} {
+			var resp datasource.ConfigureResponse
+			configurable.Configure(ctx, datasource.ConfigureRequest{ProviderData: tt.data}, &resp)
+			checkConfigureDiagnostics(t, meta.TypeName, tt.data, resp.Diagnostics, tt.wantSummary)
 		}
-		resp = datasource.ConfigureResponse{}
-		configurable.Configure(ctx, datasource.ConfigureRequest{ProviderData: clients.v1}, &resp)
-		if !resp.Diagnostics.HasError() {
-			t.Errorf("%s: Configure(*models.ClientWithResponses) accepted a bare v1 client", meta.TypeName)
+	}
+}
+
+// checkConfigureDiagnostics checks the diagnostics of one Configure call of
+// TestProviderConfigureContract: none when wantSummary is empty, otherwise
+// exactly one error with that summary.
+func checkConfigureDiagnostics(t *testing.T, typeName string, data any, diags diag.Diagnostics, wantSummary string) {
+	t.Helper()
+	if wantSummary == "" {
+		if diags.HasError() {
+			t.Errorf("%s: Configure(%T) = %v, want no diagnostics", typeName, data, diags)
 		}
+		return
+	}
+	if errs := diags.Errors(); len(errs) != 1 || errs[0].Summary() != wantSummary {
+		t.Errorf("%s: Configure(%T) = %v, want one error %q", typeName, data, diags, wantSummary)
 	}
 }

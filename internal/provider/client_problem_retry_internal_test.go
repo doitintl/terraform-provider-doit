@@ -198,8 +198,15 @@ func TestDCIRetryClient_RetryableFalse(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				scripted, resp, elapsed, err := doScripted(t, []scriptedResponse{tt.first, {http.StatusOK, ""}}, "key-1", retryInterval, time.Minute)
-				if got := len(scripted.attempts()); got != tt.wantAttempts {
-					t.Errorf("attempts = %d, want %d", got, tt.wantAttempts)
+				keys := scripted.attempts()
+				if len(keys) != tt.wantAttempts {
+					t.Errorf("attempts = %d, want %d", len(keys), tt.wantAttempts)
+				}
+				// A transport retry resends the same request: the key stays.
+				for i, key := range keys {
+					if key != "key-1" {
+						t.Errorf("attempt %d sent Idempotency-Key %q, want the original key-1", i+1, key)
+					}
 				}
 				if want := time.Duration(tt.wantAttempts-1) * retryInterval; elapsed != want {
 					t.Errorf("elapsed = %v, want %v", elapsed, want)
