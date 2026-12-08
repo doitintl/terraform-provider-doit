@@ -51,11 +51,11 @@ output "budget_time_period" {
 
 - `alerts` (Attributes List) List of up to three thresholds defined as a percentage of `currentPeriodAmount`. (see [below for nested schema](#nestedatt--alerts))
 - `allow_growth` (Boolean) Whether `growthPerPeriod` is applied to the amount each period. Not allowed for fixed budgets.
-- `amount` (Number) Budget period amount, as set on create or update. Growth and rollover do not change it; see `currentPeriodAmount` for the amount that applies to the current period. For budgets with `usePrevSpend`, this is the amount for the current period. Omitted for budgets with `seasonalAmounts`.
+- `amount` (Number) Budget period amount, as set on create or update. Growth and rollover do not change it; see `currentPeriodAmount` for the amount that applies to the current period. Omitted for budgets with `usePrevSpend` or `seasonalAmounts`.
 - `collaborators` (Attributes List) List of permitted users to view/edit the report. (see [below for nested schema](#nestedatt--collaborators))
 - `create_time` (Number) Creation time (in UNIX timestamp).
 - `currency` (String) Currency code for monetary values.
-- `current_period_amount` (Number) Budget amount for the current period, after growth, rollover and seasonal amounts are applied. Alerts are evaluated against this amount.
+- `current_period_amount` (Number) Budget amount for the current period, after previous spend, growth, rollover and seasonal amounts are applied. Alerts are evaluated against this amount.
 - `current_utilization` (Number)
 - `data_source` (String) Data source used to evaluate the budget.
 - `description` (String) Budget description.

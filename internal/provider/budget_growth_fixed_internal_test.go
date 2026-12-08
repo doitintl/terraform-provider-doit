@@ -20,6 +20,7 @@ var (
 	errFixedRollover     = errRolloverOn
 	errFixedUsePrevSpend = errUsePrevSpend
 	errMissingAmount     = wantBudgetDiag{path.Root("amount"), "Missing Budget Amount"}
+	errPrevSpendAmount   = wantBudgetDiag{path.Root("amount"), "Invalid Attribute Combination"}
 )
 
 // TestBudgetGrowthValidator covers growth_per_period against allow_growth. An
@@ -139,10 +140,10 @@ func TestBudgetFixedValidator(t *testing.T) {
 	}
 }
 
-// TestBudgetUsePrevSpendValidator covers use_prev_spend with rollover. A
-// configured amount is accepted: the API reads back the previous period's
-// spend, so a generated import configuration carries an amount next to
-// use_prev_spend = true.
+// TestBudgetUsePrevSpendValidator covers use_prev_spend with rollover and with
+// amount. The API rejects any amount next to use_prev_spend = true, 0 included,
+// and does not return one for these budgets, so a generated import
+// configuration has none. An unknown value defers only the check that reads it.
 func TestBudgetUsePrevSpendValidator(t *testing.T) {
 	ctx := t.Context()
 	enabled := testRollover(t, types.BoolValue(true), types.Int64Value(2))
@@ -159,14 +160,36 @@ func TestBudgetUsePrevSpendValidator(t *testing.T) {
 		{"use_prev_spend false, rollover enabled", map[string]attr.Value{"use_prev_spend": types.BoolValue(false), "rollover": enabled}, nil},
 		{"use_prev_spend omitted, rollover enabled", map[string]attr.Value{"rollover": enabled}, nil},
 		{"use_prev_spend true, generated import values", map[string]attr.Value{
-			"use_prev_spend": types.BoolValue(true), "amount": types.Float64Value(0), "rollover": disabled,
+			"use_prev_spend": types.BoolValue(true), "rollover": disabled,
 		}, nil},
+		{"use_prev_spend false, amount", map[string]attr.Value{"use_prev_spend": types.BoolValue(false), "amount": types.Float64Value(100)}, nil},
+		{"use_prev_spend omitted, amount", map[string]attr.Value{"amount": types.Float64Value(100)}, nil},
+
+		{"use_prev_spend true, amount", map[string]attr.Value{"use_prev_spend": types.BoolValue(true), "amount": types.Float64Value(100)}, []wantBudgetDiag{errPrevSpendAmount}},
+		{"use_prev_spend true, amount zero", map[string]attr.Value{"use_prev_spend": types.BoolValue(true), "amount": types.Float64Value(0)}, []wantBudgetDiag{errPrevSpendAmount}},
+		{"use_prev_spend true, amount and disabled rollover", map[string]attr.Value{
+			"use_prev_spend": types.BoolValue(true), "amount": types.Float64Value(0), "rollover": disabled,
+		}, []wantBudgetDiag{errPrevSpendAmount}},
+		{"use_prev_spend true, amount and rollover enabled", map[string]attr.Value{
+			"use_prev_spend": types.BoolValue(true), "amount": types.Float64Value(100), "rollover": enabled,
+		}, []wantBudgetDiag{errPrevSpendAmount, errRolloverOn}},
 
 		{"use_prev_spend true, rollover enabled", map[string]attr.Value{"use_prev_spend": types.BoolValue(true), "rollover": enabled}, []wantBudgetDiag{errRolloverOn}},
 
 		{"use_prev_spend unknown, rollover enabled", map[string]attr.Value{"use_prev_spend": types.BoolUnknown(), "rollover": enabled}, nil},
 		{"use_prev_spend true, rollover unknown", map[string]attr.Value{"use_prev_spend": types.BoolValue(true), "rollover": resource_budget.NewRolloverValueUnknown()}, nil},
 		{"use_prev_spend true, rollover enabled unknown", map[string]attr.Value{"use_prev_spend": types.BoolValue(true), "rollover": testRollover(t, types.BoolUnknown(), types.Int64Value(2))}, nil},
+		{"use_prev_spend unknown, amount", map[string]attr.Value{"use_prev_spend": types.BoolUnknown(), "amount": types.Float64Value(100)}, nil},
+		{"use_prev_spend true, amount unknown", map[string]attr.Value{"use_prev_spend": types.BoolValue(true), "amount": types.Float64Unknown()}, nil},
+		{"use_prev_spend true, amount unknown, rollover enabled", map[string]attr.Value{
+			"use_prev_spend": types.BoolValue(true), "amount": types.Float64Unknown(), "rollover": enabled,
+		}, []wantBudgetDiag{errRolloverOn}},
+		{"use_prev_spend true, amount, rollover unknown", map[string]attr.Value{
+			"use_prev_spend": types.BoolValue(true), "amount": types.Float64Value(100), "rollover": resource_budget.NewRolloverValueUnknown(),
+		}, []wantBudgetDiag{errPrevSpendAmount}},
+		{"use_prev_spend true, amount, rollover enabled unknown", map[string]attr.Value{
+			"use_prev_spend": types.BoolValue(true), "amount": types.Float64Value(100), "rollover": testRollover(t, types.BoolUnknown(), types.Int64Value(2)),
+		}, []wantBudgetDiag{errPrevSpendAmount}},
 	}
 
 	for _, tt := range tests {
@@ -183,6 +206,7 @@ func TestBudgetUsePrevSpendValidator(t *testing.T) {
 // The plan of each row is the one the framework builds: use_prev_spend takes
 // its default false when omitted; an omitted amount keeps the stored value
 // when nothing else changes and is unknown when the configuration changes too.
+// The stored amount of a previous-spend budget is null: the API returns none.
 func TestBudgetModifyPlanUsePrevSpendRemoval(t *testing.T) {
 	ctx := t.Context()
 	seasonal := testSeasonalAmounts(12)
@@ -196,7 +220,7 @@ func TestBudgetModifyPlanUsePrevSpendRemoval(t *testing.T) {
 		want   []wantBudgetDiag
 	}{
 		{"omitted use_prev_spend, removal is the only change", false, nil,
-			map[string]attr.Value{"amount": types.Float64Value(500)}, nil, []wantBudgetDiag{errMissingAmount}},
+			map[string]attr.Value{"amount": types.Float64Null()}, nil, []wantBudgetDiag{errMissingAmount}},
 		{"omitted use_prev_spend, with another change", false, map[string]attr.Value{"name": types.StringValue("renamed")},
 			map[string]attr.Value{"amount": types.Float64Unknown()}, nil, []wantBudgetDiag{errMissingAmount}},
 		{"use_prev_spend false", false, map[string]attr.Value{"use_prev_spend": types.BoolValue(false)},
@@ -255,7 +279,7 @@ func TestBudgetModifyPlanUsePrevSpendRemoval(t *testing.T) {
 				"allow_growth":      types.BoolValue(false),
 				"growth_per_period": types.Float64Value(0),
 				"use_prev_spend":    types.BoolValue(true),
-				"amount":            types.Float64Value(500),
+				"amount":            types.Float64Null(),
 				"seasonal_amounts":  testSeasonalList(),
 			}
 			maps.Copy(storedValues, tt.stored)

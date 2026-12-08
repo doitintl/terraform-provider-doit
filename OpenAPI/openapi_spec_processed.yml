@@ -10530,11 +10530,11 @@ components:
         amount:
           type: number
           description: |-
-            Budget period amount, as set on create or update. Growth and rollover do not change it; see `currentPeriodAmount` for the amount that applies to the current period. For budgets with `usePrevSpend`, this is the amount for the current period. Omitted for budgets with `seasonalAmounts`.
+            Budget period amount, as set on create or update. Growth and rollover do not change it; see `currentPeriodAmount` for the amount that applies to the current period. Omitted for budgets with `usePrevSpend` or `seasonalAmounts`.
           format: double
         currentPeriodAmount:
           type: number
-          description: Budget amount for the current period, after growth, rollover and seasonal amounts are applied. Alerts are evaluated against this amount.
+          description: Budget amount for the current period, after previous spend, growth, rollover and seasonal amounts are applied. Alerts are evaluated against this amount.
           format: double
           readOnly: true
         seasonalAmounts:
@@ -10650,7 +10650,7 @@ components:
             $ref: "#/components/schemas/BudgetCreateUpdateAlert"
         amount:
           type: number
-          description: Budget period amount. Required unless `usePrevSpend` is true or `seasonalAmounts` is set. Must be omitted when `seasonalAmounts` is set. Not used when `usePrevSpend` is true.
+          description: Budget period amount. Required unless `usePrevSpend` is true or `seasonalAmounts` is set. Must be omitted when `usePrevSpend` is true or `seasonalAmounts` is set.
           format: double
         seasonalAmounts:
           type: array
@@ -10751,11 +10751,11 @@ components:
             $ref: "#/components/schemas/AlertThreshold"
         amount:
           type: number
-          description: Budget period amount, as set on create or update. See `currentPeriodAmount` for the amount that applies to the current period. For budgets with `usePrevSpend`, this is the amount for the current period. Omitted for budgets with `seasonalAmounts`.
+          description: Budget period amount, as set on create or update. See `currentPeriodAmount` for the amount that applies to the current period. Omitted for budgets with `usePrevSpend` or `seasonalAmounts`.
           format: double
         currentPeriodAmount:
           type: number
-          description: Budget amount for the current period, after growth, rollover and seasonal amounts are applied. Alert thresholds are calculated from this amount.
+          description: Budget amount for the current period, after previous spend, growth, rollover and seasonal amounts are applied. Alert thresholds are calculated from this amount.
           format: double
         budgetName:
           type: string
@@ -10894,7 +10894,7 @@ components:
             $ref: "#/components/schemas/BudgetCreateUpdateAlert"
         amount:
           type: number
-          description: Budget period amount. Must be omitted when the budget has `seasonalAmounts`. Required when removing `seasonalAmounts`, unless `usePrevSpend` is true, and when turning `usePrevSpend` off, unless `seasonalAmounts` is set. Not used when the budget has `usePrevSpend`.
+          description: Budget period amount. Must be omitted when the budget has `seasonalAmounts`. Required when removing `seasonalAmounts`, unless `usePrevSpend` is true, and when turning `usePrevSpend` off, unless `seasonalAmounts` is set. Must be omitted when the budget has `usePrevSpend` after the update.
           format: double
         seasonalAmounts:
           type: array

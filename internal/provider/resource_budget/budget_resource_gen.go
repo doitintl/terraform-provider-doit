@@ -58,8 +58,8 @@ func BudgetResourceSchema(ctx context.Context) schema.Schema {
 			"amount": schema.Float64Attribute{
 				Optional:            true,
 				Computed:            true,
-				Description:         "Budget period amount. Required unless `usePrevSpend` is true or `seasonalAmounts` is set. Must be omitted when `seasonalAmounts` is set. Not used when `usePrevSpend` is true.",
-				MarkdownDescription: "Budget period amount. Required unless `usePrevSpend` is true or `seasonalAmounts` is set. Must be omitted when `seasonalAmounts` is set. Not used when `usePrevSpend` is true.",
+				Description:         "Budget period amount. Required unless `usePrevSpend` is true or `seasonalAmounts` is set. Must be omitted when `usePrevSpend` is true or `seasonalAmounts` is set.",
+				MarkdownDescription: "Budget period amount. Required unless `usePrevSpend` is true or `seasonalAmounts` is set. Must be omitted when `usePrevSpend` is true or `seasonalAmounts` is set.",
 			},
 			"collaborators": schema.ListNestedAttribute{
 				NestedObject: schema.NestedAttributeObject{
@@ -131,8 +131,8 @@ func BudgetResourceSchema(ctx context.Context) schema.Schema {
 			},
 			"current_period_amount": schema.Float64Attribute{
 				Computed:            true,
-				Description:         "Budget amount for the current period, after growth, rollover and seasonal amounts are applied. Alerts are evaluated against this amount.",
-				MarkdownDescription: "Budget amount for the current period, after growth, rollover and seasonal amounts are applied. Alerts are evaluated against this amount.",
+				Description:         "Budget amount for the current period, after previous spend, growth, rollover and seasonal amounts are applied. Alerts are evaluated against this amount.",
+				MarkdownDescription: "Budget amount for the current period, after previous spend, growth, rollover and seasonal amounts are applied. Alerts are evaluated against this amount.",
 			},
 			"current_utilization": schema.Float64Attribute{
 				Computed: true,

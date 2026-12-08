@@ -290,7 +290,7 @@ Possible values: `USD`, `ILS`, `EUR`, `AUD`, `CAD`, `GBP`, `DKK`, `NOK`, `SEK`, 
 
 - `alerts` (Attributes List) List of up to three thresholds defined as a percentage of the amount. (see [below for nested schema](#nestedatt--alerts))
 - `allow_growth` (Boolean) Apply `growthPerPeriod` to the amount each period. If omitted, it is true when `growthPerPeriod` is above 0. Must be true when `growthPerPeriod` is not 0. Cannot be true together with `seasonalAmounts`. Not allowed for fixed budgets.
-- `amount` (Number) Budget period amount. Required unless `usePrevSpend` is true or `seasonalAmounts` is set. Must be omitted when `seasonalAmounts` is set. Not used when `usePrevSpend` is true.
+- `amount` (Number) Budget period amount. Required unless `usePrevSpend` is true or `seasonalAmounts` is set. Must be omitted when `usePrevSpend` is true or `seasonalAmounts` is set. The provider rejects `amount` together with `use_prev_spend = true` at plan time. An `amount` that `lifecycle { ignore_changes }` keeps is not checked there; the API rejects it at apply.
 - `collaborators` (Attributes List) List of permitted users to view/edit the report. (see [below for nested schema](#nestedatt--collaborators))
 - `data_source` (String) Data source used to evaluate the budget.
 When omitted on create, the API resolves the data source to `billing-datahub` if the customer has DataHub metrics configured, otherwise `billing`.
@@ -315,7 +315,7 @@ Possible values: `owner`, `editor`, `viewer`
 ### Read-Only
 
 - `create_time` (Number) Creation time (in UNIX timestamp).
-- `current_period_amount` (Number) Budget amount for the current period, after growth, rollover and seasonal amounts are applied. Alerts are evaluated against this amount.
+- `current_period_amount` (Number) Budget amount for the current period, after previous spend, growth, rollover and seasonal amounts are applied. Alerts are evaluated against this amount.
 - `current_utilization` (Number)
 - `forecasted_utilization` (Number)
 - `id` (String) budget ID, identifying the report

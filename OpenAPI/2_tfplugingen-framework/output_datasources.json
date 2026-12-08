@@ -4830,7 +4830,7 @@
 						"name": "amount",
 						"float64": {
 							"computed_optional_required": "computed",
-							"description": "Budget period amount, as set on create or update. Growth and rollover do not change it; see `currentPeriodAmount` for the amount that applies to the current period. For budgets with `usePrevSpend`, this is the amount for the current period. Omitted for budgets with `seasonalAmounts`."
+							"description": "Budget period amount, as set on create or update. Growth and rollover do not change it; see `currentPeriodAmount` for the amount that applies to the current period. Omitted for budgets with `usePrevSpend` or `seasonalAmounts`."
 						}
 					},
 					{
@@ -4874,7 +4874,7 @@
 						"name": "current_period_amount",
 						"float64": {
 							"computed_optional_required": "computed",
-							"description": "Budget amount for the current period, after growth, rollover and seasonal amounts are applied. Alerts are evaluated against this amount."
+							"description": "Budget amount for the current period, after previous spend, growth, rollover and seasonal amounts are applied. Alerts are evaluated against this amount."
 						}
 					},
 					{
@@ -5358,7 +5358,7 @@
 										"name": "amount",
 										"float64": {
 											"computed_optional_required": "computed",
-											"description": "Budget period amount, as set on create or update. See `currentPeriodAmount` for the amount that applies to the current period. For budgets with `usePrevSpend`, this is the amount for the current period. Omitted for budgets with `seasonalAmounts`."
+											"description": "Budget period amount, as set on create or update. See `currentPeriodAmount` for the amount that applies to the current period. Omitted for budgets with `usePrevSpend` or `seasonalAmounts`."
 										}
 									},
 									{
@@ -5383,7 +5383,7 @@
 										"name": "current_period_amount",
 										"float64": {
 											"computed_optional_required": "computed",
-											"description": "Budget amount for the current period, after growth, rollover and seasonal amounts are applied. Alert thresholds are calculated from this amount."
+											"description": "Budget amount for the current period, after previous spend, growth, rollover and seasonal amounts are applied. Alert thresholds are calculated from this amount."
 										}
 									},
 									{
