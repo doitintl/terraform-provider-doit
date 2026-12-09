@@ -3,6 +3,7 @@ package provider
 import (
 	"fmt"
 
+	dsschema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 )
 
@@ -38,6 +39,34 @@ func setAttributeDescriptions(attributes map[string]schema.Attribute, descriptio
 			// Only the kinds the schemas that call it use are supported; any
 			// other kind panics instead of silently keeping its description.
 			panic(fmt.Sprintf("setAttributeDescriptions: unsupported attribute %q (%T)", name, a))
+		}
+	}
+}
+
+// setDataSourceAttributeDescriptions is setAttributeDescriptions for data
+// source schemas.
+func setDataSourceAttributeDescriptions(attributes map[string]dsschema.Attribute, descriptions map[string]string) {
+	for name, description := range descriptions {
+		switch a := attributes[name].(type) {
+		case dsschema.StringAttribute:
+			a.Description, a.MarkdownDescription = description, description
+			attributes[name] = a
+		case dsschema.ListAttribute:
+			a.Description, a.MarkdownDescription = description, description
+			attributes[name] = a
+		case dsschema.SetAttribute:
+			a.Description, a.MarkdownDescription = description, description
+			attributes[name] = a
+		case dsschema.SingleNestedAttribute:
+			a.Description, a.MarkdownDescription = description, description
+			attributes[name] = a
+		case dsschema.ListNestedAttribute:
+			a.Description, a.MarkdownDescription = description, description
+			attributes[name] = a
+		default:
+			// Only the kinds the schemas that call it use are supported; any
+			// other kind panics instead of silently keeping its description.
+			panic(fmt.Sprintf("setDataSourceAttributeDescriptions: unsupported attribute %q (%T)", name, a))
 		}
 	}
 }

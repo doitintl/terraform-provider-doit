@@ -104,7 +104,9 @@
 							"description": "Activation state. `pending` while DoiT activates the connection in\nthe background, `active` once billing import is set up, `failed`\nwith `failureReason` when activation or a disconnect did not\nfinish. A `failed` connection can be connected again.\n"
 						}
 					}
-				]
+				],
+				"description": "Resolve prerequisites and manage Google Cloud billing account connections.",
+				"markdown_description": "Resolve prerequisites and manage Google Cloud billing account connections."
 			}
 		},
 		{
@@ -131,13 +133,6 @@
 									}
 								}
 							]
-						}
-					},
-					{
-						"name": "catalog_version",
-						"string": {
-							"computed_optional_required": "computed_optional",
-							"description": "Optional catalog version from `resolveAwsCloudConnectRequirements` for an optimistic freshness check (`409 onboarding.catalog_version_stale` if stale). Whether supplied or omitted, the server persists the current active catalog version on the AWS connection; IaC providers should treat this as a write-only or computed precondition rather than a drift-tracked configured attribute."
 						}
 					},
 					{
@@ -263,6 +258,13 @@
 						"string": {
 							"computed_optional_required": "computed",
 							"description": "Read-only deterministic AWS scope binding key used to correlate entries in `followUps`, `plannedFollowUps`, and verification `checks` back to this account."
+						}
+					},
+					{
+						"name": "catalog_version",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Server catalog version recorded when this AWS connection was last created or committed by a `PATCH` (a `PATCH` that changes desired state or retries a failed follow-up; a `PATCH` with no effective changes leaves `catalogVersion`, `revision`, and `etag` unchanged, and `verify` records its own version under `featureVerification.catalogVersion`), or `null` for legacy records not yet mutated via v2."
 						}
 					},
 					{
@@ -532,13 +534,6 @@
 			"name": "cloudconnect_v2_gcp_connection",
 			"schema": {
 				"attributes": [
-					{
-						"name": "catalog_version",
-						"string": {
-							"computed_optional_required": "computed_optional",
-							"description": "Optional catalog version from `resolveGcpCloudConnectRequirements` for an optimistic freshness check (`409 onboarding.catalog_version_stale` if stale). Whether supplied or omitted, the server persists the current active catalog version on the GCP connection; IaC providers should treat this as a write-only or computed precondition rather than a drift-tracked configured attribute."
-						}
-					},
 					{
 						"name": "dataset_id",
 						"string": {
@@ -819,6 +814,13 @@
 						"string": {
 							"computed_optional_required": "computed",
 							"description": "Read-only deterministic GCP scope binding key used to correlate entries in `followUps`, `plannedFollowUps`, and verification `checks` back to this connection."
+						}
+					},
+					{
+						"name": "catalog_version",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Server catalog version recorded when this GCP connection was last created or committed by a `PATCH` (a `PATCH` that changes desired state or retries a failed follow-up; a `PATCH` with no effective changes leaves `catalogVersion`, `revision`, and `etag` unchanged, and `verify` records its own version under `featureVerification.catalogVersion`), or `null` for legacy records not yet mutated via v2."
 						}
 					},
 					{

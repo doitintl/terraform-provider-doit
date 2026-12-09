@@ -260,7 +260,6 @@ func TestCloudconnectV2GcpConnectionToUpdateRequest_FeatureInputs(t *testing.T) 
 		t.Run(tt.name, func(t *testing.T) {
 			var plan, state cloudconnectV2GcpConnectionResourceModel
 			plan.FeatureIds = types.SetValueMust(types.StringType, []attr.Value{types.StringValue("core")})
-			plan.CatalogVersion = types.StringUnknown()
 			plan.FeatureInputs = tt.planned
 			state.FeatureInputs = tt.stored
 
@@ -283,9 +282,6 @@ func TestCloudconnectV2GcpConnectionToUpdateRequest_FeatureInputs(t *testing.T) 
 			}
 			if ids, ok := got["featureIds"].([]any); !ok || len(ids) != 1 || ids[0] != "core" {
 				t.Errorf("featureIds = %v, want [core]", got["featureIds"])
-			}
-			if _, ok := got["catalogVersion"]; ok {
-				t.Errorf("catalogVersion sent for an unknown plan value: %v", got)
 			}
 		})
 	}

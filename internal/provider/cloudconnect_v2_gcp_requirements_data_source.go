@@ -98,8 +98,8 @@ func (d *cloudconnectV2GcpRequirementsDataSource) Schema(ctx context.Context, _ 
 	s.Attributes["policy_version"] = schema.StringAttribute{
 		Optional:            true,
 		Computed:            true,
-		Description:         "Policy snapshot version (`YYYY-MM-DD`) to resolve against. Omit it to use the latest one. Pin it in a module so that permissions DoiT adds later do not change the plan unexpectedly. Reads back as the version used. The `catalog_version` of a pinned read belongs to that version: do not pass it to a connection.",
-		MarkdownDescription: "Policy snapshot version (`YYYY-MM-DD`) to resolve against. Omit it to use the latest one. Pin it in a module so that permissions DoiT adds later do not change the plan unexpectedly. Reads back as the version used. The `catalog_version` of a pinned read belongs to that version: do not pass it to a connection.",
+		Description:         "Policy snapshot version (`YYYY-MM-DD`) to resolve against. Omit it to use the latest one. Pin it in a module so that permissions DoiT adds later do not change the plan unexpectedly. Reads back as the version used.",
+		MarkdownDescription: "Policy snapshot version (`YYYY-MM-DD`) to resolve against. Omit it to use the latest one. Pin it in a module so that permissions DoiT adds later do not change the plan unexpectedly. Reads back as the version used.",
 	}
 	s.Attributes["feature_ids"] = schema.SetAttribute{
 		ElementType:         types.StringType,

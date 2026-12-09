@@ -349,6 +349,9 @@ func overlayCloudconnectV2GcpConnectionComputedFields(ctx context.Context, resp 
 	if plan.ClientUserAgent.IsUnknown() {
 		plan.ClientUserAgent = resolved.ClientUserAgent
 	}
+	if plan.CatalogVersion.IsUnknown() {
+		plan.CatalogVersion = resolved.CatalogVersion
+	}
 	if plan.FollowUps.IsUnknown() {
 		plan.FollowUps = resolved.FollowUps
 	}
@@ -374,9 +377,6 @@ func overlayCloudconnectV2GcpConnectionComputedFields(ctx context.Context, resp 
 	}
 	if plan.RoleId.IsUnknown() {
 		plan.RoleId = resolved.RoleId
-	}
-	if plan.CatalogVersion.IsUnknown() {
-		plan.CatalogVersion = resolved.CatalogVersion
 	}
 
 	// feature_inputs: the plan modifier plans null when it is omitted, so it is
@@ -428,9 +428,6 @@ func (plan *cloudconnectV2GcpConnectionResourceModel) toCreateRequest(ctx contex
 	if !plan.RoleId.IsUnknown() && !plan.RoleId.IsNull() {
 		req.RoleId = valueToNullable(plan.RoleId.ValueString())
 	}
-	if !plan.CatalogVersion.IsUnknown() && !plan.CatalogVersion.IsNull() {
-		req.CatalogVersion = valueToNullable(plan.CatalogVersion.ValueString())
-	}
 	if !plan.FeatureInputs.IsUnknown() && !plan.FeatureInputs.IsNull() {
 		var createInputs modelsv2.GcpCreateFeatureInputs
 		if finops := nullableToPointer(toGcpFeatureInputs(plan.FeatureInputs).BigqueryFinops); finops != nil {
@@ -455,10 +452,6 @@ func (plan *cloudconnectV2GcpConnectionResourceModel) toUpdateRequest(ctx contex
 
 	req := modelsv2.UpdateGcpCloudConnectConnectionApplicationMergePatchPlusJSONRequestBody{
 		FeatureIds: &featureIDs,
-	}
-
-	if !plan.CatalogVersion.IsUnknown() && !plan.CatalogVersion.IsNull() {
-		req.CatalogVersion = valueToNullable(plan.CatalogVersion.ValueString())
 	}
 
 	setGcpFeatureInputsUpdate(&req, plan.FeatureInputs, state.FeatureInputs)

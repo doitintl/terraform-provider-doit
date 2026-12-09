@@ -112,7 +112,6 @@ func (r *cloudconnectV2GcpConnectionResource) Schema(ctx context.Context, _ reso
 		"project_id",                     // immutable; null unless the scope uses it
 		"dataset_id",                     // immutable; null unless the scope uses it
 		"role_id",                        // immutable; the API defaults it
-		"catalog_version",                // the API records the current catalog version on every write
 		"feature_inputs.bigquery_finops", // required by its validator while feature_inputs is set
 		"feature_inputs.bigquery_finops.location", // defaults to US
 	)
@@ -130,7 +129,7 @@ func (r *cloudconnectV2GcpConnectionResource) Schema(ctx context.Context, _ reso
 		"dataset_id":        "BigQuery dataset ID. Required when `scope_kind` is `gcp_dataset`. Changing it replaces the connection.",
 		"role_id":           "ID of the custom IAM role created for the connection. Defaults to `doit_cmp_role` for an organization or project and to a dataset role for a dataset. Changing it replaces the connection.",
 		"service_account":   "The customer's Google Cloud service account that DoiT impersonates. One service account can hold only one connection. Changing it replaces the connection.",
-		"catalog_version":   "Catalog version from `doit_cloudconnect_v2_gcp_requirements`. When set, the API refuses the change if the feature catalog changed since, and a new catalog version plans an update. When omitted, the provider stores the version the API recorded. Do not take it from a read that pins `policy_version`: the API refuses that version as stale once DoiT publishes a newer one.",
+		"catalog_version":   "Version of the Cloud Connect feature catalog that the API recorded when the connection was last created or changed. Unset for connections not changed since before the v2 API.",
 	})
 	if attr, ok := s.Attributes["health"].(schema.SingleNestedAttribute); ok {
 		if features, ok := attr.Attributes["features"].(schema.ListNestedAttribute); ok {
@@ -179,6 +178,7 @@ func (r *cloudconnectV2GcpConnectionResource) ModifyPlan(ctx context.Context, re
 		path.Root("etag"),
 		path.Root("revision"),
 		path.Root("client_user_agent"),
+		path.Root("catalog_version"),
 		path.Root("follow_ups"),
 		path.Root("baseline_checks"),
 		path.Root("feature_verification"),

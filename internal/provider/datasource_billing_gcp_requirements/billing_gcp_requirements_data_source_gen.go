@@ -54,6 +54,8 @@ func BillingGcpRequirementsDataSourceSchema(ctx context.Context) schema.Schema {
 				MarkdownDescription: "DoiT service account that reads the billing account and its export.",
 			},
 		},
+		Description:         "Resolve prerequisites and manage Google Cloud billing account connections.",
+		MarkdownDescription: "Resolve prerequisites and manage Google Cloud billing account connections.",
 	}
 }
 

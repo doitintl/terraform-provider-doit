@@ -64,7 +64,7 @@ output "organization_feature_permissions" {
 - `feature_inputs` (Attributes) Inputs of features that need them. (see [below for nested schema](#nestedatt--feature_inputs))
 - `identity_inputs` (Attributes) Where to place the service account DoiT impersonates. (see [below for nested schema](#nestedatt--identity_inputs))
 - `organization_id` (String) Numeric Google Cloud organization ID, when `scope_kind` is `gcp_organization`.
-- `policy_version` (String) Policy snapshot version (`YYYY-MM-DD`) to resolve against. Omit it to use the latest one. Pin it in a module so that permissions DoiT adds later do not change the plan unexpectedly. Reads back as the version used. The `catalog_version` of a pinned read belongs to that version: do not pass it to a connection.
+- `policy_version` (String) Policy snapshot version (`YYYY-MM-DD`) to resolve against. Omit it to use the latest one. Pin it in a module so that permissions DoiT adds later do not change the plan unexpectedly. Reads back as the version used.
 - `project_id` (String) Google Cloud project ID, when `scope_kind` is `gcp_project` or `gcp_dataset`.
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))
 

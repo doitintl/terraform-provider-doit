@@ -56,6 +56,8 @@ func BillingGcpAccountResourceSchema(ctx context.Context) schema.Schema {
 				MarkdownDescription: "Activation state. `pending` while DoiT activates the connection in\nthe background, `active` once billing import is set up, `failed`\nwith `failureReason` when activation or a disconnect did not\nfinish. A `failed` connection can be connected again.\n",
 			},
 		},
+		Description:         "Resolve prerequisites and manage Google Cloud billing account connections.",
+		MarkdownDescription: "Resolve prerequisites and manage Google Cloud billing account connections.",
 	}
 }
 

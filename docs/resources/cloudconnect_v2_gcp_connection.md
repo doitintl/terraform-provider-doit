@@ -140,7 +140,6 @@ resource "doit_cloudconnect_v2_gcp_connection" "organization" {
 
 ### Optional
 
-- `catalog_version` (String) Catalog version from `doit_cloudconnect_v2_gcp_requirements`. When set, the API refuses the change if the feature catalog changed since, and a new catalog version plans an update. When omitted, the provider stores the version the API recorded. Do not take it from a read that pins `policy_version`: the API refuses that version as stale once DoiT publishes a newer one.
 - `dataset_id` (String) BigQuery dataset ID. Required when `scope_kind` is `gcp_dataset`. Changing it replaces the connection.
 - `feature_inputs` (Attributes) Inputs of features that need them. Omit it to use the defaults (`US` for the `bigquery-finops` location); removing it resets the stored inputs to the defaults. A connection registered before DoiT recorded the location reads back without inputs, also after an import. Leave `feature_inputs` out for it unless the location is known: setting it stores that location and runs the log-sink step again. (see [below for nested schema](#nestedatt--feature_inputs))
 - `organization_id` (String) Numeric Google Cloud organization ID. Required when `scope_kind` is `gcp_organization`. Changing it replaces the connection.
@@ -152,6 +151,7 @@ resource "doit_cloudconnect_v2_gcp_connection" "organization" {
 
 - `baseline_checks` (Attributes) Latest background health check status. (see [below for nested schema](#nestedatt--baseline_checks))
 - `binding_id` (String) Key that relates `follow_ups` entries to this connection.
+- `catalog_version` (String) Version of the Cloud Connect feature catalog that the API recorded when the connection was last created or changed. Unset for connections not changed since before the v2 API.
 - `client_user_agent` (String) User-Agent of the client that last changed the connection.
 - `etag` (String) Current ETag of the connection. The provider sends it with updates and deletes to detect changes made outside Terraform.
 - `feature_verification` (Attributes) Summary of the last synchronous verification check recorded on the connection. (see [below for nested schema](#nestedatt--feature_verification))

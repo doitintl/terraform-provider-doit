@@ -5,6 +5,13 @@
 provider:
   name: doit
 data_sources:
+  cloudconnect_v2_aws_requirements:
+    read:
+      path: /onboarding/v2/cloud-connect/aws/requirements
+      method: POST
+    schema:
+      ignores:
+        - dryRun
   cloudconnect_v2_gcp_requirements:
     read:
       path: /onboarding/v2/cloud-connect/gcp/requirements

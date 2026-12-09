@@ -219,6 +219,7 @@ func (f *fakeBillingGcpAPI) connected() bool {
 // create, activation in the background, replacement when the export changes,
 // and destroy.
 func TestBillingGcpAccount_Unit_Lifecycle(t *testing.T) {
+	t.Parallel()
 	api := &fakeBillingGcpAPI{}
 	// A real listener: the provider under test builds its own HTTP client from
 	// the configured host, so it cannot use a test server's in-memory client.
