@@ -19,3 +19,7 @@ data_sources:
     schema:
       ignores:
         - dryRun
+  billing_gcp_account:
+    read:
+      path: /onboarding/v2/billing/gcp/accounts/{id}
+      method: GET

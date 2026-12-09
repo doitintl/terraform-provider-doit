@@ -8,7 +8,7 @@ description: |-
   Creating the resource records the connection as pending and returns; DoiT activates it in the background, which takes up to about 40 minutes. The provider does not wait for that. Read status and failure_reason to follow it.
   ~> Note: Create adopts an existing pending or active connection of the same billing account and export, including one made in the DoiT console. A later terraform destroy then disconnects that billing account, even though Terraform did not create the connection. Two configurations must not manage the same billing account.
   ~> Note: The connection cannot be disconnected while it is still activating. Destroying or replacing it in that time fails; retry when status is active or failed. Disconnecting leaves the IAM grants and the export dataset in place.
-  A connection whose status is failed plans no change. After fixing the cause in failure_reason, connect it again with terraform apply -replace=<address>.
+  A connection whose status is failed plans no change; every plan and apply warns about it. After fixing the cause in failure_reason, connect it again with terraform apply -replace=<address>.
 ---
 
 # doit_billing_gcp_account (Resource)
@@ -23,7 +23,7 @@ Creating the resource records the connection as `pending` and returns; DoiT acti
 
 ~> **Note:** The connection cannot be disconnected while it is still activating. Destroying or replacing it in that time fails; retry when `status` is `active` or `failed`. Disconnecting leaves the IAM grants and the export dataset in place.
 
-A connection whose `status` is `failed` plans no change. After fixing the cause in `failure_reason`, connect it again with `terraform apply -replace=<address>`.
+A connection whose `status` is `failed` plans no change; every plan and apply warns about it. After fixing the cause in `failure_reason`, connect it again with `terraform apply -replace=<address>`.
 
 ## Example Usage
 

@@ -50,3 +50,41 @@ func CloudconnectV2AwsAccountEtagForTest(ctx context.Context, host, apiToken, cu
 	}
 	return *getResp.JSON200.Etag, nil
 }
+
+// BillingGcpAccountStatusForTest returns the status of the connection of the
+// Google Cloud billing account id, or "" when it is not connected.
+func BillingGcpAccountStatusForTest(ctx context.Context, host, apiToken, customerContext, id string) (string, error) {
+	clients, err := newAPIClients(host, apiToken, customerContext, "test", "dev", DefaultRequestTimeout)
+	if err != nil {
+		return "", err
+	}
+	getResp, err := clients.v2.GetGcpBillingAccountWithResponse(ctx, id, &modelsv2.GetGcpBillingAccountParams{})
+	if err != nil {
+		return "", err
+	}
+	if getResp.StatusCode() == 404 {
+		return "", nil
+	}
+	if getResp.JSON200 == nil || getResp.JSON200.Status == nil {
+		return "", fmt.Errorf("reading GCP billing account %s: status %d, body: %s", id, getResp.StatusCode(), string(getResp.Body))
+	}
+	return string(*getResp.JSON200.Status), nil
+}
+
+// DisconnectBillingGcpAccountForTest disconnects the Google Cloud billing
+// account id. A billing account that is not connected is not an error.
+func DisconnectBillingGcpAccountForTest(ctx context.Context, host, apiToken, customerContext, id string) error {
+	clients, err := newAPIClients(host, apiToken, customerContext, "test", "dev", DefaultRequestTimeout)
+	if err != nil {
+		return err
+	}
+	deleteResp, err := clients.v2.DeleteGcpBillingAccountWithResponse(ctx, id,
+		&modelsv2.DeleteGcpBillingAccountParams{IdempotencyKey: newIdempotencyKey()})
+	if err != nil {
+		return err
+	}
+	if deleteResp.StatusCode() != 204 && deleteResp.StatusCode() != 404 {
+		return fmt.Errorf("disconnecting GCP billing account %s: status %d, body: %s", id, deleteResp.StatusCode(), string(deleteResp.Body))
+	}
+	return nil
+}

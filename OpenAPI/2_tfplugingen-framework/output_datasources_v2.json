@@ -1,6 +1,55 @@
 {
 	"datasources": [
 		{
+			"name": "billing_gcp_account",
+			"schema": {
+				"attributes": [
+					{
+						"name": "id",
+						"string": {
+							"computed_optional_required": "required",
+							"description": "Google Cloud billing account ID."
+						}
+					},
+					{
+						"name": "billing_account_id",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Google Cloud billing account ID."
+						}
+					},
+					{
+						"name": "export_dataset_id",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "BigQuery dataset the detailed usage cost export writes to. Absent\nwhenever `exportProjectId` is absent.\n"
+						}
+					},
+					{
+						"name": "export_project_id",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Google Cloud project holding the detailed usage cost export dataset.\nAbsent only on a `failed` connection whose export is no longer known,\nafter a disconnect that removed its records did not complete.\n"
+						}
+					},
+					{
+						"name": "failure_reason",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Why the connection is `failed` and what to do next. Present only when `status` is `failed`."
+						}
+					},
+					{
+						"name": "status",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Activation state. `pending` while DoiT activates the connection in\nthe background, `active` once billing import is set up, `failed`\nwith `failureReason` when activation or a disconnect did not\nfinish. A `failed` connection can be connected again.\n"
+						}
+					}
+				]
+			}
+		},
+		{
 			"name": "billing_gcp_requirements",
 			"schema": {
 				"attributes": [

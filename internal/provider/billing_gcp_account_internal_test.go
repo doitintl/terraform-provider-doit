@@ -345,3 +345,58 @@ func TestMapBillingGcpAccountToModel_FailedWithoutExport(t *testing.T) {
 		t.Errorf("status = %v, failure_reason = %v", state.Status, state.FailureReason)
 	}
 }
+
+// A failed connection plans no change, so Read warns about it; a connection in
+// any other state reads without a warning.
+func TestBillingGcpAccountRead_WarnsWhileFailed(t *testing.T) {
+	tests := []struct {
+		name        string
+		response    string
+		wantWarning string
+	}{
+		{
+			name:        "failed",
+			response:    `{"id":"012345-6789AB-CDEF01","billingAccountId":"012345-6789AB-CDEF01","status":"failed","failureReason":"the export table has the wrong layout"}`,
+			wantWarning: "the export table has the wrong layout",
+		},
+		{
+			name:     "pending",
+			response: testBillingAccountJSON,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server, _ := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
+				http.MethodGet: {jsonResponse(http.StatusOK, tt.response)},
+			})
+			r := &billingGcpAccountResource{client: newTestV2Client(t, server, "")}
+			schemaResp := &resource.SchemaResponse{}
+			r.Schema(t.Context(), resource.SchemaRequest{}, schemaResp)
+			state := tfsdk.State{Schema: schemaResp.Schema, Raw: onboardingTestRaw(t, schemaResp.Schema, map[string]tftypes.Value{
+				"id":                 tftypes.NewValue(tftypes.String, testBillingAccountID),
+				"billing_account_id": tftypes.NewValue(tftypes.String, testBillingAccountID),
+				"export_project_id":  tftypes.NewValue(tftypes.String, "example-project"),
+				"export_dataset_id":  tftypes.NewValue(tftypes.String, "billing_export"),
+				"status":             tftypes.NewValue(tftypes.String, "pending"),
+				"failure_reason":     tftypes.NewValue(tftypes.String, nil),
+			})}
+
+			resp := &resource.ReadResponse{State: state}
+			r.Read(t.Context(), resource.ReadRequest{State: state}, resp)
+
+			if resp.Diagnostics.HasError() {
+				t.Fatalf("unexpected diagnostics: %v", resp.Diagnostics)
+			}
+			warnings := resp.Diagnostics.Warnings()
+			if tt.wantWarning == "" {
+				if len(warnings) != 0 {
+					t.Fatalf("warnings = %v, want none", warnings)
+				}
+				return
+			}
+			if len(warnings) != 1 || !strings.Contains(warnings[0].Detail(), tt.wantWarning) {
+				t.Fatalf("warnings = %v, want one with %q", warnings, tt.wantWarning)
+			}
+		})
+	}
+}
