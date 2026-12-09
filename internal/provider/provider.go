@@ -294,6 +294,7 @@ func (p *doitProvider) DataSources(_ context.Context) []func() datasource.DataSo
 		NewCloudconnectAwsAccountDataSource,
 		NewCloudconnectSupportedFeaturesDataSource,
 		NewCloudconnectV2AwsRequirementsDataSource,
+		NewBillingV2AwsRequirementsDataSource,
 		NewPs4cAwsOrganizationDataSource,
 		NewPs4cGcpBillingAccountDataSource,
 		NewPs4cGcpRecommendationDataSource,
