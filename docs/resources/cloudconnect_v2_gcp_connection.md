@@ -5,8 +5,8 @@ subcategory: ""
 description: |-
   Registers a Google Cloud organization, project or BigQuery dataset with DoiT Cloud Connect, so DoiT can read it through a customer service account it impersonates.
   Use doit_cloudconnect_v2_gcp_requirements to find the service account placement, the IAM permissions and the feature IDs for the scope. The API refuses the registration until IAM changes have propagated, which Google documents as typically 2 minutes and sometimes 7 or more. The provider retries until the create timeout ends; when access is granted in the same apply, raise timeouts.create or wait first, for example with time_sleep.
-  ~> Note: One Google Cloud service account can hold only one connection. A second connection with the same service account fails with 409 onboarding.connection_exists.
-  Destroying the resource removes DoiT's record only; the service account and its IAM bindings stay in place.
+  ~> Note: One Google Cloud service account can hold only one connection. A second connection with the same service account fails with 409 onboarding.connection_exists. A connection that already exists is imported by its ID, google-cloud-<service account unique ID>.
+  Destroying the resource removes DoiT's record only. The service account, its IAM bindings and what DoiT created in Google Cloud for a feature (such as the BigQuery FinOps log sink and dataset) stay in place.
 ---
 
 # doit_cloudconnect_v2_gcp_connection (Resource)
@@ -15,27 +15,76 @@ Registers a Google Cloud organization, project or BigQuery dataset with DoiT Clo
 
 Use `doit_cloudconnect_v2_gcp_requirements` to find the service account placement, the IAM permissions and the feature IDs for the scope. The API refuses the registration until IAM changes have propagated, which Google documents as typically 2 minutes and sometimes 7 or more. The provider retries until the create timeout ends; when access is granted in the same apply, raise `timeouts.create` or wait first, for example with `time_sleep`.
 
-~> **Note:** One Google Cloud service account can hold only one connection. A second connection with the same service account fails with `409 onboarding.connection_exists`.
+~> **Note:** One Google Cloud service account can hold only one connection. A second connection with the same service account fails with `409 onboarding.connection_exists`. A connection that already exists is imported by its ID, `google-cloud-<service account unique ID>`.
 
-Destroying the resource removes DoiT's record only; the service account and its IAM bindings stay in place.
+Destroying the resource removes DoiT's record only. The service account, its IAM bindings and what DoiT created in Google Cloud for a feature (such as the BigQuery FinOps log sink and dataset) stay in place.
 
 ## Example Usage
 
 ```terraform
-# Connect a project with the core feature
-resource "doit_cloudconnect_v2_gcp_connection" "project" {
+# What DoiT needs on the project for the selected features
+data "doit_cloudconnect_v2_gcp_requirements" "project" {
   scope_kind  = "gcp_project"
   project_id  = "example-project"
   feature_ids = ["core"]
-
-  service_account = {
-    email      = "doit-connect@example-project.iam.gserviceaccount.com"
-    unique_id  = "100000000000000000001"
-    project_id = "example-project"
-  }
 }
 
-# Connect an organization with BigQuery FinOps, storing its logs in the EU
+locals {
+  # The service account, the role and the permissions to set up
+  setup = jsondecode(one(data.doit_cloudconnect_v2_gcp_requirements.project.artifacts).parameters)
+}
+
+# The service account DoiT impersonates. Its description ties it to your DoiT
+# account, and the registration is refused without it.
+resource "google_service_account" "doit" {
+  project      = local.setup.projectId
+  account_id   = local.setup.serviceAccountId
+  display_name = "DoiT Console"
+  description  = local.setup.customerBinding
+}
+
+resource "google_project_iam_custom_role" "doit" {
+  project     = local.setup.projectId
+  role_id     = local.setup.roleId
+  title       = "DoiT Console Service Account"
+  permissions = local.setup.permissions
+}
+
+resource "google_project_iam_member" "doit" {
+  project = local.setup.projectId
+  role    = google_project_iam_custom_role.doit.name
+  member  = google_service_account.doit.member
+}
+
+resource "google_service_account_iam_member" "doit_impersonation" {
+  service_account_id = google_service_account.doit.name
+  role               = "roles/iam.serviceAccountTokenCreator"
+  member             = local.setup.impersonationMember
+}
+
+# Connect the project. The provider retries while the access granted above
+# propagates in Google Cloud.
+resource "doit_cloudconnect_v2_gcp_connection" "project" {
+  scope_kind      = "gcp_project"
+  project_id      = "example-project"
+  role_id         = local.setup.roleId
+  feature_ids     = ["core"]
+  catalog_version = data.doit_cloudconnect_v2_gcp_requirements.project.catalog_version
+
+  service_account = {
+    email      = google_service_account.doit.email
+    unique_id  = google_service_account.doit.unique_id
+    project_id = local.setup.projectId
+  }
+
+  depends_on = [
+    google_project_iam_member.doit,
+    google_service_account_iam_member.doit_impersonation,
+  ]
+}
+
+# Connect an organization with BigQuery FinOps, storing its logs in the EU.
+# The feature exists only at organization scope.
 resource "doit_cloudconnect_v2_gcp_connection" "organization" {
   scope_kind      = "gcp_organization"
   organization_id = "123456789012"
@@ -68,7 +117,7 @@ resource "doit_cloudconnect_v2_gcp_connection" "organization" {
 
 - `catalog_version` (String) Catalog version from `doit_cloudconnect_v2_gcp_requirements`. When set, the API refuses the change if the feature catalog changed since. When omitted, the provider stores the version the API recorded.
 - `dataset_id` (String) BigQuery dataset ID. Required when `scope_kind` is `gcp_dataset`. Changing it replaces the connection.
-- `feature_inputs` (Attributes) Inputs of features that need them. Omit it to use the defaults (`US` for the `bigquery-finops` location); removing it resets the stored inputs to the defaults. (see [below for nested schema](#nestedatt--feature_inputs))
+- `feature_inputs` (Attributes) Inputs of features that need them. Omit it to use the defaults (`US` for the `bigquery-finops` location); removing it resets the stored inputs to the defaults. A connection registered before DoiT recorded the location reads back without inputs, also after an import. Leave `feature_inputs` out for it unless the location is known: setting it stores that location and runs the log-sink step again. (see [below for nested schema](#nestedatt--feature_inputs))
 - `organization_id` (String) Numeric Google Cloud organization ID. Required when `scope_kind` is `gcp_organization`. Changing it replaces the connection.
 - `project_id` (String) Google Cloud project ID. Required when `scope_kind` is `gcp_project` or `gcp_dataset`. Changing it replaces the connection.
 - `role_id` (String) ID of the custom IAM role created for the connection. Defaults to `doit_cmp_role` for an organization or project and to a dataset role for a dataset. Changing it replaces the connection.
@@ -103,7 +152,7 @@ Required:
 
 Optional:
 
-- `bigquery_finops` (Attributes) Inputs of the `bigquery-finops` feature. Requires `bigquery-finops` in `feature_ids`. (see [below for nested schema](#nestedatt--feature_inputs--bigquery_finops))
+- `bigquery_finops` (Attributes) Inputs of the `bigquery-finops` feature. Requires `bigquery-finops` in `feature_ids`, which only the `gcp_organization` scope offers. (see [below for nested schema](#nestedatt--feature_inputs--bigquery_finops))
 
 <a id="nestedatt--feature_inputs--bigquery_finops"></a>
 ### Nested Schema for `feature_inputs.bigquery_finops`

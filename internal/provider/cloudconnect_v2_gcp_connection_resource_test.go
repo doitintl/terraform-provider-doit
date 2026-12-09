@@ -48,6 +48,28 @@ resource "doit_cloudconnect_v2_gcp_connection" "this" {
 `, projectID, os.Getenv("TEST_GCP_SERVICE_ACCOUNT_EMAIL"), os.Getenv("TEST_GCP_SERVICE_ACCOUNT_UNIQUE_ID"), featureIDs, extra)
 }
 
+// testAccCloudconnectV2GcpOrganizationConnectionConfig declares an organization
+// connection with BigQuery FinOps, which only that scope offers. It uses its own
+// service account: one service account holds one connection. extra is added to
+// the resource block as is.
+func testAccCloudconnectV2GcpOrganizationConnectionConfig(featureIDs, extra string) string {
+	return fmt.Sprintf(`
+resource "doit_cloudconnect_v2_gcp_connection" "this" {
+  scope_kind      = "gcp_organization"
+  organization_id = %[1]q
+  feature_ids     = %[5]s
+
+  service_account = {
+    email      = %[2]q
+    unique_id  = %[3]q
+    project_id = %[4]q
+  }
+%[6]s
+}
+`, os.Getenv("TEST_GCP_ORGANIZATION_ID"), os.Getenv("TEST_GCP_ORG_SERVICE_ACCOUNT_EMAIL"), os.Getenv("TEST_GCP_ORG_SERVICE_ACCOUNT_UNIQUE_ID"),
+		os.Getenv("TEST_GCP_PROJECT_ID"), featureIDs, extra)
+}
+
 func testAccGcpFeatureInputs(location string) string {
 	return fmt.Sprintf(`
   feature_inputs = {
@@ -99,34 +121,37 @@ func TestAccCloudconnectV2GcpConnection_Basic(t *testing.T) {
 
 // TestAccCloudconnectV2GcpConnection_FeatureInputs sets the BigQuery FinOps
 // inputs, changes them in place, clears them together with a change of
-// feature_ids and resets them to the default location. The service account
-// needs the BigQuery FinOps permissions.
+// feature_ids and resets them to the default location. BigQuery FinOps exists
+// only at organization scope, so the test needs an organization and a service
+// account that holds the BigQuery FinOps permissions on it.
 func TestAccCloudconnectV2GcpConnection_FeatureInputs(t *testing.T) {
 	resource.Test(t, resource.TestCase{ //nolint:paralleltest // sequential: one connection per service account
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck: func() {
-			testAccCloudconnectV2GcpConnection_preCheck(t)
-			if os.Getenv("TEST_GCP_BIGQUERY_FINOPS") == "" {
-				t.Skip("TEST_GCP_BIGQUERY_FINOPS not set")
+			testAccPreCheckFunc(t)()
+			for _, name := range []string{"TEST_GCP_PROJECT_ID", "TEST_GCP_ORGANIZATION_ID", "TEST_GCP_ORG_SERVICE_ACCOUNT_EMAIL", "TEST_GCP_ORG_SERVICE_ACCOUNT_UNIQUE_ID"} {
+				if os.Getenv(name) == "" {
+					t.Skip(name + " not set")
+				}
 			}
 		},
 		TerraformVersionChecks: testAccTFVersionChecks,
 		Steps: []resource.TestStep{
 			{
-				Config: testAccCloudconnectV2GcpConnectionConfig(`["core", "bigquery-finops"]`, testAccGcpFeatureInputs("EU")),
+				Config: testAccCloudconnectV2GcpOrganizationConnectionConfig(`["core", "bigquery-finops"]`, testAccGcpFeatureInputs("EU")),
 				ConfigStateChecks: []statecheck.StateCheck{
 					statecheck.ExpectKnownValue(testAccGcpConnection, tfjsonpath.New("feature_inputs").AtMapKey("bigquery_finops").AtMapKey("location"),
 						knownvalue.StringExact("EU")),
 				},
 			},
 			{
-				Config: testAccCloudconnectV2GcpConnectionConfig(`["core", "bigquery-finops"]`, testAccGcpFeatureInputs("EU")),
+				Config: testAccCloudconnectV2GcpOrganizationConnectionConfig(`["core", "bigquery-finops"]`, testAccGcpFeatureInputs("EU")),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
 				},
 			},
 			{
-				Config: testAccCloudconnectV2GcpConnectionConfig(`["core", "bigquery-finops"]`, testAccGcpFeatureInputs("US")),
+				Config: testAccCloudconnectV2GcpOrganizationConnectionConfig(`["core", "bigquery-finops"]`, testAccGcpFeatureInputs("US")),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction(testAccGcpConnection, plancheck.ResourceActionUpdate),
@@ -138,14 +163,14 @@ func TestAccCloudconnectV2GcpConnection_FeatureInputs(t *testing.T) {
 				},
 			},
 			{
-				Config: testAccCloudconnectV2GcpConnectionConfig(`["core", "bigquery-finops"]`, testAccGcpFeatureInputs("US")),
+				Config: testAccCloudconnectV2GcpOrganizationConnectionConfig(`["core", "bigquery-finops"]`, testAccGcpFeatureInputs("US")),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
 				},
 			},
 			// Removing the inputs in the same step as a feature change clears them.
 			{
-				Config: testAccCloudconnectV2GcpConnectionConfig(`["core"]`, ""),
+				Config: testAccCloudconnectV2GcpOrganizationConnectionConfig(`["core"]`, ""),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction(testAccGcpConnection, plancheck.ResourceActionUpdate),
@@ -159,17 +184,17 @@ func TestAccCloudconnectV2GcpConnection_FeatureInputs(t *testing.T) {
 				},
 			},
 			{
-				Config: testAccCloudconnectV2GcpConnectionConfig(`["core"]`, ""),
+				Config: testAccCloudconnectV2GcpOrganizationConnectionConfig(`["core"]`, ""),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
 				},
 			},
 			// Removing the inputs alone resets the location to the default.
 			{
-				Config: testAccCloudconnectV2GcpConnectionConfig(`["core", "bigquery-finops"]`, testAccGcpFeatureInputs("EU")),
+				Config: testAccCloudconnectV2GcpOrganizationConnectionConfig(`["core", "bigquery-finops"]`, testAccGcpFeatureInputs("EU")),
 			},
 			{
-				Config: testAccCloudconnectV2GcpConnectionConfig(`["core", "bigquery-finops"]`, ""),
+				Config: testAccCloudconnectV2GcpOrganizationConnectionConfig(`["core", "bigquery-finops"]`, ""),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction(testAccGcpConnection, plancheck.ResourceActionUpdate),
@@ -181,7 +206,7 @@ func TestAccCloudconnectV2GcpConnection_FeatureInputs(t *testing.T) {
 				},
 			},
 			{
-				Config: testAccCloudconnectV2GcpConnectionConfig(`["core", "bigquery-finops"]`, ""),
+				Config: testAccCloudconnectV2GcpOrganizationConnectionConfig(`["core", "bigquery-finops"]`, ""),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
 				},
@@ -206,7 +231,7 @@ func TestAccCloudconnectV2GcpConnection_Import(t *testing.T) {
 				// Background checks and follow-up steps can move on between
 				// create and import.
 				ImportStateVerifyIgnore: []string{
-					"etag", "revision", "baseline_checks", "feature_verification", "follow_ups", "timeouts",
+					"etag", "revision", "baseline_checks", "feature_verification", "follow_ups", "health", "client_user_agent", "timeouts",
 				},
 			},
 			// Configuration generated for the import (an import block with

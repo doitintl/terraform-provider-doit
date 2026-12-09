@@ -95,6 +95,12 @@ func (d *cloudconnectV2GcpRequirementsDataSource) Schema(ctx context.Context, _ 
 		Description:         "BigQuery dataset ID, when `scope_kind` is `gcp_dataset`.",
 		MarkdownDescription: "BigQuery dataset ID, when `scope_kind` is `gcp_dataset`.",
 	}
+	s.Attributes["policy_version"] = schema.StringAttribute{
+		Optional:            true,
+		Computed:            true,
+		Description:         "Policy snapshot version (`YYYY-MM-DD`) to resolve against. Omit it to use the latest one. Pin it in a module so that permissions DoiT adds later do not change the plan unexpectedly. Reads back as the version used.",
+		MarkdownDescription: "Policy snapshot version (`YYYY-MM-DD`) to resolve against. Omit it to use the latest one. Pin it in a module so that permissions DoiT adds later do not change the plan unexpectedly. Reads back as the version used.",
+	}
 	s.Attributes["feature_ids"] = schema.SetAttribute{
 		ElementType:         types.StringType,
 		Optional:            true,
@@ -173,6 +179,11 @@ func (d *cloudconnectV2GcpRequirementsDataSource) Read(ctx context.Context, req 
 	// The results are not yet known; the inputs stay as configured.
 	if !req.Config.Raw.IsFullyKnown() {
 		data.CatalogVersion = types.StringUnknown()
+		if data.PolicyVersion.IsNull() {
+			data.PolicyVersion = types.StringUnknown()
+		}
+		data.Permissions = types.ListUnknown(types.StringType)
+		data.AdditionalScopes = types.ListUnknown(ds.AdditionalScopesValue{}.Type(ctx))
 		data.Preconditions = ds.NewPreconditionsValueUnknown()
 		data.Identity = ds.NewIdentityValueUnknown()
 		data.Features = types.ListUnknown(ds.FeaturesValue{}.Type(ctx))
@@ -222,6 +233,9 @@ func (data *cloudconnectV2GcpRequirementsDataSourceModel) toRequest(ctx context.
 		OrganizationId: data.OrganizationId.ValueStringPointer(),
 		ProjectId:      data.ProjectId.ValueStringPointer(),
 		DatasetId:      data.DatasetId.ValueStringPointer(),
+	}
+	if !data.PolicyVersion.IsUnknown() && !data.PolicyVersion.IsNull() {
+		body.PolicyVersion = data.PolicyVersion.ValueStringPointer()
 	}
 
 	if !data.FeatureIds.IsNull() {

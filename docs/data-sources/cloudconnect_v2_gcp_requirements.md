@@ -13,10 +13,29 @@ Resolves what to set up in Google Cloud before registering a `doit_cloudconnect_
 ## Example Usage
 
 ```terraform
+# What a project connection with the core feature needs
 data "doit_cloudconnect_v2_gcp_requirements" "project" {
   scope_kind  = "gcp_project"
   project_id  = "example-project"
-  feature_ids = ["core", "bigquery-finops"]
+  feature_ids = ["core"]
+}
+
+# The permissions to grant to the service account on the project
+output "project_permissions" {
+  value = data.doit_cloudconnect_v2_gcp_requirements.project.permissions
+}
+
+# What an organization connection with BigQuery FinOps needs. The feature
+# exists only at organization scope. policy_version pins the permission list.
+data "doit_cloudconnect_v2_gcp_requirements" "organization" {
+  scope_kind      = "gcp_organization"
+  organization_id = "123456789012"
+  feature_ids     = ["core", "bigquery-finops"]
+  policy_version  = "2026-12-01"
+
+  identity_inputs = {
+    project_id = "example-admin-project"
+  }
 
   feature_inputs = {
     bigquery_finops = {
@@ -25,9 +44,9 @@ data "doit_cloudconnect_v2_gcp_requirements" "project" {
   }
 }
 
-# The permissions each feature needs on the project
-output "feature_permissions" {
-  value = data.doit_cloudconnect_v2_gcp_requirements.project.features
+# The permissions each feature needs on the organization
+output "organization_feature_permissions" {
+  value = data.doit_cloudconnect_v2_gcp_requirements.organization.features
 }
 ```
 
@@ -45,6 +64,7 @@ output "feature_permissions" {
 - `feature_inputs` (Attributes) Inputs of features that need them. (see [below for nested schema](#nestedatt--feature_inputs))
 - `identity_inputs` (Attributes) Where to place the service account DoiT impersonates. (see [below for nested schema](#nestedatt--identity_inputs))
 - `organization_id` (String) Numeric Google Cloud organization ID, when `scope_kind` is `gcp_organization`.
+- `policy_version` (String) Policy snapshot version (`YYYY-MM-DD`) to resolve against. Omit it to use the latest one. Pin it in a module so that permissions DoiT adds later do not change the plan unexpectedly. Reads back as the version used.
 - `project_id` (String) Google Cloud project ID, when `scope_kind` is `gcp_project` or `gcp_dataset`.
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))
 
@@ -57,7 +77,6 @@ output "feature_permissions" {
 - `follow_ups` (Attributes List) (see [below for nested schema](#nestedatt--follow_ups))
 - `identity` (Attributes) Resolved identity details required to grant Cloud Connect access. (see [below for nested schema](#nestedatt--identity))
 - `permissions` (List of String) Deduplicated, canonically sorted union of required GCP IAM permissions across selected features (empty on discovery calls).
-- `policy_version` (String) Resolved immutable policy snapshot version (`YYYY-MM-DD`).
 - `preconditions` (Attributes) Precondition evaluation summary for the target scope. (see [below for nested schema](#nestedatt--preconditions))
 
 <a id="nestedatt--feature_inputs"></a>

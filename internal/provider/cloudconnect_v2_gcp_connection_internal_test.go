@@ -406,6 +406,59 @@ func TestPlanGcpFeatureInputsDefaultsWhenConfigNull(t *testing.T) {
 	}
 }
 
+// A connection registered before the API recorded a location has the feature
+// and no inputs: omitting feature_inputs must not plan the default for it.
+func TestPlanGcpFeatureInputsDefaultsWhenConfigNull_ConnectionWithoutStoredInputs(t *testing.T) {
+	s := gcpConnectionTestSchema(t)
+	objectNull := types.ObjectNull(resource_cloudconnect_v2_gcp_connection.FeatureInputsValue{}.AttributeTypes(t.Context()))
+	us, diags := gcpFeatureInputsValue(t, "US").ToObjectValue(t.Context())
+	if diags.HasError() {
+		t.Fatalf("ToObjectValue: %v", diags)
+	}
+	raw := func(ids ...string) tftypes.Value {
+		return onboardingTestRaw(t, s, map[string]tftypes.Value{
+			"feature_ids":    tfValue(t, types.SetValueMust(types.StringType, stringValues(ids))),
+			"feature_inputs": tfValue(t, objectNull),
+		})
+	}
+
+	tests := []struct {
+		name     string
+		stateIDs []string
+		want     types.Object
+	}{
+		{name: "the feature was already enabled: left without inputs", stateIDs: []string{"core", "bigquery-finops"}, want: objectNull},
+		{name: "the feature is being added: default location", stateIDs: []string{"core"}, want: us},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := planmodifier.ObjectRequest{
+				Config:      tfsdk.Config{Schema: s, Raw: raw("core", "bigquery-finops")},
+				ConfigValue: objectNull,
+				State:       tfsdk.State{Schema: s, Raw: raw(tt.stateIDs...)},
+				StateValue:  objectNull,
+				PlanValue:   objectNull,
+			}
+			resp := &planmodifier.ObjectResponse{PlanValue: req.PlanValue}
+			planGcpFeatureInputsDefaultsWhenConfigNull().PlanModifyObject(t.Context(), req, resp)
+			if resp.Diagnostics.HasError() {
+				t.Fatalf("diagnostics: %v", resp.Diagnostics)
+			}
+			if !resp.PlanValue.Equal(tt.want) {
+				t.Errorf("plan = %v, want %v", resp.PlanValue, tt.want)
+			}
+		})
+	}
+}
+
+func stringValues(values []string) []attr.Value {
+	out := make([]attr.Value, 0, len(values))
+	for _, v := range values {
+		out = append(out, types.StringValue(v))
+	}
+	return out
+}
+
 func TestCloudconnectV2GcpFeatureInputsValidator(t *testing.T) {
 	ctx := t.Context()
 	s := gcpConnectionTestSchema(t)
@@ -493,5 +546,125 @@ func TestCloudconnectV2GcpConnectionDelete_RefreshesStaleEtag(t *testing.T) {
 		if query != "cleanupScope=doit_only" {
 			t.Errorf("query = %q, want cleanupScope=doit_only", query)
 		}
+	}
+}
+
+func gcpConnectionTestState(t *testing.T, etag string) tfsdk.State {
+	t.Helper()
+	s := gcpConnectionTestSchema(t)
+	return tfsdk.State{Schema: s, Raw: onboardingTestRaw(t, s, map[string]tftypes.Value{
+		"id":   tftypes.NewValue(tftypes.String, "google-cloud-100000000000000000001"),
+		"etag": tftypes.NewValue(tftypes.String, etag),
+	})}
+}
+
+func TestCloudconnectV2GcpConnectionCreate_SuggestsImportWhenTheConnectionExists(t *testing.T) {
+	server, recorder := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
+		http.MethodPost: {problemResponse(http.StatusConflict, cloudconnectV2GcpConnectionExistsCode, false)},
+	})
+
+	r := &cloudconnectV2GcpConnectionResource{client: newTestV2Client(t, server, "")}
+	plan := gcpConnectionTestPlan(t, []string{"core"}, resource_cloudconnect_v2_gcp_connection.NewFeatureInputsValueNull())
+	resp := &resource.CreateResponse{State: tfsdk.State{Schema: plan.Schema, Raw: tftypes.NewValue(plan.Raw.Type(), nil)}}
+
+	r.Create(t.Context(), resource.CreateRequest{Plan: plan}, resp)
+
+	errs := resp.Diagnostics.Errors()
+	if len(errs) != 1 || !strings.Contains(errs[0].Detail(), "terraform import <address> google-cloud-100000000000000000001") {
+		t.Fatalf("errors = %v, want one error with the import command", errs)
+	}
+	if got := len(recorder.requestKeys(http.MethodPost)); got != 1 {
+		t.Errorf("requests = %d, want 1", got)
+	}
+}
+
+func TestCloudconnectV2GcpConnectionUpdate_RetriesABusyConnectionWithTheSameEtag(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var ifMatch []string
+		server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			ifMatch = append(ifMatch, r.Header.Get("If-Match"))
+			if len(ifMatch) == 1 {
+				writeProblem(w, http.StatusConflict, cloudconnectV2GcpConnectionBusyCode, true)
+				return
+			}
+			jsonResponse(http.StatusOK, testGcpConnectionJSON)(w)
+		}))
+
+		r := &cloudconnectV2GcpConnectionResource{client: newTestV2Client(t, server, "")}
+		plan := gcpConnectionTestPlan(t, []string{"core", "bigquery-finops"}, gcpFeatureInputsValue(t, "EU"))
+		state := gcpConnectionTestState(t, `"1.current"`)
+		resp := &resource.UpdateResponse{State: state}
+
+		r.Update(t.Context(), resource.UpdateRequest{Plan: plan, State: state}, resp)
+
+		if resp.Diagnostics.HasError() {
+			t.Fatalf("unexpected errors: %v", resp.Diagnostics)
+		}
+		if want := []string{`"1.current"`, `"1.current"`}; strings.Join(ifMatch, " ") != strings.Join(want, " ") {
+			t.Errorf("If-Match = %v, want %v", ifMatch, want)
+		}
+	})
+}
+
+func TestCloudconnectV2GcpConnectionDelete_RetriesABusyConnection(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		server, recorder := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
+			http.MethodDelete: {
+				problemResponse(http.StatusConflict, cloudconnectV2GcpConnectionBusyCode, true),
+				jsonResponse(http.StatusNoContent, ""),
+			},
+		})
+
+		r := &cloudconnectV2GcpConnectionResource{client: newTestV2Client(t, server, "")}
+		state := gcpConnectionTestState(t, `"1.current"`)
+		resp := &resource.DeleteResponse{State: state}
+
+		start := time.Now()
+		r.Delete(t.Context(), resource.DeleteRequest{State: state}, resp)
+
+		if resp.Diagnostics.HasError() {
+			t.Fatalf("unexpected errors: %v", resp.Diagnostics)
+		}
+		assertDistinctKeys(t, recorder.requestKeys(http.MethodDelete), 2)
+		if elapsed := time.Since(start); elapsed != problemRetryInterval {
+			t.Errorf("elapsed = %v, want %v", elapsed, problemRetryInterval)
+		}
+	})
+}
+
+// A connection that is gone when its ETag is looked up counts as deleted.
+func TestCloudconnectV2GcpConnectionDelete_ConnectionAlreadyGone(t *testing.T) {
+	tests := []struct {
+		name        string
+		stateEtag   tftypes.Value
+		wantDeletes int
+	}{
+		{name: "no ETag in state", stateEtag: tftypes.NewValue(tftypes.String, nil), wantDeletes: 0},
+		{name: "removed after a stale ETag", stateEtag: tftypes.NewValue(tftypes.String, `"1.stale"`), wantDeletes: 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server, recorder := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
+				http.MethodGet:    {problemResponse(http.StatusNotFound, "not_found", false)},
+				http.MethodDelete: {problemResponse(http.StatusPreconditionFailed, "precondition_failed", false)},
+			})
+
+			r := &cloudconnectV2GcpConnectionResource{client: newTestV2Client(t, server, "")}
+			s := gcpConnectionTestSchema(t)
+			state := tfsdk.State{Schema: s, Raw: onboardingTestRaw(t, s, map[string]tftypes.Value{
+				"id":   tftypes.NewValue(tftypes.String, "google-cloud-100000000000000000001"),
+				"etag": tt.stateEtag,
+			})}
+			resp := &resource.DeleteResponse{State: state}
+
+			r.Delete(t.Context(), resource.DeleteRequest{State: state}, resp)
+
+			if resp.Diagnostics.HasError() {
+				t.Fatalf("unexpected errors: %v", resp.Diagnostics)
+			}
+			if got := len(recorder.requestKeys(http.MethodDelete)); got != tt.wantDeletes {
+				t.Errorf("DELETE requests = %d, want %d", got, tt.wantDeletes)
+			}
+		})
 	}
 }

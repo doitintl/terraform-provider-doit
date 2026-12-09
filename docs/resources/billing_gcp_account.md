@@ -8,6 +8,7 @@ description: |-
   Creating the resource records the connection as pending and returns; DoiT activates it in the background, which takes up to about 40 minutes. The provider does not wait for that. Read status and failure_reason to follow it.
   ~> Note: Create adopts an existing pending or active connection of the same billing account and export, including one made in the DoiT console. A later terraform destroy then disconnects that billing account, even though Terraform did not create the connection. Two configurations must not manage the same billing account.
   ~> Note: The connection cannot be disconnected while it is still activating. Destroying or replacing it in that time fails; retry when status is active or failed. Disconnecting leaves the IAM grants and the export dataset in place.
+  A connection whose status is failed plans no change. After fixing the cause in failure_reason, connect it again with terraform apply -replace=<address>.
 ---
 
 # doit_billing_gcp_account (Resource)
@@ -22,13 +23,52 @@ Creating the resource records the connection as `pending` and returns; DoiT acti
 
 ~> **Note:** The connection cannot be disconnected while it is still activating. Destroying or replacing it in that time fails; retry when `status` is `active` or `failed`. Disconnecting leaves the IAM grants and the export dataset in place.
 
+A connection whose `status` is `failed` plans no change. After fixing the cause in `failure_reason`, connect it again with `terraform apply -replace=<address>`.
+
 ## Example Usage
 
 ```terraform
-resource "doit_billing_gcp_account" "this" {
+locals {
   billing_account_id = "012345-6789AB-CDEF01"
   export_project_id  = "example-project"
   export_dataset_id  = "billing_export"
+}
+
+# The DoiT service account that reads the billing data, and the roles it needs
+data "doit_billing_gcp_requirements" "this" {}
+
+locals {
+  doit_member = "serviceAccount:${data.doit_billing_gcp_requirements.this.service_account_email}"
+}
+
+resource "google_billing_account_iam_member" "doit" {
+  for_each = toset([for grant in data.doit_billing_gcp_requirements.this.grants : grant.role if grant.target == "billing_account"])
+
+  billing_account_id = local.billing_account_id
+  role               = each.value
+  member             = local.doit_member
+}
+
+resource "google_bigquery_dataset_iam_member" "doit" {
+  for_each = toset([for grant in data.doit_billing_gcp_requirements.this.grants : grant.role if grant.target == "export_dataset"])
+
+  project    = local.export_project_id
+  dataset_id = local.export_dataset_id
+  role       = each.value
+  member     = local.doit_member
+}
+
+# Connect the billing account. The detailed usage cost export must already be
+# enabled. The provider retries while the access granted above propagates.
+resource "doit_billing_gcp_account" "this" {
+  billing_account_id = local.billing_account_id
+  export_project_id  = local.export_project_id
+  export_dataset_id  = local.export_dataset_id
+
+  depends_on = [
+    google_billing_account_iam_member.doit,
+    google_bigquery_dataset_iam_member.doit,
+  ]
 }
 ```
 

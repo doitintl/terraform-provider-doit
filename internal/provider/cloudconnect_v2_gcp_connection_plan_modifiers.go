@@ -15,7 +15,8 @@ const gcpBigQueryFinOpsDefaultLocation = "US"
 // planGcpFeatureInputsDefaultsWhenConfigNull plans the inputs the API stores
 // when feature_inputs is omitted: the default location while feature_ids
 // contains "bigquery-finops", no inputs otherwise. Omitting the block resets
-// the stored inputs to these defaults.
+// the stored inputs to these defaults. A connection that already has the
+// feature and no stored inputs is left without them.
 func planGcpFeatureInputsDefaultsWhenConfigNull() planmodifier.Object {
 	return planGcpFeatureInputsDefaultsWhenConfigNullModifier{}
 }
@@ -58,6 +59,23 @@ func (m planGcpFeatureInputsDefaultsWhenConfigNullModifier) PlanModifyObject(ctx
 	if !selected {
 		resp.PlanValue = req.ConfigValue
 		return
+	}
+
+	// A connection registered before the API recorded a location has the
+	// feature and no inputs. Planning the default there would store US and
+	// run the log-sink step again, so it stays as it is.
+	if !req.State.Raw.IsNull() && req.StateValue.IsNull() {
+		var stateIDs types.Set
+		resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("feature_ids"), &stateIDs)...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+		for _, element := range stateIDs.Elements() {
+			if id, ok := element.(types.String); ok && id.ValueString() == gcpBigQueryFinOpsFeatureID {
+				resp.PlanValue = req.ConfigValue
+				return
+			}
+		}
 	}
 
 	finops, diags := resource_cloudconnect_v2_gcp_connection.NewBigqueryFinopsValue(

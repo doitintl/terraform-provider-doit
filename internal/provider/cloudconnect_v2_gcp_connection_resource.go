@@ -97,11 +97,12 @@ func (r *cloudconnectV2GcpConnectionResource) Schema(ctx context.Context, _ reso
 		attr.PlanModifiers = append(attr.PlanModifiers, planGcpFeatureInputsDefaultsWhenConfigNull())
 		attr.Validators = append(attr.Validators, objectvalidator.AlsoRequires(path.MatchRelative().AtName("bigquery_finops")))
 		if finops, ok := attr.Attributes["bigquery_finops"].(schema.SingleNestedAttribute); ok {
-			finops.Description = "Inputs of the `bigquery-finops` feature. Requires `bigquery-finops` in `feature_ids`."
+			finops.Description = "Inputs of the `bigquery-finops` feature. Requires `bigquery-finops` in `feature_ids`, which only the `gcp_organization` scope offers."
 			finops.MarkdownDescription = finops.Description
 			attr.Attributes["bigquery_finops"] = finops
 		}
-		attr.Description = "Inputs of features that need them. Omit it to use the defaults (`US` for the `bigquery-finops` location); removing it resets the stored inputs to the defaults."
+		attr.Description = "Inputs of features that need them. Omit it to use the defaults (`US` for the `bigquery-finops` location); removing it resets the stored inputs to the defaults. " +
+			"A connection registered before DoiT recorded the location reads back without inputs, also after an import. Leave `feature_inputs` out for it unless the location is known: setting it stores that location and runs the log-sink step again."
 		attr.MarkdownDescription = attr.Description
 		s.Attributes["feature_inputs"] = attr
 	}
@@ -156,8 +157,8 @@ func (r *cloudconnectV2GcpConnectionResource) Schema(ctx context.Context, _ reso
 		"Use `doit_cloudconnect_v2_gcp_requirements` to find the service account placement, the IAM permissions and the feature IDs for the scope. " +
 		"The API refuses the registration until IAM changes have propagated, which Google documents as typically 2 minutes and sometimes 7 or more. " +
 		"The provider retries until the create timeout ends; when access is granted in the same apply, raise `timeouts.create` or wait first, for example with `time_sleep`.\n\n" +
-		"~> **Note:** One Google Cloud service account can hold only one connection. A second connection with the same service account fails with `409 onboarding.connection_exists`.\n\n" +
-		"Destroying the resource removes DoiT's record only; the service account and its IAM bindings stay in place."
+		"~> **Note:** One Google Cloud service account can hold only one connection. A second connection with the same service account fails with `409 onboarding.connection_exists`. A connection that already exists is imported by its ID, `google-cloud-<service account unique ID>`.\n\n" +
+		"Destroying the resource removes DoiT's record only. The service account, its IAM bindings and what DoiT created in Google Cloud for a feature (such as the BigQuery FinOps log sink and dataset) stay in place."
 	s.MarkdownDescription = s.Description
 
 	s.Attributes["timeouts"] = timeouts.Attributes(ctx, timeouts.Opts{
@@ -224,10 +225,12 @@ func (r *cloudconnectV2GcpConnectionResource) Create(ctx context.Context, req re
 		return callErr
 	})
 	if err != nil {
-		resp.Diagnostics.AddError(
-			"Error Creating GCP Cloud Connect Connection",
-			apiErrorDetail("Could not register GCP Cloud Connect connection", err),
-		)
+		detail := apiErrorDetail("Could not register GCP Cloud Connect connection", err)
+		if problem, ok := problemFromError(err); ok && problem.Code == cloudconnectV2GcpConnectionExistsCode {
+			detail += fmt.Sprintf("\n\nOne service account can hold only one connection. If this DoiT account already has the connection, "+
+				"import it instead of creating it: terraform import <address> google-cloud-%s", plan.ServiceAccount.UniqueId.ValueString())
+		}
+		resp.Diagnostics.AddError("Error Creating GCP Cloud Connect Connection", detail)
 		return
 	}
 
@@ -404,13 +407,7 @@ func (r *cloudconnectV2GcpConnectionResource) Delete(ctx context.Context, req re
 		etag = current
 	}
 
-	params := &modelsv2.DeleteGcpCloudConnectConnectionParams{
-		CleanupScope:   modelsv2.DeleteGcpCloudConnectConnectionParamsCleanupScopeDoitOnly,
-		IfMatch:        etag,
-		IdempotencyKey: newIdempotencyKey(),
-	}
-
-	deleteResp, err := r.client.DeleteGcpCloudConnectConnectionWithResponse(ctx, id, params)
+	deleteResp, err := r.disconnect(ctx, id, etag)
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Error Deleting GCP Cloud Connect Connection",
@@ -426,9 +423,7 @@ func (r *cloudconnectV2GcpConnectionResource) Delete(ctx context.Context, req re
 		if resp.Diagnostics.HasError() || !found {
 			return
 		}
-		params.IfMatch = current
-		params.IdempotencyKey = newIdempotencyKey()
-		deleteResp, err = r.client.DeleteGcpCloudConnectConnectionWithResponse(ctx, id, params)
+		deleteResp, err = r.disconnect(ctx, id, current)
 		if err != nil {
 			resp.Diagnostics.AddError(
 				"Error Deleting GCP Cloud Connect Connection",
@@ -445,6 +440,22 @@ func (r *cloudconnectV2GcpConnectionResource) Delete(ctx context.Context, req re
 			fmt.Sprintf("Could not disconnect GCP Cloud Connect connection, status: %d, body: %s", deleteResp.StatusCode(), string(deleteResp.Body)),
 		)
 	}
+}
+
+// disconnect removes DoiT's record of the connection. A refusal because another
+// request is changing the connection is retried.
+func (r *cloudconnectV2GcpConnectionResource) disconnect(ctx context.Context, id, etag string) (*modelsv2.DeleteGcpCloudConnectConnectionResp, error) {
+	var deleteResp *modelsv2.DeleteGcpCloudConnectConnectionResp
+	err := retryOnProblemCodes(ctx, []string{cloudconnectV2GcpConnectionBusyCode}, func(idempotencyKey string) error {
+		var callErr error
+		deleteResp, callErr = r.client.DeleteGcpCloudConnectConnectionWithResponse(ctx, id, &modelsv2.DeleteGcpCloudConnectConnectionParams{
+			CleanupScope:   modelsv2.DeleteGcpCloudConnectConnectionParamsCleanupScopeDoitOnly,
+			IfMatch:        etag,
+			IdempotencyKey: idempotencyKey,
+		})
+		return callErr
+	})
+	return deleteResp, err
 }
 
 // currentEtag fetches the connection's current ETag. found is false when the
