@@ -529,21 +529,26 @@ func newAPIClientsWithHTTPClient(host, apiToken, customerContext, terraformVersi
 	return &apiClients{v1: v1, v2: v2}, nil
 }
 
-// validateAPIHost rejects a host that is not an absolute http or https URL.
-// The generated clients join each operation path onto the host, so without a
-// host part, or with a scheme the transport does not support (such as a
-// misspelled "htps"), every request fails in the transport before it is sent.
-// The retry
-// client cannot tell that failure from a transient network error and retries
-// it until the context deadline, which reports a timeout instead of the
-// misconfiguration.
+// validateAPIHost accepts a host only if requests to it can reach a server: an
+// http or https scheme and a non-empty hostname. Those are the two things the
+// transport needs from the URL. Without them every request fails without
+// reaching an API, either in the transport (no scheme, unsupported scheme) or
+// by dialing the local machine (a port with no hostname, such as
+// "https://:443"). The retry client cannot tell those failures from transient
+// network errors and retries them until the context deadline, which reports a
+// timeout instead of the misconfiguration.
+//
+// The standard library has no validator for this: url.Parse and
+// url.ParseRequestURI are lenient parsers and accept "htps://api.doit.com",
+// "https://" and "https://:443".
 func validateAPIHost(host string) error {
 	u, err := url.Parse(host)
 	if err != nil {
 		return fmt.Errorf("invalid API host %q: %w", host, err)
 	}
 	// url.Parse lowercases the scheme, so "HTTPS://..." is accepted too.
-	if (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+	// Hostname() is empty both without a host part and with a port only.
+	if (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
 		return fmt.Errorf("invalid API host %q: must be an absolute http or https URL such as %s", host, HostURL)
 	}
 	return nil
