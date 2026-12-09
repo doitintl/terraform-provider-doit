@@ -1297,7 +1297,7 @@ func TestAccBudget_CollaboratorsWithoutOwner(t *testing.T) {
 // configs at plan time. If this test fails, the API changed and the validator
 // (and its documentation) should be revisited.
 func TestAccBudget_APIAppendsOwnerToEmptyCollaborators(t *testing.T) {
-	skipIfNoAcc(t)
+	requireAccEnv(t)
 	testAccPreCheckFunc(t)()
 
 	client := getAPIClient(t)

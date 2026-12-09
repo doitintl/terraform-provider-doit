@@ -305,7 +305,7 @@ var (
 
 func getInvoiceCount(t *testing.T) int {
 	t.Helper()
-	skipIfNoAcc(t)
+	requireAccEnv(t)
 	invoiceCountOnce.Do(func() {
 		invoiceCount = computeInvoiceCount(t)
 	})
@@ -339,7 +339,7 @@ func computeInvoiceCount(t *testing.T) int {
 
 func getInvoiceFirstPageToken(t *testing.T, maxResults int64) string {
 	t.Helper()
-	skipIfNoAcc(t)
+	requireAccEnv(t)
 	client := getAPIClient(t)
 	ctx := t.Context()
 

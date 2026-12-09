@@ -368,7 +368,7 @@ var (
 
 func getAnnotationCount(t *testing.T) int {
 	t.Helper()
-	skipIfNoAcc(t)
+	requireAccEnv(t)
 	annotationCountOnce.Do(func() {
 		annotationCount = computeAnnotationCount(t)
 	})

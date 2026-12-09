@@ -7,6 +7,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -505,6 +506,9 @@ func newClientWithHTTPClient(host, apiToken, customerContext, terraformVersion, 
 // newAPIClientsWithHTTPClient creates both clients using an explicit
 // *http.Client, wrapped once in a DCIRetryClient that both share.
 func newAPIClientsWithHTTPClient(host, apiToken, customerContext, terraformVersion, providerVersion string, httpClient *http.Client) (*apiClients, error) {
+	if err := validateAPIHost(host); err != nil {
+		return nil, err
+	}
 	retryClient := &DCIRetryClient{
 		client: httpClient,
 	}
@@ -523,6 +527,31 @@ func newAPIClientsWithHTTPClient(host, apiToken, customerContext, terraformVersi
 		return nil, fmt.Errorf("creating the v2 API client: %w", err)
 	}
 	return &apiClients{v1: v1, v2: v2}, nil
+}
+
+// validateAPIHost accepts a host only if requests to it can reach a server: an
+// http or https scheme and a non-empty hostname. Those are the two things the
+// transport needs from the URL. Without them every request fails without
+// reaching an API, either in the transport (no scheme, unsupported scheme) or
+// by dialing the local machine (a port with no hostname, such as
+// "https://:443"). The retry client cannot tell those failures from transient
+// network errors and retries them until the context deadline, which reports a
+// timeout instead of the misconfiguration.
+//
+// The standard library has no validator for this: url.Parse and
+// url.ParseRequestURI are lenient parsers and accept "htps://api.doit.com",
+// "https://" and "https://:443".
+func validateAPIHost(host string) error {
+	u, err := url.Parse(host)
+	if err != nil {
+		return fmt.Errorf("invalid API host %q: %w", host, err)
+	}
+	// url.Parse lowercases the scheme, so "HTTPS://..." is accepted too.
+	// Hostname() is empty both without a host part and with a port only.
+	if (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
+		return fmt.Errorf("invalid API host %q: must be an absolute http or https URL such as %s", host, HostURL)
+	}
+	return nil
 }
 
 // newRequestEditor returns the request editor of both clients: the bearer
