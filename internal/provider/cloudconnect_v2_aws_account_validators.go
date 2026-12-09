@@ -17,12 +17,17 @@ import (
 // without inputs, fail with 422 validation_failed. A PATCH that keeps the
 // inputs while deselecting the feature drops them silently, so the plan would
 // never converge. Checking it here reports both at plan time.
+//
+// It also rejects a feature_inputs block without inputs (feature_inputs = {}
+// or real_time_data = null): the API stores no inputs as null, so the empty
+// block would plan the same change on every run. Read never writes an empty
+// block, so configuration generated on import is not affected.
 type cloudconnectV2AwsRealTimeDataValidator struct{}
 
 var _ resource.ConfigValidator = cloudconnectV2AwsRealTimeDataValidator{}
 
 func (v cloudconnectV2AwsRealTimeDataValidator) Description(_ context.Context) string {
-	return `feature_inputs.real_time_data is required when feature_ids contains "real-time-data", and must not be set otherwise`
+	return `feature_inputs.real_time_data is required when feature_ids contains "real-time-data", and must not be set otherwise; feature_inputs must not be empty`
 }
 
 func (v cloudconnectV2AwsRealTimeDataValidator) MarkdownDescription(ctx context.Context) string {
@@ -44,7 +49,7 @@ func (v cloudconnectV2AwsRealTimeDataValidator) ValidateResource(ctx context.Con
 		return
 	}
 
-	if featureIDs.IsUnknown() || inputs.IsUnknown() {
+	if inputs.IsUnknown() {
 		return
 	}
 
@@ -53,6 +58,21 @@ func (v cloudconnectV2AwsRealTimeDataValidator) ValidateResource(ctx context.Con
 		realTimeData = inputs.RealTimeData
 	}
 	if realTimeData.IsUnknown() {
+		return
+	}
+
+	// An empty block is never valid, whatever the features are, so this
+	// check does not wait for unknown feature IDs.
+	if !inputs.IsUnknown() && !inputs.IsNull() && realTimeData.IsNull() {
+		resp.Diagnostics.AddAttributeError(path.Root("feature_inputs"),
+			"Empty Feature Inputs",
+			`feature_inputs sets no inputs, and the API stores that as no inputs, so the block would show a change on every plan. `+
+				`Omit feature_inputs, or set feature_inputs.real_time_data together with "real-time-data" in feature_ids.`,
+		)
+		return
+	}
+
+	if featureIDs.IsUnknown() {
 		return
 	}
 

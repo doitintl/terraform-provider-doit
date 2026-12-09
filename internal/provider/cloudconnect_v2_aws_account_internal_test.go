@@ -431,13 +431,14 @@ func TestOverlayCloudconnectV2AwsFeatureInputs(t *testing.T) {
 	}
 }
 
-func TestNewFailedCloudconnectV2AwsFollowUps(t *testing.T) {
-	ctx := t.Context()
-	failedNotification := `{"bindingId": "b", "featureId": "real-time-data", "kind": "bucket_notification", "status": "failed",
+func TestFailedCloudconnectV2AwsFollowUps(t *testing.T) {
+	rtdNotification := `{"bindingId": "b", "featureId": "real-time-data", "kind": "bucket_notification", "status": "failed",
 	  "lastError": {"code": "access_denied", "message": "denied"}}`
-	succeeded := `{"bindingId": "b", "featureId": "real-time-data", "kind": "delete_realtime_records", "status": "succeeded"}`
-	failedOther := `{"bindingId": "b", "featureId": "real-time-data", "kind": "remove_bucket_notification", "status": "failed",
+	rtdRemoval := `{"bindingId": "b", "featureId": "real-time-data", "kind": "remove_bucket_notification", "status": "failed",
 	  "lastError": {"code": "access_denied", "message": "denied"}}`
+	rtdSucceeded := `{"bindingId": "b", "featureId": "real-time-data", "kind": "delete_realtime_records", "status": "succeeded"}`
+	otherFeature := `{"bindingId": "b", "featureId": "security-hub-insights", "kind": "enable_feature_consumers", "status": "failed"}`
+	noFeature := `{"bindingId": "b", "kind": "register_binding", "status": "failed"}`
 
 	parse := func(items ...string) *[]modelsv2.FollowUp {
 		var out []modelsv2.FollowUp
@@ -446,35 +447,96 @@ func TestNewFailedCloudconnectV2AwsFollowUps(t *testing.T) {
 		}
 		return &out
 	}
-	prior := func(items ...string) types.List {
-		list, diags := mapCloudconnectV2AwsFollowUps(ctx, parse(items...))
-		if diags.HasError() {
-			t.Fatal(diags)
+	set := func(ids ...string) types.Set {
+		values := make([]attr.Value, 0, len(ids))
+		for _, id := range ids {
+			values = append(values, types.StringValue(id))
 		}
-		return list
+		return types.SetValueMust(types.StringType, values)
 	}
 
 	tests := []struct {
-		name     string
-		response *[]modelsv2.FollowUp
-		prior    types.List
-		want     []string // kinds
+		name       string
+		response   *[]modelsv2.FollowUp
+		featureIDs []types.Set
+		want       []string // kinds
 	}{
-		{"create: every failed one", parse(failedNotification, succeeded), types.ListNull(types.StringType), []string{"bucket_notification"}},
-		{"failure already in state", parse(failedNotification, succeeded, failedOther), prior(failedNotification), []string{"remove_bucket_notification"}},
-		{"nothing failed", parse(succeeded), prior(), nil},
-		{"no follow-ups", nil, prior(), nil},
+		{"create: failed steps of selected features", parse(rtdNotification, rtdSucceeded),
+			[]types.Set{set("core", "real-time-data")}, []string{"bucket_notification"}},
+		// The same failed entry as in state: the backend reran the step for
+		// the still selected feature, so it is reported again.
+		{"update, feature still selected", parse(rtdNotification),
+			[]types.Set{set("core", "quotas", "real-time-data"), set("core", "real-time-data")}, []string{"bucket_notification"}},
+		{"update deselects the feature: its removal steps", parse(rtdNotification, rtdRemoval),
+			[]types.Set{set("core"), set("core", "real-time-data")}, []string{"bucket_notification", "remove_bucket_notification"}},
+		{"feature deselected by an earlier write", parse(rtdRemoval, otherFeature),
+			[]types.Set{set("core", "quotas"), set("core")}, nil},
+		{"step without a feature", parse(noFeature), []types.Set{set("core")}, []string{"register_binding"}},
+		{"unknown feature ids touch nothing", parse(rtdNotification), []types.Set{types.SetUnknown(types.StringType)}, nil},
+		{"nothing failed", parse(rtdSucceeded), []types.Set{set("real-time-data")}, nil},
+		{"no follow-ups", nil, []types.Set{set("real-time-data")}, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var kinds []string
-			for _, f := range newFailedCloudconnectV2AwsFollowUps(ctx, tt.response, tt.prior) {
+			for _, f := range failedCloudconnectV2AwsFollowUps(tt.response, tt.featureIDs...) {
 				kinds = append(kinds, f.Kind)
 			}
 			if strings.Join(kinds, ",") != strings.Join(tt.want, ",") {
 				t.Errorf("failed follow-ups = %v, want %v", kinds, tt.want)
 			}
 		})
+	}
+}
+
+// TestCloudconnectV2AwsAccountUpdate_RepeatedFollowUpFailureWarns: a step
+// that failed before and fails again on this update (same feature, kind and
+// error code, so the entry equals the one in state) is reported, and the
+// connection is saved.
+func TestCloudconnectV2AwsAccountUpdate_RepeatedFollowUpFailureWarns(t *testing.T) {
+	ctx := t.Context()
+	failed := `[{"bindingId": "b", "featureId": "real-time-data", "kind": "bucket_notification", "status": "failed",
+	  "lastError": {"code": "access_denied", "message": "PutBucketNotificationConfiguration was denied"}}]`
+	inputs := `{"realTimeData": {"bucketName": "bucket", "bucketRegion": "us-east-1"}}`
+	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeCCV2Response(w, http.StatusOK, "application/json",
+			testCCV2AccountJSON(`"3.a"`, `["core","quotas","real-time-data"]`, inputs, failed))
+	}))
+	r := newTestCCV2Resource(t, server)
+
+	var stored modelsv2.AwsCloudConnectAccount
+	if err := json.Unmarshal([]byte(testCCV2AccountJSON(`"2.a"`, `["core","real-time-data"]`, inputs, failed)), &stored); err != nil {
+		t.Fatal(err)
+	}
+	state := testCloudconnectV2AwsModel(ctx)
+	if diags := mapCloudconnectV2AwsAccountToModel(ctx, &stored, &state); diags.HasError() {
+		t.Fatalf("map: %v", diags)
+	}
+	plan := state
+	plan.FeatureIds = types.SetValueMust(types.StringType, []attr.Value{
+		types.StringValue("core"), types.StringValue("quotas"), types.StringValue("real-time-data"),
+	})
+	plan.Etag = types.StringUnknown()
+	plan.Revision = types.StringUnknown()
+	plan.FollowUps = types.ListUnknown(testCCV2FollowUpType(ctx))
+	config := testCloudconnectV2AwsModel(ctx)
+	config.FeatureIds = plan.FeatureIds
+	config.FeatureInputs = plan.FeatureInputs
+
+	resp := &resource.UpdateResponse{State: testCCV2State(t, state)}
+	r.Update(ctx, resource.UpdateRequest{
+		Config: testCloudconnectV2AwsConfig(t, config),
+		Plan:   testCCV2Plan(t, plan),
+		State:  testCCV2State(t, state),
+	}, resp)
+
+	if got := summaries(resp.Diagnostics); len(got) != 1 || got[0] != "Warning: Cloud Connect Follow-Up Step Failed" {
+		t.Fatalf("diagnostics = %v, want one follow-up warning", got)
+	}
+	var saved cloudconnectV2AwsAccountResourceModel
+	resp.Diagnostics.Append(resp.State.Get(ctx, &saved)...)
+	if saved.Etag.ValueString() != `"3.a"` {
+		t.Errorf("state etag = %v, want the updated connection saved", saved.Etag)
 	}
 }
 
@@ -561,12 +623,16 @@ func TestCloudconnectV2AwsAccountCreate_FailedFollowUpWarns(t *testing.T) {
 	  "lastError": {"code": "access_denied", "message": "PutBucketNotificationConfiguration was denied"}},
 	  {"bindingId": "b", "kind": "enable_feature_consumers", "status": "succeeded"}]`
 	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		writeCCV2Response(w, http.StatusCreated, "application/json", testCCV2AccountJSON(`"1.a"`, `["core"]`, "null", followUps))
+		writeCCV2Response(w, http.StatusCreated, "application/json", testCCV2AccountJSON(`"1.a"`, `["core","real-time-data"]`,
+			`{"realTimeData": {"bucketName": "bucket", "bucketRegion": "us-east-1"}}`, followUps))
 	}))
 	r := newTestCCV2Resource(t, server)
 
+	plan := testCloudconnectV2AwsCreatePlan(ctx)
+	plan.FeatureIds = types.SetValueMust(types.StringType, []attr.Value{types.StringValue("core"), types.StringValue("real-time-data")})
+	plan.FeatureInputs = testCloudconnectV2AwsFeatureInputs(ctx, testCloudconnectV2AwsRealTimeData(ctx, "bucket", "us-east-1"))
 	resp := &resource.CreateResponse{State: testCCV2EmptyState(t)}
-	r.Create(ctx, resource.CreateRequest{Plan: testCCV2Plan(t, testCloudconnectV2AwsCreatePlan(ctx))}, resp)
+	r.Create(ctx, resource.CreateRequest{Plan: testCCV2Plan(t, plan)}, resp)
 
 	if got := summaries(resp.Diagnostics); len(got) != 1 || got[0] != "Warning: Cloud Connect Follow-Up Step Failed" {
 		t.Fatalf("diagnostics = %v, want one follow-up warning", got)

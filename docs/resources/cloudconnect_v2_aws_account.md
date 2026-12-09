@@ -16,60 +16,22 @@ Connects an AWS account to DoiT Cloud Connect (onboarding API v2).
 ## Example Usage
 
 ```terraform
-terraform {
-  required_providers {
-    doit = {
-      source  = "doitintl/doit"
-      version = "~> 1.0"
-    }
-    aws = {
-      source  = "hashicorp/aws"
-      version = "~> 6.0"
-    }
-  }
+# The IAM role DoiT assumes must exist before the account is connected. Set it
+# up from the Cloud Connect requirements of the features you select (in the
+# DoiT console, or POST /onboarding/v2/cloud-connect/aws/requirements): the
+# trust policy with your organization's external ID, and the managed and
+# inline policies the requirements list.
+variable "doit_role_arn" {
+  type        = string
+  description = "ARN of the IAM role that DoiT assumes in the account."
 }
 
-# The IAM role DoiT assumes, created in the same configuration. The external
-# ID is your organization's: find it in the DoiT console (Cloud Connect) or in
-# the identity.externalId of POST /onboarding/v2/cloud-connect/aws/requirements.
-variable "doit_external_id" {
-  type = string
-}
-
-resource "aws_iam_role" "doit" {
-  name = "doitintl_dci_cloudconnect"
-  assume_role_policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect    = "Allow"
-      Principal = { AWS = "arn:aws:iam::068664126052:root" }
-      Action    = "sts:AssumeRole"
-      Condition = { StringEquals = { "sts:ExternalId" = var.doit_external_id } }
-    }]
-  })
-}
-
-# Attach the policies that Cloud Connect lists for the features you select
-# (the requirements in the DoiT console or API). For "core" these include the
-# managed policies below and an inline policy.
-resource "aws_iam_role_policy_attachment" "doit" {
-  for_each = toset([
-    "arn:aws:iam::aws:policy/AWSBillingReadOnlyAccess",
-    "arn:aws:iam::aws:policy/AWSSavingsPlansReadOnlyAccess",
-    "arn:aws:iam::aws:policy/SecurityAudit",
-  ])
-  role       = aws_iam_role.doit.name
-  policy_arn = each.value
-}
-
-# Connect the account. A role created in the same apply can take a moment to
+# Connect the account. A role created just before can take a moment to
 # propagate in AWS; the provider retries while the API reports that.
 resource "doit_cloudconnect_v2_aws_account" "this" {
   account_id  = "123456789012"
-  role_arn    = aws_iam_role.doit.arn
+  role_arn    = var.doit_role_arn
   feature_ids = ["core"]
-
-  depends_on = [aws_iam_role_policy_attachment.doit]
 }
 
 # Real-time data needs the S3 bucket that receives the account's CloudTrail
@@ -111,7 +73,7 @@ resource "doit_cloudconnect_v2_aws_account" "with_real_time_data" {
 - `deployment_target_id` (String) Existing AWS Organizations root or OU deployment target ID recorded on a management-account stack, when known.
 - `etag` (String) Strong ETag matching the `ETag` response header for this AWS account. Derived solely from configuration `revision` and document incarnation; background health checks, `verify` runs, and follow-up transitions do not change `etag`.
 - `feature_verification` (Attributes) Summary of the last synchronous verification check recorded on the connection. (see [below for nested schema](#nestedatt--feature_verification))
-- `follow_ups` (Attributes List) Follow-up steps that changes to the connection started, such as the S3 bucket notification of `real-time-data`, including those of earlier changes. A step that fails is reported as a warning by the apply that started it. (see [below for nested schema](#nestedatt--follow_ups))
+- `follow_ups` (Attributes List) Follow-up steps that changes to the connection started, such as the S3 bucket notification of `real-time-data`, including those of earlier changes. A failed step of a feature is reported as a warning by every apply that changes the connection while the feature is selected (the API retries such steps), and by the apply that deselects it. (see [below for nested schema](#nestedatt--follow_ups))
 - `health` (Attributes) Cached health of the connection per feature, including features that are no longer selected. This replaces `supported_features` of `doit_cloudconnect_aws_account`. (see [below for nested schema](#nestedatt--health))
 - `id` (String) Opaque connection identifier.
 - `registered_via` (String) Writer that created the current record.

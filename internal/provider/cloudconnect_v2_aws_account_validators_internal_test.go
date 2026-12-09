@@ -56,6 +56,7 @@ func TestCloudconnectV2AwsRealTimeDataValidator(t *testing.T) {
 	const (
 		missing = "Missing Real-Time Data Inputs"
 		without = "Real-Time Data Inputs Without the Feature"
+		empty   = "Empty Feature Inputs"
 	)
 
 	tests := []struct {
@@ -66,13 +67,13 @@ func TestCloudconnectV2AwsRealTimeDataValidator(t *testing.T) {
 	}{
 		{"core, inputs omitted", set(core), inputsNull, ""},
 		{"core, inputs unknown", set(core), inputsUnknown, ""},
-		{"core, empty inputs block", set(core), inputsEmpty, ""},
+		{"core, empty inputs block", set(core), inputsEmpty, empty},
 		{"core, real_time_data unknown", set(core), inputsRTDUnknown, ""},
 		{"core, real_time_data set", set(core), inputsSet, without},
 
 		{"rtd, inputs omitted", set(core, rtd), inputsNull, missing},
 		{"rtd, inputs unknown", set(core, rtd), inputsUnknown, ""},
-		{"rtd, empty inputs block", set(core, rtd), inputsEmpty, missing},
+		{"rtd, empty inputs block", set(core, rtd), inputsEmpty, empty},
 		{"rtd, real_time_data unknown", set(core, rtd), inputsRTDUnknown, ""},
 		{"rtd, real_time_data set", set(core, rtd), inputsSet, ""},
 
@@ -83,6 +84,10 @@ func TestCloudconnectV2AwsRealTimeDataValidator(t *testing.T) {
 		// "without the feature" rule.
 		{"unknown element, real_time_data set", set(core, unknownID), inputsSet, ""},
 		{"unknown element, inputs omitted", set(core, unknownID), inputsNull, ""},
+		// An empty block is invalid whatever the unknown element is.
+		{"unknown element, empty inputs block", set(core, unknownID), inputsEmpty, empty},
+		// The empty-block rule does not read feature_ids.
+		{"feature_ids unknown, empty inputs block", types.SetUnknown(types.StringType), inputsEmpty, empty},
 		// The feature is selected whatever the unknown element is.
 		{"rtd and unknown element, inputs omitted", set(rtd, unknownID), inputsNull, missing},
 		{"rtd and unknown element, real_time_data set", set(rtd, unknownID), inputsSet, ""},
@@ -111,9 +116,13 @@ func TestCloudconnectV2AwsRealTimeDataValidator(t *testing.T) {
 			if d.Summary() != tt.want {
 				t.Errorf("summary = %q, want %q", d.Summary(), tt.want)
 			}
+			wantPath := path.Root("feature_inputs").AtName("real_time_data")
+			if tt.want == empty {
+				wantPath = path.Root("feature_inputs")
+			}
 			withPath, ok := d.(interface{ Path() path.Path })
-			if !ok || !withPath.Path().Equal(path.Root("feature_inputs").AtName("real_time_data")) {
-				t.Errorf("diagnostic path = %v, want feature_inputs.real_time_data", d)
+			if !ok || !withPath.Path().Equal(wantPath) {
+				t.Errorf("diagnostic path = %v, want %s", d, wantPath)
 			}
 		})
 	}

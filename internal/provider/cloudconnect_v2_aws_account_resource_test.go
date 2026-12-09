@@ -3,6 +3,7 @@ package provider_test
 import (
 	"fmt"
 	"os"
+	"regexp"
 	"testing"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider"
@@ -189,6 +190,36 @@ func TestAccCloudconnectV2AwsAccount_RealTimeData(t *testing.T) {
 				ImportStateKind: resource.ImportBlockWithID,
 				GenerateConfig:  true,
 			},
+		},
+	})
+}
+
+// TestAccCloudconnectV2AwsAccount_EmptyFeatureInputsRejected: a feature_inputs
+// block without inputs fails at plan time. The API stores it as no inputs, so
+// the block would otherwise show a change on every plan. This covers removing
+// real_time_data together with "real-time-data" while keeping the block, and
+// creating with an empty block. Nothing is created, so it runs in parallel.
+func TestAccCloudconnectV2AwsAccount_EmptyFeatureInputsRejected(t *testing.T) {
+	config := func(features, inputs string) string {
+		return fmt.Sprintf(`
+resource "doit_cloudconnect_v2_aws_account" "this" {
+  account_id     = "123456789012"
+  role_arn       = "arn:aws:iam::123456789012:role/doitintl_dci_cloudconnect"
+  feature_ids    = %s
+  feature_inputs = %s
+}
+`, features, inputs)
+	}
+	emptyError := regexp.MustCompile(`Empty Feature Inputs`)
+
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			{Config: config(`["core"]`, `{}`), PlanOnly: true, ExpectError: emptyError},
+			{Config: config(`["core"]`, `{ real_time_data = null }`), PlanOnly: true, ExpectError: emptyError},
+			{Config: config(`["core", "real-time-data"]`, `{}`), PlanOnly: true, ExpectError: emptyError},
 		},
 	})
 }

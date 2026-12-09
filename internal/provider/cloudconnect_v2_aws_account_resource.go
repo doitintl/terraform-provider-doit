@@ -13,7 +13,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
 type (
@@ -145,7 +144,8 @@ func (r *cloudconnectV2AwsAccountResource) Schema(ctx context.Context, _ resourc
 		"catalog_version": "Version of the Cloud Connect feature catalog that the API recorded when the connection was last created " +
 			"or changed. Unset for connections not changed since before the v2 API.",
 		"follow_ups": "Follow-up steps that changes to the connection started, such as the S3 bucket notification of `real-time-data`, " +
-			"including those of earlier changes. A step that fails is reported as a warning by the apply that started it.",
+			"including those of earlier changes. A failed step of a feature is reported as a warning by every apply that changes the connection " +
+			"while the feature is selected (the API retries such steps), and by the apply that deselects it.",
 		"health": "Cached health of the connection per feature, including features that are no longer selected. " +
 			"This replaces `supported_features` of `doit_cloudconnect_aws_account`.",
 	})
@@ -239,9 +239,8 @@ func (r *cloudconnectV2AwsAccountResource) Create(ctx context.Context, req resou
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 
-	// A new connection has no earlier follow-ups: every failed one is new.
 	addCloudconnectV2AwsFollowUpWarnings(&resp.Diagnostics,
-		newFailedCloudconnectV2AwsFollowUps(ctx, createResp.JSON201.FollowUps, types.ListNull(types.StringType)))
+		failedCloudconnectV2AwsFollowUps(createResp.JSON201.FollowUps, plan.FeatureIds))
 }
 
 // connectionExistsHint returns an import hint when err refuses a create
@@ -368,7 +367,7 @@ func (r *cloudconnectV2AwsAccountResource) Update(ctx context.Context, req resou
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 
 	addCloudconnectV2AwsFollowUpWarnings(&resp.Diagnostics,
-		newFailedCloudconnectV2AwsFollowUps(ctx, updateResp.JSON200.FollowUps, state.FollowUps))
+		failedCloudconnectV2AwsFollowUps(updateResp.JSON200.FollowUps, plan.FeatureIds, state.FeatureIds))
 }
 
 func (r *cloudconnectV2AwsAccountResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {

@@ -493,25 +493,33 @@ func toCloudconnectV2AwsRealTimeDataInputs(v resource_cloudconnect_v2_aws_accoun
 	}
 }
 
-// newFailedCloudconnectV2AwsFollowUps returns the follow-ups of the API
-// response that failed and are not in prior. The API keeps the follow-ups of
-// earlier revisions in the list, so a failure that state already shows was
-// reported before.
-func newFailedCloudconnectV2AwsFollowUps(ctx context.Context, apiFollowUps *[]modelsv2.FollowUp, prior types.List) []modelsv2.FollowUp {
+// failedCloudconnectV2AwsFollowUps returns the failed follow-up steps of the
+// API response that the write may have run: steps of a feature in one of
+// featureIDs (the features before and after the write, so the removal steps
+// of a feature the write deselects count too) and steps without a feature.
+//
+// The API keeps one entry per feature and step kind, and the backend reruns
+// failed steps of selected features when the connection is written
+// (retryableSteps in doiteng/omni server/shared/cloudconnect). The response
+// has no attempt time, so a failed entry that state already shows can be a
+// new failure of the same step; it is reported again. Only entries of
+// features that an earlier write deselected are left out: no current write
+// touches them.
+func failedCloudconnectV2AwsFollowUps(apiFollowUps *[]modelsv2.FollowUp, featureIDs ...types.Set) []modelsv2.FollowUp {
 	if apiFollowUps == nil {
 		return nil
 	}
-	seen := map[string]bool{}
-	if !prior.IsNull() && !prior.IsUnknown() {
-		var priorValues []resource_cloudconnect_v2_aws_account.FollowUpsValue
-		if diags := prior.ElementsAs(ctx, &priorValues, false); !diags.HasError() {
-			for _, p := range priorValues {
-				code := ""
-				if !p.LastError.IsNull() && !p.LastError.IsUnknown() {
-					code = p.LastError.Code.ValueString()
-				}
-				seen[cloudconnectV2AwsFollowUpKey(p.BindingId.ValueString(), p.FeatureId.ValueString(), p.Kind.ValueString(), p.Status.ValueString(), code)] = true
+	touched := map[string]bool{}
+	for _, ids := range featureIDs {
+		if ids.IsNull() || ids.IsUnknown() {
+			continue
+		}
+		for _, element := range ids.Elements() {
+			id, ok := element.(types.String)
+			if !ok || id.IsNull() || id.IsUnknown() {
+				continue
 			}
+			touched[id.ValueString()] = true
 		}
 	}
 
@@ -520,24 +528,12 @@ func newFailedCloudconnectV2AwsFollowUps(ctx context.Context, apiFollowUps *[]mo
 		if f.Status != modelsv2.FollowUpStatusFailed {
 			continue
 		}
-		featureID := ""
-		if id := nullableToPointer(f.FeatureId); id != nil {
-			featureID = *id
-		}
-		code := ""
-		if e := nullableToPointer(f.LastError); e != nil {
-			code = e.Code
-		}
-		if seen[cloudconnectV2AwsFollowUpKey(f.BindingId, featureID, f.Kind, string(f.Status), code)] {
+		if id := nullableToPointer(f.FeatureId); id != nil && !touched[*id] {
 			continue
 		}
 		failed = append(failed, f)
 	}
 	return failed
-}
-
-func cloudconnectV2AwsFollowUpKey(bindingID, featureID, kind, status, code string) string {
-	return bindingID + "\x00" + featureID + "\x00" + kind + "\x00" + status + "\x00" + code
 }
 
 // addCloudconnectV2AwsFollowUpWarnings warns about each failed follow-up. The
