@@ -8,6 +8,7 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
+	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -21,6 +22,10 @@ func NewPs4cAwsOrganizationDataSource() datasource.DataSource {
 type ps4cAwsOrganizationDataSource struct {
 	client *models.ClientWithResponses
 }
+
+// discountViewNote documents how the provider keeps discount_view in state. The
+// API never returns it, so state shows what was configured.
+const discountViewNote = "Must be lowercase. This attribute is an input only: when omitted it stays null in state, although the API then applies the account's saved discount selection."
 
 type ps4cAwsOrganizationDataSourceModel struct {
 	datasource_ps4c_aws_organization.Ps4cAwsOrganizationModel
@@ -46,6 +51,12 @@ func (d *ps4cAwsOrganizationDataSource) Schema(ctx context.Context, _ datasource
 	s.MarkdownDescription = "Retrieve a single AWS Organization tracked by PerfectScale for Commitments (PS4C), by its management (payer) account ID."
 	s.Description = "Retrieve a single AWS Organization tracked by PerfectScale for Commitments (PS4C), by its management (payer) account ID."
 
+	if attr, ok := s.Attributes["discount_view"].(schema.StringAttribute); ok {
+		attr.Description += "\n\n" + discountViewNote
+		attr.MarkdownDescription += "\n\n" + discountViewNote
+		s.Attributes["discount_view"] = attr
+	}
+
 	s.Attributes["timeouts"] = timeouts.Attributes(ctx)
 
 	resp.Schema = s
@@ -66,10 +77,11 @@ func (d *ps4cAwsOrganizationDataSource) Read(ctx context.Context, req datasource
 	ctx, cancel := context.WithTimeout(ctx, readTimeout)
 	defer cancel()
 
-	// If the account ID is unknown (depends on a resource not yet created), set
-	// every computed attribute to unknown so consumers don't treat null as a
-	// real value during planning.
-	if data.ManagementAccountId.IsUnknown() {
+	// If any input is unknown (the account ID depends on a resource not yet
+	// created, or discount_view on a value not yet known), set every
+	// API-sourced attribute to unknown so consumers don't treat null as a real
+	// value during planning. The inputs stay as configured.
+	if !req.Config.Raw.IsFullyKnown() {
 		data.DisplayName = types.StringUnknown()
 		data.SavingsPlansSyncTime = types.StringUnknown()
 		data.OnboardingStatus = datasource_ps4c_aws_organization.NewOnboardingStatusValueUnknown()
@@ -83,7 +95,12 @@ func (d *ps4cAwsOrganizationDataSource) Read(ctx context.Context, req datasource
 	}
 
 	managementAccountId := data.ManagementAccountId.ValueString()
-	orgResp, err := d.client.GetAwsOrganizationWithResponse(ctx, managementAccountId, &models.GetAwsOrganizationParams{})
+	params := &models.GetAwsOrganizationParams{}
+	if !data.DiscountView.IsNull() {
+		params.DiscountView = new(models.GetAwsOrganizationParamsDiscountView(data.DiscountView.ValueString()))
+	}
+
+	orgResp, err := d.client.GetAwsOrganizationWithResponse(ctx, managementAccountId, params)
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Error Reading PS4C AWS Organization",
