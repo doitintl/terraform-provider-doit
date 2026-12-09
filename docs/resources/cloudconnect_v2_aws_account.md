@@ -55,9 +55,9 @@ resource "doit_cloudconnect_v2_aws_account" "with_real_time_data" {
 
 ### Required
 
-- `account_id` (String) 12-digit AWS account ID. Immutable after creation.
+- `account_id` (String) 12-digit ID of the AWS account. Changing it replaces the connection: the existing one is deleted and a new one is created.
 - `feature_ids` (Set of String) Cloud Connect features to enable on the account, such as `core` or `real-time-data`. The features available depend on the account and its entitlements.
-- `role_arn` (String) ARN of the customer-owned IAM role trusting DoiT with the customer External ID. Immutable after creation.
+- `role_arn` (String) ARN of the IAM role that DoiT assumes; its trust policy names DoiT and your organization's external ID. Changing it replaces the connection: the existing one is deleted and a new one is created.
 
 ### Optional
 
@@ -66,12 +66,12 @@ resource "doit_cloudconnect_v2_aws_account" "with_real_time_data" {
 
 ### Read-Only
 
-- `baseline_checks` (Attributes) Latest background health check status. (see [below for nested schema](#nestedatt--baseline_checks))
-- `binding_id` (String) Read-only deterministic AWS scope binding key used to correlate entries in `followUps`, `plannedFollowUps`, and verification `checks` back to this account.
+- `baseline_checks` (Attributes) Result of the checks the API ran when the account was registered. It describes the registration, not the connection's current health; see `health` and `feature_verification` for that. (see [below for nested schema](#nestedatt--baseline_checks))
+- `binding_id` (String) Key of the account's binding, `binding_aws_account_<account_id>`. Entries of `follow_ups` and `feature_verification.checks` refer to the binding by this key.
 - `catalog_version` (String) Version of the Cloud Connect feature catalog that the API recorded when the connection was last created or changed. Unset for connections not changed since before the v2 API.
 - `client_user_agent` (String) Bounded User-Agent of the client that last mutated the record.
 - `deployment_target_id` (String) Existing AWS Organizations root or OU deployment target ID recorded on a management-account stack, when known.
-- `etag` (String) Strong ETag matching the `ETag` response header for this AWS account. Derived solely from configuration `revision` and document incarnation; background health checks, `verify` runs, and follow-up transitions do not change `etag`.
+- `etag` (String) Current ETag of the connection. The provider sends it with updates and deletes to detect changes made outside Terraform. Background health checks and verification runs do not change it.
 - `feature_verification` (Attributes) Summary of the last synchronous verification check recorded on the connection. (see [below for nested schema](#nestedatt--feature_verification))
 - `follow_ups` (Attributes List) Follow-up steps that changes to the connection started, such as the S3 bucket notification of `real-time-data`, including those of earlier changes. A failed step of a feature is reported as a warning by every apply that changes the connection while the feature is selected (the API retries such steps), and by the apply that deselects it. (see [below for nested schema](#nestedatt--follow_ups))
 - `health` (Attributes) Cached health of the connection per feature, including features that are no longer selected. This replaces `supported_features` of `doit_cloudconnect_aws_account`. (see [below for nested schema](#nestedatt--health))
@@ -87,7 +87,7 @@ resource "doit_cloudconnect_v2_aws_account" "with_real_time_data" {
 
 Optional:
 
-- `real_time_data` (Attributes) Inputs of the `real-time-data` feature: the S3 bucket that receives the account's CloudTrail logs. Required when `feature_ids` contains `real-time-data`, and not allowed otherwise. A connection set up before the v2 API that has no stored bucket region, or more than one bucket, has no inputs: after an import, `feature_inputs` is unset in state although `feature_ids` contains `real-time-data`, so the configuration has to set `feature_inputs.real_time_data` (or remove `real-time-data`) before it validates. (see [below for nested schema](#nestedatt--feature_inputs--real_time_data))
+- `real_time_data` (Attributes) Inputs of the `real-time-data` feature: the S3 bucket that receives the account's CloudTrail logs. Required when `feature_ids` contains `real-time-data`, and not allowed otherwise. A connection set up before the v2 API that has no stored bucket region, or more than one bucket, has no inputs: after an import, `feature_inputs` is unset in state although `feature_ids` contains `real-time-data`. Such a connection plans without changes as it is; the first change to it has to set `feature_inputs.real_time_data` (or remove `real-time-data`), and the plan fails until it does. (see [below for nested schema](#nestedatt--feature_inputs--real_time_data))
 
 <a id="nestedatt--feature_inputs--real_time_data"></a>
 ### Nested Schema for `feature_inputs.real_time_data`

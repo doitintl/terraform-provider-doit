@@ -130,8 +130,9 @@ func (r *cloudconnectV2AwsAccountResource) Schema(ctx context.Context, _ resourc
 			rtd.Description = "Inputs of the `real-time-data` feature: the S3 bucket that receives the account's CloudTrail logs. " +
 				"Required when `feature_ids` contains `real-time-data`, and not allowed otherwise. " +
 				"A connection set up before the v2 API that has no stored bucket region, or more than one bucket, has no inputs: " +
-				"after an import, `feature_inputs` is unset in state although `feature_ids` contains `real-time-data`, " +
-				"so the configuration has to set `feature_inputs.real_time_data` (or remove `real-time-data`) before it validates."
+				"after an import, `feature_inputs` is unset in state although `feature_ids` contains `real-time-data`. " +
+				"Such a connection plans without changes as it is; the first change to it has to set `feature_inputs.real_time_data` " +
+				"(or remove `real-time-data`), and the plan fails until it does."
 			rtd.MarkdownDescription = rtd.Description
 			inputs.Attributes["real_time_data"] = rtd
 		}
@@ -141,6 +142,15 @@ func (r *cloudconnectV2AwsAccountResource) Schema(ctx context.Context, _ resourc
 	// Where the spec's text describes the API, say what the attribute does in
 	// Terraform.
 	setAttributeDescriptions(s.Attributes, map[string]string{
+		"account_id": "12-digit ID of the AWS account. Changing it replaces the connection: the existing one is deleted and a new one is created.",
+		"role_arn": "ARN of the IAM role that DoiT assumes; its trust policy names DoiT and your organization's external ID. " +
+			"Changing it replaces the connection: the existing one is deleted and a new one is created.",
+		"etag": "Current ETag of the connection. The provider sends it with updates and deletes to detect changes made outside Terraform. " +
+			"Background health checks and verification runs do not change it.",
+		"binding_id": "Key of the account's binding, `binding_aws_account_<account_id>`. " +
+			"Entries of `follow_ups` and `feature_verification.checks` refer to the binding by this key.",
+		"baseline_checks": "Result of the checks the API ran when the account was registered. " +
+			"It describes the registration, not the connection's current health; see `health` and `feature_verification` for that.",
 		"feature_ids": "Cloud Connect features to enable on the account, such as `core` or `real-time-data`. " +
 			"The features available depend on the account and its entitlements.",
 		"feature_inputs": "Inputs of the features that need them. Omitting it removes the stored inputs.",
@@ -166,13 +176,18 @@ func (r *cloudconnectV2AwsAccountResource) Schema(ctx context.Context, _ resourc
 
 func (r *cloudconnectV2AwsAccountResource) ConfigValidators(_ context.Context) []resource.ConfigValidator {
 	return []resource.ConfigValidator{
-		cloudconnectV2AwsRealTimeDataValidator{},
+		cloudconnectV2AwsEmptyFeatureInputsValidator{},
 	}
 }
 
-// ModifyPlan marks the volatile computed attributes unknown on every update,
-// including one that only removes feature_inputs.
+// ModifyPlan checks the real-time-data inputs against the planned features of
+// a plan that writes, and marks the volatile computed attributes unknown on
+// every update, including one that only removes feature_inputs.
 func (r *cloudconnectV2AwsAccountResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	validateCloudconnectV2AwsRealTimeDataPlan(ctx, req, resp)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	planVolatileAttributesUnknownOnUpdate(ctx, req, resp,
 		path.Root("etag"),
 		path.Root("revision"),

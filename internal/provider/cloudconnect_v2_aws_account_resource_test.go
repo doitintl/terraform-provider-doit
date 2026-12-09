@@ -274,6 +274,37 @@ resource "doit_cloudconnect_v2_aws_account" "this" {
 	})
 }
 
+// TestAccCloudconnectV2AwsAccount_IgnoreChanges: the real-time-data rule is
+// decided on the planned values, so lifecycle.ignore_changes does not trip it.
+// With feature_inputs ignored, a configuration that omits the stored inputs
+// plans no change. With feature_ids ignored, adding inputs while the stored
+// features stay core-only is rejected at plan time: the PATCH would keep the
+// features and the API would drop the inputs.
+func TestAccCloudconnectV2AwsAccount_IgnoreChanges(t *testing.T) {
+	withInputs := testAccCloudconnectV2AwsAccountConfig(`["core", "real-time-data"]`, testAccCloudconnectV2AwsRealTimeDataInputs())
+	inputsIgnored := testAccCloudconnectV2AwsAccountConfig(`["core", "real-time-data"]`, `
+  lifecycle {
+    ignore_changes = [feature_inputs]
+  }`)
+	core := testAccCloudconnectV2AwsAccountConfig(`["core"]`, "")
+	featuresIgnored := testAccCloudconnectV2AwsAccountConfig(`["core", "real-time-data"]`, testAccCloudconnectV2AwsRealTimeDataInputs()+`
+  lifecycle {
+    ignore_changes = [feature_ids]
+  }`)
+
+	resource.Test(t, resource.TestCase{ //nolint:paralleltest // sequential: shares TEST_AWS_ACCOUNT_ID
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 func() { testAccCloudconnectV2AwsAccount_preCheckRealTimeData(t) },
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			{Config: withInputs},
+			expectEmptyPlanStep(inputsIgnored),
+			{Config: core},
+			{Config: featuresIgnored, ExpectError: regexp.MustCompile(`Real-Time Data Inputs Without the Feature`)},
+		},
+	})
+}
+
 // TestAccCloudconnectV2AwsAccount_ImportLegacy imports a connection that the
 // v1 resource created with real-time-data. The v2 API reads its inputs from
 // the legacy data; the import must plan no change with the matching config.
