@@ -3,6 +3,7 @@ package provider_test
 import (
 	"fmt"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -17,11 +18,13 @@ const testAccGcpConnection = "doit_cloudconnect_v2_gcp_connection.this"
 // testAccCloudconnectV2GcpConnection_preCheck skips tests when the GCP Cloud
 // Connect variables are not set. The service account must hold the roles that
 // doit_cloudconnect_v2_gcp_requirements returns on the project, and must not be
-// registered in another connection.
+// registered in another connection. One service account holds one connection:
+// the same service account can serve the project, organization and dataset
+// tests, because they run one after another.
 func testAccCloudconnectV2GcpConnection_preCheck(t *testing.T) {
 	t.Helper()
 	testAccPreCheckFunc(t)()
-	for _, name := range []string{"TEST_GCP_PROJECT_ID", "TEST_GCP_SERVICE_ACCOUNT_EMAIL", "TEST_GCP_SERVICE_ACCOUNT_UNIQUE_ID"} {
+	for _, name := range []string{"TEST_GCP_PROJECT_ID", "TEST_GCP_PROJECT_SERVICE_ACCOUNT_EMAIL", "TEST_GCP_PROJECT_SERVICE_ACCOUNT_UNIQUE_ID"} {
 		if os.Getenv(name) == "" {
 			t.Skip(name + " not set")
 		}
@@ -45,13 +48,12 @@ resource "doit_cloudconnect_v2_gcp_connection" "this" {
   }
 %[5]s
 }
-`, projectID, os.Getenv("TEST_GCP_SERVICE_ACCOUNT_EMAIL"), os.Getenv("TEST_GCP_SERVICE_ACCOUNT_UNIQUE_ID"), featureIDs, extra)
+`, projectID, os.Getenv("TEST_GCP_PROJECT_SERVICE_ACCOUNT_EMAIL"), os.Getenv("TEST_GCP_PROJECT_SERVICE_ACCOUNT_UNIQUE_ID"), featureIDs, extra)
 }
 
 // testAccCloudconnectV2GcpOrganizationConnectionConfig declares an organization
-// connection with BigQuery FinOps, which only that scope offers. It uses its own
-// service account: one service account holds one connection. extra is added to
-// the resource block as is.
+// connection with BigQuery FinOps, which only that scope offers. extra is added
+// to the resource block as is.
 func testAccCloudconnectV2GcpOrganizationConnectionConfig(featureIDs, extra string) string {
 	return fmt.Sprintf(`
 resource "doit_cloudconnect_v2_gcp_connection" "this" {
@@ -68,6 +70,31 @@ resource "doit_cloudconnect_v2_gcp_connection" "this" {
 }
 `, os.Getenv("TEST_GCP_ORGANIZATION_ID"), os.Getenv("TEST_GCP_ORG_SERVICE_ACCOUNT_EMAIL"), os.Getenv("TEST_GCP_ORG_SERVICE_ACCOUNT_UNIQUE_ID"),
 		os.Getenv("TEST_GCP_PROJECT_ID"), featureIDs, extra)
+}
+
+// testAccCloudconnectV2GcpDatasetConnectionConfig declares a dataset connection.
+// TEST_GCP_DATASET_ID is a dataset in TEST_GCP_PROJECT_ID, or project.dataset
+// for a dataset in another project.
+func testAccCloudconnectV2GcpDatasetConnectionConfig(featureIDs string) string {
+	projectID, datasetID := os.Getenv("TEST_GCP_PROJECT_ID"), os.Getenv("TEST_GCP_DATASET_ID")
+	if project, dataset, ok := strings.Cut(datasetID, "."); ok {
+		projectID, datasetID = project, dataset
+	}
+	return fmt.Sprintf(`
+resource "doit_cloudconnect_v2_gcp_connection" "this" {
+  scope_kind  = "gcp_dataset"
+  project_id  = %[1]q
+  dataset_id  = %[2]q
+  feature_ids = %[6]s
+
+  service_account = {
+    email      = %[3]q
+    unique_id  = %[4]q
+    project_id = %[5]q
+  }
+}
+`, projectID, datasetID, os.Getenv("TEST_GCP_DATASET_SERVICE_ACCOUNT_EMAIL"), os.Getenv("TEST_GCP_DATASET_SERVICE_ACCOUNT_UNIQUE_ID"),
+		os.Getenv("TEST_GCP_PROJECT_ID"), featureIDs)
 }
 
 func testAccGcpFeatureInputs(location string) string {
@@ -207,6 +234,45 @@ func TestAccCloudconnectV2GcpConnection_FeatureInputs(t *testing.T) {
 			},
 			{
 				Config: testAccCloudconnectV2GcpOrganizationConnectionConfig(`["core", "bigquery-finops"]`, ""),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+				},
+			},
+		},
+	})
+}
+
+// TestAccCloudconnectV2GcpConnection_Dataset registers a BigQuery dataset. The
+// service account needs the feature's permissions on the dataset and on the
+// dataset's project, as doit_cloudconnect_v2_gcp_requirements returns them.
+func TestAccCloudconnectV2GcpConnection_Dataset(t *testing.T) {
+	config := func() string { return testAccCloudconnectV2GcpDatasetConnectionConfig(`["ps4commitments-cud-export"]`) }
+
+	resource.Test(t, resource.TestCase{ //nolint:paralleltest // sequential: one connection per service account
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck: func() {
+			testAccPreCheckFunc(t)()
+			for _, name := range []string{"TEST_GCP_PROJECT_ID", "TEST_GCP_DATASET_ID", "TEST_GCP_DATASET_SERVICE_ACCOUNT_EMAIL", "TEST_GCP_DATASET_SERVICE_ACCOUNT_UNIQUE_ID"} {
+				if os.Getenv(name) == "" {
+					t.Skip(name + " not set")
+				}
+			}
+		},
+		TerraformVersionChecks: testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			{
+				Config: config(),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(testAccGcpConnection, tfjsonpath.New("scope_kind"), knownvalue.StringExact("gcp_dataset")),
+					statecheck.ExpectKnownValue(testAccGcpConnection, tfjsonpath.New("project_id"), knownvalue.NotNull()),
+					statecheck.ExpectKnownValue(testAccGcpConnection, tfjsonpath.New("dataset_id"), knownvalue.NotNull()),
+					statecheck.ExpectKnownValue(testAccGcpConnection, tfjsonpath.New("organization_id"), knownvalue.Null()),
+					statecheck.ExpectKnownValue(testAccGcpConnection, tfjsonpath.New("feature_ids"),
+						knownvalue.SetExact([]knownvalue.Check{knownvalue.StringExact("ps4commitments-cud-export")})),
+				},
+			},
+			{
+				Config: config(),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
 				},
