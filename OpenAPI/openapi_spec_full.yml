@@ -2345,6 +2345,7 @@ paths:
           - `value_not_in_enum`: a value outside its allowed set.
           - `out_of_range`: a number outside its bounds, or `decimals.min`
             greater than `decimals.max`.
+          - `too_long`: a string longer than its `maxLength`.
           - `invalid_formula`: `formula` does not parse; `detail` says why.
           - `unknown_variable`: `formula` uses a letter with no variable.
           - `allocation_not_found`: no allocation with this id for the
@@ -2980,10 +2981,12 @@ paths:
               properties:
                 name:
                   type: string
+                  maxLength: 256
                   description: Report name.
                   example: A test report by API
                 description:
                   type: string
+                  maxLength: 2500
                   description: Report description.
                   example: Cost breakdown by service in the last 3 months
                 config:
@@ -23125,9 +23128,11 @@ components:
       properties:
         name:
           type: string
+          maxLength: 256
           description: Allocation name.
         description:
           type: string
+          maxLength: 2500
           description: Allocation description.
         anomalyDetection:
           type: boolean
@@ -23162,10 +23167,12 @@ components:
       properties:
         name:
           type: string
+          maxLength: 256
           description: Allocation name
           nullable: true
         description:
           type: string
+          maxLength: 2500
           description: Allocation description
           nullable: true
         anomalyDetection:
@@ -26586,9 +26593,11 @@ components:
           $ref: "#/components/schemas/ExternalConfigWrite"
         description:
           type: string
+          maxLength: 2500
           description: Report description
         name:
           type: string
+          maxLength: 256
           description: Report name
         labels:
           type: array
@@ -26672,9 +26681,11 @@ components:
       properties:
         name:
           type: string
+          maxLength: 256
           description: Name of the allocation rule.
         description:
           type: string
+          maxLength: 2500
           description: Description of the allocation rule.
         action:
           type: string
@@ -33083,6 +33094,7 @@ components:
           $ref: "#/components/schemas/CustomMetricName"
         description:
           type: string
+          maxLength: 2500
           description: Description of the metric.
           default: ""
           example: Total cost divided by reported rides
@@ -33105,6 +33117,7 @@ components:
           $ref: "#/components/schemas/CustomMetricName"
         description:
           type: string
+          maxLength: 2500
           description: Description of the metric. Send `""` to clear it.
           example: Total cost divided by completed rides
         variables:
@@ -33123,6 +33136,7 @@ components:
     CustomMetricName:
       type: string
       minLength: 1
+      maxLength: 256
       pattern: \S
       description: >-
         Name of the metric. It must contain a character other than a space. It is stored and returned exactly as sent, without trimming.

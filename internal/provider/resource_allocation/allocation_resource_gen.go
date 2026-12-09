@@ -43,6 +43,9 @@ func AllocationResourceSchema(ctx context.Context) schema.Schema {
 				Required:            true,
 				Description:         "Allocation description.",
 				MarkdownDescription: "Allocation description.",
+				Validators: []validator.String{
+					stringvalidator.UTF8LengthAtMost(2500),
+				},
 			},
 			"folder_id": schema.StringAttribute{
 				Optional:            true,
@@ -60,6 +63,9 @@ func AllocationResourceSchema(ctx context.Context) schema.Schema {
 				Required:            true,
 				Description:         "Allocation name.",
 				MarkdownDescription: "Allocation name.",
+				Validators: []validator.String{
+					stringvalidator.UTF8LengthAtMost(256),
+				},
 			},
 			"rule": schema.SingleNestedAttribute{
 				Attributes: map[string]schema.Attribute{
@@ -361,6 +367,9 @@ func AllocationResourceSchema(ctx context.Context) schema.Schema {
 							Computed:            true,
 							Description:         "Description of the allocation rule.",
 							MarkdownDescription: "Description of the allocation rule.",
+							Validators: []validator.String{
+								stringvalidator.UTF8LengthAtMost(2500),
+							},
 						},
 						"formula": schema.StringAttribute{
 							Optional:            true,
@@ -379,6 +388,9 @@ func AllocationResourceSchema(ctx context.Context) schema.Schema {
 							Computed:            true,
 							Description:         "Name of the allocation rule.",
 							MarkdownDescription: "Name of the allocation rule.",
+							Validators: []validator.String{
+								stringvalidator.UTF8LengthAtMost(256),
+							},
 						},
 						"validity_periods": schema.ListNestedAttribute{
 							NestedObject: schema.NestedAttributeObject{

@@ -461,7 +461,19 @@
 						"name": "description",
 						"string": {
 							"computed_optional_required": "required",
-							"description": "Allocation description."
+							"description": "Allocation description.",
+							"validators": [
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+											}
+										],
+										"schema_definition": "stringvalidator.UTF8LengthAtMost(2500)"
+									}
+								}
+							]
 						}
 					},
 					{
@@ -478,7 +490,19 @@
 						"name": "name",
 						"string": {
 							"computed_optional_required": "required",
-							"description": "Allocation name."
+							"description": "Allocation name.",
+							"validators": [
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+											}
+										],
+										"schema_definition": "stringvalidator.UTF8LengthAtMost(256)"
+									}
+								}
+							]
 						}
 					},
 					{
@@ -840,7 +864,19 @@
 										"name": "description",
 										"string": {
 											"computed_optional_required": "computed_optional",
-											"description": "Description of the allocation rule."
+											"description": "Description of the allocation rule.",
+											"validators": [
+												{
+													"custom": {
+														"imports": [
+															{
+																"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+															}
+														],
+														"schema_definition": "stringvalidator.UTF8LengthAtMost(2500)"
+													}
+												}
+											]
 										}
 									},
 									{
@@ -861,7 +897,19 @@
 										"name": "name",
 										"string": {
 											"computed_optional_required": "computed_optional",
-											"description": "Name of the allocation rule."
+											"description": "Name of the allocation rule.",
+											"validators": [
+												{
+													"custom": {
+														"imports": [
+															{
+																"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+															}
+														],
+														"schema_definition": "stringvalidator.UTF8LengthAtMost(256)"
+													}
+												}
+											]
 										}
 									},
 									{
@@ -2133,7 +2181,19 @@
 							"default": {
 								"static": ""
 							},
-							"description": "Description of the metric."
+							"description": "Description of the metric.",
+							"validators": [
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+											}
+										],
+										"schema_definition": "stringvalidator.UTF8LengthAtMost(2500)"
+									}
+								}
+							]
 						}
 					},
 					{
@@ -2181,7 +2241,7 @@
 												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 											}
 										],
-										"schema_definition": "stringvalidator.UTF8LengthAtLeast(1)"
+										"schema_definition": "stringvalidator.UTF8LengthBetween(1, 256)"
 									}
 								},
 								{
@@ -5207,7 +5267,19 @@
 						"name": "description",
 						"string": {
 							"computed_optional_required": "computed_optional",
-							"description": "Report description."
+							"description": "Report description.",
+							"validators": [
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+											}
+										],
+										"schema_definition": "stringvalidator.UTF8LengthAtMost(2500)"
+									}
+								}
+							]
 						}
 					},
 					{
@@ -5234,7 +5306,19 @@
 						"name": "name",
 						"string": {
 							"computed_optional_required": "computed_optional",
-							"description": "Report name."
+							"description": "Report name.",
+							"validators": [
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+											}
+										],
+										"schema_definition": "stringvalidator.UTF8LengthAtMost(256)"
+									}
+								}
+							]
 						}
 					},
 					{
