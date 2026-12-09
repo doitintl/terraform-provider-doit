@@ -279,7 +279,7 @@ var (
 
 func getBudgetCount(t *testing.T) int {
 	t.Helper()
-	skipIfNoAcc(t)
+	requireAccEnv(t)
 	budgetCountOnce.Do(func() {
 		budgetCount = computeBudgetCount(t)
 	})

@@ -163,7 +163,7 @@ var (
 
 func getAssetCount(t *testing.T) int {
 	t.Helper()
-	skipIfNoAcc(t)
+	requireAccEnv(t)
 	assetCountOnce.Do(func() {
 		assetCount = computeAssetCount(t)
 	})
@@ -197,7 +197,7 @@ func computeAssetCount(t *testing.T) int {
 
 func getAssetFirstPageToken(t *testing.T, maxResults int64) string {
 	t.Helper()
-	skipIfNoAcc(t)
+	requireAccEnv(t)
 	client := getAPIClient(t)
 	ctx := t.Context()
 

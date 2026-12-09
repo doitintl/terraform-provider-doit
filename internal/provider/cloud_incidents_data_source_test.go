@@ -111,7 +111,7 @@ data "doit_cloud_incidents" "test" {
 
 func getCloudIncidentFirstPageToken(t *testing.T, maxResults int64) string {
 	t.Helper()
-	skipIfNoAcc(t)
+	requireAccEnv(t)
 	client := getAPIClient(t)
 	ctx := t.Context()
 

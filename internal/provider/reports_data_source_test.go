@@ -236,7 +236,7 @@ var (
 
 func getReportCount(t *testing.T) int {
 	t.Helper()
-	skipIfNoAcc(t)
+	requireAccEnv(t)
 	reportCountOnce.Do(func() {
 		reportCount = computeReportCount(t)
 	})

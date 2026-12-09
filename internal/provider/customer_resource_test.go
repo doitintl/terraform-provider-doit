@@ -378,7 +378,7 @@ func testAccCustomerResourceRestoreConfig(original *models.Customer) string {
 
 func testAccGetCustomer(t *testing.T) *models.Customer {
 	t.Helper()
-	skipIfNoAcc(t)
+	requireAccEnv(t)
 
 	client := getAPIClient(t)
 	customerID := os.Getenv("TEST_CUSTOMER_ID")

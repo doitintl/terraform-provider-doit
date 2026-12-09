@@ -121,3 +121,33 @@ func TestNewClient_UserAgentAppend(t *testing.T) {
 		t.Errorf("User-Agent = %q, want %q", got, expected)
 	}
 }
+
+// TestNewClient_HostValidation checks that a host without a scheme or a host
+// part is refused when the client is built. Requests to such a host fail in the
+// transport before they are sent, and the retry client retries that failure
+// until the context deadline, so it has to be caught here.
+func TestNewClient_HostValidation(t *testing.T) {
+	server := httptest.NewTestServer(t, http.NotFoundHandler())
+	httpClient := server.Client() // starts the server and assigns server.URL
+
+	tests := []struct {
+		name    string
+		host    string
+		wantErr bool
+	}{
+		{name: "empty", host: "", wantErr: true},
+		{name: "root path", host: "/", wantErr: true},
+		{name: "no scheme", host: "api.doit.com", wantErr: true},
+		{name: "scheme without host", host: "https://", wantErr: true},
+		{name: "default host", host: HostURL},
+		{name: "test server", host: server.URL},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := newClientWithHTTPClient(tt.host, "test-token", "", "1.9.0", "dev", httpClient)
+			if gotErr := err != nil; gotErr != tt.wantErr {
+				t.Fatalf("newClientWithHTTPClient(%q) error = %v, wantErr %v", tt.host, err, tt.wantErr)
+			}
+		})
+	}
+}

@@ -260,7 +260,7 @@ var (
 
 func getDimensionCount(t *testing.T) int {
 	t.Helper()
-	skipIfNoAcc(t)
+	requireAccEnv(t)
 	dimensionCountOnce.Do(func() {
 		dimensionCount = computeDimensionCount(t)
 	})

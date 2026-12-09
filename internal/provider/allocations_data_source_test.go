@@ -304,7 +304,7 @@ var (
 
 func getAllocationCount(t *testing.T) int {
 	t.Helper()
-	skipIfNoAcc(t)
+	requireAccEnv(t)
 	allocationCountOnce.Do(func() {
 		allocationCount = computeAllocationCount(t)
 	})

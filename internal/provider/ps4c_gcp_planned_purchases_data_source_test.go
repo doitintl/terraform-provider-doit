@@ -186,7 +186,7 @@ data "doit_ps4c_gcp_planned_purchases" "invalid" {
 
 func getPs4cGcpBillingAccountWithMultiplePlannedPurchasesPages(t *testing.T) string {
 	t.Helper()
-	skipIfNoAcc(t)
+	requireAccEnv(t)
 	client := getAPIClient(t)
 	ctx := t.Context()
 

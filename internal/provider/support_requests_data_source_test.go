@@ -221,7 +221,7 @@ var (
 
 func getSupportRequestCount(t *testing.T) int {
 	t.Helper()
-	skipIfNoAcc(t)
+	requireAccEnv(t)
 	supportRequestCountOnce.Do(func() {
 		supportRequestCount = computeSupportRequestCount(t)
 	})
@@ -255,7 +255,7 @@ func computeSupportRequestCount(t *testing.T) int {
 
 func getSupportRequestFirstPageToken(t *testing.T, maxResults int64) string {
 	t.Helper()
-	skipIfNoAcc(t)
+	requireAccEnv(t)
 	client := getAPIClient(t)
 	ctx := t.Context()
 

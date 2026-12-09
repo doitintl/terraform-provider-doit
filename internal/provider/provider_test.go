@@ -185,24 +185,32 @@ func testAccPreCheckFunc(t *testing.T) func() {
 	}
 }
 
-// skipIfNoAcc skips the calling test immediately if acceptance tests are
-// disabled. resource.Test/ParallelTest already gate on TF_ACC internally, but
-// sync.Once-cached count helpers (e.g. getAlertCount) run before that gate is
-// reached, making a real API call even during a plain `make test` run. Call
-// this as the first line of any such helper to skip before hitting the
-// network instead of failing or hanging without credentials.
-func skipIfNoAcc(t *testing.T) {
+// requireAccEnv gates a test helper that calls the API outside a
+// resource.Test/ParallelTest, such as the sync.Once-cached count helpers
+// (e.g. getAlertCount). Those run before the TestCase's TF_ACC gate and its
+// PreCheck are reached. requireAccEnv skips the test when acceptance tests
+// are disabled (TF_ACC unset), and fails it when they are enabled but the
+// environment is incomplete, using the same checks as testAccPreCheckFunc.
+// Without the second part, a run with TF_ACC set but no credentials or host
+// (e.g. CI on a pull request from a fork) sends requests that can never
+// succeed and are retried until the go test timeout.
+//
+// Call it as the first line of any such helper, outside any sync.Once, so
+// every test that depends on the helper fails on its own rather than reading
+// a value cached from a failed first call.
+func requireAccEnv(t *testing.T) {
 	t.Helper()
 	if os.Getenv("TF_ACC") == "" {
 		t.Skip("Acceptance tests skipped unless env 'TF_ACC' set")
 	}
+	testAccPreCheckFunc(t)()
 }
 
 // getAPIClient creates an API client for test helpers that need to call
 // the API directly (e.g., counting resources, deleting a resource mid-test).
 func getAPIClient(t *testing.T) *models.ClientWithResponses {
 	t.Helper()
-	skipIfNoAcc(t)
+	requireAccEnv(t)
 	client, err := provider.NewClient(
 		os.Getenv("DOIT_HOST"),
 		os.Getenv("DOIT_API_TOKEN"),

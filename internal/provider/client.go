@@ -7,6 +7,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -505,6 +506,9 @@ func newClientWithHTTPClient(host, apiToken, customerContext, terraformVersion, 
 // newAPIClientsWithHTTPClient creates both clients using an explicit
 // *http.Client, wrapped once in a DCIRetryClient that both share.
 func newAPIClientsWithHTTPClient(host, apiToken, customerContext, terraformVersion, providerVersion string, httpClient *http.Client) (*apiClients, error) {
+	if err := validateAPIHost(host); err != nil {
+		return nil, err
+	}
 	retryClient := &DCIRetryClient{
 		client: httpClient,
 	}
@@ -523,6 +527,23 @@ func newAPIClientsWithHTTPClient(host, apiToken, customerContext, terraformVersi
 		return nil, fmt.Errorf("creating the v2 API client: %w", err)
 	}
 	return &apiClients{v1: v1, v2: v2}, nil
+}
+
+// validateAPIHost rejects a host that is not an absolute URL. The generated
+// clients join each operation path onto the host, so without a scheme and a
+// host every request fails in the transport before it is sent. The retry
+// client cannot tell that failure from a transient network error and retries
+// it until the context deadline, which reports a timeout instead of the
+// misconfiguration.
+func validateAPIHost(host string) error {
+	u, err := url.Parse(host)
+	if err != nil {
+		return fmt.Errorf("invalid API host %q: %w", host, err)
+	}
+	if u.Scheme == "" || u.Host == "" {
+		return fmt.Errorf("invalid API host %q: must be an absolute URL such as %s", host, HostURL)
+	}
+	return nil
 }
 
 // newRequestEditor returns the request editor of both clients: the bearer

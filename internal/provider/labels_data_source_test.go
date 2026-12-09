@@ -224,7 +224,7 @@ var (
 
 func getLabelCount(t *testing.T) int {
 	t.Helper()
-	skipIfNoAcc(t)
+	requireAccEnv(t)
 	labelCountOnce.Do(func() {
 		labelCount = computeLabelCount(t)
 	})
