@@ -93,20 +93,12 @@ func (d *cloudDiagramsSearchDataSource) Schema(ctx context.Context, _ datasource
 }
 
 func (d *cloudDiagramsSearchDataSource) Configure(_ context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
-	if req.ProviderData == nil {
+	clients, diags := dataSourceClients(req.ProviderData)
+	resp.Diagnostics.Append(diags...)
+	if clients == nil {
 		return
 	}
-
-	client, ok := req.ProviderData.(*models.ClientWithResponses)
-	if !ok {
-		resp.Diagnostics.AddError(
-			"Unexpected Data Source Configure Type",
-			fmt.Sprintf("Expected *models.ClientWithResponses, got: %T.", req.ProviderData),
-		)
-		return
-	}
-
-	d.client = client
+	d.client = clients.v1
 }
 
 // defaultAutoPageSize is the page size used during auto-pagination.

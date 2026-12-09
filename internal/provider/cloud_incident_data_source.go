@@ -32,18 +32,12 @@ func (ds *cloudIncidentDataSource) Metadata(_ context.Context, req datasource.Me
 }
 
 func (ds *cloudIncidentDataSource) Configure(_ context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
-	if req.ProviderData == nil {
+	clients, diags := dataSourceClients(req.ProviderData)
+	resp.Diagnostics.Append(diags...)
+	if clients == nil {
 		return
 	}
-	client, ok := req.ProviderData.(*models.ClientWithResponses)
-	if !ok {
-		resp.Diagnostics.AddError(
-			"Unexpected Data Source Configure Type",
-			fmt.Sprintf("Expected *models.ClientWithResponses, got: %T", req.ProviderData),
-		)
-		return
-	}
-	ds.client = client
+	ds.client = clients.v1
 }
 
 func (ds *cloudIncidentDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {

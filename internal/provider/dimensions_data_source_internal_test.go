@@ -27,7 +27,7 @@ func readDimensionsHelper(t *testing.T, server *httptest.Server, overrides map[s
 
 	ds := NewDimensionsDataSource()
 	var configureResp datasource.ConfigureResponse
-	ds.(datasource.DataSourceWithConfigure).Configure(ctx, datasource.ConfigureRequest{ProviderData: client}, &configureResp)
+	ds.(datasource.DataSourceWithConfigure).Configure(ctx, datasource.ConfigureRequest{ProviderData: &apiClients{v1: client}}, &configureResp)
 	if configureResp.Diagnostics.HasError() {
 		t.Fatalf("failed to configure data source: %v", configureResp.Diagnostics)
 	}

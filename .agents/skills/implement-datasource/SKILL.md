@@ -67,7 +67,7 @@ A data source can build its input schema from a resource's schema, as `doit_repo
 
 ### Implementation
 
-- Use `*models.ClientWithResponses` for client type
+- Use `*models.ClientWithResponses` (v1) or `*modelsv2.ClientWithResponses` (v2 spec) for the client, taken from `dataSourceClients(req.ProviderData)` in `Configure` (see [implementation-conventions](../implementation-conventions/SKILL.md#configure))
 - Use generated constructors (`NewXxxValue()`) for nested objects
 - Add timeout support (see [implementation-conventions](../implementation-conventions/SKILL.md#timeout-support))
 
@@ -125,7 +125,7 @@ if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
 
 The generated client only populates `JSON200` when the response `Content-Type` is JSON.
 
-This check only sees 2xx, 3xx, 404, 412 and 425: the provider's retry client turns every other status into an error (see [Statuses resource code can see](../implementation-conventions/SKILL.md#statuses-resource-code-can-see)). To give a hint for another status, match it in the `err` branch, the way `resultsTooLargeMarker` (`async_report.go`) handles a 413:
+This check only sees 2xx, 3xx, 404, 412 and 425: the provider's retry client turns every other status into an error (see [Statuses resource code can see](../implementation-conventions/SKILL.md#statuses-resource-code-can-see)). To give a hint for another status, read it from the error in the `err` branch: `asAPIError(err)` gives the status, and `problemFromError(err)` the Problem Details `Code` (see [Statuses resource code can see](../implementation-conventions/SKILL.md#statuses-resource-code-can-see)). Older code matches the message instead, the way `resultsTooLargeMarker` (`async_report.go`) handles a 413; that still works, but do not add new markers:
 
 ```go
 const invalidCursorMarker = "non-retryable error: 400"

@@ -238,7 +238,7 @@ func (p *doitProvider) Configure(ctx context.Context, req provider.ConfigureRequ
 	tflog.Debug(ctx, "Request timeout configured", map[string]any{"timeout": requestTimeout.String()})
 
 	// Create a new DoiT client using the configuration values
-	client, err := NewClient(host, doiTAPIToken, customerContext, req.TerraformVersion, p.version, requestTimeout)
+	clients, err := newAPIClients(host, doiTAPIToken, customerContext, req.TerraformVersion, p.version, requestTimeout)
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Unable to Create DoiT API Client",
@@ -249,10 +249,10 @@ func (p *doitProvider) Configure(ctx context.Context, req provider.ConfigureRequ
 		return
 	}
 
-	// Make the DoiT client available during DataSource and Resource
-	// type Configure methods.
-	resp.DataSourceData = client
-	resp.ResourceData = client
+	// Make the DoiT clients available during DataSource and Resource
+	// type Configure methods (see provider_data.go).
+	resp.DataSourceData = clients
+	resp.ResourceData = clients
 
 	tflog.Info(ctx, "Configured DoiT client", map[string]any{"success": true})
 }

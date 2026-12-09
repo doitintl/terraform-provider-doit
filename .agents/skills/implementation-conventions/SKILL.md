@@ -175,7 +175,9 @@ if resp.StatusCode() != 201 {
 
 ### Statuses resource code can see
 
-`DCIRetryClient.Do` returns a response only for 2xx, 3xx, 404, 412 and 425. Every other status becomes an error: 429/502/503/504 after the retries, the rest as `backoff.Permanent`. The error message (`non-retryable error: 403, body: ...`) already carries the status and body.
+`DCIRetryClient.Do` returns a response only for 2xx, 3xx, 404, 412 and 425. Every other status becomes an error: 429/502/503/504 (and a `409 idempotency_request_in_progress` on a request with an `Idempotency-Key`) after the retries, the rest as `backoff.Permanent`. A 429/502/503/504 whose Problem Details body says `"retryable": false` is not retried. The error is an `*apiError` (`api_error.go`) with `StatusCode`, `Header` and `Body` fields; its message (`non-retryable error: 403, body: ...`) carries the status and body.
+
+To act on an error status, read the error instead of the message: `problemFromError(err)` (`api_problem.go`) decodes the Problem Details body (`Code`, `Retryable`, `Details`, `RequestID()`), and `asAPIError(err)` gives the status and headers. Branch on `Code`, never on `Title` or `Detail`. The older string markers (`invalidCursorMarker`, `resultsTooLargeMarker`) still work, because the message text is unchanged, but new code should not add more.
 
 So never branch on `StatusCode() == 403` (or any other status outside that list), and never read `JSON403`/`ApplicationproblemJSON500`-style typed bodies for it: the call returns `nil, err`, the `err != nil` branch runs first, and the code you wrote is unreachable. Unit tests that call a helper directly will not catch this. If a resource genuinely needs another status (as 412 and 425 do), add it to the pass-through case in `DCIRetryClient.Do` and its status table in `client.go`.
 
@@ -225,21 +227,44 @@ resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 
 
 
-## Configure Error Type
+## Configure
 
-The error string in `Configure()` must match the type — "Resource" for resources, "Data Source" for data sources:
+The provider hands every resource and data source an `*apiClients` holding the v1 client (`clients.v1`, package `models`) and the v2 client (`clients.v2`, package `modelsv2`). Both share one transport, token, User-Agent and `X-Tenant-Id`. Get them through the helper of your kind (`provider_data.go`), which holds the "Unexpected Resource/Data Source Configure Type" diagnostic:
 
 ```go
-// Resource
-func (r *myResource) Configure(ctx context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
-    resp.Diagnostics.AddError(
-        "Unexpected Resource Configure Type",  // ← must say "Resource"
-        // ...
-    )
+func (r *myResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
+    clients, diags := resourceClients(req.ProviderData) // dataSourceClients in a data source
+    resp.Diagnostics.Append(diags...)
+    if clients == nil {
+        return
+    }
+    r.client = clients.v1 // clients.v2 for an endpoint of the v2 spec
 }
 ```
 
-> **Linter:** `configuretype` — catches mismatches (common scaffold bug).
+Never type-assert `req.ProviderData` yourself, and never build a client in `Configure`. `ProviderData` is untyped, so a wrong assertion compiles; `TestProviderConfigureContract` configures every registered resource and data source to catch it. In unit tests, pass `ProviderData: &apiClients{v1: client}`.
+
+> **Linter:** `configuretype` — flags a resource calling `dataSourceClients` (or the wrong summary string), and the reverse.
+
+## v2 endpoints
+
+Every new endpoint is in the v2 spec (`OpenAPI/openapi_spec_v2.yml`, api-specs `external-api-v2`). The spec is changed only with `make sync-spec-v2 VERSION=<release>`; the resource or data source goes into `OpenAPI/v2/resources.yml` / `datasources.yml` and `make generate-v2` builds its schema and client operations.
+
+- **Client:** `clients.v2` from `Configure` (above). There is no separate constructor.
+- **Errors:** v2 errors are RFC 9457 Problem Details. Show them with `apiErrorDetail("Could not create the thing", err)`, which renders title, detail, status, code, field details and the request ID, instead of the raw body. To branch on the error, decode it: `if problem, ok := problemFromError(err); ok && problem.Code == "onboarding.connection_exists" { ... }`.
+- **Headers come from the operation, not the HTTP method.** Set the per-request headers (`Idempotency-Key`, `If-Match`) exactly where the generated `...Params` struct of the operation declares them; a field that is not there must not be invented, and the resource keeps no state for it. Leave `XTenantId` nil: every v2 operation declares the optional `X-Tenant-Id`, but the shared request editor sets it from the provider's `customer_context`. In the onboarding spec (2.4.0), for example:
+
+  | Operations | `Idempotency-Key` | `If-Match` |
+  |---|---|---|
+  | Cloud Connect AWS / GCP / Azure: create | yes | no |
+  | Cloud Connect: PATCH, DELETE; Azure billing subscriptions: PATCH, DELETE | yes | yes (strong `etag`) |
+  | GCP billing accounts: create, DELETE; Azure billing: create, `enable-amortized-cost` | yes | no (GCP billing accounts have no `etag`) |
+  | `.../requirements` and `.../actions/verify` POSTs | no | no |
+
+- **`Idempotency-Key`**, where the operation declares it: mint it once per request with `newIdempotencyKey()` and put it in the generated params. Transport retries (429, 502–504, 409 `idempotency_request_in_progress`) resend the same request and key, which is what makes them safe. A request you change (a new `If-Match` after a 412) needs a new key: the API fingerprints the request and answers a reused key with a different request with `422 idempotency_key_reused`.
+- **Refusals that clear by themselves** (IAM access that has not propagated, a busy account): wrap the call in `retryOnProblemCodes(ctx, []string{"<service>.<code>"}, func(key string) error {...})`. It retries only 4xx refusals with a listed code and `"retryable": true` (never a 5xx, which does not guarantee the request had no effect), waits `Retry-After` or `problemRetryInterval`, and passes a new key per attempt, because the API's idempotency store replays a refused response for the same key for 24 hours. List codes deliberately: some retryable codes last far longer than an apply should wait.
+- **`If-Match`**, where the operation declares it: keep the strong `etag` from the response in state and send it. A stale one answers `412 precondition_failed`, which comes back as a response (see above): refetch the current `etag`, and retry a DELETE once with it and a new key; for a PATCH, report the conflict instead of retrying, so a concurrent change is not overwritten silently. A missing one answers `428`. An operation without `If-Match` (GCP billing DELETE) has no ETag to track.
+- **PATCH** bodies are `application/merge-patch+json`: use the generated `...WithApplicationMergePatchPlusJSONBody` method. An omitted key is untouched and `null` removes it (nullable fields are `nullable.Nullable`).
 
 ## Interface Satisfaction Style
 

@@ -37,7 +37,7 @@ func readDimensionHelper(t *testing.T, typ, id, body string) (dimensionDataSourc
 
 	ds := NewDimensionDataSource()
 	var configureResp datasource.ConfigureResponse
-	ds.(datasource.DataSourceWithConfigure).Configure(ctx, datasource.ConfigureRequest{ProviderData: client}, &configureResp)
+	ds.(datasource.DataSourceWithConfigure).Configure(ctx, datasource.ConfigureRequest{ProviderData: &apiClients{v1: client}}, &configureResp)
 	if configureResp.Diagnostics.HasError() {
 		t.Fatalf("configuring data source: %v", configureResp.Diagnostics)
 	}

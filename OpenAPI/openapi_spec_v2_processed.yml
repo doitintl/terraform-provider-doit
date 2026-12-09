@@ -5,9 +5,24 @@ info:
   version: v2
 servers:
   - url: ${API_BASE_URL}
+x-samples-languages:
+  - curl
+  - go
+  - node
+  - python
+x-cli-config:
+  security: bearerAuth
 security:
   - bearerAuth: []
-tags: []
+tags:
+  - name: AWS Cloud Connect
+    description: Resolve prerequisites and manage AWS account Cloud Connect access.
+  - name: Azure Billing
+    description: Resolve prerequisites and manage Microsoft Azure billing export connections.
+  - name: Azure Cloud Connect
+    description: Resolve prerequisites and manage Microsoft Azure management-group Cloud Connect access.
+  - name: GCP Cloud Connect
+    description: Resolve prerequisites and manage Google Cloud organization, project, and dataset Cloud Connect access.
 paths: {}
 components:
   securitySchemes:
@@ -24,10 +39,7 @@ components:
         to disambiguate which customer the request applies to.
       type: http
       scheme: bearer
-x-samples-languages:
-  - curl
-  - go
-  - node
-  - python
-x-cli-config:
-  security: bearerAuth
+  schemas: {}
+  responses: {}
+  parameters: {}
+  headers: {}

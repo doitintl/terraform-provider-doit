@@ -14,6 +14,7 @@ import (
 
 	"github.com/cenkalti/backoff/v5"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
+	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"golang.org/x/oauth2"
 )
@@ -46,10 +47,22 @@ import (
 //   - 502 (Bad Gateway): Temporary upstream issue
 //   - 503 (Service Unavailable): Temporary server overload; respects Retry-After when present, else exponential backoff
 //   - 504 (Gateway Timeout): Temporary timeout
+//   - 409 (Conflict) with the Problem code idempotency_request_in_progress, on a
+//     request that carries an Idempotency-Key: the request with that key is
+//     still running, and sending the same request again is answered once it
+//     completes
+//
+// A 429, 502, 503, 504 or 409 idempotency_request_in_progress whose Problem
+// Details body says "retryable": false is not retried: the API states that the
+// same request cannot succeed (for example 429 quota_exceeded). A body without
+// the field is retried as before.
 //
 // Apart from the 404 and 425 passthroughs described above and below, all other
 // 4xx/5xx errors are treated as permanent failures (no retry). This deliberately
 // includes 524 — see httpStatusCloudflareTimeout.
+//
+// Every error for a response is an *apiError (see api_error.go): status,
+// headers and body as fields, read with errors.As.
 //
 // # NOT Suitable For
 //
@@ -206,6 +219,8 @@ func parseRetryAfterBounded(header string, now time.Time, minWait, maxWait time.
 // | 429 | Retry with Retry-After or exponential backoff |
 // | 503 | Retry with Retry-After when usable, else exponential backoff |
 // | 502, 504 | Retry with exponential backoff |
+// | 409 idempotency_request_in_progress | Retry the same request (same Idempotency-Key) with exponential backoff |
+// | 429, 502, 503, 504, 409 in progress with "retryable": false | Permanent error - no retry |
 // | 524 | Permanent error - no retry (Cloudflare edge timeout) |
 // | Other 4xx/5xx | Permanent error - no retry |
 //
@@ -232,11 +247,12 @@ func (c *DCIRetryClient) Do(req *http.Request) (*http.Response, error) {
 		}
 	}
 
-	// lastFailure is the most recent retryable response (429, 502, 503, 504).
+	// lastFailure is the most recent retryable response (429, 502, 503, 504, or
+	// 409 idempotency_request_in_progress).
 	// The retry loop reports only the context error when the deadline ends it,
 	// which hides why every attempt was refused, so it is attached to that error
 	// below. The operation closure runs sequentially, so no lock is needed.
-	var lastFailure error
+	var lastFailure *apiError
 
 	// doAttempt sends one attempt and classifies the response. It returns a
 	// response only for the statuses handed back to the caller.
@@ -273,6 +289,9 @@ func (c *DCIRetryClient) Do(req *http.Request) (*http.Response, error) {
 			// Respect Retry-After header if present
 			retryAfter := resp.Header.Get("Retry-After")
 			lastFailure = retryableFailure(resp)
+			if lastFailure.declinesRetry() {
+				return nil, declinedRetry(&lastFailure)
+			}
 
 			if wait, ok := parseRetryAfter(retryAfter, time.Now()); ok {
 				tflog.Debug(req.Context(), "Rate limited, honoring Retry-After", map[string]any{
@@ -293,6 +312,9 @@ func (c *DCIRetryClient) Do(req *http.Request) (*http.Response, error) {
 			// 503. Honor it when usable; otherwise fall back to exponential backoff.
 			retryAfter := resp.Header.Get("Retry-After")
 			lastFailure = retryableFailure(resp)
+			if lastFailure.declinesRetry() {
+				return nil, declinedRetry(&lastFailure)
+			}
 			if wait, ok := parseRetryAfter(retryAfter, time.Now()); ok {
 				tflog.Debug(req.Context(), "Service unavailable, honoring Retry-After", map[string]any{
 					"url":         req.URL.String(),
@@ -306,7 +328,29 @@ func (c *DCIRetryClient) Do(req *http.Request) (*http.Response, error) {
 		case http.StatusBadGateway, http.StatusGatewayTimeout:
 			// Temporary server errors - retry with backoff
 			lastFailure = retryableFailure(resp)
+			if lastFailure.declinesRetry() {
+				return nil, declinedRetry(&lastFailure)
+			}
 			return nil, fmt.Errorf("temporary server error: %d", resp.StatusCode)
+
+		case http.StatusConflict:
+			// A 409 is final, except when the Idempotency-Key of this request
+			// belongs to a request that is still running: typically the
+			// attempt that a 502, 503 or 504 cut off. Sending the same request
+			// (same key) again is answered once that one completes, with its
+			// result. A new key instead would run the write a second time.
+			failure := permanentFailure(resp)
+			if req.Header.Get("Idempotency-Key") != "" {
+				if problem, ok := failure.problem(); ok && problem.Code == problemCodeIdempotencyInProgress && !failure.declinesRetry() {
+					failure.capForRetry()
+					lastFailure = failure
+					tflog.Debug(req.Context(), "Request with this Idempotency-Key still in progress, retrying", map[string]any{
+						"url": req.URL.String(),
+					})
+					return nil, fmt.Errorf("idempotent request in progress: %d", resp.StatusCode)
+				}
+			}
+			return nil, backoff.Permanent(failure)
 
 		case http.StatusOK, http.StatusCreated, http.StatusAccepted, http.StatusNoContent,
 			http.StatusNotFound,           // 404 - INTENTIONALLY passed through for Terraform resource semantics
@@ -339,15 +383,7 @@ func (c *DCIRetryClient) Do(req *http.Request) (*http.Response, error) {
 			//   time out again. Failing fast here is what surfaces the 524 to
 			//   the user instead of an opaque deadline error.
 			if resp.StatusCode >= 400 {
-				respBodyBytes, readErr := io.ReadAll(resp.Body)
-				closeErr := resp.Body.Close()
-				if readErr != nil {
-					return nil, backoff.Permanent(fmt.Errorf("non-retryable error: %d, failed to read body: %w", resp.StatusCode, readErr))
-				}
-				if closeErr != nil {
-					return nil, backoff.Permanent(fmt.Errorf("non-retryable error: %d, body: %s, failed to close body: %w", resp.StatusCode, string(respBodyBytes), closeErr))
-				}
-				return nil, backoff.Permanent(fmt.Errorf("non-retryable error: %d, body: %s", resp.StatusCode, string(respBodyBytes)))
+				return nil, backoff.Permanent(permanentFailure(resp))
 			}
 			// 2xx and 3xx codes that aren't explicitly handled above
 			return resp, nil
@@ -414,52 +450,21 @@ func (b *cancelOnCloseBody) Close() error {
 	return err
 }
 
-// maxRetryableFailureBody bounds how much of a retryable response is kept for
-// the error that reports it.
-const maxRetryableFailureBody = 4096
-
-// retryableFailureReadTimeout bounds how long capturing a retryable response's
-// body may hold the retry back. The body only enriches an error, so a server
-// that sends headers and then stalls must not cost the request timeout.
-const retryableFailureReadTimeout = 2 * time.Second
-
-// retryableFailure reads the body of a response that is about to be retried and
-// describes the response as an error: its status and what the API said.
+// apiClients holds the generated clients of both API generations: v1
+// (OpenAPI/openapi_spec_full.yml, package models) and v2 (api-specs
+// external-api-v2, package modelsv2). The provider builds one value in
+// Configure and hands it to every resource and data source as provider data
+// (see provider_data.go).
 //
-// The body is read and closed on a goroutine, and the wait for it is bounded.
-// Closing a body from another goroutine cannot interrupt a stalled read (Close
-// waits for the reader), so a stalled body is abandoned instead: the goroutine
-// ends, and closes the body, when the attempt's context is cancelled, which Do
-// does as soon as the attempt is over.
-func retryableFailure(resp *http.Response) error {
-	type captured struct {
-		body []byte
-		err  error
-	}
-	done := make(chan captured, 1)
-	go func() {
-		body, err := io.ReadAll(io.LimitReader(resp.Body, maxRetryableFailureBody))
-		if closeErr := resp.Body.Close(); closeErr != nil {
-			log.Printf("[WARN] Error closing response body: %v", closeErr)
-		}
-		done <- captured{body: body, err: err}
-	}()
-
-	timer := time.NewTimer(retryableFailureReadTimeout)
-	defer timer.Stop()
-
-	select {
-	case c := <-done:
-		if c.err != nil {
-			return fmt.Errorf("status: %d, failed to read body: %w", resp.StatusCode, c.err)
-		}
-		return fmt.Errorf("status: %d, body: %s", resp.StatusCode, string(c.body))
-	case <-timer.C:
-		return fmt.Errorf("status: %d, body: not received within %s", resp.StatusCode, retryableFailureReadTimeout)
-	}
+// Both clients share one transport and one request editor, so they send the
+// same token, User-Agent and X-Tenant-Id, use the same host, and retry through
+// the same DCIRetryClient.
+type apiClients struct {
+	v1 *models.ClientWithResponses
+	v2 *modelsv2.ClientWithResponses
 }
 
-// NewClient creates a new API client with retry logic.
+// NewClient creates a new v1 API client with retry logic.
 //
 // The terraformVersion and providerVersion parameters are used to construct
 // a User-Agent header following HashiCorp conventions:
@@ -468,20 +473,61 @@ func retryableFailure(resp *http.Response) error {
 //
 // The TF_APPEND_USER_AGENT environment variable is also respected, allowing
 // users to append custom identifiers (e.g., CI system, org name).
+//
+// The provider itself uses newAPIClients, which builds the v2 client next to
+// this one. NewClient stays for callers that only need v1, such as the
+// acceptance test sweepers.
 func NewClient(host, apiToken, customerContext, terraformVersion, providerVersion string, requestTimeout time.Duration) (*models.ClientWithResponses, error) {
 	return newClientWithHTTPClient(host, apiToken, customerContext, terraformVersion, providerVersion, &http.Client{
 		Timeout: requestTimeout,
 	})
 }
 
-// newClientWithHTTPClient creates a client using an explicit *http.Client.
+// newAPIClients creates the v1 and v2 API clients on one transport with a
+// per-request timeout of requestTimeout. See NewClient for the User-Agent.
+func newAPIClients(host, apiToken, customerContext, terraformVersion, providerVersion string, requestTimeout time.Duration) (*apiClients, error) {
+	return newAPIClientsWithHTTPClient(host, apiToken, customerContext, terraformVersion, providerVersion, &http.Client{
+		Timeout: requestTimeout,
+	})
+}
+
+// newClientWithHTTPClient creates a v1 client using an explicit *http.Client.
 // This allows test servers (such as httptest.NewTestServer) to route in-memory
 // without TCP listeners.
 func newClientWithHTTPClient(host, apiToken, customerContext, terraformVersion, providerVersion string, httpClient *http.Client) (*models.ClientWithResponses, error) {
+	clients, err := newAPIClientsWithHTTPClient(host, apiToken, customerContext, terraformVersion, providerVersion, httpClient)
+	if err != nil {
+		return nil, err
+	}
+	return clients.v1, nil
+}
+
+// newAPIClientsWithHTTPClient creates both clients using an explicit
+// *http.Client, wrapped once in a DCIRetryClient that both share.
+func newAPIClientsWithHTTPClient(host, apiToken, customerContext, terraformVersion, providerVersion string, httpClient *http.Client) (*apiClients, error) {
 	retryClient := &DCIRetryClient{
 		client: httpClient,
 	}
+	editor := newRequestEditor(apiToken, customerContext, terraformVersion, providerVersion)
 
+	v1, err := models.NewClientWithResponses(host,
+		models.WithHTTPClient(retryClient),
+		models.WithRequestEditorFn(editor))
+	if err != nil {
+		return nil, fmt.Errorf("creating the v1 API client: %w", err)
+	}
+	v2, err := modelsv2.NewClientWithResponses(host,
+		modelsv2.WithHTTPClient(retryClient),
+		modelsv2.WithRequestEditorFn(editor))
+	if err != nil {
+		return nil, fmt.Errorf("creating the v2 API client: %w", err)
+	}
+	return &apiClients{v1: v1, v2: v2}, nil
+}
+
+// newRequestEditor returns the request editor of both clients: the bearer
+// token, the User-Agent and, when set, the X-Tenant-Id header.
+func newRequestEditor(apiToken, customerContext, terraformVersion, providerVersion string) func(context.Context, *http.Request) error {
 	ts := oauth2.StaticTokenSource(
 		&oauth2.Token{AccessToken: apiToken},
 	)
@@ -491,21 +537,19 @@ func newClientWithHTTPClient(host, apiToken, customerContext, terraformVersion, 
 		userAgent += " " + add
 	}
 
-	return models.NewClientWithResponses(host,
-		models.WithHTTPClient(retryClient),
-		models.WithRequestEditorFn(func(_ context.Context, req *http.Request) error {
-			token, err := ts.Token()
-			if err != nil {
-				return err
-			}
-			token.SetAuthHeader(req)
-			req.Header.Set("User-Agent", userAgent)
-			if customerContext != "" {
-				// DoiT employees scope requests to a customer via the
-				// X-Tenant-Id header. This replaced the former
-				// customerContext query parameter.
-				req.Header.Set("X-Tenant-Id", customerContext)
-			}
-			return nil
-		}))
+	return func(_ context.Context, req *http.Request) error {
+		token, err := ts.Token()
+		if err != nil {
+			return err
+		}
+		token.SetAuthHeader(req)
+		req.Header.Set("User-Agent", userAgent)
+		if customerContext != "" {
+			// DoiT employees scope requests to a customer via the
+			// X-Tenant-Id header. This replaced the former
+			// customerContext query parameter.
+			req.Header.Set("X-Tenant-Id", customerContext)
+		}
+		return nil
+	}
 }
