@@ -440,7 +440,7 @@ func readComposerRecipeResults(t *testing.T, server *httptest.Server, overrides 
 
 	ds := NewComposerRecipeResultsDataSource()
 	var configureResp datasource.ConfigureResponse
-	ds.(datasource.DataSourceWithConfigure).Configure(ctx, datasource.ConfigureRequest{ProviderData: client}, &configureResp)
+	ds.(datasource.DataSourceWithConfigure).Configure(ctx, datasource.ConfigureRequest{ProviderData: &apiClients{v1: client}}, &configureResp)
 	if configureResp.Diagnostics.HasError() {
 		t.Fatal(configureResp.Diagnostics)
 	}

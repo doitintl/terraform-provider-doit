@@ -1186,6 +1186,9 @@ func ReportResourceSchema(ctx context.Context) schema.Schema {
 				Computed:            true,
 				Description:         "Report description.",
 				MarkdownDescription: "Report description.",
+				Validators: []validator.String{
+					stringvalidator.UTF8LengthAtMost(2500),
+				},
 			},
 			"folder_id": schema.StringAttribute{
 				Optional:            true,
@@ -1211,6 +1214,9 @@ func ReportResourceSchema(ctx context.Context) schema.Schema {
 				Computed:            true,
 				Description:         "Report name.",
 				MarkdownDescription: "Report name.",
+				Validators: []validator.String{
+					stringvalidator.UTF8LengthAtMost(256),
+				},
 			},
 			"type": schema.StringAttribute{
 				Computed:            true,

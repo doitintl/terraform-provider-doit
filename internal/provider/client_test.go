@@ -121,3 +121,40 @@ func TestNewClient_UserAgentAppend(t *testing.T) {
 		t.Errorf("User-Agent = %q, want %q", got, expected)
 	}
 }
+
+// TestNewClient_HostValidation checks that a host without an http or https
+// scheme or without a hostname is refused when the client is built. Requests to such a host fail in the
+// transport before they are sent, and the retry client retries that failure
+// until the context deadline, so it has to be caught here.
+func TestNewClient_HostValidation(t *testing.T) {
+	server := httptest.NewTestServer(t, http.NotFoundHandler())
+	httpClient := server.Client() // starts the server and assigns server.URL
+
+	tests := []struct {
+		name    string
+		host    string
+		wantErr bool
+	}{
+		{name: "empty", host: "", wantErr: true},
+		{name: "root path", host: "/", wantErr: true},
+		{name: "no scheme", host: "api.doit.com", wantErr: true},
+		{name: "scheme without host", host: "https://", wantErr: true},
+		{name: "misspelled scheme", host: "htps://api.doit.com", wantErr: true},
+		{name: "unsupported scheme", host: "ftp://api.doit.com", wantErr: true},
+		{name: "port without hostname", host: "https://:443", wantErr: true},
+		{name: "userinfo without hostname", host: "https://user@", wantErr: true},
+		{name: "opaque without slashes", host: "https:api.doit.com", wantErr: true},
+		{name: "default host", host: HostURL},
+		{name: "uppercase scheme", host: "HTTPS://api.doit.com"},
+		{name: "IPv6 with port", host: "https://[::1]:8080"},
+		{name: "test server", host: server.URL},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := newClientWithHTTPClient(tt.host, "test-token", "", "1.9.0", "dev", httpClient)
+			if gotErr := err != nil; gotErr != tt.wantErr {
+				t.Fatalf("newClientWithHTTPClient(%q) error = %v, wantErr %v", tt.host, err, tt.wantErr)
+			}
+		})
+	}
+}

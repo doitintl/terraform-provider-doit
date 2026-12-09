@@ -327,7 +327,7 @@ func TestAccBudget_InvalidRequiredValues(t *testing.T) {
   end_period = 1761955200000
   %s
 }`, budgetRequiredScopesBlock()),
-			`string length must be at least 1`,
+			`must be at least 1`,
 		},
 		{
 			"empty scopes",
@@ -1297,7 +1297,7 @@ func TestAccBudget_CollaboratorsWithoutOwner(t *testing.T) {
 // configs at plan time. If this test fails, the API changed and the validator
 // (and its documentation) should be revisited.
 func TestAccBudget_APIAppendsOwnerToEmptyCollaborators(t *testing.T) {
-	skipIfNoAcc(t)
+	requireAccEnv(t)
 	testAccPreCheckFunc(t)()
 
 	client := getAPIClient(t)

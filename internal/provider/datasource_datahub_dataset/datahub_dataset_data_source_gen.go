@@ -12,6 +12,11 @@ import (
 func DatahubDatasetDataSourceSchema(ctx context.Context) schema.Schema {
 	return schema.Schema{
 		Attributes: map[string]schema.Attribute{
+			"anomaly_detection": schema.BoolAttribute{
+				Computed:            true,
+				Description:         "Whether cost anomaly detection is turned on for the dataset.",
+				MarkdownDescription: "Whether cost anomaly detection is turned on for the dataset.",
+			},
 			"description": schema.StringAttribute{
 				Computed:            true,
 				Description:         "The description of the dataset.",
@@ -54,11 +59,12 @@ func DatahubDatasetDataSourceSchema(ctx context.Context) schema.Schema {
 }
 
 type DatahubDatasetModel struct {
-	Description types.String `tfsdk:"description"`
-	DisplayName types.String `tfsdk:"display_name"`
-	LastUpdated types.String `tfsdk:"last_updated"`
-	LogoName    types.String `tfsdk:"logo_name"`
-	Name        types.String `tfsdk:"name"`
-	Records     types.Int64  `tfsdk:"records"`
-	UpdatedBy   types.String `tfsdk:"updated_by"`
+	AnomalyDetection types.Bool   `tfsdk:"anomaly_detection"`
+	Description      types.String `tfsdk:"description"`
+	DisplayName      types.String `tfsdk:"display_name"`
+	LastUpdated      types.String `tfsdk:"last_updated"`
+	LogoName         types.String `tfsdk:"logo_name"`
+	Name             types.String `tfsdk:"name"`
+	Records          types.Int64  `tfsdk:"records"`
+	UpdatedBy        types.String `tfsdk:"updated_by"`
 }

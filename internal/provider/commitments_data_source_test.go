@@ -254,7 +254,7 @@ var (
 
 func getCommitmentCount(t *testing.T) int {
 	t.Helper()
-	skipIfNoAcc(t)
+	requireAccEnv(t)
 	commitmentCountOnce.Do(func() {
 		commitmentCount = computeCommitmentCount(t)
 	})
@@ -288,7 +288,7 @@ func computeCommitmentCount(t *testing.T) int {
 
 func getCommitmentFirstPageToken(t *testing.T, maxResults int64) string {
 	t.Helper()
-	skipIfNoAcc(t)
+	requireAccEnv(t)
 	client := getAPIClient(t)
 	ctx := t.Context()
 

@@ -15,9 +15,775 @@ x-cli-config:
 security:
   - bearerAuth: []
 tags:
+  - name: AWS Cloud Connect
+    description: Resolve prerequisites and manage AWS account Cloud Connect access.
+  - name: Azure Billing
+    description: Resolve prerequisites and manage Microsoft Azure billing export connections.
+  - name: Azure Cloud Connect
+    description: Resolve prerequisites and manage Microsoft Azure management-group Cloud Connect access.
   - name: GCP Cloud Connect
     description: Resolve prerequisites and manage Google Cloud organization, project, and dataset Cloud Connect access.
 paths:
+  /onboarding/v2/cloud-connect/aws/requirements:
+    post:
+      operationId: resolveAwsCloudConnectRequirements
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [AWS Cloud Connect]
+      summary: Resolve AWS Cloud Connect requirements
+      description: |
+        Resolves customer-specific AWS Cloud Connect prerequisites, trust
+        configuration, per-feature permissions, required inputs, and deployment
+        artifacts for an AWS account or AWS Organization root/OU. Read-only.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/DryRun"
+      requestBody:
+        description: AWS scope and optional feature selection to evaluate.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AwsRequirementsRequest"
+            examples:
+              account:
+                summary: Single AWS account requirements
+                value:
+                  scopeKind: aws_account
+                  accountId: "123456789012"
+                  featureIds: [core, quotas]
+      responses:
+        "200":
+          description: Resolved AWS Cloud Connect requirements and deployment artifacts.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AwsRequirementsResponse"
+              examples:
+                account:
+                  summary: Resolved AWS account requirements
+                  value:
+                    catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                    policyVersion: "2026-12-01"
+                    scopeKind: aws_account
+                    accountId: "123456789012"
+                    managementAccountId: null
+                    targetId: null
+                    variant: standalone
+                    preconditions:
+                      status: satisfied
+                      findings: []
+                    identity:
+                      status: resolved
+                      kind: aws_iam_role
+                      roleName: doitintl_dci_cloudconnect
+                      externalId: example-external-id
+                    features:
+                      - id: core
+                        status: available
+                        requirementsSatisfied: true
+                    artifacts:
+                      - artifactId: aws-cloudformation-account
+                        kind: cloudformation
+                        registration: callback
+                        requirementsSatisfied: true
+                    followUps: []
+                    trustPolicyDocument: '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"AWS":"arn:aws:iam::068664126052:root"},"Action":"sts:AssumeRole","Condition":{"StringEquals":{"sts:ExternalId":"example-external-id"}}}]}'
+                    inlinePolicies:
+                      - name: PartnerAccess
+                        document: '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["iam:Get*","iam:List*"],"Resource":"*"}]}'
+                    managedPolicyArns:
+                      - arn:aws:iam::aws:policy/AWSBillingReadOnlyAccess
+                      - arn:aws:iam::aws:policy/AWSSavingsPlansReadOnlyAccess
+                      - arn:aws:iam::aws:policy/SecurityAudit
+                    policies:
+                      - name: core
+                        description: DoiT core read-only permissions.
+                        document: '{"Version":"2012-10-17","Statement":[{"Sid":"CorePolicy","Effect":"Allow","Action":["amplify:GetApp"],"Resource":"*"}]}'
+                    auxiliaryRoles: []
+                    oidcProviders: []
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /onboarding/v2/cloud-connect/aws/accounts:
+    get:
+      operationId: listAwsCloudConnectAccounts
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [AWS Cloud Connect]
+      summary: List AWS Cloud Connect accounts
+      description: >-
+        Lists registered AWS Cloud Connect accounts for the authenticated customer. Supported `filter` keys: `accountId`, `featureIds` (for example `accountId:123456789012|featureIds:core`).
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/Filter"
+          description: |
+            Filter as `key:value` pairs, `|` between keys. Supported keys:
+            `accountId`, `featureIds`. Example: `accountId:123456789012|featureIds:core`.
+            See [Filter](#/components/parameters/Filter) for the full grammar.
+        - $ref: "#/components/parameters/MaxResults"
+        - $ref: "#/components/parameters/PageToken"
+      responses:
+        "200":
+          description: Page of AWS Cloud Connect accounts.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AwsCloudConnectAccountListResponse"
+              examples:
+                page:
+                  summary: Single AWS account page
+                  value:
+                    items:
+                      - id: amazon-web-services-AROAI1234567890EXAMPLE
+                        etag: '"1.b7c2d9e0"'
+                        revision: "1"
+                        accountId: "123456789012"
+                        roleArn: arn:aws:iam::123456789012:role/doitintl_dci_cloudconnect
+                        roleId: AROAI1234567890EXAMPLE
+                        bindingId: binding_aws_account_123456789012
+                        featureIds: [core, quotas]
+                        featureInputs: null
+                        catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                        registeredVia: api
+                        clientUserAgent: terraform-provider-doit/1.6.0
+                        registration:
+                          status: registered
+                          registrationTime: "2026-11-23T12:00:00Z"
+                        baselineChecks:
+                          status: passed
+                          checkTime: "2026-11-23T12:00:00Z"
+                        featureVerification:
+                          status: passed
+                          observationTime: "2026-11-23T12:00:00Z"
+                          checkedRevision: "1"
+                          catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                        followUps: []
+                    rowCount: 1
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    post:
+      operationId: createAwsCloudConnectAccount
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [AWS Cloud Connect]
+      summary: Register an AWS Cloud Connect account
+      description: |
+        Registers an existing AWS IAM role for Cloud Connect access on one AWS
+        account. `accountId` and `roleArn` are immutable after creation; changing
+        either requires replacing the connection. Returns `409` if a connection
+        already exists for the account. With `dryRun=true`, validates schema,
+        catalog, and billing-asset association and returns `200` with
+        `AwsCloudConnectAccountPreview` and `X-Dry-Run: true` (skipping live
+        `AssumeRole` because the session broker cannot probe an unregistered
+        role), or `422 onboarding.registration_gate_failed` if a gate fails.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/DryRun"
+      requestBody:
+        description: AWS IAM role and feature selection to register.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AwsCloudConnectAccountCreate"
+            examples:
+              create:
+                summary: Register AWS account with core and quotas
+                value:
+                  accountId: "123456789012"
+                  roleArn: arn:aws:iam::123456789012:role/doitintl_dci_cloudconnect
+                  featureIds: [core, quotas]
+      responses:
+        "201":
+          description: AWS Cloud Connect account registered.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AwsCloudConnectAccount"
+              examples:
+                created:
+                  summary: Created AWS Cloud Connect account
+                  value:
+                    id: amazon-web-services-AROAI1234567890EXAMPLE
+                    etag: '"1.b7c2d9e0"'
+                    revision: "1"
+                    accountId: "123456789012"
+                    roleArn: arn:aws:iam::123456789012:role/doitintl_dci_cloudconnect
+                    roleId: AROAI1234567890EXAMPLE
+                    bindingId: binding_aws_account_123456789012
+                    featureIds: [core, quotas]
+                    featureInputs: null
+                    catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                    registeredVia: api
+                    clientUserAgent: terraform-provider-doit/1.6.0
+                    registration:
+                      status: registered
+                      registrationTime: "2026-11-23T12:00:00Z"
+                    baselineChecks:
+                      status: passed
+                      checkTime: "2026-11-23T12:00:00Z"
+                    featureVerification:
+                      status: not_checked
+                    followUps: []
+        "200":
+          description: "Dry-run preview when `dryRun=true` (`X-Dry-Run: true`); generated fields (`id`, `etag`, `revision`) are `null`."
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AwsCloudConnectAccountPreview"
+              examples:
+                dryRun:
+                  summary: Ready AWS create dry-run preview
+                  value:
+                    id: null
+                    etag: null
+                    revision: null
+                    accountId: "123456789012"
+                    roleArn: arn:aws:iam::123456789012:role/doitintl_dci_cloudconnect
+                    bindingId: binding_aws_account_123456789012
+                    featureIds: [core, quotas]
+                    featureInputs: null
+                    catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                    registeredVia: api
+                    clientUserAgent: terraform-provider-doit/1.6.0
+                    registration:
+                      status: registered
+                      registrationTime: null
+                    baselineChecks:
+                      status: not_checked
+                      checkTime: null
+                    featureVerification:
+                      status: not_checked
+                    followUps: []
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /onboarding/v2/cloud-connect/aws/accounts/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ResourceId"
+    get:
+      operationId: getAwsCloudConnectAccount
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [AWS Cloud Connect]
+      summary: Get an AWS Cloud Connect account
+      description: Returns the stored state, desired features, and latest verification summary for an AWS Cloud Connect account.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+      responses:
+        "200":
+          description: AWS Cloud Connect account state.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AwsCloudConnectAccount"
+              examples:
+                account:
+                  summary: Registered AWS Cloud Connect account
+                  value:
+                    id: amazon-web-services-AROAI1234567890EXAMPLE
+                    etag: '"1.b7c2d9e0"'
+                    revision: "1"
+                    accountId: "123456789012"
+                    roleArn: arn:aws:iam::123456789012:role/doitintl_dci_cloudconnect
+                    roleId: AROAI1234567890EXAMPLE
+                    bindingId: binding_aws_account_123456789012
+                    featureIds: [core, quotas]
+                    featureInputs: null
+                    catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                    registeredVia: api
+                    clientUserAgent: terraform-provider-doit/1.6.0
+                    registration:
+                      status: registered
+                      registrationTime: "2026-11-23T12:00:00Z"
+                    baselineChecks:
+                      status: passed
+                      checkTime: "2026-11-23T12:00:00Z"
+                    featureVerification:
+                      status: not_checked
+                    followUps: []
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    patch:
+      operationId: updateAwsCloudConnectAccount
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [AWS Cloud Connect]
+      summary: Update an AWS Cloud Connect account
+      description: |
+        Updates desired features or feature inputs for an AWS Cloud Connect
+        account using RFC 7396 JSON Merge Patch. Requires `If-Match` with the
+        current strong `etag`. When `dryRun=true`, validates the patch and
+        returns the projected resource with `X-Dry-Run: true` without mutating
+        state.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/IfMatchRequired"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/DryRun"
+      requestBody:
+        description: RFC 7396 JSON Merge Patch updating AWS features or feature inputs.
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/AwsCloudConnectAccountPatch"
+            examples:
+              updateFeatures:
+                summary: Add security-hub-insights to an existing AWS account
+                value:
+                  featureIds: [core, quotas, security-hub-insights]
+      responses:
+        "200":
+          description: Updated AWS Cloud Connect account (or projected state when `dryRun=true`).
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AwsCloudConnectAccount"
+              examples:
+                updated:
+                  summary: Updated AWS Cloud Connect account
+                  value:
+                    id: amazon-web-services-AROAI1234567890EXAMPLE
+                    etag: '"2.9a4e1c2f"'
+                    revision: "2"
+                    accountId: "123456789012"
+                    roleArn: arn:aws:iam::123456789012:role/doitintl_dci_cloudconnect
+                    roleId: AROAI1234567890EXAMPLE
+                    bindingId: binding_aws_account_123456789012
+                    featureIds: [core, quotas, security-hub-insights]
+                    featureInputs: null
+                    catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                    registeredVia: api
+                    clientUserAgent: terraform-provider-doit/1.6.0
+                    registration:
+                      status: registered
+                      registrationTime: "2026-11-23T12:00:00Z"
+                    baselineChecks:
+                      status: passed
+                      checkTime: "2026-11-23T12:00:00Z"
+                    featureVerification:
+                      status: not_checked
+                    followUps: []
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    delete:
+      operationId: deleteAwsCloudConnectAccount
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [AWS Cloud Connect]
+      summary: Disconnect an AWS Cloud Connect account
+      description: |
+        Removes DoiT's AWS Cloud Connect record and DoiT-managed feature
+        registrations (such as S3 notifications) using `cleanupScope=doit_only`.
+        Does not delete customer IAM roles. Requires `If-Match`.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/IfMatchRequired"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/CleanupScope"
+        - $ref: "#/components/parameters/DryRun"
+      responses:
+        "204":
+          description: AWS Cloud Connect account disconnected.
+          headers:
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+        "200":
+          description: Dry-run preview when `dryRun=true`.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MutationPreview"
+              examples:
+                deleteDryRun:
+                  summary: Ready AWS disconnect dry-run preview
+                  value:
+                    operation: delete
+                    wouldApply: true
+                    catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                    preconditions: []
+                    plannedFollowUps: []
+                    findings: []
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /onboarding/v2/cloud-connect/aws/accounts/actions/verify:
+    post:
+      operationId: batchVerifyAwsCloudConnectAccounts
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags:
+        - AWS Cloud Connect
+      summary: Batch verify AWS Cloud Connect access
+      description: >-
+        Verify up to ten connections concurrently, preserving input order. Requires Settings permission and provider entitlement. All input and tenant/provider ownership checks complete before any probe; invalid input or inaccessible connections fail the whole request. Probe failures appear as per-item Problem Details in a 200 response. dryRun runs checks without recording them. No idempotency key is required and results are not replayed.
+      parameters:
+        - $ref: '#/components/parameters/XTenantIDOptional'
+        - $ref: '#/components/parameters/DryRun'
+      requestBody:
+        required: true
+        description: Connections and optional selected features to verify.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchVerificationRequest'
+            examples:
+              selected:
+                summary: Refresh selected connections
+                value:
+                  ids:
+                    - connection-1
+                  featureIds:
+                    - core
+      responses:
+        "200":
+          description: Ordered results, including per-item failures. Successful preflight does not guarantee every probe succeeds.
+          headers:
+            Request-Id:
+              $ref: '#/components/headers/RequestID'
+            Content-Language:
+              $ref: '#/components/headers/ContentLanguage'
+            X-RateLimit-Limit:
+              $ref: '#/components/headers/XRateLimitLimit'
+            X-RateLimit-Remaining:
+              $ref: '#/components/headers/XRateLimitRemaining'
+            X-RateLimit-Reset:
+              $ref: '#/components/headers/XRateLimitReset'
+            X-Dry-Run:
+              $ref: '#/components/headers/XDryRun'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AwsBatchVerificationResult'
+              examples:
+                passed:
+                  summary: Successful batch
+                  value:
+                    items:
+                      - id: connection-1
+                        result:
+                          catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                          connectionRevision: "1"
+                          observationTime: "2026-11-23T12:05:00Z"
+                          authentication:
+                            status: passed
+                          recorded: true
+                          checks:
+                            - bindingId: binding_aws_account_123456789012
+                              featureId: core
+                              accountId: "123456789012"
+                              kind: feature_health_check
+                              status: passed
+                              missingPermissions: []
+                              error: null
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "413":
+          $ref: '#/components/responses/RequestTooLarge'
+        "422":
+          $ref: '#/components/responses/UnprocessableContent'
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: '#/components/responses/RateLimited'
+        "500":
+          $ref: '#/components/responses/InternalServerError'
+        "503":
+          $ref: '#/components/responses/ServiceUnavailable'
+  /onboarding/v2/cloud-connect/aws/accounts/{id}/actions/verify:
+    parameters:
+      - $ref: "#/components/parameters/ResourceId"
+    post:
+      operationId: verifyAwsCloudConnectAccount
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [AWS Cloud Connect]
+      summary: Verify AWS Cloud Connect access
+      description: Runs synchronous IAM policy and feature checks for a registered AWS Cloud Connect account.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/DryRun"
+      requestBody:
+        description: Optional subset of feature identifiers to verify.
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerificationRequest"
+            examples:
+              subset:
+                summary: Verify core and quotas
+                value:
+                  featureIds: [core, quotas]
+      responses:
+        "200":
+          description: Synchronous verification result.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AwsVerificationResult"
+              examples:
+                passed:
+                  summary: Passed AWS verification
+                  value:
+                    catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                    connectionRevision: "1"
+                    observationTime: "2026-11-23T12:05:00Z"
+                    authentication:
+                      status: passed
+                    recorded: true
+                    checks:
+                      - bindingId: binding_aws_account_123456789012
+                        featureId: core
+                        accountId: "123456789012"
+                        kind: feature_health_check
+                        status: passed
+                        missingPermissions: []
+                        error: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /onboarding/v2/cloud-connect/gcp/requirements:
     post:
       operationId: resolveGcpCloudConnectRequirements
@@ -795,6 +1561,749 @@ paths:
           $ref: "#/components/responses/InternalServerError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /onboarding/v2/cloud-connect/azure/requirements:
+    post:
+      operationId: resolveAzureCloudConnectRequirements
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [Azure Cloud Connect]
+      summary: Resolve Azure Cloud Connect requirements
+      description: |
+        Resolves DoiT's multi-tenant Entra application ID, required built-in
+        management-group roles, customer binding description marker, and CLI
+        setup artifact for a Microsoft Azure management group. Read-only.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/DryRun"
+      requestBody:
+        description: Azure tenant, management group, and optional feature selection to evaluate.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AzureRequirementsRequest"
+            examples:
+              managementGroup:
+                summary: Azure management-group requirements
+                value:
+                  tenantId: 11111111-1111-4111-8111-111111111111
+                  managementGroupId: mg-finops
+                  featureIds: [advisor]
+      responses:
+        "200":
+          description: Resolved Azure Cloud Connect requirements and setup artifact.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AzureRequirementsResponse"
+              examples:
+                managementGroup:
+                  summary: Resolved Azure management-group requirements
+                  value:
+                    catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                    policyVersion: "2026-12-01"
+                    tenantId: 11111111-1111-4111-8111-111111111111
+                    managementGroupId: mg-finops
+                    preconditions:
+                      status: satisfied
+                      findings: []
+                    identity:
+                      status: resolved
+                      kind: azure_service_principal
+                      applicationId: 00000000-0000-4000-8000-000000000001
+                      customerBinding: doit-cloud-connect-customer:example-token
+                    features:
+                      - id: advisor
+                        status: available
+                        requirementsSatisfied: true
+                    artifacts:
+                      - artifactId: azure-cli-setup
+                        kind: shell
+                        registration: manual
+                        requirementsSatisfied: true
+                    followUps: []
+                    roles: []
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /onboarding/v2/cloud-connect/azure/management-groups:
+    get:
+      operationId: listAzureCloudConnectManagementGroups
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [Azure Cloud Connect]
+      summary: List Azure Cloud Connect management-group connections
+      description: |
+        Lists registered Microsoft Azure management-group Cloud Connect
+        connections for the authenticated customer. Legacy tenant-only billing
+        benefit records are not returned here. Supported `filter` keys:
+        `tenantId`, `managementGroupId`, `featureIds` (for example
+        `tenantId:11111111-1111-4111-8111-111111111111`).
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/Filter"
+          description: |
+            Filter as `key:value` pairs, `|` between keys. Supported keys:
+            `tenantId`, `managementGroupId`, `featureIds`. Example:
+            `tenantId:11111111-1111-4111-8111-111111111111`.
+            See [Filter](#/components/parameters/Filter) for the full grammar.
+        - $ref: "#/components/parameters/MaxResults"
+        - $ref: "#/components/parameters/PageToken"
+      responses:
+        "200":
+          description: Page of Azure Cloud Connect management-group connections.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AzureCloudConnectManagementGroupListResponse"
+              examples:
+                page:
+                  summary: Single Azure management-group page
+                  value:
+                    items:
+                      - id: microsoft-azure-11111111-1111-4111-8111-111111111111
+                        etag: '"1.e4f6a8b2"'
+                        revision: "1"
+                        tenantId: 11111111-1111-4111-8111-111111111111
+                        managementGroupId: mg-finops
+                        bindingId: binding_azure_management_group_mg-finops
+                        featureIds: [advisor]
+                        catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                        registeredVia: api
+                        clientUserAgent: terraform-provider-doit/1.6.0
+                        registration:
+                          status: registered
+                          registrationTime: "2026-11-23T12:00:00Z"
+                        baselineChecks:
+                          status: passed
+                          checkTime: "2026-11-23T12:00:00Z"
+                        featureVerification:
+                          status: not_checked
+                        followUps: []
+                    rowCount: 1
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    post:
+      operationId: createAzureCloudConnectManagementGroup
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [Azure Cloud Connect]
+      summary: Register an Azure Cloud Connect management group
+      description: |
+        Registers DoiT's Entra enterprise application at a Microsoft Azure
+        management group after the required unconditional role assignments have
+        been created with the customer binding description marker returned by
+        `resolveAzureCloudConnectRequirements`. Each Azure tenant supports at
+        most one management-group Cloud Connect connection; registering a
+        second management group in the same tenant returns `409
+        onboarding.connection_exists`. `tenantId` and `managementGroupId` are
+        immutable after creation; changing either requires replacing the
+        connection. With `dryRun=true`, runs the live authentication and
+        role-assignment checks without persisting and returns `200` with
+        `AzureCloudConnectManagementGroupPreview` and `X-Dry-Run: true`, or
+        `422 onboarding.registration_gate_failed` if a gate fails.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/DryRun"
+      requestBody:
+        description: Azure tenant, management group, and feature selection to register.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AzureCloudConnectManagementGroupCreate"
+            examples:
+              create:
+                summary: Register Azure management group with advisor
+                value:
+                  tenantId: 11111111-1111-4111-8111-111111111111
+                  managementGroupId: mg-finops
+                  featureIds: [advisor]
+      responses:
+        "201":
+          description: Azure Cloud Connect management group registered.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AzureCloudConnectManagementGroup"
+              examples:
+                created:
+                  summary: Created Azure management-group connection
+                  value:
+                    id: microsoft-azure-11111111-1111-4111-8111-111111111111
+                    etag: '"1.e4f6a8b2"'
+                    revision: "1"
+                    tenantId: 11111111-1111-4111-8111-111111111111
+                    managementGroupId: mg-finops
+                    bindingId: binding_azure_management_group_mg-finops
+                    featureIds: [advisor]
+                    catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                    registeredVia: api
+                    clientUserAgent: terraform-provider-doit/1.6.0
+                    registration:
+                      status: registered
+                      registrationTime: "2026-11-23T12:00:00Z"
+                    baselineChecks:
+                      status: passed
+                      checkTime: "2026-11-23T12:00:00Z"
+                    featureVerification:
+                      status: not_checked
+                    followUps: []
+        "200":
+          description: "Dry-run preview when `dryRun=true` (`X-Dry-Run: true`); generated fields (`id`, `etag`, `revision`) are `null`."
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AzureCloudConnectManagementGroupPreview"
+              examples:
+                dryRun:
+                  summary: Ready Azure create dry-run preview
+                  value:
+                    id: null
+                    etag: null
+                    revision: null
+                    tenantId: 11111111-1111-4111-8111-111111111111
+                    managementGroupId: mg-finops
+                    bindingId: binding_azure_management_group_mg-finops
+                    featureIds: [advisor]
+                    catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                    registeredVia: api
+                    clientUserAgent: terraform-provider-doit/1.6.0
+                    registration:
+                      status: registered
+                      registrationTime: null
+                    baselineChecks:
+                      status: passed
+                      checkTime: null
+                    featureVerification:
+                      status: not_checked
+                    followUps: []
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /onboarding/v2/cloud-connect/azure/management-groups/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ResourceId"
+    get:
+      operationId: getAzureCloudConnectManagementGroup
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [Azure Cloud Connect]
+      summary: Get an Azure Cloud Connect management-group connection
+      description: Returns the stored state, desired features, and latest verification summary for an Azure management-group Cloud Connect connection.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+      responses:
+        "200":
+          description: Azure Cloud Connect management-group connection state.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AzureCloudConnectManagementGroup"
+              examples:
+                managementGroup:
+                  summary: Registered Azure management-group connection
+                  value:
+                    id: microsoft-azure-11111111-1111-4111-8111-111111111111
+                    etag: '"1.e4f6a8b2"'
+                    revision: "1"
+                    tenantId: 11111111-1111-4111-8111-111111111111
+                    managementGroupId: mg-finops
+                    bindingId: binding_azure_management_group_mg-finops
+                    featureIds: [advisor]
+                    catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                    registeredVia: api
+                    clientUserAgent: terraform-provider-doit/1.6.0
+                    registration:
+                      status: registered
+                      registrationTime: "2026-11-23T12:00:00Z"
+                    baselineChecks:
+                      status: passed
+                      checkTime: "2026-11-23T12:00:00Z"
+                    featureVerification:
+                      status: not_checked
+                    followUps: []
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    patch:
+      operationId: updateAzureCloudConnectManagementGroup
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [Azure Cloud Connect]
+      summary: Update an Azure Cloud Connect management-group connection
+      description: |
+        Updates desired features for an Azure management-group Cloud Connect
+        connection using RFC 7396 JSON Merge Patch. Requires `If-Match`. When
+        `dryRun=true`, validates live management-group role assignments and
+        returns the projected resource with `X-Dry-Run: true` without mutating
+        state.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/IfMatchRequired"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/DryRun"
+      requestBody:
+        description: RFC 7396 JSON Merge Patch updating enabled Azure features.
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/AzureCloudConnectManagementGroupPatch"
+            examples:
+              updateFeatures:
+                summary: Add composer to an Azure management-group connection
+                value:
+                  featureIds: [advisor, composer]
+      responses:
+        "200":
+          description: Updated Azure Cloud Connect management-group connection (or projected state when `dryRun=true`).
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AzureCloudConnectManagementGroup"
+              examples:
+                updated:
+                  summary: Updated Azure management-group connection
+                  value:
+                    id: microsoft-azure-11111111-1111-4111-8111-111111111111
+                    etag: '"2.f1a3b5c7"'
+                    revision: "2"
+                    tenantId: 11111111-1111-4111-8111-111111111111
+                    managementGroupId: mg-finops
+                    bindingId: binding_azure_management_group_mg-finops
+                    featureIds: [advisor, composer]
+                    catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                    registeredVia: api
+                    clientUserAgent: terraform-provider-doit/1.6.0
+                    registration:
+                      status: registered
+                      registrationTime: "2026-11-23T12:00:00Z"
+                    baselineChecks:
+                      status: passed
+                      checkTime: "2026-11-23T12:00:00Z"
+                    featureVerification:
+                      status: not_checked
+                    followUps: []
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    delete:
+      operationId: deleteAzureCloudConnectManagementGroup
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [Azure Cloud Connect]
+      summary: Disconnect an Azure Cloud Connect management-group connection
+      description: |
+        Removes DoiT's Azure management-group Cloud Connect record using
+        `cleanupScope=doit_only`. Does not delete customer Azure role
+        assignments or the Entra service principal. Requires `If-Match`.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/IfMatchRequired"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/CleanupScope"
+        - $ref: "#/components/parameters/DryRun"
+      responses:
+        "204":
+          description: Azure Cloud Connect management-group connection disconnected.
+          headers:
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+        "200":
+          description: Dry-run preview when `dryRun=true`.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MutationPreview"
+              examples:
+                deleteDryRun:
+                  summary: Ready Azure disconnect dry-run preview
+                  value:
+                    operation: delete
+                    wouldApply: true
+                    catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                    preconditions: []
+                    plannedFollowUps: []
+                    findings: []
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /onboarding/v2/cloud-connect/azure/management-groups/actions/verify:
+    post:
+      operationId: batchVerifyAzureCloudConnectManagementGroups
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags:
+        - Azure Cloud Connect
+      summary: Batch verify AZURE Cloud Connect access
+      description: >-
+        Verify up to ten connections concurrently, preserving input order. Requires Settings permission and provider entitlement. All input and tenant/provider ownership checks complete before any probe; invalid input or inaccessible connections fail the whole request. Probe failures appear as per-item Problem Details in a 200 response. dryRun runs checks without recording them. No idempotency key is required and results are not replayed.
+      parameters:
+        - $ref: '#/components/parameters/XTenantIDOptional'
+        - $ref: '#/components/parameters/DryRun'
+      requestBody:
+        required: true
+        description: Connections and optional selected features to verify.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchVerificationRequest'
+            examples:
+              selected:
+                summary: Refresh selected connections
+                value:
+                  ids:
+                    - connection-1
+                  featureIds:
+                    - advisor
+      responses:
+        "200":
+          description: Ordered results, including per-item failures. Successful preflight does not guarantee every probe succeeds.
+          headers:
+            Request-Id:
+              $ref: '#/components/headers/RequestID'
+            Content-Language:
+              $ref: '#/components/headers/ContentLanguage'
+            X-RateLimit-Limit:
+              $ref: '#/components/headers/XRateLimitLimit'
+            X-RateLimit-Remaining:
+              $ref: '#/components/headers/XRateLimitRemaining'
+            X-RateLimit-Reset:
+              $ref: '#/components/headers/XRateLimitReset'
+            X-Dry-Run:
+              $ref: '#/components/headers/XDryRun'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AzureBatchVerificationResult'
+              examples:
+                passed:
+                  summary: Successful batch
+                  value:
+                    items:
+                      - id: connection-1
+                        result:
+                          catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                          connectionRevision: "1"
+                          observationTime: "2026-11-23T12:05:00Z"
+                          authentication:
+                            status: passed
+                          recorded: true
+                          checks:
+                            - bindingId: binding_azure_management_group_mg-finops
+                              featureId: advisor
+                              tenantId: 11111111-1111-4111-8111-111111111111
+                              managementGroupId: mg-finops
+                              kind: feature_health_check
+                              status: passed
+                              missingPermissions: []
+                              error: null
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "413":
+          $ref: '#/components/responses/RequestTooLarge'
+        "422":
+          $ref: '#/components/responses/UnprocessableContent'
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: '#/components/responses/RateLimited'
+        "500":
+          $ref: '#/components/responses/InternalServerError'
+        "503":
+          $ref: '#/components/responses/ServiceUnavailable'
+  /onboarding/v2/cloud-connect/azure/management-groups/{id}/actions/verify:
+    parameters:
+      - $ref: "#/components/parameters/ResourceId"
+    post:
+      operationId: verifyAzureCloudConnectManagementGroup
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [Azure Cloud Connect]
+      summary: Verify Azure Cloud Connect management-group access
+      description: Runs synchronous management-group and role-assignment checks for a registered Azure Cloud Connect connection.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/DryRun"
+      requestBody:
+        description: Optional subset of feature identifiers to verify.
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerificationRequest"
+            examples:
+              subset:
+                summary: Verify advisor feature
+                value:
+                  featureIds: [advisor]
+      responses:
+        "200":
+          description: Synchronous verification result.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AzureVerificationResult"
+              examples:
+                passed:
+                  summary: Passed Azure verification
+                  value:
+                    catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                    connectionRevision: "1"
+                    observationTime: "2026-11-23T12:05:00Z"
+                    authentication:
+                      status: passed
+                    recorded: true
+                    checks:
+                      - bindingId: binding_azure_management_group_mg-finops
+                        featureId: advisor
+                        tenantId: 11111111-1111-4111-8111-111111111111
+                        managementGroupId: mg-finops
+                        kind: feature_health_check
+                        status: passed
+                        missingPermissions: []
+                        error: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /onboarding/v2/billing/gcp/requirements:
     post:
       operationId: resolveGcpBillingRequirements
@@ -1131,6 +2640,618 @@ paths:
           $ref: "#/components/responses/InternalServerError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /onboarding/v2/billing/azure/requirements:
+    post:
+      operationId: resolveAzureBillingRequirements
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [Azure Billing]
+      summary: Resolve Azure billing onboarding requirements
+      description: |
+        Resolves the next deterministic Azure storage account name for the
+        authenticated customer, DoiT's Azure Lighthouse delegation
+        configuration, default storage coordinates, required Cost Management
+        export settings, and prerequisites. Read-only.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/DryRun"
+      responses:
+        "200":
+          description: Resolved Azure billing onboarding requirements.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AzureBillingRequirementsResponse"
+              examples:
+                requirements:
+                  summary: Resolved Azure billing requirements
+                  value:
+                    storageAccountName: examplecustomer1
+                    requiredStorageAccountTags:
+                      doit-customer-id: examplecustomer
+                    lighthouse:
+                      managedByTenantId: 5c0d2242-8740-49a1-9284-8dbb6365df6e
+                      mspOfferName: Doit billing data export
+                      authorizations:
+                        - principalId: d9dad54d-c5fe-444e-84e7-0a29db9c857d
+                          roleDefinitionId: b24988ac-6180-42a0-ab88-20f7382dd24c
+                          displayName: Contributor role
+                        - principalId: d9dad54d-c5fe-444e-84e7-0a29db9c857d
+                          roleDefinitionId: 91c1777a-f3dc-4fae-b103-61d183457e46
+                          displayName: Managed Services Registration assignment Delete Role
+                    defaults:
+                      resourceGroup: doit-billing-data-export
+                      container: exportcontainer
+                      directoryPrefix: exportfiles
+                      blobRetentionDays: 2
+                    exportSettings:
+                      requiredExportType: ActualCost
+                      optionalExportTypes: [FocusCost]
+                      recurrence: Daily
+                      fileFormat: Csv
+                      compressionMode: None
+                      dataOverwriteBehavior: OverwritePreviousReport
+                    prerequisites:
+                      - Deploy Azure Lighthouse delegation granting DoiT access to the target resource group and storage account.
+                      - Create and run a daily ActualCost export (CSV, uncompressed, OverwritePreviousReport) to the storage container before connecting.
+                      - Optionally create and run a daily FocusCost export in the same container and prefix to enable amortized cost.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /onboarding/v2/billing/azure/subscriptions:
+    get:
+      operationId: listAzureBillingSubscriptions
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [Azure Billing]
+      summary: List Azure billing connections
+      description: |
+        Lists registered Microsoft Azure billing export connections for the
+        authenticated customer, sorted by `subscriptionId` ascending. Defaults
+        to `50` items per page (`maxResults` up to `500`) with keyset cursor
+        pagination via `pageToken`.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/MaxResults"
+        - $ref: "#/components/parameters/PageToken"
+      responses:
+        "200":
+          description: Page of Azure billing connections.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AzureBillingSubscriptionListResponse"
+              examples:
+                page:
+                  summary: Single Azure billing connection page
+                  value:
+                    items:
+                      - id: 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+                        etag: "\"a1b2c3d4e5f60718\""
+                        subscriptionId: 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+                        resourceGroup: doit-billing-data-export
+                        storageAccount: examplecustomer
+                        container: exportcontainer
+                        directoryPrefix: exportfiles
+                        directory: exportfiles/DoiT-BillingDataExport
+                        focusDirectory: exportfiles/DoiT-FocusCostExport
+                        amortizedCostEnabled: true
+                        isBillingIngested: true
+                        createTime: "2026-11-24T12:00:00Z"
+                    rowCount: 1
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    post:
+      operationId: createAzureBillingSubscription
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [Azure Billing]
+      summary: Connect an Azure billing subscription
+      description: |
+        Verifies DoiT Azure Lighthouse access and Cost Management export
+        manifests in the specified storage container, then registers the
+        subscription for billing ingestion. Automatically records `focusDirectory`
+        when a valid `FocusCost` export is already present alongside `ActualCost`.
+        Repeating the request for the same subscription and storage location
+        (including a connection originally created in the DoiT Console) refreshes
+        discovered export paths idempotently and returns `201`; passing a
+        different storage location for an already connected subscription returns
+        `409 onboarding.billing_subscription_export_mismatch`. Newly created
+        Azure Lighthouse delegations and Cost Management exports propagate
+        asynchronously; callers may retry retryable `422` errors until the
+        delegation and initial `ActualCost` export manifest are visible.
+        `isBillingIngested` starts `false` and turns `true` asynchronously once
+        the next scheduled daily Azure billing ETL run completes (typically
+        within 24 hours).
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/DryRun"
+      requestBody:
+        description: Azure subscription and Cost Management export storage location.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AzureBillingSubscriptionCreate"
+            examples:
+              create:
+                summary: Connect an Azure subscription with default storage coordinates
+                value:
+                  subscriptionId: 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+                  storageAccount: examplecustomer
+                  resourceGroup: doit-billing-data-export
+                  container: exportcontainer
+                  directoryPrefix: exportfiles
+      responses:
+        "201":
+          description: Azure billing subscription connected.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AzureBillingSubscription"
+              examples:
+                created:
+                  summary: Connected Azure billing subscription
+                  value:
+                    id: 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+                    etag: "\"a1b2c3d4e5f60718\""
+                    subscriptionId: 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+                    resourceGroup: doit-billing-data-export
+                    storageAccount: examplecustomer
+                    container: exportcontainer
+                    directoryPrefix: exportfiles
+                    directory: exportfiles/DoiT-BillingDataExport
+                    focusDirectory: null
+                    amortizedCostEnabled: false
+                    isBillingIngested: false
+                    createTime: "2026-11-24T12:00:00Z"
+        "200":
+          description: "Dry-run preview when `dryRun=true` (`X-Dry-Run: true`); generated fields (`id`, `etag`, `createTime`) are `null`."
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AzureBillingSubscriptionPreview"
+              examples:
+                dryRun:
+                  summary: Dry-run preview of Azure billing subscription connection
+                  value:
+                    id: null
+                    etag: null
+                    subscriptionId: 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+                    resourceGroup: doit-billing-data-export
+                    storageAccount: examplecustomer
+                    container: exportcontainer
+                    directoryPrefix: exportfiles
+                    directory: exportfiles/DoiT-BillingDataExport
+                    focusDirectory: null
+                    amortizedCostEnabled: false
+                    isBillingIngested: false
+                    createTime: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /onboarding/v2/billing/azure/subscriptions/{id}:
+    parameters:
+      - $ref: "#/components/parameters/AzureSubscriptionId"
+    get:
+      operationId: getAzureBillingSubscription
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [Azure Billing]
+      summary: Get an Azure billing connection
+      description: |
+        Returns the registered Azure billing export connection for the given
+        Azure subscription ID.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+      responses:
+        "200":
+          description: Azure billing connection details.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AzureBillingSubscription"
+              examples:
+                subscription:
+                  summary: Connected Azure billing subscription
+                  value:
+                    id: 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+                    etag: "\"a1b2c3d4e5f60718\""
+                    subscriptionId: 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+                    resourceGroup: doit-billing-data-export
+                    storageAccount: examplecustomer
+                    container: exportcontainer
+                    directoryPrefix: exportfiles
+                    directory: exportfiles/DoiT-BillingDataExport
+                    focusDirectory: exportfiles/DoiT-FocusCostExport
+                    amortizedCostEnabled: true
+                    isBillingIngested: true
+                    createTime: "2026-11-24T12:00:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    patch:
+      operationId: patchAzureBillingSubscription
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [Azure Billing]
+      summary: Update an Azure billing connection
+      description: |
+        Updates the storage coordinates of an existing Azure billing connection
+        using JSON Merge Patch (`application/merge-patch+json`) and re-discovers
+        the `ActualCost` and optional `FocusCost` export directories. Requires
+        `If-Match` carrying the strong `etag` from the latest read or write.
+        Moving to a different resource group, storage account, or container
+        resets `isBillingIngested` to `false` until the next ETL run completes.
+        Changing storage location or `directoryPrefix` clears `focusDirectory`
+        (`amortizedCostEnabled: false`) if the new prefix contains no
+        `FocusCost` export.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/IfMatchRequired"
+        - $ref: "#/components/parameters/DryRun"
+      requestBody:
+        description: Storage location fields to update before re-discovering exports.
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/AzureBillingSubscriptionPatch"
+            examples:
+              moveStorage:
+                summary: Move exports to a new storage account
+                value:
+                  storageAccount: examplecustomer2
+                  directoryPrefix: exportfiles
+      responses:
+        "200":
+          description: Updated Azure billing connection (or projected preview when `dryRun=true`).
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AzureBillingSubscription"
+              examples:
+                updated:
+                  summary: Updated Azure billing subscription
+                  value:
+                    id: 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+                    etag: "\"b2c3d4e5f6071829\""
+                    subscriptionId: 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+                    resourceGroup: doit-billing-data-export
+                    storageAccount: examplecustomer2
+                    container: exportcontainer
+                    directoryPrefix: exportfiles
+                    directory: exportfiles/DoiT-BillingDataExport
+                    focusDirectory: null
+                    amortizedCostEnabled: false
+                    isBillingIngested: false
+                    createTime: "2026-11-24T12:00:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    delete:
+      operationId: deleteAzureBillingSubscription
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [Azure Billing]
+      summary: Disconnect an Azure billing subscription
+      description: |
+        Removes DoiT's billing export connection record for the subscription so
+        scheduled Azure billing ingestion stops. Requires `If-Match` carrying
+        the strong `etag` from the latest read or write. Customer Azure
+        Lighthouse delegations, storage accounts, exports, and historical
+        BigQuery data remain untouched.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/IfMatchRequired"
+        - $ref: "#/components/parameters/DryRun"
+      responses:
+        "204":
+          description: Azure billing subscription disconnected.
+          headers:
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+        "200":
+          description: Dry-run preview of the connection that would be disconnected when `dryRun=true`.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AzureBillingSubscription"
+              examples:
+                deleteDryRun:
+                  summary: Dry-run preview of Azure billing subscription disconnect
+                  value:
+                    id: 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+                    etag: "\"a1b2c3d4e5f60718\""
+                    subscriptionId: 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+                    resourceGroup: doit-billing-data-export
+                    storageAccount: examplecustomer
+                    container: exportcontainer
+                    directoryPrefix: exportfiles
+                    directory: exportfiles/DoiT-BillingDataExport
+                    focusDirectory: null
+                    amortizedCostEnabled: false
+                    isBillingIngested: true
+                    createTime: "2026-11-24T12:00:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /onboarding/v2/billing/azure/subscriptions/{id}/actions/enable-amortized-cost:
+    parameters:
+      - $ref: "#/components/parameters/AzureSubscriptionId"
+    post:
+      operationId: enableAzureBillingAmortizedCost
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [Azure Billing]
+      summary: Enable amortized cost for an Azure billing subscription
+      description: |
+        Re-scans the connected storage container for a daily `FocusCost` export
+        manifest and records its path on the billing connection. `focusDirectory`
+        and `amortizedCostEnabled` are server-discovered read-only attributes
+        that are also discovered automatically on `POST` and `PATCH`; this action
+        provides an explicit check-and-enable step that returns
+        `422 onboarding.azure_focus_cost_export_missing` when no valid
+        `FocusCost` export is detected yet.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/DryRun"
+      responses:
+        "200":
+          description: Amortized cost enabled for the Azure billing subscription (or preview when `dryRun=true`).
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AzureBillingSubscription"
+              examples:
+                enabled:
+                  summary: Azure billing subscription with amortized cost enabled
+                  value:
+                    id: 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+                    etag: "\"c3d4e5f60718293a\""
+                    subscriptionId: 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+                    resourceGroup: doit-billing-data-export
+                    storageAccount: examplecustomer
+                    container: exportcontainer
+                    directoryPrefix: exportfiles
+                    directory: exportfiles/DoiT-BillingDataExport
+                    focusDirectory: exportfiles/DoiT-FocusCostExport
+                    amortizedCostEnabled: true
+                    isBillingIngested: true
+                    createTime: "2026-11-24T12:00:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
 components:
   securitySchemes:
     bearerAuth:
@@ -1335,6 +3456,604 @@ components:
       maxLength: 30
       examples:
         - req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+    AwsRequirementsRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - scopeKind
+      description: |
+        Request body to resolve AWS Cloud Connect requirements. Set `accountId`
+        when `scopeKind` is `aws_account` (or omit for catalog discovery or
+        new-account creation before the account ID is known), or
+        `managementAccountId` and `targetId` when `scopeKind` is
+        `aws_organization` (`targetId` may be omitted when updating an existing
+        organization stack, and identifiers may be omitted for catalog discovery).
+      properties:
+        scopeKind:
+          type: string
+          enum:
+            - aws_account
+            - aws_organization
+          examples:
+            - aws_account
+        accountId:
+          type: string
+          pattern: "^[0-9]{12}$"
+          description: 12-digit AWS account ID when `scopeKind` is `aws_account`.
+          x-doit-confidentiality: customer-data
+          examples:
+            - "123456789012"
+        managementAccountId:
+          type: string
+          pattern: "^[0-9]{12}$"
+          description: 12-digit AWS Organizations management account ID when `scopeKind` is `aws_organization`.
+          x-doit-confidentiality: customer-data
+          examples:
+            - "123456789012"
+        targetId:
+          type: string
+          pattern: "^(r-[0-9a-z]{4,32}|ou-[0-9a-z]{4,32}-[a-z0-9]{8,32})$"
+          description: AWS Organizations root ID (`r-...`) or OU ID (`ou-...`) when `scopeKind` is `aws_organization`.
+          x-doit-confidentiality: customer-data
+          examples:
+            - ou-ab12-cdef3456
+        featureIds:
+          type: array
+          format: set
+          uniqueItems: true
+          items:
+            type: string
+          description: Optional feature IDs to evaluate; omit to discover all catalog features.
+          examples:
+            - [core, quotas]
+        featureInputs:
+          $ref: "#/components/schemas/AwsFeatureInputs"
+        discoveryInputs:
+          type: object
+          additionalProperties: false
+          description: Optional customer environment hints for AWS organization discovery.
+          properties:
+            managementAccountId:
+              type: string
+              pattern: "^[0-9]{12}$"
+              x-doit-confidentiality: customer-data
+              examples:
+                - "123456789012"
+        policyVersion:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          description: >-
+            Optional immutable policy snapshot version (`YYYY-MM-DD`). Omit to resolve against the latest published snapshot. Pin a specific version in Terraform modules to avoid unexpected IAM diffs when new permissions are added.
+          examples:
+            - "2026-12-01"
+    AwsRequirementsResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - catalogVersion
+        - policyVersion
+        - scopeKind
+        - preconditions
+        - identity
+        - features
+        - artifacts
+        - followUps
+        - trustPolicyDocument
+        - inlinePolicies
+        - managedPolicyArns
+        - policies
+        - auxiliaryRoles
+        - oidcProviders
+      description: Resolved AWS Cloud Connect requirements.
+      properties:
+        catalogVersion:
+          type: string
+          examples:
+            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+        policyVersion:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          description: Resolved immutable policy snapshot version (`YYYY-MM-DD`).
+          examples:
+            - "2026-12-01"
+        scopeKind:
+          type: string
+          enum:
+            - aws_account
+            - aws_organization
+          examples:
+            - aws_account
+        accountId:
+          type:
+            - string
+            - "null"
+          x-doit-confidentiality: customer-data
+          examples:
+            - "123456789012"
+        managementAccountId:
+          type:
+            - string
+            - "null"
+          x-doit-confidentiality: customer-data
+          examples:
+            - null
+        targetId:
+          type:
+            - string
+            - "null"
+          x-doit-confidentiality: customer-data
+          examples:
+            - null
+        variant:
+          type:
+            - string
+            - "null"
+          enum:
+            - standalone
+            - organization_member
+            - management_account
+            - null
+          examples:
+            - standalone
+        payerAccountId:
+          type:
+            - string
+            - "null"
+          pattern: "^[0-9]{12}$"
+          description: Associated AWS payer account ID when known, otherwise `null`.
+          x-doit-confidentiality: customer-data
+          examples:
+            - "123456789012"
+        preconditions:
+          $ref: "#/components/schemas/RequirementsPreconditions"
+        identity:
+          $ref: "#/components/schemas/RequirementsIdentity"
+        features:
+          type: array
+          items:
+            $ref: "#/components/schemas/RequirementsFeature"
+          examples:
+            - []
+        artifacts:
+          type: array
+          items:
+            $ref: "#/components/schemas/RequirementsArtifact"
+          examples:
+            - []
+        followUps:
+          type: array
+          items:
+            $ref: "#/components/schemas/RequirementsFollowUp"
+          examples:
+            - []
+        trustPolicyDocument:
+          type:
+            - string
+            - "null"
+          description: Canonical assume-role trust policy JSON string for the primary role when features are selected, otherwise `null`.
+          x-doit-confidentiality: customer-data
+          examples:
+            - null
+        inlinePolicies:
+          type: array
+          items:
+            $ref: "#/components/schemas/AwsIamPolicyDocument"
+          description: Inline IAM policies for the primary role, where each `name` is the literal AWS inline policy name such as `PartnerAccess` (empty on discovery calls).
+          examples:
+            - []
+        managedPolicyArns:
+          type: array
+          items:
+            type: string
+          description: AWS-managed policy ARNs to attach to the primary role (empty on discovery calls).
+          examples:
+            - []
+        policies:
+          type: array
+          items:
+            $ref: "#/components/schemas/AwsIamPolicyDocument"
+          description: >
+            Customer-managed IAM policy documents split to stay within AWS's 6,144-byte limit, where each `name` is a stable short suffix such as `core`, `write`, or `real-time-data` intended for `${roleName}-${name}` (empty on discovery calls).
+          x-doit-confidentiality: customer-data
+          examples:
+            - []
+        auxiliaryRoles:
+          type: array
+          items:
+            $ref: "#/components/schemas/AwsIamAuxiliaryRole"
+          description: Feature-specific auxiliary IAM roles required alongside the primary role (empty on discovery calls).
+          examples:
+            - []
+        oidcProviders:
+          type: array
+          items:
+            $ref: "#/components/schemas/AwsIamOidcProvider"
+          description: AWS IAM OIDC providers required by selected features (empty on discovery calls).
+          examples:
+            - []
+    AwsCloudConnectAccountListResponse:
+      description: Paginated list of AWS Cloud Connect accounts.
+      allOf:
+        - $ref: "#/components/schemas/ListResponseEnvelope"
+        - type: object
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/AwsCloudConnectAccount"
+    AwsCloudConnectAccountCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - accountId
+        - roleArn
+        - featureIds
+      description: Request body to register an AWS account for Cloud Connect.
+      properties:
+        accountId:
+          type: string
+          pattern: "^[0-9]{12}$"
+          description: 12-digit AWS account ID. Immutable after creation.
+          x-doit-confidentiality: customer-data
+          examples:
+            - "123456789012"
+        roleArn:
+          type: string
+          minLength: 20
+          description: ARN of the customer-owned IAM role trusting DoiT with the customer External ID. Immutable after creation.
+          x-doit-confidentiality: customer-data
+          examples:
+            - arn:aws:iam::123456789012:role/doitintl_dci_cloudconnect
+        featureIds:
+          type: array
+          format: set
+          uniqueItems: true
+          minItems: 1
+          items:
+            type: string
+          description: >-
+            AWS Cloud Connect feature IDs to enable (set semantics; duplicates return `400 validation_failed`, stored and returned sorted ascending). Valid IDs are dynamic per customer and scope; discover them by calling `resolveAwsCloudConnectRequirements` without `featureIds`.
+          examples:
+            - [core, quotas]
+        featureInputs:
+          oneOf:
+            - $ref: "#/components/schemas/AwsFeatureInputs"
+            - type: "null"
+          description: >-
+            Optional typed per-feature inputs (required for `real-time-data`). Supplying inputs for a feature not present in `featureIds` is rejected with `422 validation_failed`.
+          examples:
+            - null
+        catalogVersion:
+          type:
+            - string
+            - "null"
+          description: >-
+            Optional catalog version from `resolveAwsCloudConnectRequirements` for an optimistic freshness check (`409 onboarding.catalog_version_stale` if stale). Whether supplied or omitted, the server persists the current active catalog version on the AWS connection; IaC providers should treat this as a write-only or computed precondition rather than a drift-tracked configured attribute.
+          examples:
+            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+    AwsCloudConnectAccount:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - etag
+        - revision
+        - accountId
+        - roleArn
+        - bindingId
+        - featureIds
+        - registration
+        - baselineChecks
+        - featureVerification
+        - followUps
+      description: Registered AWS account Cloud Connect resource.
+      properties:
+        id:
+          type: string
+          readOnly: true
+          description: Opaque connection identifier.
+          examples:
+            - amazon-web-services-AROAI1234567890EXAMPLE
+        etag:
+          type: string
+          readOnly: true
+          pattern: ^"[!-~]+"$
+          description: >-
+            Strong ETag matching the `ETag` response header for this AWS account. Derived solely from configuration `revision` and document incarnation; background health checks, `verify` runs, and follow-up transitions do not change `etag`.
+          examples:
+            - '"1.b7c2d9e0"'
+        revision:
+          type: string
+          readOnly: true
+          description: Opaque configuration revision.
+          examples:
+            - "1"
+        accountId:
+          type: string
+          pattern: ^[0-9]{12}$
+          description: 12-digit AWS account ID.
+          x-doit-confidentiality: customer-data
+          examples:
+            - "123456789012"
+        roleArn:
+          type: string
+          minLength: 20
+          description: ARN of the IAM role DoiT assumes.
+          x-doit-confidentiality: customer-data
+          examples:
+            - arn:aws:iam::123456789012:role/doitintl_dci_cloudconnect
+        roleId:
+          type: string
+          readOnly: true
+          description: AWS unique IAM role ID observed from `GetRole`.
+          x-doit-confidentiality: customer-data
+          examples:
+            - AROAI1234567890EXAMPLE
+        bindingId:
+          type: string
+          readOnly: true
+          description: Read-only deterministic AWS scope binding key used to correlate entries in `followUps`, `plannedFollowUps`, and verification `checks` back to this account.
+          examples:
+            - binding_aws_account_123456789012
+        featureIds:
+          type: array
+          format: set
+          uniqueItems: true
+          items:
+            type: string
+          description: Cloud Connect feature IDs enabled on this AWS account, returned sorted in lexicographical ascending order (set semantics).
+          examples:
+            - - core
+              - quotas
+        featureInputs:
+          oneOf:
+            - $ref: '#/components/schemas/AwsFeatureInputs'
+            - type: "null"
+          description: Typed per-feature inputs stored on the binding (with single-bucket legacy `realtime` fallback on read), or `null` when none are configured.
+          examples:
+            - null
+        catalogVersion:
+          type:
+            - string
+            - "null"
+          description: >-
+            Server catalog version recorded when this AWS connection was last created or patched (unchanged by `verify`, which records its own version under `featureVerification.catalogVersion`), or `null` for legacy records not yet mutated via v2.
+          examples:
+            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+        registeredVia:
+          type: string
+          readOnly: true
+          enum:
+            - api
+            - console
+            - cloudformation_callback
+          description: Writer that created the current record.
+          examples:
+            - api
+        clientUserAgent:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Bounded User-Agent of the client that last mutated the record.
+          examples:
+            - terraform-provider-doit/1.6.0
+        registration:
+          $ref: '#/components/schemas/Registration'
+          readOnly: true
+          examples:
+            - status: registered
+              registrationTime: "2026-11-23T12:00:00Z"
+        baselineChecks:
+          $ref: '#/components/schemas/BaselineChecks'
+          readOnly: true
+          examples:
+            - status: passed
+              checkTime: "2026-11-23T12:00:00Z"
+        featureVerification:
+          $ref: '#/components/schemas/VerificationSummary'
+          readOnly: true
+          examples:
+            - status: not_checked
+        followUps:
+          type: array
+          readOnly: true
+          items:
+            $ref: '#/components/schemas/FollowUp'
+          examples:
+            - []
+        stackName:
+          type:
+            - string
+            - "null"
+          x-doit-confidentiality: customer-data
+          examples:
+            - test-stack
+          description: Existing registered CloudFormation stack name, when known.
+        deploymentTargetId:
+          type:
+            - string
+            - "null"
+          x-doit-confidentiality: customer-data
+          examples:
+            - r-ab12
+          description: Existing AWS Organizations root or OU deployment target ID recorded on a management-account stack, when known.
+        health:
+          oneOf:
+            - $ref: '#/components/schemas/AwsCachedHealth'
+            - type: "null"
+          examples:
+            - status: healthy
+              features:
+                - featureId: core
+                  hasRequiredPermissions: true
+    AwsCloudConnectAccountPreview:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - etag
+        - revision
+        - accountId
+        - roleArn
+        - bindingId
+        - featureIds
+        - registration
+        - baselineChecks
+        - featureVerification
+        - followUps
+      description: >-
+        Dry-run preview of an AWS Cloud Connect account returned by `createAwsCloudConnectAccount` with `dryRun=true` and `X-Dry-Run: true`. Server-generated identity fields (`id`, `etag`, `revision`) are `null`.
+      properties:
+        id:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Always `null` on a create dry-run preview.
+          examples:
+            - null
+        etag:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Always `null` on a create dry-run preview.
+          examples:
+            - null
+        revision:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Always `null` on a create dry-run preview.
+          examples:
+            - null
+        accountId:
+          type: string
+          pattern: "^[0-9]{12}$"
+          description: 12-digit AWS account ID.
+          x-doit-confidentiality: customer-data
+          examples:
+            - "123456789012"
+        roleArn:
+          type: string
+          minLength: 20
+          description: ARN of the IAM role DoiT assumes.
+          x-doit-confidentiality: customer-data
+          examples:
+            - arn:aws:iam::123456789012:role/doitintl_dci_cloudconnect
+        roleId:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: AWS unique IAM role ID, omitted or `null` on create dry-run because live `GetRole` is skipped.
+          x-doit-confidentiality: customer-data
+          examples:
+            - null
+        bindingId:
+          type: string
+          readOnly: true
+          description: Deterministic AWS scope binding key for this account.
+          examples:
+            - binding_aws_account_123456789012
+        featureIds:
+          type: array
+          format: set
+          uniqueItems: true
+          items:
+            type: string
+          description: AWS Cloud Connect feature IDs that would be enabled, sorted ascending (set semantics).
+          examples:
+            - [core, quotas]
+        featureInputs:
+          oneOf:
+            - $ref: "#/components/schemas/AwsFeatureInputs"
+            - type: "null"
+          description: Typed per-feature inputs that would be stored, or `null` when none are configured.
+          examples:
+            - null
+        catalogVersion:
+          type:
+            - string
+            - "null"
+          description: Active server catalog version that would be recorded on commit.
+          examples:
+            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+        registeredVia:
+          type: string
+          readOnly: true
+          enum:
+            - api
+            - console
+            - cloudformation_callback
+          description: Writer that would create the record.
+          examples:
+            - api
+        clientUserAgent:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Bounded User-Agent of the calling client.
+          examples:
+            - terraform-provider-doit/1.6.0
+        registration:
+          $ref: "#/components/schemas/Registration"
+          readOnly: true
+          examples:
+            - status: registered
+              registrationTime: null
+        baselineChecks:
+          $ref: "#/components/schemas/BaselineChecks"
+          readOnly: true
+          examples:
+            - status: not_checked
+              checkTime: null
+        featureVerification:
+          $ref: "#/components/schemas/VerificationSummary"
+          readOnly: true
+          examples:
+            - status: not_checked
+        followUps:
+          type: array
+          readOnly: true
+          items:
+            $ref: "#/components/schemas/FollowUp"
+          examples:
+            - []
+    AwsCloudConnectAccountPatch:
+      type: object
+      additionalProperties: false
+      description: JSON Merge Patch body to update desired features or feature inputs on an AWS Cloud Connect account.
+      properties:
+        featureIds:
+          type: array
+          format: set
+          uniqueItems: true
+          minItems: 1
+          items:
+            type: string
+          description: >-
+            Full replacement set of desired AWS feature IDs (duplicates return `400 validation_failed`; stored and returned sorted ascending). Discover valid IDs via `resolveAwsCloudConnectRequirements`.
+          examples:
+            - [core, quotas, security-hub-insights]
+        featureInputs:
+          oneOf:
+            - $ref: "#/components/schemas/AwsFeatureInputs"
+            - type: "null"
+          description: Typed per-feature inputs merged into existing AWS inputs (set a property or `featureInputs` to `null` to clear; inputs for deselected features are dropped).
+          examples:
+            - null
+        catalogVersion:
+          type:
+            - string
+            - "null"
+          description: >-
+            Optional catalog version from `resolveAwsCloudConnectRequirements` for an optimistic freshness check (`409 onboarding.catalog_version_stale` if stale); the server always records its current active catalog version on commit.
+          examples:
+            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
     MutationPreview:
       type: object
       additionalProperties: false
@@ -1416,6 +4135,42 @@ components:
           examples:
             - - core
       description: Verify 1–10 distinct connection resource IDs, not cloud account IDs. Optional featureIds must be selected on every connection.
+    AwsBatchVerificationResult:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      description: Ordered batch results; each item contains either the provider verification result or a sanitized Problem Details error.
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - id
+            description: Exactly one of result or error is populated. Items retain the request order.
+            properties:
+              id:
+                type: string
+                examples:
+                  - connection-1
+              result:
+                $ref: '#/components/schemas/AwsVerificationResult'
+              error:
+                $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            - - id: connection-1
+                error:
+                  type: https://developer.doit.com/errors/service_unavailable
+                  title: Service unavailable
+                  status: 503
+                  detail: Verification timed out.
+                  instance: https://api.doit.com/requests/test-request
+                  code: service_unavailable
+                  retryable: true
     VerificationRequest:
       type: object
       additionalProperties: false
@@ -1430,6 +4185,43 @@ components:
             type: string
           examples:
             - [core]
+    AwsVerificationResult:
+      type: object
+      additionalProperties: false
+      required:
+        - catalogVersion
+        - connectionRevision
+        - observationTime
+        - authentication
+        - checks
+        - recorded
+      description: Synchronous verification result for an AWS Cloud Connect account.
+      properties:
+        catalogVersion:
+          type: string
+          examples:
+            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+        connectionRevision:
+          type: string
+          examples:
+            - "1"
+        observationTime:
+          type: string
+          format: date-time
+          examples:
+            - "2026-11-23T12:00:00Z"
+        authentication:
+          $ref: "#/components/schemas/Authentication"
+        checks:
+          type: array
+          items:
+            $ref: "#/components/schemas/AwsVerificationCheck"
+          examples:
+            - []
+        recorded:
+          type: boolean
+          examples:
+            - true
     GcpRequirementsRequest:
       type: object
       additionalProperties: false
@@ -2139,6 +4931,497 @@ components:
           type: boolean
           examples:
             - true
+    AzureRequirementsRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        Request body to resolve Microsoft Azure management-group Cloud Connect requirements. `tenantId` and `managementGroupId` may be omitted to discover available catalog features before a tenant or management group is chosen.
+      properties:
+        tenantId:
+          type: string
+          pattern: "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+          x-doit-confidentiality: customer-data
+          examples:
+            - 11111111-1111-4111-8111-111111111111
+        managementGroupId:
+          type: string
+          pattern: "^[A-Za-z0-9._()-]{1,90}$"
+          x-doit-confidentiality: customer-data
+          examples:
+            - example-platform
+        featureIds:
+          type: array
+          format: set
+          uniqueItems: true
+          items:
+            type: string
+          examples:
+            - [advisor]
+        policyVersion:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          description: >-
+            Optional immutable policy snapshot version (`YYYY-MM-DD`). Omit to resolve against the latest published snapshot. Pin a specific version in Terraform modules to avoid unexpected IAM diffs when new permissions are added.
+          examples:
+            - "2026-12-01"
+    AzureRequirementsResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - catalogVersion
+        - policyVersion
+        - preconditions
+        - identity
+        - features
+        - artifacts
+        - followUps
+        - roles
+      description: Resolved Microsoft Azure management-group Cloud Connect requirements.
+      properties:
+        catalogVersion:
+          type: string
+          examples:
+            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+        policyVersion:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          description: Resolved immutable policy snapshot version (`YYYY-MM-DD`).
+          examples:
+            - "2026-12-01"
+        tenantId:
+          type:
+            - string
+            - "null"
+          description: Requested Microsoft Entra tenant UUID, or `null` when omitted during catalog discovery.
+          x-doit-confidentiality: customer-data
+          examples:
+            - 11111111-1111-4111-8111-111111111111
+        managementGroupId:
+          type:
+            - string
+            - "null"
+          description: Requested Azure management group ID, or `null` when omitted during catalog discovery.
+          x-doit-confidentiality: customer-data
+          examples:
+            - example-platform
+        preconditions:
+          $ref: "#/components/schemas/RequirementsPreconditions"
+        identity:
+          $ref: "#/components/schemas/RequirementsIdentity"
+        features:
+          type: array
+          items:
+            $ref: "#/components/schemas/RequirementsFeature"
+          examples:
+            - []
+        artifacts:
+          type: array
+          items:
+            $ref: "#/components/schemas/RequirementsArtifact"
+          examples:
+            - []
+        followUps:
+          type: array
+          items:
+            $ref: "#/components/schemas/RequirementsFollowUp"
+          examples:
+            - []
+        roles:
+          type: array
+          items:
+            $ref: "#/components/schemas/AzureRoleRequirement"
+          description: Deduplicated, canonically sorted union of required Azure built-in roles across selected features (empty on discovery calls).
+          examples:
+            - []
+    AzureCloudConnectManagementGroupListResponse:
+      description: Paginated list of Azure Cloud Connect management-group connections.
+      allOf:
+        - $ref: "#/components/schemas/ListResponseEnvelope"
+        - type: object
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/AzureCloudConnectManagementGroup"
+    AzureCloudConnectManagementGroupCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - tenantId
+        - managementGroupId
+        - featureIds
+      description: Request body to register a Microsoft Azure management group for Cloud Connect.
+      properties:
+        tenantId:
+          type: string
+          pattern: "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+          description: Microsoft Entra tenant UUID. Immutable after creation; normalized to lowercase on storage and returned lowercase in responses and dry-run previews.
+          x-doit-confidentiality: customer-data
+          examples:
+            - 11111111-1111-4111-8111-111111111111
+        managementGroupId:
+          type: string
+          pattern: "^[A-Za-z0-9._()-]{1,90}$"
+          description: >-
+            Bare Azure management group ID (not a display name or full ARM resource path). Immutable after creation; normalized to lowercase on storage and returned lowercase in responses and dry-run previews.
+          x-doit-confidentiality: customer-data
+          examples:
+            - example-platform
+        featureIds:
+          type: array
+          format: set
+          uniqueItems: true
+          minItems: 1
+          items:
+            type: string
+          description: >-
+            Azure Cloud Connect feature IDs to enable (set semantics; duplicates return `400 validation_failed`, stored and returned sorted ascending). Valid IDs are dynamic per customer and scope; discover them by calling `resolveAzureCloudConnectRequirements` without `featureIds`.
+          examples:
+            - [advisor]
+        catalogVersion:
+          type:
+            - string
+            - "null"
+          description: >-
+            Optional catalog version from `resolveAzureCloudConnectRequirements` for an optimistic freshness check (`409 onboarding.catalog_version_stale` if stale). Whether supplied or omitted, the server persists the current active catalog version on the Azure connection; IaC providers should treat this as a write-only or computed precondition rather than a drift-tracked configured attribute.
+          examples:
+            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+    AzureCloudConnectManagementGroup:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - etag
+        - revision
+        - tenantId
+        - managementGroupId
+        - bindingId
+        - featureIds
+        - registration
+        - baselineChecks
+        - featureVerification
+        - followUps
+      description: >-
+        Registered Microsoft Azure management-group Cloud Connect resource. Each Azure tenant holds at most one management-group connection (`409 onboarding.connection_exists` on a second registration in the same tenant).
+      properties:
+        id:
+          type: string
+          readOnly: true
+          description: Opaque server-assigned Azure connection identifier. Do not construct client-side; pass the returned `id` to subsequent calls.
+          examples:
+            - microsoft-azure-11111111-1111-4111-8111-111111111111
+        etag:
+          type: string
+          readOnly: true
+          pattern: '^"[!-~]+"$'
+          description: >-
+            Strong ETag matching the `ETag` response header for this Azure management group. Derived solely from configuration `revision` and document incarnation; background health checks, `verify` runs, and follow-up transitions do not change `etag`.
+          examples:
+            - '"1.b7c2d9e0"'
+        revision:
+          type: string
+          readOnly: true
+          description: Opaque configuration revision.
+          examples:
+            - "1"
+        tenantId:
+          type: string
+          pattern: "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+          description: Microsoft Entra tenant UUID, normalized to lowercase.
+          x-doit-confidentiality: customer-data
+          examples:
+            - 11111111-1111-4111-8111-111111111111
+        managementGroupId:
+          type: string
+          pattern: "^[a-z0-9._()-]{1,90}$"
+          description: Bare Azure management group ID, normalized to lowercase.
+          x-doit-confidentiality: customer-data
+          examples:
+            - example-platform
+        bindingId:
+          type: string
+          readOnly: true
+          description: >-
+            Read-only deterministic Azure scope binding key used to correlate entries in `followUps`, `plannedFollowUps`, and verification `checks` back to this management group.
+          examples:
+            - binding_azure_management_group_0123456789abcdef0123456789abcdef
+        featureIds:
+          type: array
+          format: set
+          uniqueItems: true
+          items:
+            type: string
+          description: >-
+            Cloud Connect feature IDs enabled on this Azure management group, returned sorted in lexicographical ascending order (set semantics).
+          examples:
+            - [advisor]
+        catalogVersion:
+          type:
+            - string
+            - "null"
+          description: >-
+            Server catalog version recorded when this Azure connection was last created or patched (unchanged by `verify`, which records its own version under `featureVerification.catalogVersion`), or `null` for legacy records not yet mutated via v2.
+          examples:
+            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+        registeredVia:
+          type: string
+          readOnly: true
+          enum:
+            - api
+            - console
+            - cloudformation_callback
+          description: Writer that created the current record.
+          examples:
+            - api
+        clientUserAgent:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Bounded User-Agent of the client that last mutated the record.
+          examples:
+            - terraform-provider-doit/1.6.0
+        registration:
+          $ref: "#/components/schemas/Registration"
+          readOnly: true
+          examples:
+            - status: registered
+              registrationTime: "2026-11-23T12:00:00Z"
+        baselineChecks:
+          $ref: "#/components/schemas/BaselineChecks"
+          readOnly: true
+          examples:
+            - status: passed
+              checkTime: "2026-11-23T12:00:00Z"
+        featureVerification:
+          $ref: "#/components/schemas/VerificationSummary"
+          readOnly: true
+          examples:
+            - status: not_checked
+        followUps:
+          type: array
+          readOnly: true
+          items:
+            $ref: "#/components/schemas/FollowUp"
+          examples:
+            - []
+    AzureCloudConnectManagementGroupPreview:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - etag
+        - revision
+        - tenantId
+        - managementGroupId
+        - bindingId
+        - featureIds
+        - registration
+        - baselineChecks
+        - featureVerification
+        - followUps
+      description: >-
+        Dry-run preview of an Azure Cloud Connect management-group connection returned by `createAzureCloudConnectManagementGroup` with `dryRun=true` and `X-Dry-Run: true`. Server-generated identity fields (`id`, `etag`, `revision`) are `null`.
+      properties:
+        id:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Always `null` on a create dry-run preview.
+          examples:
+            - null
+        etag:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Always `null` on a create dry-run preview.
+          examples:
+            - null
+        revision:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Always `null` on a create dry-run preview.
+          examples:
+            - null
+        tenantId:
+          type: string
+          pattern: "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+          description: Microsoft Entra tenant UUID, normalized to lowercase to match persisted create/read responses.
+          x-doit-confidentiality: customer-data
+          examples:
+            - 11111111-1111-4111-8111-111111111111
+        managementGroupId:
+          type: string
+          pattern: "^[a-z0-9._()-]{1,90}$"
+          description: Bare Azure management group ID, normalized to lowercase to match persisted create/read responses.
+          x-doit-confidentiality: customer-data
+          examples:
+            - example-platform
+        bindingId:
+          type: string
+          readOnly: true
+          description: Deterministic Azure scope binding key for this management group.
+          examples:
+            - binding_azure_management_group_0123456789abcdef0123456789abcdef
+        featureIds:
+          type: array
+          format: set
+          uniqueItems: true
+          items:
+            type: string
+          description: Azure Cloud Connect feature IDs that would be enabled, sorted ascending (set semantics).
+          examples:
+            - [advisor]
+        catalogVersion:
+          type:
+            - string
+            - "null"
+          description: Active server catalog version that would be recorded on commit.
+          examples:
+            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+        registeredVia:
+          type: string
+          readOnly: true
+          enum:
+            - api
+            - console
+            - cloudformation_callback
+          description: Writer that would create the record.
+          examples:
+            - api
+        clientUserAgent:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Bounded User-Agent of the calling client.
+          examples:
+            - terraform-provider-doit/1.6.0
+        registration:
+          $ref: "#/components/schemas/Registration"
+          readOnly: true
+          examples:
+            - status: registered
+              registrationTime: null
+        baselineChecks:
+          $ref: "#/components/schemas/BaselineChecks"
+          readOnly: true
+          examples:
+            - status: passed
+              checkTime: null
+        featureVerification:
+          $ref: "#/components/schemas/VerificationSummary"
+          readOnly: true
+          examples:
+            - status: not_checked
+        followUps:
+          type: array
+          readOnly: true
+          items:
+            $ref: "#/components/schemas/FollowUp"
+          examples:
+            - []
+    AzureCloudConnectManagementGroupPatch:
+      type: object
+      additionalProperties: false
+      description: JSON Merge Patch body to update desired features on an Azure Cloud Connect management-group connection.
+      properties:
+        featureIds:
+          type: array
+          format: set
+          uniqueItems: true
+          minItems: 1
+          items:
+            type: string
+          description: >-
+            Full replacement set of desired Azure feature IDs (duplicates return `400 validation_failed`; stored and returned sorted ascending). Discover valid IDs via `resolveAzureCloudConnectRequirements`.
+          examples:
+            - [advisor, composer]
+        catalogVersion:
+          type:
+            - string
+            - "null"
+          description: >-
+            Optional catalog version from `resolveAzureCloudConnectRequirements` for an optimistic freshness check (`409 onboarding.catalog_version_stale` if stale); the server always records its current active catalog version on commit.
+          examples:
+            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+    AzureBatchVerificationResult:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      description: Ordered batch results; each item contains either the provider verification result or a sanitized Problem Details error.
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - id
+            description: Exactly one of result or error is populated. Items retain the request order.
+            properties:
+              id:
+                type: string
+                examples:
+                  - connection-1
+              result:
+                $ref: '#/components/schemas/AzureVerificationResult'
+              error:
+                $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            - - id: connection-1
+                error:
+                  type: https://developer.doit.com/errors/service_unavailable
+                  title: Service unavailable
+                  status: 503
+                  detail: Verification timed out.
+                  instance: https://api.doit.com/requests/test-request
+                  code: service_unavailable
+                  retryable: true
+    AzureVerificationResult:
+      type: object
+      additionalProperties: false
+      required:
+        - catalogVersion
+        - connectionRevision
+        - observationTime
+        - authentication
+        - checks
+        - recorded
+      description: Synchronous verification result for an Azure management-group Cloud Connect connection.
+      properties:
+        catalogVersion:
+          type: string
+          examples:
+            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+        connectionRevision:
+          type: string
+          examples:
+            - "1"
+        observationTime:
+          type: string
+          format: date-time
+          examples:
+            - "2026-11-23T12:00:00Z"
+        authentication:
+          $ref: "#/components/schemas/Authentication"
+        checks:
+          type: array
+          items:
+            $ref: "#/components/schemas/AzureVerificationCheck"
+          examples:
+            - []
+        recorded:
+          type: boolean
+          examples:
+            - true
     GcpBillingRequirementsResponse:
       type: object
       additionalProperties: false
@@ -2317,6 +5600,379 @@ components:
             `pending` or `active`.
           examples:
             - pending
+    AzureBillingRequirementsResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - storageAccountName
+        - requiredStorageAccountTags
+        - lighthouse
+        - defaults
+        - exportSettings
+        - prerequisites
+      description: Resolved Azure billing onboarding requirements for the authenticated customer.
+      properties:
+        storageAccountName:
+          type: string
+          pattern: "^[a-z0-9]{3,24}$"
+          description: Next deterministic globally unique Azure storage account name suggested for this customer.
+          x-doit-confidentiality: customer-data
+          examples:
+            - examplecustomer1
+        requiredStorageAccountTags:
+          type: object
+          additionalProperties:
+            type: string
+          description: >-
+            Tags that must be present on the target Azure storage account when creating a new billing connection or moving an existing connection to a different storage account (`doit-customer-id` set to the calling customer ID).
+          x-doit-confidentiality: customer-data
+          examples:
+            - doit-customer-id: examplecustomer
+        lighthouse:
+          $ref: "#/components/schemas/AzureBillingLighthouseConfig"
+        defaults:
+          $ref: "#/components/schemas/AzureBillingDefaults"
+        exportSettings:
+          $ref: "#/components/schemas/AzureBillingExportSettings"
+        prerequisites:
+          type: array
+          items:
+            type: string
+          description: Ordered list of setup prerequisites before connecting the subscription.
+          examples:
+            - - Deploy Azure Lighthouse delegation granting DoiT access to the target resource group and storage account.
+    AzureBillingSubscriptionListResponse:
+      description: Paginated list of Microsoft Azure billing connections.
+      allOf:
+        - $ref: "#/components/schemas/ListResponseEnvelope"
+        - type: object
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/AzureBillingSubscription"
+    AzureBillingSubscriptionCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - subscriptionId
+        - storageAccount
+      description: Request payload to connect an Azure subscription billing export.
+      properties:
+        subscriptionId:
+          type: string
+          pattern: "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+          description: >-
+            Microsoft Azure subscription UUID where the export storage account lives (accepted case-insensitively and normalized to lowercase). Immutable after creation; changing it requires disconnecting and reconnecting.
+          x-doit-confidentiality: customer-data
+          examples:
+            - 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+        storageAccount:
+          type: string
+          pattern: "^[a-z0-9]{3,24}$"
+          description: Azure storage account name receiving Cost Management exports.
+          x-doit-confidentiality: customer-data
+          examples:
+            - examplecustomer
+        resourceGroup:
+          type: string
+          default: doit-billing-data-export
+          minLength: 1
+          maxLength: 90
+          pattern: "^[A-Za-z0-9._()-]{1,90}$"
+          description: Azure resource group containing the storage account. Defaults to `doit-billing-data-export`.
+          x-doit-confidentiality: customer-data
+          examples:
+            - doit-billing-data-export
+        container:
+          type: string
+          default: exportcontainer
+          minLength: 3
+          maxLength: 63
+          pattern: "^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$"
+          description: Blob container name receiving Cost Management exports. Defaults to `exportcontainer`.
+          x-doit-confidentiality: customer-data
+          examples:
+            - exportcontainer
+        directoryPrefix:
+          type: string
+          default: exportfiles
+          minLength: 1
+          maxLength: 256
+          pattern: "^[^/\\s](?:[^\\s]*[^/\\s])?$"
+          description: Root folder prefix scanned for Cost Management export manifests (no leading or trailing `/`). Defaults to `exportfiles`.
+          x-doit-confidentiality: customer-data
+          examples:
+            - exportfiles
+    AzureBillingSubscription:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - etag
+        - subscriptionId
+        - resourceGroup
+        - storageAccount
+        - container
+        - directoryPrefix
+        - directory
+        - focusDirectory
+        - amortizedCostEnabled
+        - isBillingIngested
+        - createTime
+      description: Registered Microsoft Azure billing export connection.
+      properties:
+        id:
+          type: string
+          readOnly: true
+          description: Stable resource identifier equal to the normalized lowercase Azure subscription UUID.
+          x-doit-confidentiality: customer-data
+          examples:
+            - 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+        etag:
+          type: string
+          readOnly: true
+          description: |
+            Strong opaque ETag tracking desired billing export configuration
+            (`resourceGroup`, `storageAccount`, `container`, `directory`,
+            `focusDirectory`). Pass in `If-Match` on `PATCH` and `DELETE`;
+            background ETL updates to `isBillingIngested` do not change `etag`.
+          examples:
+            - "\"a1b2c3d4e5f60718\""
+        subscriptionId:
+          type: string
+          pattern: "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+          description: Microsoft Azure subscription UUID (normalized to lowercase). Immutable after creation.
+          x-doit-confidentiality: customer-data
+          examples:
+            - 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+        resourceGroup:
+          type: string
+          description: Azure resource group containing the billing export storage account.
+          x-doit-confidentiality: customer-data
+          examples:
+            - doit-billing-data-export
+        storageAccount:
+          type: string
+          pattern: "^[a-z0-9]{3,24}$"
+          description: Azure storage account name receiving Cost Management exports.
+          x-doit-confidentiality: customer-data
+          examples:
+            - examplecustomer
+        container:
+          type: string
+          description: Blob container name receiving Cost Management exports.
+          x-doit-confidentiality: customer-data
+          examples:
+            - exportcontainer
+        directoryPrefix:
+          type: string
+          description: Root folder prefix under which Cost Management exports are discovered.
+          x-doit-confidentiality: customer-data
+          examples:
+            - exportfiles
+        directory:
+          type: string
+          readOnly: true
+          description: Discovered `ActualCost` export path (`<directoryPrefix>/<exportName>`) read by DoiT's Azure billing ETL.
+          x-doit-confidentiality: customer-data
+          examples:
+            - exportfiles/DoiT-BillingDataExport
+        focusDirectory:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Discovered `FocusCost` export path used for amortized cost ingestion, or `null` when not configured.
+          x-doit-confidentiality: customer-data
+          examples:
+            - exportfiles/DoiT-FocusCostExport
+        amortizedCostEnabled:
+          type: boolean
+          readOnly: true
+          description: True when a `FocusCost` export path is configured on this billing connection.
+          examples:
+            - true
+        isBillingIngested:
+          type: boolean
+          readOnly: true
+          description: >-
+            True once DoiT's Azure billing ETL has completed at least one successful ingestion from the current storage location. Starts `false` on connect or storage move and converges asynchronously on the next daily ETL run (typically within 24 hours).
+          examples:
+            - true
+        createTime:
+          type:
+            - string
+            - "null"
+          format: date-time
+          readOnly: true
+          description: Timestamp when the billing connection was first created, or `null` for legacy pre-API records without a recorded creation time.
+          examples:
+            - "2026-11-24T12:00:00Z"
+    AzureBillingSubscriptionPreview:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - etag
+        - subscriptionId
+        - resourceGroup
+        - storageAccount
+        - container
+        - directoryPrefix
+        - directory
+        - focusDirectory
+        - amortizedCostEnabled
+        - isBillingIngested
+        - createTime
+      description: >-
+        Dry-run preview of an Azure billing export connection returned by `createAzureBillingSubscription` with `dryRun=true` and `X-Dry-Run: true`. Server-generated fields (`id`, `etag`, `createTime`) are `null`.
+      properties:
+        id:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Always `null` on a create dry-run preview.
+          examples:
+            - null
+        etag:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Always `null` on a create dry-run preview.
+          examples:
+            - null
+        subscriptionId:
+          type: string
+          pattern: "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+          description: Microsoft Azure subscription UUID (normalized to lowercase). Immutable after creation.
+          x-doit-confidentiality: customer-data
+          examples:
+            - 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+        resourceGroup:
+          type: string
+          description: Azure resource group containing the billing export storage account.
+          x-doit-confidentiality: customer-data
+          examples:
+            - doit-billing-data-export
+        storageAccount:
+          type: string
+          pattern: "^[a-z0-9]{3,24}$"
+          description: Azure storage account name receiving Cost Management exports.
+          x-doit-confidentiality: customer-data
+          examples:
+            - examplecustomer
+        container:
+          type: string
+          description: Blob container name receiving Cost Management exports.
+          x-doit-confidentiality: customer-data
+          examples:
+            - exportcontainer
+        directoryPrefix:
+          type: string
+          description: Root folder prefix under which Cost Management exports are discovered.
+          x-doit-confidentiality: customer-data
+          examples:
+            - exportfiles
+        directory:
+          type: string
+          readOnly: true
+          description: Discovered `ActualCost` export path (`<directoryPrefix>/<exportName>`) read by DoiT's Azure billing ETL.
+          x-doit-confidentiality: customer-data
+          examples:
+            - exportfiles/DoiT-BillingDataExport
+        focusDirectory:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Discovered `FocusCost` export path used for amortized cost ingestion, or `null` when not configured.
+          x-doit-confidentiality: customer-data
+          examples:
+            - exportfiles/DoiT-FocusCostExport
+        amortizedCostEnabled:
+          type: boolean
+          readOnly: true
+          description: True when a `FocusCost` export path is configured on this billing connection.
+          examples:
+            - true
+        isBillingIngested:
+          type: boolean
+          readOnly: true
+          description: >-
+            True once DoiT's Azure billing ETL has completed at least one successful ingestion from the current storage location. Starts `false` on connect or storage move and converges asynchronously on the next daily ETL run (typically within 24 hours).
+          examples:
+            - true
+        createTime:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Always `null` on a create dry-run preview.
+          examples:
+            - null
+    AzureBillingSubscriptionPatch:
+      type: object
+      additionalProperties: false
+      description: JSON Merge Patch payload to update an Azure billing connection storage location and re-discover exports.
+      properties:
+        storageAccount:
+          type: string
+          pattern: "^[a-z0-9]{3,24}$"
+          description: Replacement Azure storage account name receiving Cost Management exports.
+          x-doit-confidentiality: customer-data
+          examples:
+            - examplecustomer2
+        resourceGroup:
+          type: string
+          minLength: 1
+          maxLength: 90
+          pattern: "^[A-Za-z0-9._()-]{1,90}$"
+          description: Replacement Azure resource group containing the storage account.
+          x-doit-confidentiality: customer-data
+          examples:
+            - doit-billing-data-export
+        container:
+          type: string
+          minLength: 3
+          maxLength: 63
+          pattern: "^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$"
+          description: Replacement blob container name receiving Cost Management exports.
+          x-doit-confidentiality: customer-data
+          examples:
+            - exportcontainer
+        directoryPrefix:
+          type: string
+          minLength: 1
+          maxLength: 256
+          pattern: "^[^/\\s](?:[^\\s]*[^/\\s])?$"
+          description: Replacement root folder prefix scanned for Cost Management export manifests (no leading or trailing `/`).
+          x-doit-confidentiality: customer-data
+          examples:
+            - exportfiles
+    AwsRealTimeDataInputs:
+      type: object
+      additionalProperties: false
+      required:
+        - bucketName
+        - bucketRegion
+      description: CloudTrail S3 bucket configuration required by the `real-time-data` feature.
+      properties:
+        bucketName:
+          type: string
+          minLength: 1
+          description: Name of the customer S3 bucket receiving AWS CloudTrail logs.
+          x-doit-confidentiality: customer-data
+          examples:
+            - example-cloudtrail-bucket
+        bucketRegion:
+          type: string
+          minLength: 1
+          description: AWS region of the CloudTrail S3 bucket.
+          examples:
+            - us-east-1
     GcpBigQueryFinOpsInputs:
       type: object
       additionalProperties: false
@@ -2546,6 +6202,23 @@ components:
             type: string
           examples:
             - [bucketName, bucketRegion]
+    AwsFeatureInputs:
+      type: object
+      additionalProperties: false
+      description: Typed per-feature inputs for AWS Cloud Connect features.
+      examples:
+        - realTimeData:
+            bucketName: example-cloudtrail-bucket
+            bucketRegion: us-east-1
+      properties:
+        realTimeData:
+          oneOf:
+            - $ref: "#/components/schemas/AwsRealTimeDataInputs"
+            - type: "null"
+          description: CloudTrail S3 bucket inputs for the `real-time-data` feature, or `null` on `PATCH` to remove them.
+          examples:
+            - bucketName: example-cloudtrail-bucket
+              bucketRegion: us-east-1
     Registration:
       type: object
       additionalProperties: false
@@ -2666,6 +6339,43 @@ components:
           oneOf:
             - $ref: "#/components/schemas/StepError"
             - type: "null"
+    AwsCachedHealth:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+        - features
+      description: Legacy cached AWS health, without a reliable observation timestamp. May differ from v2 featureVerification; baselineChecks describes registration, not current health.
+      properties:
+        status:
+          type: string
+          examples:
+            - healthy
+          enum:
+            - not_configured
+            - healthy
+            - unhealthy
+            - critical
+            - partial
+            - unknown
+        features:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - featureId
+              - hasRequiredPermissions
+            description: Cached native feature health, including failed legacy features outside the desired selection.
+            properties:
+              featureId:
+                type: string
+                examples:
+                  - core
+              hasRequiredPermissions:
+                type: boolean
+                examples:
+                  - true
     CheckCoverage:
       type: object
       additionalProperties: false
@@ -2702,6 +6412,58 @@ components:
             - failed
           examples:
             - passed
+        error:
+          oneOf:
+            - $ref: "#/components/schemas/StepError"
+            - type: "null"
+    AwsVerificationCheck:
+      type: object
+      additionalProperties: false
+      required:
+        - bindingId
+        - featureId
+        - accountId
+        - kind
+        - status
+      description: One feature check outcome for an AWS Cloud Connect account.
+      properties:
+        bindingId:
+          type: string
+          examples:
+            - binding_aws_account_123456789012
+        featureId:
+          type: string
+          examples:
+            - core
+        accountId:
+          type: string
+          pattern: "^[0-9]{12}$"
+          x-doit-confidentiality: customer-data
+          examples:
+            - "123456789012"
+        kind:
+          type: string
+          examples:
+            - feature_health_check
+        status:
+          type: string
+          enum:
+            - passed
+            - partial
+            - failed
+            - not_checked
+          examples:
+            - passed
+        coverage:
+          oneOf:
+            - $ref: "#/components/schemas/CheckCoverage"
+            - type: "null"
+        missingPermissions:
+          type: array
+          items:
+            type: string
+          examples:
+            - []
         error:
           oneOf:
             - $ref: "#/components/schemas/StepError"
@@ -2889,6 +6651,65 @@ components:
           x-doit-confidentiality: customer-data
           examples:
             - null
+        kind:
+          type: string
+          examples:
+            - feature_health_check
+        status:
+          type: string
+          enum:
+            - passed
+            - partial
+            - failed
+            - not_checked
+          examples:
+            - passed
+        coverage:
+          oneOf:
+            - $ref: "#/components/schemas/CheckCoverage"
+            - type: "null"
+        missingPermissions:
+          type: array
+          items:
+            type: string
+          examples:
+            - []
+        error:
+          oneOf:
+            - $ref: "#/components/schemas/StepError"
+            - type: "null"
+    AzureVerificationCheck:
+      type: object
+      additionalProperties: false
+      required:
+        - bindingId
+        - featureId
+        - tenantId
+        - managementGroupId
+        - kind
+        - status
+      description: One feature check outcome for an Azure management-group Cloud Connect connection.
+      properties:
+        bindingId:
+          type: string
+          examples:
+            - binding_azure_management_group_0123456789abcdef0123456789abcdef
+        featureId:
+          type: string
+          examples:
+            - advisor
+        tenantId:
+          type: string
+          pattern: "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+          x-doit-confidentiality: customer-data
+          examples:
+            - 11111111-1111-4111-8111-111111111111
+        managementGroupId:
+          type: string
+          pattern: "^[A-Za-z0-9._()-]{1,90}$"
+          x-doit-confidentiality: customer-data
+          examples:
+            - example-platform
         kind:
           type: string
           examples:
@@ -3126,6 +6947,29 @@ components:
             - - ExpertAdvice
         stackSet:
           $ref: '#/components/schemas/CloudFormationStackSetUpdate'
+    AwsIamPolicyDocument:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - document
+      description: Canonical, compact AWS IAM policy JSON document ready to attach to a role.
+      properties:
+        name:
+          type: string
+          description: Policy name suffix or inline policy name.
+          examples:
+            - core
+        description:
+          type: string
+          description: Human-readable policy description.
+          examples:
+            - DoiT core read-only permissions.
+        document:
+          type: string
+          description: Compact canonical IAM policy JSON string.
+          examples:
+            - '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["iam:Get*","iam:List*"],"Resource":"*"}]}'
     RequirementsPreconditions:
       type: object
       additionalProperties: false
@@ -3427,6 +7271,106 @@ components:
             type: string
           examples:
             - [real-time-data]
+    AwsIamAuxiliaryRole:
+      type: object
+      additionalProperties: false
+      required:
+        - key
+        - roleName
+        - trustPolicyDocument
+        - managedPolicyArns
+        - inlinePolicies
+      description: Feature-specific auxiliary AWS IAM role required alongside the primary CrossAccountRole.
+      properties:
+        key:
+          type: string
+          description: Stable identifier for Terraform auxiliary role indexing.
+          examples:
+            - spot-scaling-asg-opt
+        roleName:
+          type: string
+          description: AWS IAM role name.
+          examples:
+            - doitintl-asg-opt
+        description:
+          type: string
+          description: Optional IAM role description.
+          examples:
+            - DoiT role to send asg events
+        maxSessionDuration:
+          type: string
+          description: Maximum session duration as an ISO 8601 duration when non-default; convert to seconds for AWS IAM.
+          examples:
+            - PT6H
+        trustPolicyDocument:
+          type: string
+          description: Compact canonical assume-role trust policy JSON string.
+          x-doit-confidentiality: customer-data
+          examples:
+            - '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"events.amazonaws.com"},"Action":"sts:AssumeRole"}]}'
+        managedPolicyArns:
+          type: array
+          items:
+            type: string
+          description: AWS-managed policy ARNs to attach to this auxiliary role.
+          examples:
+            - []
+        inlinePolicies:
+          type: array
+          items:
+            $ref: "#/components/schemas/AwsIamPolicyDocument"
+          description: Inline IAM policies to attach to this auxiliary role.
+          examples:
+            - []
+        tags:
+          type: object
+          additionalProperties:
+            type: string
+          description: Resource tags to apply to the auxiliary role.
+          examples:
+            - doit:support: "true"
+    AwsIamOidcProvider:
+      type: object
+      additionalProperties: false
+      required:
+        - key
+        - url
+        - clientIdList
+        - thumbprintList
+      description: AWS IAM OIDC identity provider required by a selected feature.
+      properties:
+        key:
+          type: string
+          description: Stable identifier for Terraform OIDC provider indexing.
+          examples:
+            - support-cre
+        url:
+          type: string
+          description: OIDC issuer URL.
+          examples:
+            - https://support.cre.doit-intl.com
+        clientIdList:
+          type: array
+          items:
+            type: string
+          description: Allowed OIDC client IDs (audiences).
+          x-doit-confidentiality: customer-data
+          examples:
+            - ["123456789012"]
+        thumbprintList:
+          type: array
+          items:
+            type: string
+          description: OIDC root CA certificate thumbprints.
+          examples:
+            - ["15c2b40aa2f322798666a6b332aaa03a6773019b"]
+        tags:
+          type: object
+          additionalProperties:
+            type: string
+          description: Resource tags to apply to the OIDC provider.
+          examples:
+            - doit:support: "true"
     GcpBillingGrant:
       type: object
       additionalProperties: false
@@ -3490,6 +7434,136 @@ components:
           description: Full CloudFormation parameter list for updating the StackSet.
           items:
             $ref: '#/components/schemas/CloudFormationParameter'
+    AzureBillingLighthouseAuthorization:
+      type: object
+      additionalProperties: false
+      required:
+        - principalId
+        - roleDefinitionId
+        - displayName
+      description: Azure Lighthouse authorization entry granting DoiT access to the billing export resource group.
+      properties:
+        principalId:
+          type: string
+          pattern: "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+          description: DoiT Microsoft Entra principal UUID granted access via Azure Lighthouse.
+          examples:
+            - d9dad54d-c5fe-444e-84e7-0a29db9c857d
+        roleDefinitionId:
+          type: string
+          pattern: "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+          description: Built-in Azure RBAC role definition UUID.
+          examples:
+            - b24988ac-6180-42a0-ab88-20f7382dd24c
+        displayName:
+          type: string
+          description: Human-readable role authorization label.
+          examples:
+            - Contributor role
+    AzureBillingLighthouseConfig:
+      type: object
+      additionalProperties: false
+      required:
+        - managedByTenantId
+        - mspOfferName
+        - authorizations
+      description: Azure Lighthouse delegation parameters required on the billing export resource group.
+      properties:
+        managedByTenantId:
+          type: string
+          pattern: "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+          description: DoiT managing tenant UUID for Azure Lighthouse delegation.
+          examples:
+            - 5c0d2242-8740-49a1-9284-8dbb6365df6e
+        mspOfferName:
+          type: string
+          description: Azure Lighthouse registration definition offer name.
+          examples:
+            - Doit billing data export
+        authorizations:
+          type: array
+          items:
+            $ref: "#/components/schemas/AzureBillingLighthouseAuthorization"
+          description: Ordered list of required Lighthouse principal-to-role authorizations.
+          examples:
+            - - principalId: d9dad54d-c5fe-444e-84e7-0a29db9c857d
+                roleDefinitionId: b24988ac-6180-42a0-ab88-20f7382dd24c
+                displayName: Contributor role
+    AzureBillingDefaults:
+      type: object
+      additionalProperties: false
+      required:
+        - resourceGroup
+        - container
+        - directoryPrefix
+        - blobRetentionDays
+      description: Default Azure storage coordinates and lifecycle settings used when onboarding billing exports.
+      properties:
+        resourceGroup:
+          type: string
+          description: Default Azure resource group name holding the billing export storage account.
+          examples:
+            - doit-billing-data-export
+        container:
+          type: string
+          description: Default blob container name receiving Cost Management exports.
+          examples:
+            - exportcontainer
+        directoryPrefix:
+          type: string
+          description: Default root folder prefix inside the blob container.
+          examples:
+            - exportfiles
+        blobRetentionDays:
+          type: integer
+          minimum: 1
+          description: Recommended storage account lifecycle retention in days for exported blobs.
+          examples:
+            - 2
+    AzureBillingExportSettings:
+      type: object
+      additionalProperties: false
+      required:
+        - requiredExportType
+        - optionalExportTypes
+        - recurrence
+        - fileFormat
+        - compressionMode
+        - dataOverwriteBehavior
+      description: Required Azure Cost Management export delivery configuration validated by DoiT.
+      properties:
+        requiredExportType:
+          type: string
+          description: Azure Cost Management export dataset type required to establish a billing connection (`ActualCost`).
+          examples:
+            - ActualCost
+        optionalExportTypes:
+          type: array
+          items:
+            type: string
+          description: Deterministic list of additional Azure Cost Management export dataset types automatically discovered when present (`FocusCost`).
+          examples:
+            - [FocusCost]
+        recurrence:
+          type: string
+          description: Required Cost Management export schedule recurrence (`Daily`).
+          examples:
+            - Daily
+        fileFormat:
+          type: string
+          description: Required Cost Management export file format (`Csv`).
+          examples:
+            - Csv
+        compressionMode:
+          type: string
+          description: Required Cost Management export compression mode (`None`).
+          examples:
+            - None
+        dataOverwriteBehavior:
+          type: string
+          description: Required Cost Management export overwrite mode (`OverwritePreviousReport`).
+          examples:
+            - OverwritePreviousReport
   responses:
     BadRequest:
       description: |
@@ -3955,6 +8029,14 @@ components:
       examples:
         default:
           value: 012345-6789AB-CDEF01
+    AzureSubscriptionId:
+      name: id
+      in: path
+      required: true
+      description: Microsoft Azure subscription UUID (accepted case-insensitively and normalized to lowercase).
+      schema:
+        type: string
+      example: 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
   headers:
     RequestID:
       description: |

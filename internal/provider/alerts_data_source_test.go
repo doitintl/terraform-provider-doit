@@ -244,7 +244,7 @@ var (
 
 func getAlertCount(t *testing.T) int {
 	t.Helper()
-	skipIfNoAcc(t)
+	requireAccEnv(t)
 	alertCountOnce.Do(func() {
 		alertCount = computeAlertCount(t)
 	})

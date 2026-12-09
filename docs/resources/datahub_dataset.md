@@ -19,6 +19,11 @@ resource "doit_datahub_dataset" "example" {
   description  = "Dataset for tracking custom business metrics"
   display_name = "Business Metrics"
   logo_name    = "aws"
+
+  # Turn on cost anomaly detection for the dataset. Requires the
+  # governance:costAnomalies entitlement and a name without two consecutive
+  # underscores or a leading or trailing underscore. Omit it to turn it off.
+  anomaly_detection = true
 }
 
 output "dataset_name" {
@@ -31,6 +36,10 @@ output "dataset_display_name" {
 
 output "dataset_logo_name" {
   value = doit_datahub_dataset.example.logo_name
+}
+
+output "dataset_anomaly_detection" {
+  value = doit_datahub_dataset.example.anomaly_detection
 }
 
 output "dataset_records" {
@@ -47,6 +56,7 @@ output "dataset_records" {
 
 ### Optional
 
+- `anomaly_detection` (Boolean) Whether cost anomaly detection is turned on for the dataset. Omitting the attribute turns it off. Turning it on requires the `governance:costAnomalies` entitlement and a dataset `name` with no two consecutive underscores and no leading or trailing underscore; the API rejects it otherwise. Detection starts within a few hours for a dataset with at least 14 days of history. Turning it off keeps the anomalies already raised.
 - `description` (String) An optional description for the dataset.
 - `display_name` (String) Optional human-readable name shown in the DoiT console and in report results instead of `name`. 1-64 characters after trimming; must not be unique. Ingest always uses `name`.
 - `logo_name` (String) An optional preset logo shown next to the dataset in the DoiT console.

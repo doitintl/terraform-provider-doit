@@ -200,7 +200,7 @@ func CustomerSubscriptionResourceSchema(ctx context.Context) schema.Schema {
 									Description:         "IANA time zone for this schedule.",
 									MarkdownDescription: "IANA time zone for this schedule.",
 									Validators: []validator.String{
-										stringvalidator.LengthAtLeast(1),
+										stringvalidator.UTF8LengthAtLeast(1),
 									},
 								},
 							},
@@ -220,7 +220,7 @@ func CustomerSubscriptionResourceSchema(ctx context.Context) schema.Schema {
 									Description:         "ID of the dashboard, report, or commitment. Must belong to the tenant. Report ids come from `GET /analytics/v1/reports` and `GET /analytics/v1/reports/{id}`. Commitment ids come from `GET /analytics/v1/commitment-manager` and `GET /analytics/v1/commitment-manager/{id}`. Create checks that id against the customer's dashboards and the preset dashboards.",
 									MarkdownDescription: "ID of the dashboard, report, or commitment. Must belong to the tenant. Report ids come from `GET /analytics/v1/reports` and `GET /analytics/v1/reports/{id}`. Commitment ids come from `GET /analytics/v1/commitment-manager` and `GET /analytics/v1/commitment-manager/{id}`. Create checks that id against the customer's dashboards and the preset dashboards.",
 									Validators: []validator.String{
-										stringvalidator.LengthAtLeast(1),
+										stringvalidator.UTF8LengthAtLeast(1),
 									},
 								},
 								"name": schema.StringAttribute{

@@ -52,21 +52,13 @@ func (d *alertSlackChannelsDataSource) Schema(ctx context.Context, req datasourc
 	resp.Schema = s
 }
 
-func (d *alertSlackChannelsDataSource) Configure(ctx context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
-	if req.ProviderData == nil {
+func (d *alertSlackChannelsDataSource) Configure(_ context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
+	clients, diags := dataSourceClients(req.ProviderData)
+	resp.Diagnostics.Append(diags...)
+	if clients == nil {
 		return
 	}
-
-	client, ok := req.ProviderData.(*models.ClientWithResponses)
-	if !ok {
-		resp.Diagnostics.AddError(
-			"Unexpected Data Source Configure Type",
-			fmt.Sprintf("Expected *models.ClientWithResponses, got: %T.", req.ProviderData),
-		)
-		return
-	}
-
-	d.client = client
+	d.client = clients.v1
 }
 
 // invalidCursorMarker is how the retry client reports a 400: it surfaces every

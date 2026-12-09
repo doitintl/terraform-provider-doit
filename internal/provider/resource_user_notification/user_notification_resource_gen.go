@@ -67,7 +67,7 @@ func UserNotificationResourceSchema(ctx context.Context) schema.Schema {
 				Description:         "Display name for the new notification config.",
 				MarkdownDescription: "Display name for the new notification config.",
 				Validators: []validator.String{
-					stringvalidator.LengthBetween(1, 200),
+					stringvalidator.UTF8LengthBetween(1, 200),
 				},
 			},
 			"settings": schema.SingleNestedAttribute{
@@ -610,7 +610,7 @@ func UserNotificationResourceSchema(ctx context.Context) schema.Schema {
 				Description:         "The unique ID of the user. Must belong to the tenant resolved from the bearer token and optional `X-Tenant-Id`.",
 				MarkdownDescription: "The unique ID of the user. Must belong to the tenant resolved from the bearer token and optional `X-Tenant-Id`.",
 				Validators: []validator.String{
-					stringvalidator.LengthAtLeast(1),
+					stringvalidator.UTF8LengthAtLeast(1),
 				},
 			},
 		},

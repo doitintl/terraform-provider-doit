@@ -27,5 +27,7 @@ output "dataset_details" {
     display_name = ds.display_name
     logo_name    = ds.logo_name
     records      = ds.records
+
+    anomaly_detection = ds.anomaly_detection
   }]
 }

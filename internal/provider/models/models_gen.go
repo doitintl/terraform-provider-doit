@@ -5203,6 +5203,30 @@ func (e ComposerSortOrder) Valid() bool {
 	}
 }
 
+// Defines values for DiscountView.
+const (
+	DiscountViewEdp    DiscountView = "edp"
+	DiscountViewEdpPpa DiscountView = "edp_ppa"
+	DiscountViewNone   DiscountView = "none"
+	DiscountViewPpa    DiscountView = "ppa"
+)
+
+// Valid indicates whether the value is a known member of the DiscountView enum.
+func (e DiscountView) Valid() bool {
+	switch e {
+	case DiscountViewEdp:
+		return true
+	case DiscountViewEdpPpa:
+		return true
+	case DiscountViewNone:
+		return true
+	case DiscountViewPpa:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EligibleSpendGranularity.
 const (
 	EligibleSpendGranularityDay   EligibleSpendGranularity = "day"
@@ -6025,6 +6049,30 @@ func (e ListComposerRecipeResultsParamsSortOrder) Valid() bool {
 	case ListComposerRecipeResultsParamsSortOrderAsc:
 		return true
 	case ListComposerRecipeResultsParamsSortOrderDesc:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetAwsOrganizationParamsDiscountView.
+const (
+	GetAwsOrganizationParamsDiscountViewEdp    GetAwsOrganizationParamsDiscountView = "edp"
+	GetAwsOrganizationParamsDiscountViewEdpPpa GetAwsOrganizationParamsDiscountView = "edp_ppa"
+	GetAwsOrganizationParamsDiscountViewNone   GetAwsOrganizationParamsDiscountView = "none"
+	GetAwsOrganizationParamsDiscountViewPpa    GetAwsOrganizationParamsDiscountView = "ppa"
+)
+
+// Valid indicates whether the value is a known member of the GetAwsOrganizationParamsDiscountView enum.
+func (e GetAwsOrganizationParamsDiscountView) Valid() bool {
+	switch e {
+	case GetAwsOrganizationParamsDiscountViewEdp:
+		return true
+	case GetAwsOrganizationParamsDiscountViewEdpPpa:
+		return true
+	case GetAwsOrganizationParamsDiscountViewNone:
+		return true
+	case GetAwsOrganizationParamsDiscountViewPpa:
 		return true
 	default:
 		return false
@@ -9690,6 +9738,11 @@ type CreateCustomerSubscriptionRequest struct {
 
 // CreateDatahubDataset201Response defines model for CreateDatahubDataset201Response.
 type CreateDatahubDataset201Response struct {
+	// AnomalyDetection Whether cost anomaly detection is turned on for the dataset.
+	//
+	// Example: false
+	AnomalyDetection *bool `json:"anomalyDetection,omitempty"`
+
 	// Description The description of the dataset.
 	//
 	// Example: Dataset for tracking custom business metrics
@@ -9726,6 +9779,11 @@ type CreateDatahubDataset201Response struct {
 
 // CreateDatahubDatasetRequestBody defines model for CreateDatahubDatasetRequestBody.
 type CreateDatahubDatasetRequestBody struct {
+	// AnomalyDetection Set to `true` to turn on cost anomaly detection for the dataset when it is created. Same requirements as on update: the `governance:costAnomalies` entitlement, and a `name` with no two consecutive underscores and no leading or trailing underscore. Defaults to off.
+	//
+	// Example: true
+	AnomalyDetection *bool `json:"anomalyDetection,omitempty"`
+
 	// Description An optional description for the dataset.
 	//
 	// Example: Dataset for tracking custom business metrics
@@ -12722,6 +12780,11 @@ type GetAsyncOperationResults200ResponseResultDetails struct {
 
 // GetDatahubDataset200Response defines model for GetDatahubDataset200Response.
 type GetDatahubDataset200Response struct {
+	// AnomalyDetection Whether cost anomaly detection is turned on for the dataset.
+	//
+	// Example: false
+	AnomalyDetection *bool `json:"anomalyDetection,omitempty"`
+
 	// Description The description of the dataset.
 	//
 	// Example: Dataset for tracking custom business metrics
@@ -13216,6 +13279,11 @@ type ListDatahubDatasets200Response struct {
 
 // ListDatahubDatasets200ResponseDatasetsItem defines model for ListDatahubDatasets200ResponseDatasetsItem.
 type ListDatahubDatasets200ResponseDatasetsItem struct {
+	// AnomalyDetection Whether cost anomaly detection is turned on for the dataset.
+	//
+	// Example: false
+	AnomalyDetection *bool `json:"anomalyDetection,omitempty"`
+
 	// Description The description of the dataset.
 	//
 	// Example: Dataset for tracking custom business metrics
@@ -14528,6 +14596,11 @@ type UpdateCustomerSubscriptionRequest struct {
 
 // UpdateDatahubDataset200Response defines model for UpdateDatahubDataset200Response.
 type UpdateDatahubDataset200Response struct {
+	// AnomalyDetection Whether cost anomaly detection is turned on for the dataset.
+	//
+	// Example: false
+	AnomalyDetection *bool `json:"anomalyDetection,omitempty"`
+
 	// Description The description of the dataset.
 	//
 	// Example: Updated description for the dataset
@@ -14566,6 +14639,11 @@ type UpdateDatahubDataset200Response struct {
 
 // UpdateDatahubDatasetRequestBody defines model for UpdateDatahubDatasetRequestBody.
 type UpdateDatahubDatasetRequestBody struct {
+	// AnomalyDetection Turns cost anomaly detection for the dataset on or off. Omit to keep the current setting. Turning it on requires the `governance:costAnomalies` entitlement (`403` otherwise) and a dataset name with no two consecutive underscores and no leading or trailing underscore (`400` otherwise). Detection starts within a few hours for a dataset with at least 14 days of history; turning it off keeps anomalies already raised.
+	//
+	// Example: true
+	AnomalyDetection *bool `json:"anomalyDetection,omitempty"`
+
 	// Description The new description for the dataset. Omit to keep the current description; send an empty string to clear it.
 	//
 	// Example: Updated description for the dataset
@@ -15173,6 +15251,9 @@ type ComposerSortOrder string
 
 // CustomerId defines model for customerId.
 type CustomerId = string
+
+// DiscountView defines model for discountView.
+type DiscountView string
 
 // DryRun defines model for dryRun.
 type DryRun = bool
@@ -16394,6 +16475,11 @@ type ListAwsOrganizationsParams struct {
 
 // GetAwsOrganizationParams defines parameters for GetAwsOrganization.
 type GetAwsOrganizationParams struct {
+	// DiscountView Contract discounts applied to `monthlyStats` and `dailyCoverage`. In each `monthlyStats` entry it sets `esr` and `costWithSavings`; `onDemandCost` is the on-demand list price, so it is the same for every value. In each `dailyCoverage` entry it sets every cost. `stats30d` and `savingsTotals` don't follow this parameter. Matching is case-insensitive; the value is lowercased before validation. Any other value returns `400` with code `validation_failed`.
+	//
+	// Omit it to get the same figures as the Overview in the DoiT Console. Once your account is onboarded to PerfectScale for Commitments for AWS, that is the discount selection saved in its settings, which is `edp_ppa` unless it was changed. Before onboarding, or if the saved selection can't be read, the standard figures are returned. The standard figures apply EDP and private pricing to on-demand and Spot usage only: their monthly `esr` equals `none`, and their monthly `costWithSavings` need not match any of the four values. Months and days recorded before discount breakdowns were available always return the standard figures.
+	DiscountView *GetAwsOrganizationParamsDiscountView `form:"discountView,omitempty" json:"discountView,omitempty"`
+
 	// XTenantId Customer (tenant) ID for the request. This is separate from authentication: you still pass your personal or service account API token in the `Authorization` header (`Bearer <token>`). See [Get Started](https://developer.doit.com/docs/start).
 	//
 	// **When to omit (most callers):** If your personal or service account token belongs to a single customer, omit this header. The API resolves that customer from the token.
@@ -16401,6 +16487,9 @@ type GetAwsOrganizationParams struct {
 	// **When to send:** If your credential can access more than one customer, set `X-Tenant-Id` to the customer ID you want to act on. A service account can select an active direct or nested descendant of its home customer; the endpoint's normal permissions, entitlements, and resource-ownership checks still apply. A service-account target outside that customer subtree returns `403 Forbidden`. Prefer this header over the legacy `customerContext` query parameter, which only applies to legacy API keys and is ignored by personal and service account tokens.
 	XTenantId *TenantId `json:"X-Tenant-Id,omitempty"`
 }
+
+// GetAwsOrganizationParamsDiscountView defines parameters for GetAwsOrganization.
+type GetAwsOrganizationParamsDiscountView string
 
 // ListGcpBillingAccountsParams defines parameters for ListGcpBillingAccounts.
 type ListGcpBillingAccountsParams struct {
@@ -18195,6 +18284,7 @@ type ClientInterface interface {
 	//   - `value_not_in_enum`: a value outside its allowed set.
 	//   - `out_of_range`: a number outside its bounds, or `decimals.min`
 	//     greater than `decimals.max`.
+	//   - `too_long`: a string longer than its `maxLength`.
 	//   - `invalid_formula`: `formula` does not parse; `detail` says why.
 	//   - `unknown_variable`: `formula` uses a letter with no variable.
 	//   - `allocation_not_found`: no allocation with this id for the
@@ -18250,6 +18340,7 @@ type ClientInterface interface {
 	//   - `value_not_in_enum`: a value outside its allowed set.
 	//   - `out_of_range`: a number outside its bounds, or `decimals.min`
 	//     greater than `decimals.max`.
+	//   - `too_long`: a string longer than its `maxLength`.
 	//   - `invalid_formula`: `formula` does not parse; `detail` says why.
 	//   - `unknown_variable`: `formula` uses a letter with no variable.
 	//   - `allocation_not_found`: no allocation with this id for the
@@ -19501,7 +19592,7 @@ type ClientInterface interface {
 
 	// UpdateDatahubDatasetWithBody Update dataset
 	//
-	// Updates an existing DataHub dataset's metadata. The `description`, `displayName` and `logoName` fields can be updated.
+	// Updates an existing DataHub dataset's metadata. The `description`, `displayName`, `logoName` and `anomalyDetection` fields can be updated.
 	// Only the fields present in the request body are changed; an omitted field keeps its stored value, and an empty string clears it.
 	// The dataset `name` is immutable and serves as the resource identifier and the ingest `provider` value. To change how a dataset is displayed in the console and in report results, set `displayName`; saved reports, budgets, alerts and filters keep working because they reference `name`.
 	// If `name` is included in the request body, it must match the dataset name in the URL path. A mismatched name will be rejected with a 400 error.
@@ -19513,7 +19604,7 @@ type ClientInterface interface {
 
 	// UpdateDatahubDataset Update dataset
 	//
-	// Updates an existing DataHub dataset's metadata. The `description`, `displayName` and `logoName` fields can be updated.
+	// Updates an existing DataHub dataset's metadata. The `description`, `displayName`, `logoName` and `anomalyDetection` fields can be updated.
 	// Only the fields present in the request body are changed; an omitted field keeps its stored value, and an empty string clears it.
 	// The dataset `name` is immutable and serves as the resource identifier and the ingest `provider` value. To change how a dataset is displayed in the console and in report results, set `displayName`; saved reports, budgets, alerts and filters keep working because they reference `name`.
 	// If `name` is included in the request body, it must match the dataset name in the URL path. A mismatched name will be rejected with a 400 error.
@@ -20911,6 +21002,7 @@ func (c *Client) ListCustomMetrics(ctx context.Context, params *ListCustomMetric
 //   - `value_not_in_enum`: a value outside its allowed set.
 //   - `out_of_range`: a number outside its bounds, or `decimals.min`
 //     greater than `decimals.max`.
+//   - `too_long`: a string longer than its `maxLength`.
 //   - `invalid_formula`: `formula` does not parse; `detail` says why.
 //   - `unknown_variable`: `formula` uses a letter with no variable.
 //   - `allocation_not_found`: no allocation with this id for the
@@ -20976,6 +21068,7 @@ func (c *Client) CreateCustomMetricWithBody(ctx context.Context, params *CreateC
 //   - `value_not_in_enum`: a value outside its allowed set.
 //   - `out_of_range`: a number outside its bounds, or `decimals.min`
 //     greater than `decimals.max`.
+//   - `too_long`: a string longer than its `maxLength`.
 //   - `invalid_formula`: `formula` does not parse; `detail` says why.
 //   - `unknown_variable`: `formula` uses a letter with no variable.
 //   - `allocation_not_found`: no allocation with this id for the
@@ -23357,7 +23450,7 @@ func (c *Client) GetDatahubDataset(ctx context.Context, name string, reqEditors 
 
 // UpdateDatahubDatasetWithBody Update dataset
 //
-// Updates an existing DataHub dataset's metadata. The `description`, `displayName` and `logoName` fields can be updated.
+// Updates an existing DataHub dataset's metadata. The `description`, `displayName`, `logoName` and `anomalyDetection` fields can be updated.
 // Only the fields present in the request body are changed; an omitted field keeps its stored value, and an empty string clears it.
 // The dataset `name` is immutable and serves as the resource identifier and the ingest `provider` value. To change how a dataset is displayed in the console and in report results, set `displayName`; saved reports, budgets, alerts and filters keep working because they reference `name`.
 // If `name` is included in the request body, it must match the dataset name in the URL path. A mismatched name will be rejected with a 400 error.
@@ -23379,7 +23472,7 @@ func (c *Client) UpdateDatahubDatasetWithBody(ctx context.Context, name string, 
 
 // UpdateDatahubDataset Update dataset
 //
-// Updates an existing DataHub dataset's metadata. The `description`, `displayName` and `logoName` fields can be updated.
+// Updates an existing DataHub dataset's metadata. The `description`, `displayName`, `logoName` and `anomalyDetection` fields can be updated.
 // Only the fields present in the request body are changed; an omitted field keeps its stored value, and an empty string clears it.
 // The dataset `name` is immutable and serves as the resource identifier and the ingest `provider` value. To change how a dataset is displayed in the console and in report results, set `displayName`; saved reports, budgets, alerts and filters keep working because they reference `name`.
 // If `name` is included in the request body, it must match the dataset name in the URL path. A mismatched name will be rejected with a 400 error.
@@ -33043,6 +33136,33 @@ func NewGetAwsOrganizationRequest(server string, managementAccountId ManagementA
 		return nil, err
 	}
 
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.DiscountView != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "discountView", *params.DiscountView, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
@@ -34840,6 +34960,7 @@ type ClientWithResponsesInterface interface {
 	//   - `value_not_in_enum`: a value outside its allowed set.
 	//   - `out_of_range`: a number outside its bounds, or `decimals.min`
 	//     greater than `decimals.max`.
+	//   - `too_long`: a string longer than its `maxLength`.
 	//   - `invalid_formula`: `formula` does not parse; `detail` says why.
 	//   - `unknown_variable`: `formula` uses a letter with no variable.
 	//   - `allocation_not_found`: no allocation with this id for the
@@ -34895,6 +35016,7 @@ type ClientWithResponsesInterface interface {
 	//   - `value_not_in_enum`: a value outside its allowed set.
 	//   - `out_of_range`: a number outside its bounds, or `decimals.min`
 	//     greater than `decimals.max`.
+	//   - `too_long`: a string longer than its `maxLength`.
 	//   - `invalid_formula`: `formula` does not parse; `detail` says why.
 	//   - `unknown_variable`: `formula` uses a letter with no variable.
 	//   - `allocation_not_found`: no allocation with this id for the
@@ -36266,7 +36388,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateDatahubDatasetWithBodyWithResponse Update dataset
 	//
-	// Updates an existing DataHub dataset's metadata. The `description`, `displayName` and `logoName` fields can be updated.
+	// Updates an existing DataHub dataset's metadata. The `description`, `displayName`, `logoName` and `anomalyDetection` fields can be updated.
 	// Only the fields present in the request body are changed; an omitted field keeps its stored value, and an empty string clears it.
 	// The dataset `name` is immutable and serves as the resource identifier and the ingest `provider` value. To change how a dataset is displayed in the console and in report results, set `displayName`; saved reports, budgets, alerts and filters keep working because they reference `name`.
 	// If `name` is included in the request body, it must match the dataset name in the URL path. A mismatched name will be rejected with a 400 error.
@@ -36278,7 +36400,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateDatahubDatasetWithResponse Update dataset
 	//
-	// Updates an existing DataHub dataset's metadata. The `description`, `displayName` and `logoName` fields can be updated.
+	// Updates an existing DataHub dataset's metadata. The `description`, `displayName`, `logoName` and `anomalyDetection` fields can be updated.
 	// Only the fields present in the request body are changed; an omitted field keeps its stored value, and an empty string clears it.
 	// The dataset `name` is immutable and serves as the resource identifier and the ingest `provider` value. To change how a dataset is displayed in the console and in report results, set `displayName`; saved reports, budgets, alerts and filters keep working because they reference `name`.
 	// If `name` is included in the request body, it must match the dataset name in the URL path. A mismatched name will be rejected with a 400 error.
@@ -52816,6 +52938,7 @@ func (c *ClientWithResponses) ListCustomMetricsWithResponse(ctx context.Context,
 //   - `value_not_in_enum`: a value outside its allowed set.
 //   - `out_of_range`: a number outside its bounds, or `decimals.min`
 //     greater than `decimals.max`.
+//   - `too_long`: a string longer than its `maxLength`.
 //   - `invalid_formula`: `formula` does not parse; `detail` says why.
 //   - `unknown_variable`: `formula` uses a letter with no variable.
 //   - `allocation_not_found`: no allocation with this id for the
@@ -52877,6 +53000,7 @@ func (c *ClientWithResponses) CreateCustomMetricWithBodyWithResponse(ctx context
 //   - `value_not_in_enum`: a value outside its allowed set.
 //   - `out_of_range`: a number outside its bounds, or `decimals.min`
 //     greater than `decimals.max`.
+//   - `too_long`: a string longer than its `maxLength`.
 //   - `invalid_formula`: `formula` does not parse; `detail` says why.
 //   - `unknown_variable`: `formula` uses a letter with no variable.
 //   - `allocation_not_found`: no allocation with this id for the
@@ -54926,7 +55050,7 @@ func (c *ClientWithResponses) GetDatahubDatasetWithResponse(ctx context.Context,
 
 // UpdateDatahubDatasetWithBodyWithResponse Update dataset
 //
-// Updates an existing DataHub dataset's metadata. The `description`, `displayName` and `logoName` fields can be updated.
+// Updates an existing DataHub dataset's metadata. The `description`, `displayName`, `logoName` and `anomalyDetection` fields can be updated.
 // Only the fields present in the request body are changed; an omitted field keeps its stored value, and an empty string clears it.
 // The dataset `name` is immutable and serves as the resource identifier and the ingest `provider` value. To change how a dataset is displayed in the console and in report results, set `displayName`; saved reports, budgets, alerts and filters keep working because they reference `name`.
 // If `name` is included in the request body, it must match the dataset name in the URL path. A mismatched name will be rejected with a 400 error.
@@ -54944,7 +55068,7 @@ func (c *ClientWithResponses) UpdateDatahubDatasetWithBodyWithResponse(ctx conte
 
 // UpdateDatahubDatasetWithResponse Update dataset
 //
-// Updates an existing DataHub dataset's metadata. The `description`, `displayName` and `logoName` fields can be updated.
+// Updates an existing DataHub dataset's metadata. The `description`, `displayName`, `logoName` and `anomalyDetection` fields can be updated.
 // Only the fields present in the request body are changed; an omitted field keeps its stored value, and an empty string clears it.
 // The dataset `name` is immutable and serves as the resource identifier and the ingest `provider` value. To change how a dataset is displayed in the console and in report results, set `displayName`; saved reports, budgets, alerts and filters keep working because they reference `name`.
 // If `name` is included in the request body, it must match the dataset name in the URL path. A mismatched name will be rejected with a 400 error.

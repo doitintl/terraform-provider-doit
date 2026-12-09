@@ -6,7 +6,9 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 )
 
@@ -374,6 +376,119 @@ func TestAccDatahubDatasetResource_ClearDisplayName(t *testing.T) {
 					},
 				},
 			},
+		},
+	})
+}
+
+// testAccDatahubDatasetAnomalyDetection renders a dataset with the given
+// description and anomaly_detection; nil omits the attribute.
+func testAccDatahubDatasetAnomalyDetection(name, description string, anomalyDetection *bool) string {
+	body := fmt.Sprintf("  description = %q\n", description)
+	if anomalyDetection != nil {
+		body += fmt.Sprintf("  anomaly_detection = %t\n", *anomalyDetection)
+	}
+	return fmt.Sprintf(`
+resource "doit_datahub_dataset" "test" {
+  name = %[1]q
+%[2]s}
+`, name, body)
+}
+
+// anomalyDetectionStep returns a step that applies the configuration and expects
+// anomaly_detection to hold want afterwards.
+func anomalyDetectionStep(name, description string, configured *bool, action plancheck.ResourceActionType, want bool) resource.TestStep {
+	const addr = "doit_datahub_dataset.test"
+	return resource.TestStep{
+		Config: testAccDatahubDatasetAnomalyDetection(name, description, configured),
+		ConfigPlanChecks: resource.ConfigPlanChecks{
+			PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(addr, action)},
+		},
+		ConfigStateChecks: []statecheck.StateCheck{
+			statecheck.ExpectKnownValue(addr, tfjsonpath.New("anomaly_detection"), knownvalue.Bool(want)),
+		},
+	}
+}
+
+func anomalyDetectionDriftStep(name, description string, configured *bool) resource.TestStep {
+	return resource.TestStep{
+		Config: testAccDatahubDatasetAnomalyDetection(name, description, configured),
+		ConfigPlanChecks: resource.ConfigPlanChecks{
+			PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+		},
+	}
+}
+
+// TestAccDatahubDatasetResource_AnomalyDetectionLifecycle covers the Category A
+// lifecycle of anomaly_detection. The API ignores a null anomalyDetection and an
+// omitted field keeps the stored value, so turning detection off takes an explicit
+// false; omitting the attribute must plan and apply false, not stay on or go null.
+func TestAccDatahubDatasetResource_AnomalyDetectionLifecycle(t *testing.T) {
+	const addr = "doit_datahub_dataset.test"
+	rName := acctest.RandomWithPrefix("tf-acc-dataset")
+	on, off := true, false
+
+	clearOnly := anomalyDetectionStep(rName, "ad lifecycle", nil, plancheck.ResourceActionUpdate, false)
+	clearOnly.ConfigPlanChecks.PreApply = testAccDatahubDatasetClearOnlyUpdateChecks()
+
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			// Create with detection on.
+			anomalyDetectionStep(rName, "ad lifecycle", &on, plancheck.ResourceActionCreate, true),
+			anomalyDetectionDriftStep(rName, "ad lifecycle", &on),
+			// Explicit false.
+			anomalyDetectionStep(rName, "ad lifecycle", &off, plancheck.ResourceActionUpdate, false),
+			anomalyDetectionDriftStep(rName, "ad lifecycle", &off),
+			// Back on, so the clear below is a real transition.
+			anomalyDetectionStep(rName, "ad lifecycle", &on, plancheck.ResourceActionUpdate, true),
+			// Omit the attribute: the clearing modifier is the only change.
+			clearOnly,
+			anomalyDetectionDriftStep(rName, "ad lifecycle", nil),
+			// Import reads the stored value; the generated configuration validates
+			// and plans no change.
+			{
+				ResourceName:                         addr,
+				ImportState:                          true,
+				ImportStateId:                        rName,
+				ImportStateVerify:                    true,
+				ImportStateVerifyIdentifierAttribute: "name",
+			},
+			{
+				ResourceName:    addr,
+				ImportStateId:   rName,
+				ImportState:     true,
+				ImportStateKind: resource.ImportBlockWithID,
+				GenerateConfig:  true,
+			},
+		},
+	})
+}
+
+// TestAccDatahubDatasetResource_AnomalyDetectionOmittedOnCreate checks that an
+// omitted attribute resolves to the API default (off) with no drift, and that
+// switching it on and changing the description in one apply works.
+func TestAccDatahubDatasetResource_AnomalyDetectionOmittedOnCreate(t *testing.T) {
+	rName := acctest.RandomWithPrefix("tf-acc-dataset")
+	on := true
+
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			anomalyDetectionStep(rName, "omitted", nil, plancheck.ResourceActionCreate, false),
+			anomalyDetectionDriftStep(rName, "omitted", nil),
+			// An update that does not touch anomaly_detection keeps it off.
+			anomalyDetectionStep(rName, "omitted, new description", nil, plancheck.ResourceActionUpdate, false),
+			anomalyDetectionDriftStep(rName, "omitted, new description", nil),
+			// Turn on while another attribute changes.
+			anomalyDetectionStep(rName, "on with description change", &on, plancheck.ResourceActionUpdate, true),
+			anomalyDetectionDriftStep(rName, "on with description change", &on),
+			// Clear in the same apply as a sibling change: off after one apply.
+			anomalyDetectionStep(rName, "cleared with description change", nil, plancheck.ResourceActionUpdate, false),
+			anomalyDetectionDriftStep(rName, "cleared with description change", nil),
 		},
 	})
 }

@@ -35,20 +35,12 @@ func NewDatahubDatasetResource() resource.Resource {
 }
 
 func (r *datahubDatasetResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
-	if req.ProviderData == nil {
+	clients, diags := resourceClients(req.ProviderData)
+	resp.Diagnostics.Append(diags...)
+	if clients == nil {
 		return
 	}
-
-	client, ok := req.ProviderData.(*models.ClientWithResponses)
-	if !ok {
-		resp.Diagnostics.AddError(
-			"Unexpected Resource Configure Type",
-			fmt.Sprintf("Expected *models.ClientWithResponses, got: %T.", req.ProviderData),
-		)
-		return
-	}
-
-	r.client = client
+	r.client = clients.v1
 }
 
 func (r *datahubDatasetResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -83,6 +75,20 @@ func (r *datahubDatasetResource) Schema(ctx context.Context, _ resource.SchemaRe
 	if attr, ok := s.Attributes["logo_name"].(schema.StringAttribute); ok {
 		attr.PlanModifiers = append(attr.PlanModifiers, useEmptyForUnknownWhenConfigNull())
 		s.Attributes["logo_name"] = attr
+	}
+
+	// Category A: user-controlled toggle, turned off with an explicit false. The
+	// update is a merge PATCH and the API ignores a null anomalyDetection, so
+	// planning null would leave permanent drift. Omitting the attribute turns it off.
+	if attr, ok := s.Attributes["anomaly_detection"].(schema.BoolAttribute); ok {
+		attr.PlanModifiers = append(attr.PlanModifiers, useEmptyForUnknownBoolWhenConfigNull())
+		attr.Description = "Whether cost anomaly detection is turned on for the dataset. Omitting the attribute turns it off. " +
+			"Turning it on requires the `governance:costAnomalies` entitlement and a dataset `name` with no two consecutive " +
+			"underscores and no leading or trailing underscore; the API rejects it otherwise. " +
+			"Detection starts within a few hours for a dataset with at least 14 days of history. " +
+			"Turning it off keeps the anomalies already raised."
+		attr.MarkdownDescription = attr.Description
+		s.Attributes["anomaly_detection"] = attr
 	}
 
 	s.Attributes["timeouts"] = timeouts.Attributes(ctx, timeouts.Opts{
@@ -144,7 +150,7 @@ func (r *datahubDatasetResource) Create(ctx context.Context, req resource.Create
 		return
 	}
 
-	overlayDatahubDatasetComputedFields(createResp.JSON201.Name, createResp.JSON201.Description, createResp.JSON201.DisplayName, createResp.JSON201.LogoName, nullableToPointer(createResp.JSON201.Records), createResp.JSON201.UpdatedBy, createResp.JSON201.LastUpdated, &plan)
+	overlayDatahubDatasetComputedFields(createResp.JSON201.Name, createResp.JSON201.Description, createResp.JSON201.DisplayName, createResp.JSON201.LogoName, createResp.JSON201.AnomalyDetection, nullableToPointer(createResp.JSON201.Records), createResp.JSON201.UpdatedBy, createResp.JSON201.LastUpdated, &plan)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
@@ -202,7 +208,7 @@ func (r *datahubDatasetResource) Update(ctx context.Context, req resource.Update
 		return
 	}
 
-	apiReq := plan.toUpdateRequest()
+	apiReq := plan.toUpdateRequest(&state)
 
 	updateResp, err := r.client.UpdateDatahubDatasetWithResponse(ctx, state.Name.ValueString(), apiReq)
 	if err != nil {
@@ -229,7 +235,7 @@ func (r *datahubDatasetResource) Update(ctx context.Context, req resource.Update
 		return
 	}
 
-	overlayDatahubDatasetComputedFields(updateResp.JSON200.Name, updateResp.JSON200.Description, updateResp.JSON200.DisplayName, updateResp.JSON200.LogoName, nullableToPointer(updateResp.JSON200.Records), updateResp.JSON200.UpdatedBy, updateResp.JSON200.LastUpdated, &plan)
+	overlayDatahubDatasetComputedFields(updateResp.JSON200.Name, updateResp.JSON200.Description, updateResp.JSON200.DisplayName, updateResp.JSON200.LogoName, updateResp.JSON200.AnomalyDetection, nullableToPointer(updateResp.JSON200.Records), updateResp.JSON200.UpdatedBy, updateResp.JSON200.LastUpdated, &plan)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }

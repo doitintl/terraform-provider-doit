@@ -148,10 +148,15 @@ sync-spec:
 		echo "Synced OpenAPI/openapi_spec_full.yml from doiteng/omni ref: $$REF"; \
 	fi
 
-# Fetch the public v2 spec from an api-specs release: make sync-spec-v2 VERSION=1.0.1
-# (default: the external-api-v2-latest release). Requires read access to doiteng/api-specs.
+# Fetch the public v2 spec from an api-specs release: make sync-spec-v2 VERSION=2.4.0.
+# VERSION is required: the external-api-v2-latest release carries no assets.
+# Requires read access to doiteng/api-specs.
 sync-spec-v2:
-	@TAG=external-api-v2-$${VERSION:-latest}; \
+	@if [ -z "$(VERSION)" ]; then \
+		echo "ERROR: set VERSION, e.g. make sync-spec-v2 VERSION=2.4.0 (see: gh release list --repo doiteng/api-specs)"; \
+		exit 1; \
+	fi
+	@TAG=external-api-v2-$(VERSION); \
 	gh release download "$$TAG" --repo doiteng/api-specs -p external-api-v2.yaml -O OpenAPI/openapi_spec_v2.yml --clobber && \
 	echo "Synced OpenAPI/openapi_spec_v2.yml from doiteng/api-specs release $$TAG"
 

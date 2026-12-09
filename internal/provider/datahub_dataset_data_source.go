@@ -32,18 +32,12 @@ func (ds *datahubDatasetDataSource) Metadata(_ context.Context, req datasource.M
 }
 
 func (ds *datahubDatasetDataSource) Configure(_ context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
-	if req.ProviderData == nil {
+	clients, diags := dataSourceClients(req.ProviderData)
+	resp.Diagnostics.Append(diags...)
+	if clients == nil {
 		return
 	}
-	client, ok := req.ProviderData.(*models.ClientWithResponses)
-	if !ok {
-		resp.Diagnostics.AddError(
-			"Unexpected Data Source Configure Type",
-			fmt.Sprintf("Expected *models.ClientWithResponses, got: %T", req.ProviderData),
-		)
-		return
-	}
-	ds.client = client
+	ds.client = clients.v1
 }
 
 func (ds *datahubDatasetDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
@@ -77,6 +71,7 @@ func (ds *datahubDatasetDataSource) Read(ctx context.Context, req datasource.Rea
 		state.Description = types.StringUnknown()
 		state.DisplayName = types.StringUnknown()
 		state.LogoName = types.StringUnknown()
+		state.AnomalyDetection = types.BoolUnknown()
 		state.Records = types.Int64Unknown()
 		state.UpdatedBy = types.StringUnknown()
 		state.LastUpdated = types.StringUnknown()
@@ -108,6 +103,7 @@ func (ds *datahubDatasetDataSource) Read(ctx context.Context, req datasource.Rea
 	state.Description = types.StringPointerValue(dataset.Description)
 	state.DisplayName = types.StringPointerValue(dataset.DisplayName)
 	state.LogoName = types.StringPointerValue(dataset.LogoName)
+	state.AnomalyDetection = types.BoolPointerValue(dataset.AnomalyDetection)
 	state.Records = types.Int64PointerValue(dataset.Records)
 	state.UpdatedBy = types.StringPointerValue(dataset.UpdatedBy)
 	state.LastUpdated = types.StringPointerValue(dataset.LastUpdated)

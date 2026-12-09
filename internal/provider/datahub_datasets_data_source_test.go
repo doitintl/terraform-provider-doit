@@ -25,7 +25,7 @@ func TestAccDatahubDatasetsDataSource_Basic(t *testing.T) {
 				Config: testAccDatahubDatasetsDataSourceBasicConfig(rName),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttrSet("data.doit_datahub_datasets.test", "datasets.#"),
-					testCheckDatahubDatasetsContains("data.doit_datahub_datasets.test", rName, "aws", "Datasets List Test Display Name"),
+					testCheckDatahubDatasetsContains("data.doit_datahub_datasets.test", rName, "aws", "Datasets List Test Display Name", "true"),
 				),
 			},
 			// Drift verification: re-apply the same config should produce an empty plan
@@ -41,7 +41,7 @@ func TestAccDatahubDatasetsDataSource_Basic(t *testing.T) {
 	})
 }
 
-func testCheckDatahubDatasetsContains(dataSourceName, datasetName, expectedLogoName, expectedDisplayName string) resource.TestCheckFunc {
+func testCheckDatahubDatasetsContains(dataSourceName, datasetName, expectedLogoName, expectedDisplayName, expectedAnomalyDetection string) resource.TestCheckFunc {
 	return func(s *terraform.State) error {
 		rs, ok := s.RootModule().Resources[dataSourceName]
 		if !ok {
@@ -58,6 +58,10 @@ func testCheckDatahubDatasetsContains(dataSourceName, datasetName, expectedLogoN
 				}
 				if actualLogo != expectedLogoName {
 					return fmt.Errorf("expected %s to be %q, got %q", logoKey, expectedLogoName, actualLogo)
+				}
+				adKey := prefix + ".anomaly_detection"
+				if actualAD := rs.Primary.Attributes[adKey]; actualAD != expectedAnomalyDetection {
+					return fmt.Errorf("expected %s to be %q, got %q", adKey, expectedAnomalyDetection, actualAD)
 				}
 				if expectedDisplayName != "" {
 					dnKey := prefix + ".display_name"
@@ -83,6 +87,8 @@ resource "doit_datahub_dataset" "dep" {
   description  = "Created by acceptance test for datasets list verification"
   display_name = "Datasets List Test Display Name"
   logo_name    = "aws"
+
+  anomaly_detection = true
 }
 
 data "doit_datahub_datasets" "test" {
@@ -108,6 +114,7 @@ func TestAccDatahubDatasetDataSource_Basic(t *testing.T) {
 					resource.TestCheckResourceAttr("data.doit_datahub_dataset.test", "description", "Created by acceptance test for data source verification"),
 					resource.TestCheckResourceAttr("data.doit_datahub_dataset.test", "display_name", "Single Dataset Test Display Name"),
 					resource.TestCheckResourceAttr("data.doit_datahub_dataset.test", "logo_name", "aws"),
+					resource.TestCheckResourceAttr("data.doit_datahub_dataset.test", "anomaly_detection", "true"),
 					resource.TestCheckResourceAttrSet("data.doit_datahub_dataset.test", "last_updated"),
 				),
 			},
@@ -131,6 +138,8 @@ resource "doit_datahub_dataset" "dep" {
   description  = "Created by acceptance test for data source verification"
   display_name = "Single Dataset Test Display Name"
   logo_name    = "aws"
+
+  anomaly_detection = true
 }
 
 data "doit_datahub_dataset" "test" {

@@ -2345,6 +2345,7 @@ paths:
           - `value_not_in_enum`: a value outside its allowed set.
           - `out_of_range`: a number outside its bounds, or `decimals.min`
             greater than `decimals.max`.
+          - `too_long`: a string longer than its `maxLength`.
           - `invalid_formula`: `formula` does not parse; `detail` says why.
           - `unknown_variable`: `formula` uses a letter with no variable.
           - `allocation_not_found`: no allocation with this id for the
@@ -2980,10 +2981,12 @@ paths:
               properties:
                 name:
                   type: string
+                  maxLength: 256
                   description: Report name.
                   example: A test report by API
                 description:
                   type: string
+                  maxLength: 2500
                   description: Report description.
                   example: Cost breakdown by service in the last 3 months
                 config:
@@ -5400,6 +5403,10 @@ paths:
                           type: string
                           description: The preset logo shown next to the dataset in the DoiT console. Absent when the dataset has no preset logo.
                           example: "litellm"
+                        anomalyDetection:
+                          type: boolean
+                          description: Whether cost anomaly detection is turned on for the dataset.
+                          example: false
         "401":
           $ref: "#/components/responses/401"
         "403":
@@ -5462,6 +5469,11 @@ paths:
                     - notion
                     - slack
                     - wordpress
+                anomalyDetection:
+                  type: boolean
+                  description: >-
+                    Set to `true` to turn on cost anomaly detection for the dataset when it is created. Same requirements as on update: the `governance:costAnomalies` entitlement, and a `name` with no two consecutive underscores and no leading or trailing underscore. Defaults to off.
+                  example: true
       responses:
         "201":
           description: Created - Dataset created successfully.
@@ -5500,6 +5512,10 @@ paths:
                     type: string
                     description: The preset logo shown next to the dataset in the DoiT console. Absent when the dataset has no preset logo.
                     example: "litellm"
+                  anomalyDetection:
+                    type: boolean
+                    description: Whether cost anomaly detection is turned on for the dataset.
+                    example: false
         "400":
           $ref: "#/components/responses/400"
         "401":
@@ -5612,6 +5628,10 @@ paths:
                     type: string
                     description: The preset logo shown next to the dataset in the DoiT console. Absent when the dataset has no preset logo.
                     example: "litellm"
+                  anomalyDetection:
+                    type: boolean
+                    description: Whether cost anomaly detection is turned on for the dataset.
+                    example: false
         "401":
           $ref: "#/components/responses/401"
         "403":
@@ -5672,7 +5692,7 @@ paths:
         - DataHub
       summary: Update dataset
       description: |-
-        Updates an existing DataHub dataset's metadata. The `description`, `displayName` and `logoName` fields can be updated.
+        Updates an existing DataHub dataset's metadata. The `description`, `displayName`, `logoName` and `anomalyDetection` fields can be updated.
         Only the fields present in the request body are changed; an omitted field keeps its stored value, and an empty string clears it.
         The dataset `name` is immutable and serves as the resource identifier and the ingest `provider` value. To change how a dataset is displayed in the console and in report results, set `displayName`; saved reports, budgets, alerts and filters keep working because they reference `name`.
         If `name` is included in the request body, it must match the dataset name in the URL path. A mismatched name will be rejected with a 400 error.
@@ -5731,6 +5751,11 @@ paths:
                     - notion
                     - slack
                     - wordpress
+                anomalyDetection:
+                  type: boolean
+                  description: >-
+                    Turns cost anomaly detection for the dataset on or off. Omit to keep the current setting. Turning it on requires the `governance:costAnomalies` entitlement (`403` otherwise) and a dataset name with no two consecutive underscores and no leading or trailing underscore (`400` otherwise). Detection starts within a few hours for a dataset with at least 14 days of history; turning it off keeps anomalies already raised.
+                  example: true
       responses:
         "200":
           description: OK - Dataset updated successfully.
@@ -5769,6 +5794,10 @@ paths:
                     type: string
                     description: The preset logo shown next to the dataset in the DoiT console. Absent when the dataset has no preset logo.
                     example: "litellm"
+                  anomalyDetection:
+                    type: boolean
+                    description: Whether cost anomaly detection is turned on for the dataset.
+                    example: false
         "400":
           $ref: "#/components/responses/400"
         "401":
@@ -13183,6 +13212,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/tenantId"
         - $ref: "#/components/parameters/managementAccountId"
+        - $ref: "#/components/parameters/discountView"
       responses:
         "200":
           description: "Single AWS organization details (same list-item fields as provided for the organization through list AWS organization operation) and overview time series: 6 months stats and 30 days of commitment coverage."
@@ -13277,6 +13307,7 @@ paths:
         - $ref: "#/components/parameters/tenantId"
         - $ref: "#/components/parameters/managementAccountId"
         - $ref: "#/components/parameters/memberAccountId"
+        - $ref: "#/components/parameters/discountView"
       responses:
         "200":
           description: "Single AWS member account details (same list-item fields as provided for the organization through list member accounts operation) and overview time series: 6 months stats and 30 days of commitment coverage."
@@ -23099,9 +23130,11 @@ components:
       properties:
         name:
           type: string
+          maxLength: 256
           description: Allocation name.
         description:
           type: string
+          maxLength: 2500
           description: Allocation description.
         anomalyDetection:
           type: boolean
@@ -23136,10 +23169,12 @@ components:
       properties:
         name:
           type: string
+          maxLength: 256
           description: Allocation name
           nullable: true
         description:
           type: string
+          maxLength: 2500
           description: Allocation description
           nullable: true
         anomalyDetection:
@@ -26560,9 +26595,11 @@ components:
           $ref: "#/components/schemas/ExternalConfigWrite"
         description:
           type: string
+          maxLength: 2500
           description: Report description
         name:
           type: string
+          maxLength: 256
           description: Report name
         labels:
           type: array
@@ -26646,9 +26683,11 @@ components:
       properties:
         name:
           type: string
+          maxLength: 256
           description: Name of the allocation rule.
         description:
           type: string
+          maxLength: 2500
           description: Description of the allocation rule.
         action:
           type: string
@@ -33057,6 +33096,7 @@ components:
           $ref: "#/components/schemas/CustomMetricName"
         description:
           type: string
+          maxLength: 2500
           description: Description of the metric.
           default: ""
           example: Total cost divided by reported rides
@@ -33079,6 +33119,7 @@ components:
           $ref: "#/components/schemas/CustomMetricName"
         description:
           type: string
+          maxLength: 2500
           description: Description of the metric. Send `""` to clear it.
           example: Total cost divided by completed rides
         variables:
@@ -33097,6 +33138,7 @@ components:
     CustomMetricName:
       type: string
       minLength: 1
+      maxLength: 256
       pattern: \S
       description: >-
         Name of the metric. It must contain a character other than a space. It is stored and returned exactly as sent, without trimming.
@@ -34348,6 +34390,26 @@ components:
         x-enumDescriptions:
           compute: Compute commitment type (Savings Plans).
           database: Database commitment type (Savings Plans).
+    discountView:
+      in: query
+      name: discountView
+      required: false
+      description: |-
+        Contract discounts applied to `monthlyStats` and `dailyCoverage`. In each `monthlyStats` entry it sets `esr` and `costWithSavings`; `onDemandCost` is the on-demand list price, so it is the same for every value. In each `dailyCoverage` entry it sets every cost. `stats30d` and `savingsTotals` don't follow this parameter. Matching is case-insensitive; the value is lowercased before validation. Any other value returns `400` with code `validation_failed`.
+
+        Omit it to get the same figures as the Overview in the DoiT Console. Once your account is onboarded to PerfectScale for Commitments for AWS, that is the discount selection saved in its settings, which is `edp_ppa` unless it was changed. Before onboarding, or if the saved selection can't be read, the standard figures are returned. The standard figures apply EDP and private pricing to on-demand and Spot usage only: their monthly `esr` equals `none`, and their monthly `costWithSavings` need not match any of the four values. Months and days recorded before discount breakdowns were available always return the standard figures.
+      schema:
+        type: string
+        enum:
+          - none
+          - edp
+          - ppa
+          - edp_ppa
+        x-enumDescriptions:
+          none: No contract discounts applied.
+          edp: Enterprise Discount Program (EDP) discount applied.
+          ppa: Private pricing (PPA) discount applied.
+          edp_ppa: Both EDP and PPA discounts applied.
     serviceId:
       in: path
       name: serviceId

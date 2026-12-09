@@ -114,6 +114,8 @@ func TestSupportRequestTagsTagValidators(t *testing.T) {
 	}
 
 	longTag := strings.Repeat("a", 81)
+	multibyteTag := strings.Repeat("あ", 80)
+	longMultibyteTag := strings.Repeat("あ", 81)
 	manyTags := make([]string, 51)
 	for i := range manyTags {
 		manyTags[i] = fmt.Sprintf("tag-%d", i)
@@ -129,6 +131,8 @@ func TestSupportRequestTagsTagValidators(t *testing.T) {
 		{name: "empty set allowed (clears tags)", tags: []string{}, expectError: false},
 		{name: "over 50 tags rejected", tags: manyTags, expectError: true},
 		{name: "tag over 80 chars rejected", tags: []string{longTag}, expectError: true},
+		{name: "80 multibyte chars accepted", tags: []string{multibyteTag}, expectError: false},
+		{name: "81 multibyte chars rejected", tags: []string{longMultibyteTag}, expectError: true},
 		{name: "whitespace-only tag rejected", tags: []string{"   "}, expectError: true},
 	}
 

@@ -35,7 +35,7 @@ var (
 // when there is nothing to page through and know whether row_count is a total.
 func getExtendedMetricsProbe(t *testing.T) extendedMetricsProbe {
 	t.Helper()
-	skipIfNoAcc(t)
+	requireAccEnv(t)
 	extendedMetricsProbeOnce.Do(func() {
 		probe, err := probeExtendedMetrics(t.Context(), getAPIClient(t))
 		if err != nil {

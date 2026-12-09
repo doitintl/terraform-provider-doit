@@ -82,7 +82,7 @@ func CustomerNotificationResourceSchema(ctx context.Context) schema.Schema {
 				Description:         "Display name of the notification (max 200 characters). The stored name is trimmed.",
 				MarkdownDescription: "Display name of the notification (max 200 characters). The stored name is trimmed.",
 				Validators: []validator.String{
-					stringvalidator.LengthBetween(1, 200),
+					stringvalidator.UTF8LengthBetween(1, 200),
 				},
 			},
 			"settings": schema.SingleNestedAttribute{

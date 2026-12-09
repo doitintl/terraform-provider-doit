@@ -396,7 +396,7 @@ var (
 
 func getServiceQuotaSnapshot(t *testing.T) []models.ServiceQuota {
 	t.Helper()
-	skipIfNoAcc(t)
+	requireAccEnv(t)
 	serviceQuotaSnapshotOnce.Do(func() {
 		serviceQuotaSnapshot = computeServiceQuotaSnapshot(t)
 	})

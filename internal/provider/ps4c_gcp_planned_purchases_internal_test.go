@@ -473,7 +473,7 @@ func readPs4cGcpPlannedPurchases(t *testing.T, server *httptest.Server, override
 
 	ds := NewPs4cGcpPlannedPurchasesDataSource()
 	var configureResp datasource.ConfigureResponse
-	ds.(datasource.DataSourceWithConfigure).Configure(ctx, datasource.ConfigureRequest{ProviderData: client}, &configureResp)
+	ds.(datasource.DataSourceWithConfigure).Configure(ctx, datasource.ConfigureRequest{ProviderData: &apiClients{v1: client}}, &configureResp)
 	if configureResp.Diagnostics.HasError() {
 		t.Fatal(configureResp.Diagnostics)
 	}

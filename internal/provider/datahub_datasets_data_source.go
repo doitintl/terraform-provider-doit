@@ -33,18 +33,12 @@ func (d *datahubDatasetsDataSource) Metadata(_ context.Context, req datasource.M
 }
 
 func (d *datahubDatasetsDataSource) Configure(_ context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
-	if req.ProviderData == nil {
+	clients, diags := dataSourceClients(req.ProviderData)
+	resp.Diagnostics.Append(diags...)
+	if clients == nil {
 		return
 	}
-	client, ok := req.ProviderData.(*models.ClientWithResponses)
-	if !ok {
-		resp.Diagnostics.AddError(
-			"Unexpected Data Source Configure Type",
-			fmt.Sprintf("Expected *models.ClientWithResponses, got: %T.", req.ProviderData),
-		)
-		return
-	}
-	d.client = client
+	d.client = clients.v1
 }
 
 func (d *datahubDatasetsDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
@@ -103,13 +97,14 @@ func (d *datahubDatasetsDataSource) Read(ctx context.Context, req datasource.Rea
 			dsVal, diags := datasource_datahub_datasets.NewDatasetsValue(
 				datasource_datahub_datasets.DatasetsValue{}.AttributeTypes(ctx),
 				map[string]attr.Value{
-					"name":         types.StringPointerValue(ds.Name),
-					"description":  types.StringPointerValue(ds.Description),
-					"display_name": types.StringPointerValue(ds.DisplayName),
-					"logo_name":    types.StringPointerValue(ds.LogoName),
-					"records":      types.Int64PointerValue(ds.Records),
-					"updated_by":   types.StringPointerValue(ds.UpdatedBy),
-					"last_updated": types.StringPointerValue(ds.LastUpdated),
+					"name":              types.StringPointerValue(ds.Name),
+					"description":       types.StringPointerValue(ds.Description),
+					"display_name":      types.StringPointerValue(ds.DisplayName),
+					"logo_name":         types.StringPointerValue(ds.LogoName),
+					"anomaly_detection": types.BoolPointerValue(ds.AnomalyDetection),
+					"records":           types.Int64PointerValue(ds.Records),
+					"updated_by":        types.StringPointerValue(ds.UpdatedBy),
+					"last_updated":      types.StringPointerValue(ds.LastUpdated),
 				},
 			)
 			resp.Diagnostics.Append(diags...)

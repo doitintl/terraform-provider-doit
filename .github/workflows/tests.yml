@@ -142,7 +142,26 @@ jobs:
     permissions:
       contents: read
       checks: write # allow the JUnit reporter to publish a check run
+    # A safety net above go test's own -timeout 120m below, which fires first
+    # and prints the goroutine dump. This catches hangs outside go test.
+    timeout-minutes: 135
     steps:
+      # GitHub passes neither secrets nor configuration variables to workflows
+      # run for a pull request from a fork. Fail at once with the reason rather
+      # than running a suite that cannot reach the API.
+      - name: Check acceptance test credentials
+        env:
+          DOIT_API_TOKEN: ${{ secrets.DOIT_API_TOKEN }}
+          DOIT_HOST: ${{ vars.DOIT_HOST }}
+        run: |
+          missing=()
+          [ -n "$DOIT_API_TOKEN" ] || missing+=("DOIT_API_TOKEN (secret)")
+          [ -n "$DOIT_HOST" ] || missing+=("DOIT_HOST (variable)")
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error title=Acceptance test credentials missing::Not set: ${missing[*]}. GitHub does not pass repository secrets or variables to pull requests from forks, so acceptance tests cannot run for this pull request."
+            exit 1
+          fi
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
