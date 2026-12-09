@@ -287,7 +287,7 @@ if plan.UpdateTime.IsUnknown() {
 
 #### Clearable Nested Object Attributes (SingleNestedAttribute)
 
-When a `SingleNestedAttribute` supports explicit `null` clearing (Category A), attach a custom `planmodifier.Object`. Unlike scalars and lists (which have generic modifiers like `useNullForUnknownListWhenConfigNull`), this provider has **no generic object clearing modifier** — you write a dedicated `planmodifier.Object` per attribute. Its job is to override the Optional+Computed prior-state copy (which otherwise retains the old value when config is null) and decide the plan value: null to clear, or a resolved default. The API model field must be `nullable.Nullable[StructT]`.
+When a `SingleNestedAttribute` supports explicit `null` clearing (Category A), attach a `planmodifier.Object`. Its job is to override the Optional+Computed prior-state copy (which otherwise retains the old value when config is null) and decide the plan value: null to clear, or a resolved default. The API model field must be `nullable.Nullable[StructT]`. For Pattern A below (omitting the block always clears it) use the generic `useNullForUnknownObjectWhenConfigNull()` (`planmodifier_null_on_config_null_object.go`, first used by `doit_cloudconnect_v2_aws_account.feature_inputs`). Unlike the scalar and list modifiers, it also plans null on create, which an object with Required leaves needs. Write a dedicated `planmodifier.Object` only when the decision depends on something else (Pattern B), and add each object modifier to `TestObjectNullWhenConfigNullModifiers`.
 
 Attach it in `Schema()`:
 

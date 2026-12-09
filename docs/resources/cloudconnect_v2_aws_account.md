@@ -87,7 +87,7 @@ resource "doit_cloudconnect_v2_aws_account" "with_real_time_data" {
 
 Optional:
 
-- `real_time_data` (Attributes) Inputs of the `real-time-data` feature: the S3 bucket that receives the account's CloudTrail logs. Required when `feature_ids` contains `real-time-data`, and not allowed otherwise. A connection created before the v2 API can have no stored region: after an import, `bucket_region` is then unset in state and the configuration has to set the bucket's region. (see [below for nested schema](#nestedatt--feature_inputs--real_time_data))
+- `real_time_data` (Attributes) Inputs of the `real-time-data` feature: the S3 bucket that receives the account's CloudTrail logs. Required when `feature_ids` contains `real-time-data`, and not allowed otherwise. A connection set up before the v2 API that has no stored bucket region, or more than one bucket, has no inputs: after an import, `feature_inputs` is unset in state although `feature_ids` contains `real-time-data`, so the configuration has to set `feature_inputs.real_time_data` (or remove `real-time-data`) before it validates. (see [below for nested schema](#nestedatt--feature_inputs--real_time_data))
 
 <a id="nestedatt--feature_inputs--real_time_data"></a>
 ### Nested Schema for `feature_inputs.real_time_data`

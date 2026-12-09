@@ -99,6 +99,8 @@ func TestAccCloudconnectV2AwsAccount_Basic(t *testing.T) {
 						plancheck.ExpectUnknownValue(testCloudconnectV2AwsAddr, tfjsonpath.New("etag")),
 						plancheck.ExpectUnknownValue(testCloudconnectV2AwsAddr, tfjsonpath.New("revision")),
 						plancheck.ExpectUnknownValue(testCloudconnectV2AwsAddr, tfjsonpath.New("catalog_version")),
+						plancheck.ExpectUnknownValue(testCloudconnectV2AwsAddr, tfjsonpath.New("role_id")),
+						plancheck.ExpectUnknownValue(testCloudconnectV2AwsAddr, tfjsonpath.New("registration")),
 						plancheck.ExpectKnownValue(testCloudconnectV2AwsAddr, tfjsonpath.New("feature_inputs"), knownvalue.Null()),
 					},
 				},
@@ -220,6 +222,54 @@ resource "doit_cloudconnect_v2_aws_account" "this" {
 			{Config: config(`["core"]`, `{}`), PlanOnly: true, ExpectError: emptyError},
 			{Config: config(`["core"]`, `{ real_time_data = null }`), PlanOnly: true, ExpectError: emptyError},
 			{Config: config(`["core", "real-time-data"]`, `{}`), PlanOnly: true, ExpectError: emptyError},
+		},
+	})
+}
+
+// TestAccCloudconnectV2AwsAccount_UnknownReferences plans configurations
+// whose feature IDs or inputs are unknown until apply (references to
+// terraform_data outputs). The validator, the feature_inputs modifiers and
+// ModifyPlan must defer instead of rejecting them. Nothing is created, so it
+// runs in parallel.
+func TestAccCloudconnectV2AwsAccount_UnknownReferences(t *testing.T) {
+	config := func(features, inputs string) string {
+		return fmt.Sprintf(`
+resource "terraform_data" "feature" {
+  input = "real-time-data"
+}
+
+resource "terraform_data" "bucket" {
+  input = {
+    bucket_name   = "my-cloudtrail-bucket"
+    bucket_region = "us-east-1"
+  }
+}
+
+resource "doit_cloudconnect_v2_aws_account" "this" {
+  account_id     = "123456789012"
+  role_arn       = "arn:aws:iam::123456789012:role/doitintl_dci_cloudconnect"
+  feature_ids    = %s
+  feature_inputs = %s
+}
+`, features, inputs)
+	}
+	concreteInputs := `{ real_time_data = { bucket_name = "my-cloudtrail-bucket", bucket_region = "us-east-1" } }`
+
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			// An unknown feature ID next to concrete inputs: it may be real-time-data.
+			{Config: config(`["core", terraform_data.feature.output]`, concreteInputs), PlanOnly: true, ExpectNonEmptyPlan: true},
+			// Concrete features with unknown bucket leaves.
+			{
+				Config: config(`["core", "real-time-data"]`,
+					`{ real_time_data = { bucket_name = terraform_data.bucket.output.bucket_name, bucket_region = terraform_data.bucket.output.bucket_region } }`),
+				PlanOnly: true, ExpectNonEmptyPlan: true,
+			},
+			// Concrete features with an unknown real_time_data object.
+			{Config: config(`["core", "real-time-data"]`, `{ real_time_data = terraform_data.bucket.output }`), PlanOnly: true, ExpectNonEmptyPlan: true},
 		},
 	})
 }

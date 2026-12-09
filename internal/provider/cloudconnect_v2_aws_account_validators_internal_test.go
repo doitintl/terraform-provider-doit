@@ -78,6 +78,13 @@ func TestCloudconnectV2AwsRealTimeDataValidator(t *testing.T) {
 		{"rtd, real_time_data set", set(core, rtd), inputsSet, ""},
 
 		{"feature_ids unknown, inputs omitted", types.SetUnknown(types.StringType), inputsNull, ""},
+		// A null feature_ids (a null variable, or terraform validate of an
+		// incomplete configuration) is reported by Terraform as a missing
+		// Required attribute; only the empty-block rule, which does not read
+		// feature_ids, applies.
+		{"feature_ids null, inputs omitted", types.SetNull(types.StringType), inputsNull, ""},
+		{"feature_ids null, real_time_data set", types.SetNull(types.StringType), inputsSet, ""},
+		{"feature_ids null, empty inputs block", types.SetNull(types.StringType), inputsEmpty, empty},
 		{"feature_ids unknown, real_time_data set", types.SetUnknown(types.StringType), inputsSet, ""},
 
 		// An unknown element may be real-time-data: it defers only the

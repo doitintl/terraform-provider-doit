@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -102,6 +103,16 @@ func testCCV2AccountJSON(etag, featureIDs, featureInputs, followUps string) stri
   "followUps": ` + followUps + `,
   "health": {"status": "not_configured", "features": []}, "stackName": null, "deploymentTargetId": null
 }`
+}
+
+// testCCV2Problem is a Problem Details body with code.
+func testCCV2Problem(status int, code string, retryable bool) string {
+	r := "false"
+	if retryable {
+		r = "true"
+	}
+	return `{"type": "about:blank", "title": "Refused", "status": ` + strconv.Itoa(status) + `,
+	  "code": "` + code + `", "retryable": ` + r + `, "details": [{"issue": "refused"}]}`
 }
 
 func jsonString(s string) string {
@@ -228,6 +239,21 @@ func TestCloudconnectV2AwsAccountSchema_CreateOnlyAttributesRequireReplace(t *te
 
 // catalog_version is read-only (CMP-57943): the API does not store the
 // catalogVersion a request sends.
+// role_id and registration can change without a new revision (an IAM role
+// stack updated at the same ARN), so they are volatile, not stable: no
+// UseStateForUnknown, and ModifyPlan marks them unknown on updates.
+func TestCloudconnectV2AwsAccountSchema_RoleIDAndRegistrationAreVolatile(t *testing.T) {
+	ctx := t.Context()
+	s := testCloudconnectV2AwsSchema(t)
+	usfu := stringplanmodifier.UseStateForUnknown().Description(ctx)
+	if attr, ok := s.Attributes["role_id"].(schema.StringAttribute); !ok || len(attr.PlanModifiers) != 0 {
+		t.Errorf("role_id plan modifiers = %v, want none (UseStateForUnknown is %q)", attr.PlanModifiers, usfu)
+	}
+	if attr, ok := s.Attributes["registration"].(schema.SingleNestedAttribute); !ok || len(attr.PlanModifiers) != 0 {
+		t.Errorf("registration plan modifiers = %v, want none", attr.PlanModifiers)
+	}
+}
+
 func TestCloudconnectV2AwsAccountSchema_CatalogVersionIsReadOnly(t *testing.T) {
 	attr, ok := testCloudconnectV2AwsSchema(t).Attributes["catalog_version"].(schema.StringAttribute)
 	if !ok {
@@ -540,28 +566,25 @@ func TestCloudconnectV2AwsAccountUpdate_RepeatedFollowUpFailureWarns(t *testing.
 	}
 }
 
-// TestCloudconnectV2AwsAccountCreate_RetriesRegistrationGate: a retryable
-// gate refusal (an IAM role that has not propagated yet) is retried with a new
-// Idempotency-Key after problemRetryInterval; a non-retryable one is not.
-func TestCloudconnectV2AwsAccountCreate_RetriesRegistrationGate(t *testing.T) {
-	gate := func(retryable bool) string {
-		r := "false"
-		if retryable {
-			r = "true"
-		}
-		return `{"type": "about:blank", "title": "Registration gate failed", "status": 422,
-		  "code": "onboarding.registration_gate_failed", "retryable": ` + r + `, "details": [{"issue": "assume_role_failed"}]}`
-	}
-
+// TestCloudconnectV2AwsAccountCreate_RetriesRetryableRefusals: a retryable
+// gate refusal (an IAM role that has not propagated yet) and a busy connection
+// are retried with a new Idempotency-Key after problemRetryInterval; other
+// refusals are not.
+func TestCloudconnectV2AwsAccountCreate_RetriesRetryableRefusals(t *testing.T) {
 	tests := []struct {
 		name         string
+		status       int
+		code         string
 		retryable    bool
 		wantRequests int
 		wantElapsed  time.Duration
 		wantError    bool
 	}{
-		{"retryable", true, 2, problemRetryInterval, false},
-		{"not retryable", false, 1, 0, true},
+		{"gate, retryable", http.StatusUnprocessableEntity, "onboarding.registration_gate_failed", true, 2, problemRetryInterval, false},
+		{"gate, not retryable", http.StatusUnprocessableEntity, "onboarding.registration_gate_failed", false, 1, 0, true},
+		// Another create of the same account still holds its placeholder.
+		{"connection busy", http.StatusConflict, "onboarding.connection_busy", true, 2, problemRetryInterval, false},
+		{"connection exists is final", http.StatusConflict, "onboarding.connection_exists", false, 1, 0, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -570,8 +593,13 @@ func TestCloudconnectV2AwsAccountCreate_RetriesRegistrationGate(t *testing.T) {
 				rec := &testCCV2Server{}
 				server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					rec.record(r)
+					if r.Method == http.MethodGet {
+						// The import hint of connection_exists lists the account.
+						writeCCV2Response(w, http.StatusOK, "application/json", `{"items": [], "rowCount": 0}`)
+						return
+					}
 					if len(rec.all()) == 1 {
-						writeCCV2Response(w, http.StatusUnprocessableEntity, "application/problem+json", gate(tt.retryable))
+						writeCCV2Response(w, tt.status, "application/problem+json", testCCV2Problem(tt.status, tt.code, tt.retryable))
 						return
 					}
 					writeCCV2Response(w, http.StatusCreated, "application/json", testCCV2AccountJSON(`"1.a"`, `["core"]`, "null", "[]"))
@@ -586,7 +614,12 @@ func TestCloudconnectV2AwsAccountCreate_RetriesRegistrationGate(t *testing.T) {
 				if resp.Diagnostics.HasError() != tt.wantError {
 					t.Fatalf("diagnostics = %v, want error %v", resp.Diagnostics, tt.wantError)
 				}
-				requests := rec.all()
+				var requests []testCCV2Request
+				for _, req := range rec.all() {
+					if req.method == http.MethodPost {
+						requests = append(requests, req)
+					}
+				}
 				if len(requests) != tt.wantRequests {
 					t.Fatalf("requests = %d, want %d", len(requests), tt.wantRequests)
 				}
@@ -602,7 +635,7 @@ func TestCloudconnectV2AwsAccountCreate_RetriesRegistrationGate(t *testing.T) {
 					keys[key] = true
 				}
 				if tt.wantError {
-					if !strings.Contains(resp.Diagnostics[0].Detail(), "onboarding.registration_gate_failed") {
+					if !strings.Contains(resp.Diagnostics[0].Detail(), tt.code) {
 						t.Errorf("detail = %q, want the problem code", resp.Diagnostics[0].Detail())
 					}
 					return
@@ -611,6 +644,88 @@ func TestCloudconnectV2AwsAccountCreate_RetriesRegistrationGate(t *testing.T) {
 				resp.Diagnostics.Append(resp.State.Get(ctx, &state)...)
 				if state.Id.ValueString() != testCCV2ID || state.Etag.ValueString() != `"1.a"` {
 					t.Errorf("state id = %v, etag = %v", state.Id, state.Etag)
+				}
+			})
+		})
+	}
+}
+
+// TestCloudconnectV2AwsAccount_RetriesConnectionBusy: while a follow-up step
+// of an earlier write is still running, PATCH and DELETE are refused with a
+// retryable 409 onboarding.connection_busy that does not change the
+// revision. Both are retried with the same If-Match and a new key.
+func TestCloudconnectV2AwsAccount_RetriesConnectionBusy(t *testing.T) {
+	busy := testCCV2Problem(http.StatusConflict, "onboarding.connection_busy", true)
+
+	tests := []struct {
+		name   string
+		method string
+		run    func(t *testing.T, ctx context.Context, r *cloudconnectV2AwsAccountResource) diag.Diagnostics
+	}{
+		{"update", http.MethodPatch, func(t *testing.T, ctx context.Context, r *cloudconnectV2AwsAccountResource) diag.Diagnostics {
+			stored := testCCV2StoredModel(t, `"1.a"`)
+			plan := stored
+			plan.FeatureIds = types.SetValueMust(types.StringType, []attr.Value{types.StringValue("core"), types.StringValue("quotas")})
+			plan.Etag = types.StringUnknown()
+			config := testCloudconnectV2AwsModel(ctx)
+			config.FeatureIds = plan.FeatureIds
+			resp := &resource.UpdateResponse{State: testCCV2State(t, stored)}
+			r.Update(ctx, resource.UpdateRequest{
+				Config: testCloudconnectV2AwsConfig(t, config),
+				Plan:   testCCV2Plan(t, plan),
+				State:  testCCV2State(t, stored),
+			}, resp)
+			return resp.Diagnostics
+		}},
+		{"delete", http.MethodDelete, func(t *testing.T, ctx context.Context, r *cloudconnectV2AwsAccountResource) diag.Diagnostics {
+			resp := &resource.DeleteResponse{}
+			r.Delete(ctx, resource.DeleteRequest{State: testCCV2State(t, testCCV2StoredModel(t, `"1.a"`))}, resp)
+			return resp.Diagnostics
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				ctx := t.Context()
+				rec := &testCCV2Server{}
+				server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					rec.record(r)
+					if len(rec.all()) == 1 {
+						writeCCV2Response(w, http.StatusConflict, "application/problem+json", busy)
+						return
+					}
+					if r.Method == http.MethodDelete {
+						w.WriteHeader(http.StatusNoContent)
+						return
+					}
+					writeCCV2Response(w, http.StatusOK, "application/json", testCCV2AccountJSON(`"2.a"`, `["core","quotas"]`, "null", "[]"))
+				}))
+				r := newTestCCV2Resource(t, server)
+
+				start := time.Now()
+				diags := tt.run(t, ctx, r)
+				elapsed := time.Since(start)
+
+				if diags.HasError() {
+					t.Fatalf("diagnostics: %v", diags)
+				}
+				requests := rec.all()
+				if len(requests) != 2 {
+					t.Fatalf("requests = %d, want 2", len(requests))
+				}
+				if elapsed != problemRetryInterval {
+					t.Errorf("elapsed = %v, want %v", elapsed, problemRetryInterval)
+				}
+				for _, req := range requests {
+					if req.method != tt.method {
+						t.Errorf("method = %s, want %s", req.method, tt.method)
+					}
+					if got := req.header.Get("If-Match"); got != `"1.a"` {
+						t.Errorf("If-Match = %q, want the stored etag on every attempt", got)
+					}
+				}
+				if a, b := requests[0].header.Get("Idempotency-Key"), requests[1].header.Get("Idempotency-Key"); a == "" || a == b {
+					t.Errorf("Idempotency-Keys %q, %q: want a new key per attempt", a, b)
 				}
 			})
 		})

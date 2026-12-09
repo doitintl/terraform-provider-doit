@@ -11,7 +11,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 )
 
@@ -83,23 +82,26 @@ func (r *cloudconnectV2AwsAccountResource) Schema(ctx context.Context, _ resourc
 		attr.PlanModifiers = append(attr.PlanModifiers, stringplanmodifier.UseStateForUnknown())
 		s.Attributes["binding_id"] = attr
 	}
-	if attr, ok := s.Attributes["role_id"].(schema.StringAttribute); ok {
-		attr.PlanModifiers = append(attr.PlanModifiers, stringplanmodifier.UseStateForUnknown())
-		s.Attributes["role_id"] = attr
-	}
 	if attr, ok := s.Attributes["registered_via"].(schema.StringAttribute); ok {
 		attr.PlanModifiers = append(attr.PlanModifiers, stringplanmodifier.UseStateForUnknown())
 		s.Attributes["registered_via"] = attr
-	}
-	if attr, ok := s.Attributes["registration"].(schema.SingleNestedAttribute); ok {
-		attr.PlanModifiers = append(attr.PlanModifiers, objectplanmodifier.UseStateForUnknown())
-		s.Attributes["registration"] = attr
 	}
 
 	// etag, revision, health, feature_verification, follow_ups,
 	// baseline_checks, client_user_agent, stack_name, deployment_target_id
 	// and catalog_version change on updates or in the background: no
 	// UseStateForUnknown, and ModifyPlan marks them unknown on every update.
+	//
+	// role_id and registration are volatile too, although they look stable:
+	// the backend rewrites roleId and timeLinked (the registration time of
+	// connections created before the v2 API) in place when the customer
+	// updates the IAM role stack at the same ARN, and the AWS permissions scan
+	// backfills timeLinked, both without changing the revision. A PATCH after
+	// such a change succeeds with the same If-Match and returns the new
+	// values, so a plan that kept the stored ones would fail the apply with
+	// an inconsistent result. (Checked in doiteng/omni on 2026-12-09:
+	// update_role.go setAccountPreservingAPIMetadata, permissions.go and
+	// cloudconnect.WriteHealth.)
 
 	// catalog_version is read-only. The spec accepts catalogVersion in create
 	// and PATCH requests, but there it is a freshness check (409
@@ -127,8 +129,9 @@ func (r *cloudconnectV2AwsAccountResource) Schema(ctx context.Context, _ resourc
 			rtd.PlanModifiers = append(rtd.PlanModifiers, useNullForUnknownObjectWhenConfigNull())
 			rtd.Description = "Inputs of the `real-time-data` feature: the S3 bucket that receives the account's CloudTrail logs. " +
 				"Required when `feature_ids` contains `real-time-data`, and not allowed otherwise. " +
-				"A connection created before the v2 API can have no stored region: after an import, `bucket_region` is then unset in state " +
-				"and the configuration has to set the bucket's region."
+				"A connection set up before the v2 API that has no stored bucket region, or more than one bucket, has no inputs: " +
+				"after an import, `feature_inputs` is unset in state although `feature_ids` contains `real-time-data`, " +
+				"so the configuration has to set `feature_inputs.real_time_data` (or remove `real-time-data`) before it validates."
 			rtd.MarkdownDescription = rtd.Description
 			inputs.Attributes["real_time_data"] = rtd
 		}
@@ -181,6 +184,8 @@ func (r *cloudconnectV2AwsAccountResource) ModifyPlan(ctx context.Context, req r
 		path.Root("stack_name"),
 		path.Root("deployment_target_id"),
 		path.Root("catalog_version"),
+		path.Root("role_id"),
+		path.Root("registration"),
 	)
 }
 
@@ -209,7 +214,7 @@ func (r *cloudconnectV2AwsAccountResource) Create(ctx context.Context, req resou
 	// the API refuses the create with a retryable registration gate failure
 	// until it has.
 	var createResp *modelsv2.CreateAwsCloudConnectAccountResp
-	err := retryOnProblemCodes(ctx, []string{problemCodeRegistrationGateFailed}, func(idempotencyKey string) error {
+	err := retryOnProblemCodes(ctx, []string{problemCodeRegistrationGateFailed, problemCodeConnectionBusy}, func(idempotencyKey string) error {
 		var err error
 		createResp, err = r.client.CreateAwsCloudConnectAccountWithResponse(ctx,
 			&modelsv2.CreateAwsCloudConnectAccountParams{IdempotencyKey: idempotencyKey}, apiReq)
@@ -320,7 +325,7 @@ func (r *cloudconnectV2AwsAccountResource) Update(ctx context.Context, req resou
 	// The plan's etag is unknown (ModifyPlan); If-Match takes the stored one.
 	id := state.Id.ValueString()
 	var updateResp *modelsv2.UpdateAwsCloudConnectAccountResp
-	err := retryOnProblemCodes(ctx, []string{problemCodeRegistrationGateFailed}, func(idempotencyKey string) error {
+	err := retryOnProblemCodes(ctx, []string{problemCodeRegistrationGateFailed, problemCodeConnectionBusy}, func(idempotencyKey string) error {
 		var err error
 		updateResp, err = r.client.UpdateAwsCloudConnectAccountWithApplicationMergePatchPlusJSONBodyWithResponse(ctx, id,
 			&modelsv2.UpdateAwsCloudConnectAccountParams{
@@ -398,12 +403,29 @@ func (r *cloudconnectV2AwsAccountResource) Delete(ctx context.Context, req resou
 
 	// Deleting removes DoiT's connection and the registrations DoiT made for
 	// its features (such as S3 bucket notifications). The IAM role stays.
-	params := &modelsv2.DeleteAwsCloudConnectAccountParams{
-		CleanupScope:   modelsv2.DeleteAwsCloudConnectAccountParamsCleanupScopeDoitOnly,
-		IfMatch:        etag,
-		IdempotencyKey: newIdempotencyKey(),
+	//
+	// A follow-up step of an earlier write that is still running refuses the
+	// delete with a retryable 409 onboarding.connection_busy, which does not
+	// change the revision, so the same If-Match is retried with a new key.
+	// 409 onboarding.cleanup_failed is retryable too, but it is not retried
+	// here: the API keeps the record under a new revision, so the retry would
+	// need a new ETag, and a cleanup that cannot succeed (a removed IAM role)
+	// would hold the delete until its timeout. The next destroy retries it
+	// through the 412 path below.
+	deleteWith := func(ifMatch string) (*modelsv2.DeleteAwsCloudConnectAccountResp, error) {
+		var deleteResp *modelsv2.DeleteAwsCloudConnectAccountResp
+		err := retryOnProblemCodes(ctx, []string{problemCodeConnectionBusy}, func(idempotencyKey string) error {
+			var err error
+			deleteResp, err = r.client.DeleteAwsCloudConnectAccountWithResponse(ctx, id, &modelsv2.DeleteAwsCloudConnectAccountParams{
+				CleanupScope:   modelsv2.DeleteAwsCloudConnectAccountParamsCleanupScopeDoitOnly,
+				IfMatch:        ifMatch,
+				IdempotencyKey: idempotencyKey,
+			})
+			return err
+		})
+		return deleteResp, err
 	}
-	deleteResp, err := r.client.DeleteAwsCloudConnectAccountWithResponse(ctx, id, params)
+	deleteResp, err := deleteWith(etag)
 	if err != nil {
 		resp.Diagnostics.AddError("Error Deleting Cloud Connect AWS Account",
 			apiErrorDetail("Could not delete AWS account connection "+id, err))
@@ -412,16 +434,14 @@ func (r *cloudconnectV2AwsAccountResource) Delete(ctx context.Context, req resou
 
 	// A stale ETag (the connection changed since the last refresh): the
 	// resource is being destroyed either way, so retry once with the current
-	// one, under a new key (the request changed).
+	// one (deleteWith uses a new key: the request changed).
 	if deleteResp.StatusCode() == 412 {
 		current, found, diags := r.currentEtag(ctx, id)
 		resp.Diagnostics.Append(diags...)
 		if resp.Diagnostics.HasError() || !found {
 			return
 		}
-		params.IfMatch = current
-		params.IdempotencyKey = newIdempotencyKey()
-		deleteResp, err = r.client.DeleteAwsCloudConnectAccountWithResponse(ctx, id, params)
+		deleteResp, err = deleteWith(current)
 		if err != nil {
 			resp.Diagnostics.AddError("Error Deleting Cloud Connect AWS Account",
 				apiErrorDetail("Could not delete AWS account connection "+id, err))

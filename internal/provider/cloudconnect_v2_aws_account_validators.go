@@ -72,7 +72,7 @@ func (v cloudconnectV2AwsRealTimeDataValidator) ValidateResource(ctx context.Con
 		return
 	}
 
-	if featureIDs.IsUnknown() {
+	if featureIDs.IsNull() || featureIDs.IsUnknown() {
 		return
 	}
 

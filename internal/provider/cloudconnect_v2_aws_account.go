@@ -26,6 +26,12 @@ const (
 	// problemCodeConnectionExists refuses a create for an account that already
 	// has a connection.
 	problemCodeConnectionExists = "onboarding.connection_exists"
+	// problemCodeConnectionBusy refuses a write while another request is
+	// applying changes to the connection: a follow-up step of an earlier
+	// write still running (for up to 90 seconds), or another create of the
+	// same account in flight (for up to 2 minutes). It is retryable and does
+	// not change the revision.
+	problemCodeConnectionBusy = "onboarding.connection_busy"
 )
 
 // populateState fetches the connection and maps it into state. On 404 it sets
@@ -130,9 +136,10 @@ func mapCloudconnectV2AwsFeatureInputs(ctx context.Context, apiInputs nullable.N
 
 	realTimeData := resource_cloudconnect_v2_aws_account.NewRealTimeDataValueNull()
 	if rtd := nullableToPointer(inputs.RealTimeData); rtd != nil {
-		// For a legacy record whose realtime data has no region the API leaves
-		// bucketRegion unset (omni#73545) instead of inventing one. State shows
-		// that as null; the configuration has to set the real region.
+		// The API returns no inputs at all for a legacy record whose realtime
+		// data has no region or more than one bucket (omni#73545), so an empty
+		// bucketRegion is not expected; it is mapped to null rather than "" in
+		// case it ever arrives.
 		bucketRegion := types.StringNull()
 		if rtd.BucketRegion != "" {
 			bucketRegion = types.StringValue(rtd.BucketRegion)
@@ -341,11 +348,11 @@ func mapCloudconnectV2AwsFollowUps(ctx context.Context, apiFollowUps *[]modelsv2
 // API response after Create and Update (plan-first overlay).
 //
 //   - account_id, role_arn, feature_ids: Required → never touched.
-//   - id, binding_id, role_id, registered_via, registration: stable
-//     Computed-only → always from the API.
+//   - id, binding_id, registered_via: stable Computed-only → always from the
+//     API.
 //   - etag, revision, health, feature_verification, follow_ups,
 //     baseline_checks, client_user_agent, stack_name, deployment_target_id,
-//     catalog_version:
+//     catalog_version, role_id, registration:
 //     volatile Computed-only → from the API when unknown (ModifyPlan makes
 //     them unknown on every update).
 //   - feature_inputs (and feature_inputs.real_time_data):
@@ -361,9 +368,7 @@ func overlayCloudconnectV2AwsAccountComputedFields(ctx context.Context, apiResp 
 	// Phase 2: stable Computed-only.
 	plan.Id = resolved.Id
 	plan.BindingId = resolved.BindingId
-	plan.RoleId = resolved.RoleId
 	plan.RegisteredVia = resolved.RegisteredVia
-	plan.Registration = resolved.Registration
 
 	// Volatile Computed-only.
 	if plan.Etag.IsUnknown() {
@@ -396,6 +401,12 @@ func overlayCloudconnectV2AwsAccountComputedFields(ctx context.Context, apiResp 
 
 	if plan.CatalogVersion.IsUnknown() {
 		plan.CatalogVersion = resolved.CatalogVersion
+	}
+	if plan.RoleId.IsUnknown() {
+		plan.RoleId = resolved.RoleId
+	}
+	if plan.Registration.IsUnknown() {
+		plan.Registration = resolved.Registration
 	}
 
 	// Optional+Computed.
