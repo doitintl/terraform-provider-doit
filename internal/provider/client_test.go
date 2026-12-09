@@ -122,8 +122,8 @@ func TestNewClient_UserAgentAppend(t *testing.T) {
 	}
 }
 
-// TestNewClient_HostValidation checks that a host without a scheme or a host
-// part is refused when the client is built. Requests to such a host fail in the
+// TestNewClient_HostValidation checks that a host without an http or https
+// scheme or without a host part is refused when the client is built. Requests to such a host fail in the
 // transport before they are sent, and the retry client retries that failure
 // until the context deadline, so it has to be caught here.
 func TestNewClient_HostValidation(t *testing.T) {
@@ -139,7 +139,10 @@ func TestNewClient_HostValidation(t *testing.T) {
 		{name: "root path", host: "/", wantErr: true},
 		{name: "no scheme", host: "api.doit.com", wantErr: true},
 		{name: "scheme without host", host: "https://", wantErr: true},
+		{name: "misspelled scheme", host: "htps://api.doit.com", wantErr: true},
+		{name: "unsupported scheme", host: "ftp://api.doit.com", wantErr: true},
 		{name: "default host", host: HostURL},
+		{name: "uppercase scheme", host: "HTTPS://api.doit.com"},
 		{name: "test server", host: server.URL},
 	}
 	for _, tt := range tests {

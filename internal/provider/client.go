@@ -529,9 +529,11 @@ func newAPIClientsWithHTTPClient(host, apiToken, customerContext, terraformVersi
 	return &apiClients{v1: v1, v2: v2}, nil
 }
 
-// validateAPIHost rejects a host that is not an absolute URL. The generated
-// clients join each operation path onto the host, so without a scheme and a
-// host every request fails in the transport before it is sent. The retry
+// validateAPIHost rejects a host that is not an absolute http or https URL.
+// The generated clients join each operation path onto the host, so without a
+// host part, or with a scheme the transport does not support (such as a
+// misspelled "htps"), every request fails in the transport before it is sent.
+// The retry
 // client cannot tell that failure from a transient network error and retries
 // it until the context deadline, which reports a timeout instead of the
 // misconfiguration.
@@ -540,8 +542,9 @@ func validateAPIHost(host string) error {
 	if err != nil {
 		return fmt.Errorf("invalid API host %q: %w", host, err)
 	}
-	if u.Scheme == "" || u.Host == "" {
-		return fmt.Errorf("invalid API host %q: must be an absolute URL such as %s", host, HostURL)
+	// url.Parse lowercases the scheme, so "HTTPS://..." is accepted too.
+	if (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return fmt.Errorf("invalid API host %q: must be an absolute http or https URL such as %s", host, HostURL)
 	}
 	return nil
 }
