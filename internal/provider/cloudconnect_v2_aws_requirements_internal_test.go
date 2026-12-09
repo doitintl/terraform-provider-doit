@@ -47,8 +47,15 @@ const testCCV2ReqMinimalResponse = `{
 
 func testCCV2ReqSchema(t *testing.T) schema.Schema {
 	t.Helper()
+	return testCCV2ReqSchemaOf(t, NewCloudconnectV2AwsRequirementsDataSource)
+}
+
+// testCCV2ReqSchemaOf returns the validated schema of the data source that
+// newDataSource creates.
+func testCCV2ReqSchemaOf(t *testing.T, newDataSource func() datasource.DataSource) schema.Schema {
+	t.Helper()
 	var resp datasource.SchemaResponse
-	NewCloudconnectV2AwsRequirementsDataSource().Schema(t.Context(), datasource.SchemaRequest{}, &resp)
+	newDataSource().Schema(t.Context(), datasource.SchemaRequest{}, &resp)
 	if resp.Diagnostics.HasError() {
 		t.Fatal(resp.Diagnostics)
 	}
@@ -116,13 +123,20 @@ func testCCV2ReqFeatureIDs(values ...attr.Value) types.Set {
 // client.
 func testCCV2ReqRead(t *testing.T, server *httptest.Server, config tfsdk.Config) datasource.ReadResponse {
 	t.Helper()
+	return testCCV2ReqReadWith(t, NewCloudconnectV2AwsRequirementsDataSource, server, config)
+}
+
+// testCCV2ReqReadWith runs Read of the data source that newDataSource
+// creates against server through the provider's retry client.
+func testCCV2ReqReadWith(t *testing.T, newDataSource func() datasource.DataSource, server *httptest.Server, config tfsdk.Config) datasource.ReadResponse {
+	t.Helper()
 	ctx := t.Context()
 	httpClient := server.Client() // starts the server and sets server.URL
 	clients, err := newAPIClientsWithHTTPClient(server.URL, "token", "", "test", "dev", httpClient)
 	if err != nil {
 		t.Fatal(err)
 	}
-	d := NewCloudconnectV2AwsRequirementsDataSource()
+	d := newDataSource()
 	var configureResp datasource.ConfigureResponse
 	d.(datasource.DataSourceWithConfigure).Configure(ctx, datasource.ConfigureRequest{ProviderData: clients}, &configureResp)
 	if configureResp.Diagnostics.HasError() {
@@ -143,10 +157,16 @@ type testCCV2ReqServer struct {
 
 func newTestCCV2ReqServer(t *testing.T, status int, contentType, body string) *testCCV2ReqServer {
 	t.Helper()
+	return newTestCCV2ReqServerAt(t, testCCV2ReqPath, status, contentType, body)
+}
+
+// newTestCCV2ReqServerAt is newTestCCV2ReqServer for requests to path.
+func newTestCCV2ReqServerAt(t *testing.T, path string, status int, contentType, body string) *testCCV2ReqServer {
+	t.Helper()
 	s := &testCCV2ReqServer{bodies: make(chan []byte, 10)}
 	s.Server = httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.calls.Add(1)
-		if r.Method != http.MethodPost || r.URL.Path != testCCV2ReqPath || r.URL.RawQuery != "" {
+		if r.Method != http.MethodPost || r.URL.Path != path || r.URL.RawQuery != "" {
 			t.Errorf("unexpected request: %s %s", r.Method, r.URL)
 		}
 		if key := r.Header.Get("Idempotency-Key"); key != "" {

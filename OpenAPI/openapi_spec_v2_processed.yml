@@ -618,6 +618,101 @@ paths:
           $ref: "#/components/responses/InternalServerError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /onboarding/v2/cloud-connect/azure/requirements:
+    post:
+      operationId: resolveAzureCloudConnectRequirements
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [Azure Cloud Connect]
+      summary: Resolve Azure Cloud Connect requirements
+      description: |
+        Resolves DoiT's multi-tenant Entra application ID, required built-in
+        management-group roles, customer binding description marker, and CLI
+        setup artifact for a Microsoft Azure management group. Read-only.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/DryRun"
+      requestBody:
+        description: Azure tenant, management group, and optional feature selection to evaluate.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AzureRequirementsRequest"
+            examples:
+              managementGroup:
+                summary: Azure management-group requirements
+                value:
+                  tenantId: 11111111-1111-4111-8111-111111111111
+                  managementGroupId: mg-finops
+                  featureIds: [advisor]
+      responses:
+        "200":
+          description: Resolved Azure Cloud Connect requirements and setup artifact.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AzureRequirementsResponse"
+              examples:
+                managementGroup:
+                  summary: Resolved Azure management-group requirements
+                  value:
+                    catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                    policyVersion: "2026-12-01"
+                    tenantId: 11111111-1111-4111-8111-111111111111
+                    managementGroupId: mg-finops
+                    preconditions:
+                      status: satisfied
+                      findings: []
+                    identity:
+                      status: resolved
+                      kind: azure_service_principal
+                      applicationId: 00000000-0000-4000-8000-000000000001
+                      customerBinding: doit-cloud-connect-customer:example-token
+                    features:
+                      - id: advisor
+                        status: available
+                        requirementsSatisfied: true
+                    artifacts:
+                      - artifactId: azure-cli-setup
+                        kind: shell
+                        registration: manual
+                        requirementsSatisfied: true
+                    followUps: []
+                    roles: []
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
 components:
   securitySchemes:
     bearerAuth:
@@ -1504,6 +1599,108 @@ components:
           items:
             $ref: "#/components/schemas/AwsIamOidcProvider"
           description: AWS IAM OIDC providers required by selected features (empty on discovery calls).
+          examples:
+            - []
+    AzureRequirementsRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        Request body to resolve Microsoft Azure management-group Cloud Connect requirements. `tenantId` and `managementGroupId` may be omitted to discover available catalog features before a tenant or management group is chosen.
+      properties:
+        tenantId:
+          type: string
+          pattern: "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+          x-doit-confidentiality: customer-data
+          examples:
+            - 11111111-1111-4111-8111-111111111111
+        managementGroupId:
+          type: string
+          pattern: "^[A-Za-z0-9._()-]{1,90}$"
+          x-doit-confidentiality: customer-data
+          examples:
+            - example-platform
+        featureIds:
+          type: array
+          format: set
+          uniqueItems: true
+          items:
+            type: string
+          examples:
+            - [advisor]
+        policyVersion:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          description: >-
+            Optional immutable policy snapshot version (`YYYY-MM-DD`). Omit to resolve against the latest published snapshot. Pin a specific version in Terraform modules to avoid unexpected IAM diffs when new permissions are added.
+          examples:
+            - "2026-12-01"
+    AzureRequirementsResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - catalogVersion
+        - policyVersion
+        - preconditions
+        - identity
+        - features
+        - artifacts
+        - followUps
+        - roles
+      description: Resolved Microsoft Azure management-group Cloud Connect requirements.
+      properties:
+        catalogVersion:
+          type: string
+          examples:
+            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+        policyVersion:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          description: Resolved immutable policy snapshot version (`YYYY-MM-DD`).
+          examples:
+            - "2026-12-01"
+        tenantId:
+          type:
+            - string
+            - "null"
+          description: Requested Microsoft Entra tenant UUID, or `null` when omitted during catalog discovery.
+          x-doit-confidentiality: customer-data
+          examples:
+            - 11111111-1111-4111-8111-111111111111
+        managementGroupId:
+          type:
+            - string
+            - "null"
+          description: Requested Azure management group ID, or `null` when omitted during catalog discovery.
+          x-doit-confidentiality: customer-data
+          examples:
+            - example-platform
+        preconditions:
+          $ref: "#/components/schemas/RequirementsPreconditions"
+        identity:
+          $ref: "#/components/schemas/RequirementsIdentity"
+        features:
+          type: array
+          items:
+            $ref: "#/components/schemas/RequirementsFeature"
+          examples:
+            - []
+        artifacts:
+          type: array
+          items:
+            $ref: "#/components/schemas/RequirementsArtifact"
+          examples:
+            - []
+        followUps:
+          type: array
+          items:
+            $ref: "#/components/schemas/RequirementsFollowUp"
+          examples:
+            - []
+        roles:
+          type: array
+          items:
+            $ref: "#/components/schemas/AzureRoleRequirement"
+          description: Deduplicated, canonically sorted union of required Azure built-in roles across selected features (empty on discovery calls).
           examples:
             - []
     AzureRoleRequirement:

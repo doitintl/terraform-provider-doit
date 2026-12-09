@@ -152,6 +152,12 @@ func mapCloudconnectV2AwsRequirementsToModel(ctx context.Context, apiResp *model
 	return diags
 }
 
+// The mappers below build the nested objects the requirements responses of
+// every cloud share (features, artifacts, identity, preconditions,
+// follow-ups, roles). They return this data source's generated types; the
+// Azure requirements data source converts their results to its own types
+// (mapCloudconnectV2AzureRequirementsToModel).
+
 // mapCloudconnectV2RequirementsList maps items to a list of elemType, [] for
 // none.
 func mapCloudconnectV2RequirementsList[T any, V attr.Value](ctx context.Context, elemType attr.Type, items []T, mapItem func(context.Context, T) (V, diag.Diagnostics)) (types.List, diag.Diagnostics) {
