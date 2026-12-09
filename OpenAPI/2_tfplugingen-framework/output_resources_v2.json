@@ -30,13 +30,6 @@
 						}
 					},
 					{
-						"name": "catalog_version",
-						"string": {
-							"computed_optional_required": "computed_optional",
-							"description": "Optional catalog version from `resolveAwsCloudConnectRequirements` for an optimistic freshness check (`409 onboarding.catalog_version_stale` if stale). Whether supplied or omitted, the server persists the current active catalog version on the AWS connection; IaC providers should treat this as a write-only or computed precondition rather than a drift-tracked configured attribute."
-						}
-					},
-					{
 						"name": "feature_ids",
 						"set": {
 							"computed_optional_required": "required",
@@ -159,6 +152,13 @@
 						"string": {
 							"computed_optional_required": "computed",
 							"description": "Read-only deterministic AWS scope binding key used to correlate entries in `followUps`, `plannedFollowUps`, and verification `checks` back to this account."
+						}
+					},
+					{
+						"name": "catalog_version",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Server catalog version recorded when this AWS connection was last created or committed by a `PATCH` (a `PATCH` that changes desired state or retries a failed follow-up; a `PATCH` with no effective changes leaves `catalogVersion`, `revision`, and `etag` unchanged, and `verify` records its own version under `featureVerification.catalogVersion`), or `null` for legacy records not yet mutated via v2."
 						}
 					},
 					{
