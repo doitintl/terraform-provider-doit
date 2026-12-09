@@ -75,7 +75,7 @@ func CustomMetricResourceSchema(ctx context.Context) schema.Schema {
 				Description:         "Arithmetic over the variable letters. Allowed: the letters of the\ndefined variables (`A` to `E`), numbers such as `100` or `0.5`, the\noperators `+`, `-`, `*` and `/`, parentheses and spaces. Spaces are\nignored when the formula is checked and evaluated, but the formula is\nstored and returned exactly as sent: `A / B` stays `A / B`. A minus\ncan be unary (`-A`, `A*-B`).\n\nRejected with `issue: invalid_formula`: a formula that starts with\n`+`, `*` or `/`, ends with an operator, has two binary operators in a\nrow, has empty or unbalanced parentheses, or divides by a literal\n`0`. Rejected with `issue: unknown_variable`: a letter with no\nvariable, such as `C` when there are two variables. A variable that\nthe formula does not use is allowed.\n",
 				MarkdownDescription: "Arithmetic over the variable letters. Allowed: the letters of the\ndefined variables (`A` to `E`), numbers such as `100` or `0.5`, the\noperators `+`, `-`, `*` and `/`, parentheses and spaces. Spaces are\nignored when the formula is checked and evaluated, but the formula is\nstored and returned exactly as sent: `A / B` stays `A / B`. A minus\ncan be unary (`-A`, `A*-B`).\n\nRejected with `issue: invalid_formula`: a formula that starts with\n`+`, `*` or `/`, ends with an operator, has two binary operators in a\nrow, has empty or unbalanced parentheses, or divides by a literal\n`0`. Rejected with `issue: unknown_variable`: a letter with no\nvariable, such as `C` when there are two variables. A variable that\nthe formula does not use is allowed.\n",
 				Validators: []validator.String{
-					stringvalidator.LengthAtLeast(1),
+					stringvalidator.UTF8LengthAtLeast(1),
 					stringvalidator.RegexMatches(regexp.MustCompile("^[A-E0-9+*/(). -]+$"), ""),
 				},
 			},
@@ -89,7 +89,7 @@ func CustomMetricResourceSchema(ctx context.Context) schema.Schema {
 				Description:         "Name of the metric. It must contain a character other than a space. It is stored and returned exactly as sent, without trimming.",
 				MarkdownDescription: "Name of the metric. It must contain a character other than a space. It is stored and returned exactly as sent, without trimming.",
 				Validators: []validator.String{
-					stringvalidator.LengthAtLeast(1),
+					stringvalidator.UTF8LengthAtLeast(1),
 					stringvalidator.RegexMatches(regexp.MustCompile("\\S"), ""),
 				},
 			},
@@ -151,7 +151,7 @@ func CustomMetricResourceSchema(ctx context.Context) schema.Schema {
 									Description:         "For `basic`: `cost`, `usage` or `savings` (any other value returns `issue: value_not_in_enum`). For `extended`: the `key` of an item that `GET /analytics/v1/extended-metrics?filter=dataSource:billing,billing-datahub` lists, the same key a report uses in `metric: {type: extended, value: <key>}`. Any other key returns `issue: extended_metric_not_found`.",
 									MarkdownDescription: "For `basic`: `cost`, `usage` or `savings` (any other value returns `issue: value_not_in_enum`). For `extended`: the `key` of an item that `GET /analytics/v1/extended-metrics?filter=dataSource:billing,billing-datahub` lists, the same key a report uses in `metric: {type: extended, value: <key>}`. Any other key returns `issue: extended_metric_not_found`.",
 									Validators: []validator.String{
-										stringvalidator.LengthAtLeast(1),
+										stringvalidator.UTF8LengthAtLeast(1),
 									},
 								},
 							},

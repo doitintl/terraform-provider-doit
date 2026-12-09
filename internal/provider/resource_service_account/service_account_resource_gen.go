@@ -60,7 +60,7 @@ func ServiceAccountResourceSchema(ctx context.Context) schema.Schema {
 				Description:         "Name, unique among the customer's service accounts. Leading or trailing whitespace returns `400`.",
 				MarkdownDescription: "Name, unique among the customer's service accounts. Leading or trailing whitespace returns `400`.",
 				Validators: []validator.String{
-					stringvalidator.LengthBetween(1, 100),
+					stringvalidator.UTF8LengthBetween(1, 100),
 				},
 			},
 			"permissions": schema.ListAttribute{

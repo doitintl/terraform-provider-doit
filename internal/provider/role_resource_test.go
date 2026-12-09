@@ -301,7 +301,7 @@ func TestAccRole_Validation(t *testing.T) {
 			{
 				Config:      testAccRoleRawConfig(`name = ""`),
 				PlanOnly:    true,
-				ExpectError: regexp.MustCompile(`string length must be at least 1`),
+				ExpectError: regexp.MustCompile(`must be at least 1`),
 			},
 			{
 				Config: testAccRoleRawConfig(`

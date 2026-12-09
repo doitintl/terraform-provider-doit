@@ -65,7 +65,7 @@ func CustomerNotificationDataSourceSchema(ctx context.Context) schema.Schema {
 				Description:         "The unique ID of the notification config returned by create or list.\nAn id that is not a public organization config for this tenant returns `404`.\n",
 				MarkdownDescription: "The unique ID of the notification config returned by create or list.\nAn id that is not a public organization config for this tenant returns `404`.\n",
 				Validators: []validator.String{
-					stringvalidator.LengthAtLeast(1),
+					stringvalidator.UTF8LengthAtLeast(1),
 				},
 			},
 			"name": schema.StringAttribute{

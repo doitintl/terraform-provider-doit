@@ -33,7 +33,7 @@ func DatahubDatasetResourceSchema(ctx context.Context) schema.Schema {
 				Description:         "Optional human-readable name shown in the DoiT console and in report results instead of `name`. 1-64 characters after trimming; must not be unique. Ingest always uses `name`.",
 				MarkdownDescription: "Optional human-readable name shown in the DoiT console and in report results instead of `name`. 1-64 characters after trimming; must not be unique. Ingest always uses `name`.",
 				Validators: []validator.String{
-					stringvalidator.LengthAtMost(64),
+					stringvalidator.UTF8LengthAtMost(64),
 				},
 			},
 			"last_updated": schema.StringAttribute{

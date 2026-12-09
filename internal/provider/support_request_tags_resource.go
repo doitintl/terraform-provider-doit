@@ -96,7 +96,7 @@ func (r *supportRequestTagsResource) Schema(ctx context.Context, _ resource.Sche
 					setvalidator.NoNullValues(),
 					setvalidator.SizeAtMost(50),
 					setvalidator.ValueStringsAre(
-						stringvalidator.LengthBetween(1, 80),
+						stringvalidator.UTF8LengthBetween(1, 80),
 						stringvalidator.RegexMatches(
 							regexp.MustCompile(`\S`),
 							"must not be blank or whitespace-only",

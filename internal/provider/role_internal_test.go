@@ -459,7 +459,7 @@ func TestRoleResource_NameValidators(t *testing.T) {
 		{"valid", "FinOps Analyst", ""},
 		{"leading space", " padded", "must not have leading or trailing whitespace"},
 		{"trailing ideographic space", "padded\u3000", "must not have leading or trailing whitespace"},
-		{"empty", "", "string length must be at least 1"},
+		{"empty", "", "must be at least 1"},
 	}
 
 	for _, tt := range tests {
