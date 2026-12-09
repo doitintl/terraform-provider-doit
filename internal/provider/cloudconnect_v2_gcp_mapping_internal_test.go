@@ -5,10 +5,10 @@ import (
 	"testing"
 
 	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
-	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_cloudconnect_gcp_connection"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_cloudconnect_v2_gcp_connection"
 )
 
-func TestMapCloudconnectGcpConnectionToModel_HealthAndChecks(t *testing.T) {
+func TestMapCloudconnectV2GcpConnectionToModel_HealthAndChecks(t *testing.T) {
 	ctx := t.Context()
 	body := `{"id":"google-cloud-100000000000000000001","scopeKind":"gcp_project","projectId":"example-project",` +
 		`"serviceAccount":{"email":"doit-cmp@example-project.iam.gserviceaccount.com","uniqueId":"100000000000000000001","projectId":"example-project"},` +
@@ -23,8 +23,8 @@ func TestMapCloudconnectGcpConnectionToModel_HealthAndChecks(t *testing.T) {
 		t.Fatalf("unmarshal: %v", err)
 	}
 
-	var state cloudconnectGcpConnectionResourceModel
-	if diags := mapCloudconnectGcpConnectionToModel(ctx, &resp, &state); diags.HasError() {
+	var state cloudconnectV2GcpConnectionResourceModel
+	if diags := mapCloudconnectV2GcpConnectionToModel(ctx, &resp, &state); diags.HasError() {
 		t.Fatalf("unexpected errors: %v", diags)
 	}
 
@@ -45,7 +45,7 @@ func TestMapCloudconnectGcpConnectionToModel_HealthAndChecks(t *testing.T) {
 	if len(checks) != 1 {
 		t.Fatalf("feature_verification.checks = %d elements, want 1", len(checks))
 	}
-	check, ok := checks[0].(resource_cloudconnect_gcp_connection.ChecksValue)
+	check, ok := checks[0].(resource_cloudconnect_v2_gcp_connection.ChecksValue)
 	if !ok {
 		t.Fatalf("check type = %T", checks[0])
 	}
@@ -60,14 +60,14 @@ func TestMapCloudconnectGcpConnectionToModel_HealthAndChecks(t *testing.T) {
 	}
 }
 
-func TestMapCloudconnectGcpConnectionToModel_NoHealthYet(t *testing.T) {
+func TestMapCloudconnectV2GcpConnectionToModel_NoHealthYet(t *testing.T) {
 	var resp modelsv2.GcpCloudConnectConnection
 	if err := json.Unmarshal([]byte(testGcpConnectionJSON), &resp); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
 
-	var state cloudconnectGcpConnectionResourceModel
-	if diags := mapCloudconnectGcpConnectionToModel(t.Context(), &resp, &state); diags.HasError() {
+	var state cloudconnectV2GcpConnectionResourceModel
+	if diags := mapCloudconnectV2GcpConnectionToModel(t.Context(), &resp, &state); diags.HasError() {
 		t.Fatalf("unexpected errors: %v", diags)
 	}
 
@@ -79,7 +79,7 @@ func TestMapCloudconnectGcpConnectionToModel_NoHealthYet(t *testing.T) {
 	}
 }
 
-func TestMapCloudconnectGcpRequirementsToModel_ScopeWidePermissions(t *testing.T) {
+func TestMapCloudconnectV2GcpRequirementsToModel_ScopeWidePermissions(t *testing.T) {
 	body := `{"catalogVersion":"sha256:abc","policyVersion":"2026-12-01","scopeKind":"gcp_project","projectId":"example-project",` +
 		`"preconditions":{"status":"satisfied","findings":[]},"identity":{"status":"satisfied"},"features":[],` +
 		`"artifacts":[{"artifactId":"gcp-iam","kind":"iam_changes","registration":"api","requirementsSatisfied":true}],` +
@@ -91,8 +91,8 @@ func TestMapCloudconnectGcpRequirementsToModel_ScopeWidePermissions(t *testing.T
 		t.Fatalf("unmarshal: %v", err)
 	}
 
-	var data cloudconnectGcpRequirementsDataSourceModel
-	if diags := mapCloudconnectGcpRequirementsToModel(t.Context(), &resp, &data); diags.HasError() {
+	var data cloudconnectV2GcpRequirementsDataSourceModel
+	if diags := mapCloudconnectV2GcpRequirementsToModel(t.Context(), &resp, &data); diags.HasError() {
 		t.Fatalf("unexpected errors: %v", diags)
 	}
 

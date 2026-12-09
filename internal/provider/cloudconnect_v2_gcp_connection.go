@@ -6,27 +6,35 @@ import (
 	"time"
 
 	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
-	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_cloudconnect_gcp_connection"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_cloudconnect_v2_gcp_connection"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
-type cloudconnectGcpConnectionResourceModel struct {
-	resource_cloudconnect_gcp_connection.CloudconnectGcpConnectionModel
+// cloudconnectV2GcpRetriedCodes are the refusals of a create or update that
+// clear by themselves: access that has not propagated yet, and another request
+// that is changing the same connection.
+var cloudconnectV2GcpRetriedCodes = []string{
+	"onboarding.registration_gate_failed",
+	"onboarding.connection_busy",
+}
+
+type cloudconnectV2GcpConnectionResourceModel struct {
+	resource_cloudconnect_v2_gcp_connection.CloudconnectV2GcpConnectionModel
 	Timeouts timeouts.Value `tfsdk:"timeouts"`
 }
 
 // populateState fetches the connection and maps it into state. On 404,
 // state.Id is set to null so that Read removes the resource.
-func (r *cloudconnectGcpConnectionResource) populateState(ctx context.Context, state *cloudconnectGcpConnectionResourceModel) diag.Diagnostics {
+func (r *cloudconnectV2GcpConnectionResource) populateState(ctx context.Context, state *cloudconnectV2GcpConnectionResourceModel) diag.Diagnostics {
 	id := state.Id.ValueString()
 
 	getResp, err := r.client.GetGcpCloudConnectConnectionWithResponse(ctx, id, &modelsv2.GetGcpCloudConnectConnectionParams{})
 	if err != nil {
 		return diag.Diagnostics{
-			diag.NewErrorDiagnostic("Error Reading GCP Cloud Connect Connection", fmt.Sprintf("Could not read GCP Cloud Connect connection %s: %s", id, err)),
+			diag.NewErrorDiagnostic("Error Reading GCP Cloud Connect Connection", apiErrorDetail("Could not read GCP Cloud Connect connection "+id, err)),
 		}
 	}
 
@@ -41,11 +49,11 @@ func (r *cloudconnectGcpConnectionResource) populateState(ctx context.Context, s
 		}
 	}
 
-	return mapCloudconnectGcpConnectionToModel(ctx, getResp.JSON200, state)
+	return mapCloudconnectV2GcpConnectionToModel(ctx, getResp.JSON200, state)
 }
 
-// mapCloudconnectGcpConnectionToModel maps the API response to the Terraform model.
-func mapCloudconnectGcpConnectionToModel(ctx context.Context, resp *modelsv2.GcpCloudConnectConnection, state *cloudconnectGcpConnectionResourceModel) diag.Diagnostics {
+// mapCloudconnectV2GcpConnectionToModel maps the API response to the Terraform model.
+func mapCloudconnectV2GcpConnectionToModel(ctx context.Context, resp *modelsv2.GcpCloudConnectConnection, state *cloudconnectV2GcpConnectionResourceModel) diag.Diagnostics {
 	var diags diag.Diagnostics
 
 	state.Id = types.StringPointerValue(resp.Id)
@@ -65,8 +73,8 @@ func mapCloudconnectGcpConnectionToModel(ctx context.Context, resp *modelsv2.Gcp
 		state.RegisteredVia = types.StringValue(string(*resp.RegisteredVia))
 	}
 
-	serviceAccount, d := resource_cloudconnect_gcp_connection.NewServiceAccountValue(
-		resource_cloudconnect_gcp_connection.ServiceAccountValue{}.AttributeTypes(ctx),
+	serviceAccount, d := resource_cloudconnect_v2_gcp_connection.NewServiceAccountValue(
+		resource_cloudconnect_v2_gcp_connection.ServiceAccountValue{}.AttributeTypes(ctx),
 		map[string]attr.Value{
 			"email":      types.StringValue(resp.ServiceAccount.Email),
 			"project_id": types.StringValue(resp.ServiceAccount.ProjectId),
@@ -112,16 +120,16 @@ func mapCloudconnectGcpConnectionToModel(ctx context.Context, resp *modelsv2.Gcp
 
 // buildGcpFeatureInputs maps featureInputs. The API returns null unless a
 // BigQuery FinOps location is stored.
-func buildGcpFeatureInputs(ctx context.Context, inputs *modelsv2.GcpFeatureInputs) (resource_cloudconnect_gcp_connection.FeatureInputsValue, diag.Diagnostics) {
+func buildGcpFeatureInputs(ctx context.Context, inputs *modelsv2.GcpFeatureInputs) (resource_cloudconnect_v2_gcp_connection.FeatureInputsValue, diag.Diagnostics) {
 	var diags diag.Diagnostics
 	if inputs == nil {
-		return resource_cloudconnect_gcp_connection.NewFeatureInputsValueNull(), diags
+		return resource_cloudconnect_v2_gcp_connection.NewFeatureInputsValueNull(), diags
 	}
 
-	bigqueryFinops := resource_cloudconnect_gcp_connection.NewBigqueryFinopsValueNull()
+	bigqueryFinops := resource_cloudconnect_v2_gcp_connection.NewBigqueryFinopsValueNull()
 	if finops := nullableToPointer(inputs.BigqueryFinops); finops != nil {
-		value, d := resource_cloudconnect_gcp_connection.NewBigqueryFinopsValue(
-			resource_cloudconnect_gcp_connection.BigqueryFinopsValue{}.AttributeTypes(ctx),
+		value, d := resource_cloudconnect_v2_gcp_connection.NewBigqueryFinopsValue(
+			resource_cloudconnect_v2_gcp_connection.BigqueryFinopsValue{}.AttributeTypes(ctx),
 			map[string]attr.Value{
 				"location": types.StringPointerValue(nullableToPointer(finops.Location)),
 			},
@@ -130,8 +138,8 @@ func buildGcpFeatureInputs(ctx context.Context, inputs *modelsv2.GcpFeatureInput
 		bigqueryFinops = value
 	}
 
-	featureInputs, d := resource_cloudconnect_gcp_connection.NewFeatureInputsValue(
-		resource_cloudconnect_gcp_connection.FeatureInputsValue{}.AttributeTypes(ctx),
+	featureInputs, d := resource_cloudconnect_v2_gcp_connection.NewFeatureInputsValue(
+		resource_cloudconnect_v2_gcp_connection.FeatureInputsValue{}.AttributeTypes(ctx),
 		map[string]attr.Value{
 			"bigquery_finops": bigqueryFinops,
 		},
@@ -140,12 +148,12 @@ func buildGcpFeatureInputs(ctx context.Context, inputs *modelsv2.GcpFeatureInput
 	return featureInputs, diags
 }
 
-func buildGcpConnectionRegistration(ctx context.Context, registration *modelsv2.Registration) (resource_cloudconnect_gcp_connection.RegistrationValue, diag.Diagnostics) {
+func buildGcpConnectionRegistration(ctx context.Context, registration *modelsv2.Registration) (resource_cloudconnect_v2_gcp_connection.RegistrationValue, diag.Diagnostics) {
 	if registration == nil {
-		return resource_cloudconnect_gcp_connection.NewRegistrationValueNull(), nil
+		return resource_cloudconnect_v2_gcp_connection.NewRegistrationValueNull(), nil
 	}
-	return resource_cloudconnect_gcp_connection.NewRegistrationValue(
-		resource_cloudconnect_gcp_connection.RegistrationValue{}.AttributeTypes(ctx),
+	return resource_cloudconnect_v2_gcp_connection.NewRegistrationValue(
+		resource_cloudconnect_v2_gcp_connection.RegistrationValue{}.AttributeTypes(ctx),
 		map[string]attr.Value{
 			"registration_time": timeValue(nullableToPointer(registration.RegistrationTime)),
 			"status":            types.StringValue(string(registration.Status)),
@@ -153,12 +161,12 @@ func buildGcpConnectionRegistration(ctx context.Context, registration *modelsv2.
 	)
 }
 
-func buildGcpConnectionBaselineChecks(ctx context.Context, checks *modelsv2.BaselineChecks) (resource_cloudconnect_gcp_connection.BaselineChecksValue, diag.Diagnostics) {
+func buildGcpConnectionBaselineChecks(ctx context.Context, checks *modelsv2.BaselineChecks) (resource_cloudconnect_v2_gcp_connection.BaselineChecksValue, diag.Diagnostics) {
 	if checks == nil {
-		return resource_cloudconnect_gcp_connection.NewBaselineChecksValueNull(), nil
+		return resource_cloudconnect_v2_gcp_connection.NewBaselineChecksValueNull(), nil
 	}
-	return resource_cloudconnect_gcp_connection.NewBaselineChecksValue(
-		resource_cloudconnect_gcp_connection.BaselineChecksValue{}.AttributeTypes(ctx),
+	return resource_cloudconnect_v2_gcp_connection.NewBaselineChecksValue(
+		resource_cloudconnect_v2_gcp_connection.BaselineChecksValue{}.AttributeTypes(ctx),
 		map[string]attr.Value{
 			"check_time": timeValue(nullableToPointer(checks.CheckTime)),
 			"status":     types.StringValue(string(checks.Status)),
@@ -166,18 +174,18 @@ func buildGcpConnectionBaselineChecks(ctx context.Context, checks *modelsv2.Base
 	)
 }
 
-func buildGcpConnectionFeatureVerification(ctx context.Context, verification *modelsv2.VerificationSummary) (resource_cloudconnect_gcp_connection.FeatureVerificationValue, diag.Diagnostics) {
+func buildGcpConnectionFeatureVerification(ctx context.Context, verification *modelsv2.VerificationSummary) (resource_cloudconnect_v2_gcp_connection.FeatureVerificationValue, diag.Diagnostics) {
 	if verification == nil {
-		return resource_cloudconnect_gcp_connection.NewFeatureVerificationValueNull(), nil
+		return resource_cloudconnect_v2_gcp_connection.NewFeatureVerificationValueNull(), nil
 	}
 
 	checks, diags := buildGcpConnectionVerificationChecks(ctx, verification.Checks)
 	if diags.HasError() {
-		return resource_cloudconnect_gcp_connection.NewFeatureVerificationValueNull(), diags
+		return resource_cloudconnect_v2_gcp_connection.NewFeatureVerificationValueNull(), diags
 	}
 
-	value, d := resource_cloudconnect_gcp_connection.NewFeatureVerificationValue(
-		resource_cloudconnect_gcp_connection.FeatureVerificationValue{}.AttributeTypes(ctx),
+	value, d := resource_cloudconnect_v2_gcp_connection.NewFeatureVerificationValue(
+		resource_cloudconnect_v2_gcp_connection.FeatureVerificationValue{}.AttributeTypes(ctx),
 		map[string]attr.Value{
 			"catalog_version":  types.StringPointerValue(nullableToPointer(verification.CatalogVersion)),
 			"checked_revision": types.StringPointerValue(nullableToPointer(verification.CheckedRevision)),
@@ -192,9 +200,9 @@ func buildGcpConnectionFeatureVerification(ctx context.Context, verification *mo
 
 func buildGcpConnectionVerificationChecks(ctx context.Context, checks *[]modelsv2.FeatureVerificationDetail) (types.List, diag.Diagnostics) {
 	var diags diag.Diagnostics
-	elemType := resource_cloudconnect_gcp_connection.ChecksValue{}.Type(ctx)
+	elemType := resource_cloudconnect_v2_gcp_connection.ChecksValue{}.Type(ctx)
 
-	values := []resource_cloudconnect_gcp_connection.ChecksValue{}
+	values := []resource_cloudconnect_v2_gcp_connection.ChecksValue{}
 	if checks != nil {
 		for _, check := range *checks {
 			missingPermissions := []string{}
@@ -204,8 +212,8 @@ func buildGcpConnectionVerificationChecks(ctx context.Context, checks *[]modelsv
 			permissions, d := types.ListValueFrom(ctx, types.StringType, missingPermissions)
 			diags.Append(d...)
 
-			value, d := resource_cloudconnect_gcp_connection.NewChecksValue(
-				resource_cloudconnect_gcp_connection.ChecksValue{}.AttributeTypes(ctx),
+			value, d := resource_cloudconnect_v2_gcp_connection.NewChecksValue(
+				resource_cloudconnect_v2_gcp_connection.ChecksValue{}.AttributeTypes(ctx),
 				map[string]attr.Value{
 					"binding_id":          types.StringValue(check.BindingId),
 					"error_code":          types.StringPointerValue(check.ErrorCode),
@@ -228,17 +236,17 @@ func buildGcpConnectionVerificationChecks(ctx context.Context, checks *[]modelsv
 	return list, diags
 }
 
-func buildGcpConnectionHealth(ctx context.Context, health *modelsv2.GcpCachedHealth) (resource_cloudconnect_gcp_connection.HealthValue, diag.Diagnostics) {
+func buildGcpConnectionHealth(ctx context.Context, health *modelsv2.GcpCachedHealth) (resource_cloudconnect_v2_gcp_connection.HealthValue, diag.Diagnostics) {
 	var diags diag.Diagnostics
 	if health == nil {
-		return resource_cloudconnect_gcp_connection.NewHealthValueNull(), diags
+		return resource_cloudconnect_v2_gcp_connection.NewHealthValueNull(), diags
 	}
 
-	elemType := resource_cloudconnect_gcp_connection.FeaturesValue{}.Type(ctx)
-	values := []resource_cloudconnect_gcp_connection.FeaturesValue{}
+	elemType := resource_cloudconnect_v2_gcp_connection.FeaturesValue{}.Type(ctx)
+	values := []resource_cloudconnect_v2_gcp_connection.FeaturesValue{}
 	for _, feature := range health.Features {
-		value, d := resource_cloudconnect_gcp_connection.NewFeaturesValue(
-			resource_cloudconnect_gcp_connection.FeaturesValue{}.AttributeTypes(ctx),
+		value, d := resource_cloudconnect_v2_gcp_connection.NewFeaturesValue(
+			resource_cloudconnect_v2_gcp_connection.FeaturesValue{}.AttributeTypes(ctx),
 			map[string]attr.Value{
 				"feature_id": types.StringValue(feature.FeatureId),
 				"status":     types.StringValue(string(feature.Status)),
@@ -248,7 +256,7 @@ func buildGcpConnectionHealth(ctx context.Context, health *modelsv2.GcpCachedHea
 		values = append(values, value)
 	}
 	if diags.HasError() {
-		return resource_cloudconnect_gcp_connection.NewHealthValueNull(), diags
+		return resource_cloudconnect_v2_gcp_connection.NewHealthValueNull(), diags
 	}
 	features, d := types.ListValueFrom(ctx, elemType, values)
 	diags.Append(d...)
@@ -262,8 +270,8 @@ func buildGcpConnectionHealth(ctx context.Context, health *modelsv2.GcpCachedHea
 		workloadIdentityFederation = types.StringValue(string(*health.WorkloadIdentityFederation))
 	}
 
-	value, d := resource_cloudconnect_gcp_connection.NewHealthValue(
-		resource_cloudconnect_gcp_connection.HealthValue{}.AttributeTypes(ctx),
+	value, d := resource_cloudconnect_v2_gcp_connection.NewHealthValue(
+		resource_cloudconnect_v2_gcp_connection.HealthValue{}.AttributeTypes(ctx),
 		map[string]attr.Value{
 			"features":                     features,
 			"status":                       types.StringValue(string(health.Status)),
@@ -277,15 +285,15 @@ func buildGcpConnectionHealth(ctx context.Context, health *modelsv2.GcpCachedHea
 
 func buildGcpConnectionFollowUps(ctx context.Context, followUps *[]modelsv2.FollowUp) (types.List, diag.Diagnostics) {
 	var diags diag.Diagnostics
-	elemType := resource_cloudconnect_gcp_connection.FollowUpsValue{}.Type(ctx)
+	elemType := resource_cloudconnect_v2_gcp_connection.FollowUpsValue{}.Type(ctx)
 
-	values := []resource_cloudconnect_gcp_connection.FollowUpsValue{}
+	values := []resource_cloudconnect_v2_gcp_connection.FollowUpsValue{}
 	if followUps != nil {
 		for _, followUp := range *followUps {
-			lastError := resource_cloudconnect_gcp_connection.NewLastErrorValueNull()
+			lastError := resource_cloudconnect_v2_gcp_connection.NewLastErrorValueNull()
 			if stepError := nullableToPointer(followUp.LastError); stepError != nil {
-				value, d := resource_cloudconnect_gcp_connection.NewLastErrorValue(
-					resource_cloudconnect_gcp_connection.LastErrorValue{}.AttributeTypes(ctx),
+				value, d := resource_cloudconnect_v2_gcp_connection.NewLastErrorValue(
+					resource_cloudconnect_v2_gcp_connection.LastErrorValue{}.AttributeTypes(ctx),
 					map[string]attr.Value{
 						"code":      types.StringValue(stepError.Code),
 						"message":   types.StringValue(stepError.Message),
@@ -296,8 +304,8 @@ func buildGcpConnectionFollowUps(ctx context.Context, followUps *[]modelsv2.Foll
 				lastError = value
 			}
 
-			value, d := resource_cloudconnect_gcp_connection.NewFollowUpsValue(
-				resource_cloudconnect_gcp_connection.FollowUpsValue{}.AttributeTypes(ctx),
+			value, d := resource_cloudconnect_v2_gcp_connection.NewFollowUpsValue(
+				resource_cloudconnect_v2_gcp_connection.FollowUpsValue{}.AttributeTypes(ctx),
 				map[string]attr.Value{
 					"binding_id": types.StringValue(followUp.BindingId),
 					"feature_id": types.StringPointerValue(nullableToPointer(followUp.FeatureId)),
@@ -327,13 +335,13 @@ func timeValue(t *time.Time) types.String {
 	return types.StringValue(t.UTC().Format(time.RFC3339Nano))
 }
 
-// overlayCloudconnectGcpConnectionComputedFields keeps the planned values and
+// overlayCloudconnectV2GcpConnectionComputedFields keeps the planned values and
 // resolves the Computed and unknown Optional+Computed fields from the response.
-func overlayCloudconnectGcpConnectionComputedFields(ctx context.Context, resp *modelsv2.GcpCloudConnectConnection, plan *cloudconnectGcpConnectionResourceModel) diag.Diagnostics {
+func overlayCloudconnectV2GcpConnectionComputedFields(ctx context.Context, resp *modelsv2.GcpCloudConnectConnection, plan *cloudconnectV2GcpConnectionResourceModel) diag.Diagnostics {
 	var diags diag.Diagnostics
 
 	resolved := *plan
-	diags.Append(mapCloudconnectGcpConnectionToModel(ctx, resp, &resolved)...)
+	diags.Append(mapCloudconnectV2GcpConnectionToModel(ctx, resp, &resolved)...)
 	if diags.HasError() {
 		return diags
 	}
@@ -398,14 +406,14 @@ func overlayCloudconnectGcpConnectionComputedFields(ctx context.Context, resp *m
 }
 
 // overlayGcpConnectionFeatureInputs resolves an unknown bigquery_finops of a configured feature_inputs block.
-func overlayGcpConnectionFeatureInputs(resolved, plan *resource_cloudconnect_gcp_connection.FeatureInputsValue) {
+func overlayGcpConnectionFeatureInputs(resolved, plan *resource_cloudconnect_v2_gcp_connection.FeatureInputsValue) {
 	if plan.BigqueryFinops.IsUnknown() {
 		plan.BigqueryFinops = resolved.BigqueryFinops
 	}
 }
 
 // toCreateRequest converts the plan to a register request.
-func (plan *cloudconnectGcpConnectionResourceModel) toCreateRequest(ctx context.Context) (modelsv2.CreateGcpCloudConnectConnectionJSONRequestBody, diag.Diagnostics) {
+func (plan *cloudconnectV2GcpConnectionResourceModel) toCreateRequest(ctx context.Context) (modelsv2.CreateGcpCloudConnectConnectionJSONRequestBody, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
 	var featureIDs []string
@@ -452,7 +460,7 @@ func (plan *cloudconnectGcpConnectionResourceModel) toCreateRequest(ctx context.
 // features does not repeat the stored inputs; removing the block sends null,
 // which clears them. The scope, the service account and role_id cannot change
 // in place (they require replacement).
-func (plan *cloudconnectGcpConnectionResourceModel) toUpdateRequest(ctx context.Context, state *cloudconnectGcpConnectionResourceModel) (modelsv2.UpdateGcpCloudConnectConnectionApplicationMergePatchPlusJSONRequestBody, diag.Diagnostics) {
+func (plan *cloudconnectV2GcpConnectionResourceModel) toUpdateRequest(ctx context.Context, state *cloudconnectV2GcpConnectionResourceModel) (modelsv2.UpdateGcpCloudConnectConnectionApplicationMergePatchPlusJSONRequestBody, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
 	var featureIDs []string
@@ -475,7 +483,7 @@ func (plan *cloudconnectGcpConnectionResourceModel) toUpdateRequest(ctx context.
 // changed. feature_inputs is a Category A clearable object: removing the block
 // sends featureInputs: null, which clears the stored inputs. An unknown value
 // is left out.
-func setGcpFeatureInputsUpdate(req *modelsv2.UpdateGcpCloudConnectConnectionApplicationMergePatchPlusJSONRequestBody, featureInputs, stored resource_cloudconnect_gcp_connection.FeatureInputsValue) {
+func setGcpFeatureInputsUpdate(req *modelsv2.UpdateGcpCloudConnectConnectionApplicationMergePatchPlusJSONRequestBody, featureInputs, stored resource_cloudconnect_v2_gcp_connection.FeatureInputsValue) {
 	if featureInputs.IsUnknown() || featureInputs.Equal(stored) {
 		return
 	}
@@ -488,7 +496,7 @@ func setGcpFeatureInputsUpdate(req *modelsv2.UpdateGcpCloudConnectConnectionAppl
 
 // toGcpFeatureInputs converts a known, non-null feature_inputs block. Its
 // validator requires bigquery_finops whenever it is set.
-func toGcpFeatureInputs(featureInputs resource_cloudconnect_gcp_connection.FeatureInputsValue) modelsv2.GcpFeatureInputs {
+func toGcpFeatureInputs(featureInputs resource_cloudconnect_v2_gcp_connection.FeatureInputsValue) modelsv2.GcpFeatureInputs {
 	var inputs modelsv2.GcpFeatureInputs
 	finops := featureInputs.BigqueryFinops
 	if finops.IsNull() || finops.IsUnknown() {
@@ -499,10 +507,10 @@ func toGcpFeatureInputs(featureInputs resource_cloudconnect_gcp_connection.Featu
 	return inputs
 }
 
-// cloudconnectGcpFollowUpWarnings returns a warning for every follow-up step
+// cloudconnectV2GcpFollowUpWarnings returns a warning for every follow-up step
 // that failed. The connection is registered and kept in state, but the feature
 // of the step does not work until the step succeeds.
-func cloudconnectGcpFollowUpWarnings(followUps *[]modelsv2.FollowUp) diag.Diagnostics {
+func cloudconnectV2GcpFollowUpWarnings(followUps *[]modelsv2.FollowUp) diag.Diagnostics {
 	var diags diag.Diagnostics
 	if followUps == nil {
 		return diags

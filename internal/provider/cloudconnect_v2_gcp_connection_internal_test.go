@@ -10,7 +10,7 @@ import (
 	"time"
 
 	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
-	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_cloudconnect_gcp_connection"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_cloudconnect_v2_gcp_connection"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -34,7 +34,7 @@ const testGcpConnectionJSON = `{"id":"google-cloud-100000000000000000001","etag"
 func gcpConnectionTestSchema(t *testing.T) schema.Schema {
 	t.Helper()
 	schemaResp := &resource.SchemaResponse{}
-	(&cloudconnectGcpConnectionResource{}).Schema(t.Context(), resource.SchemaRequest{}, schemaResp)
+	(&cloudconnectV2GcpConnectionResource{}).Schema(t.Context(), resource.SchemaRequest{}, schemaResp)
 	if schemaResp.Diagnostics.HasError() {
 		t.Fatalf("schema diagnostics: %v", schemaResp.Diagnostics)
 	}
@@ -50,15 +50,15 @@ func tfValue(t *testing.T, value attr.Value) tftypes.Value {
 	return tfv
 }
 
-func gcpFeatureInputsValue(t *testing.T, location string) resource_cloudconnect_gcp_connection.FeatureInputsValue {
+func gcpFeatureInputsValue(t *testing.T, location string) resource_cloudconnect_v2_gcp_connection.FeatureInputsValue {
 	t.Helper()
 	ctx := t.Context()
-	finops := resource_cloudconnect_gcp_connection.NewBigqueryFinopsValueMust(
-		resource_cloudconnect_gcp_connection.BigqueryFinopsValue{}.AttributeTypes(ctx),
+	finops := resource_cloudconnect_v2_gcp_connection.NewBigqueryFinopsValueMust(
+		resource_cloudconnect_v2_gcp_connection.BigqueryFinopsValue{}.AttributeTypes(ctx),
 		map[string]attr.Value{"location": types.StringValue(location)},
 	)
-	return resource_cloudconnect_gcp_connection.NewFeatureInputsValueMust(
-		resource_cloudconnect_gcp_connection.FeatureInputsValue{}.AttributeTypes(ctx),
+	return resource_cloudconnect_v2_gcp_connection.NewFeatureInputsValueMust(
+		resource_cloudconnect_v2_gcp_connection.FeatureInputsValue{}.AttributeTypes(ctx),
 		map[string]attr.Value{"bigquery_finops": finops},
 	)
 }
@@ -69,8 +69,8 @@ func gcpConnectionTestPlan(t *testing.T, featureIDs []string, featureInputs attr
 	ctx := t.Context()
 	s := gcpConnectionTestSchema(t)
 
-	serviceAccount := resource_cloudconnect_gcp_connection.NewServiceAccountValueMust(
-		resource_cloudconnect_gcp_connection.ServiceAccountValue{}.AttributeTypes(ctx),
+	serviceAccount := resource_cloudconnect_v2_gcp_connection.NewServiceAccountValueMust(
+		resource_cloudconnect_v2_gcp_connection.ServiceAccountValue{}.AttributeTypes(ctx),
 		map[string]attr.Value{
 			"email":      types.StringValue("doit-cmp@example-project.iam.gserviceaccount.com"),
 			"unique_id":  types.StringValue("100000000000000000001"),
@@ -91,13 +91,13 @@ func gcpConnectionTestPlan(t *testing.T, featureIDs []string, featureInputs attr
 	})}
 }
 
-func TestCloudconnectGcpConnectionCreate_StoresTheRegisteredConnection(t *testing.T) {
+func TestCloudconnectV2GcpConnectionCreate_StoresTheRegisteredConnection(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		server, recorder := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
 			http.MethodPost: {jsonResponse(http.StatusCreated, testGcpConnectionJSON)},
 		})
 
-		r := &cloudconnectGcpConnectionResource{client: newTestV2Client(t, server, "")}
+		r := &cloudconnectV2GcpConnectionResource{client: newTestV2Client(t, server, "")}
 		plan := gcpConnectionTestPlan(t, []string{"core", "bigquery-finops"}, gcpFeatureInputsValue(t, "EU"))
 		resp := &resource.CreateResponse{State: tfsdk.State{Schema: plan.Schema, Raw: tftypes.NewValue(plan.Raw.Type(), nil)}}
 
@@ -116,7 +116,7 @@ func TestCloudconnectGcpConnectionCreate_StoresTheRegisteredConnection(t *testin
 			t.Errorf("warning detail = %q", detail)
 		}
 
-		var state cloudconnectGcpConnectionResourceModel
+		var state cloudconnectV2GcpConnectionResourceModel
 		resp.Diagnostics.Append(resp.State.Get(t.Context(), &state)...)
 		if resp.Diagnostics.HasError() {
 			t.Fatalf("state: %v", resp.Diagnostics)
@@ -142,14 +142,14 @@ func TestCloudconnectGcpConnectionCreate_StoresTheRegisteredConnection(t *testin
 	})
 }
 
-func TestCloudconnectGcpConnectionCreate_DoesNotRetryAGateFailure(t *testing.T) {
+func TestCloudconnectV2GcpConnectionCreate_DoesNotRetryAGateFailure(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		server, recorder := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
 			http.MethodPost: {problemResponse(http.StatusUnprocessableEntity, "onboarding.registration_gate_failed", false)},
 		})
 
-		r := &cloudconnectGcpConnectionResource{client: newTestV2Client(t, server, "")}
-		plan := gcpConnectionTestPlan(t, []string{"core"}, resource_cloudconnect_gcp_connection.NewFeatureInputsValueNull())
+		r := &cloudconnectV2GcpConnectionResource{client: newTestV2Client(t, server, "")}
+		plan := gcpConnectionTestPlan(t, []string{"core"}, resource_cloudconnect_v2_gcp_connection.NewFeatureInputsValueNull())
 		resp := &resource.CreateResponse{State: tfsdk.State{Schema: plan.Schema, Raw: tftypes.NewValue(plan.Raw.Type(), nil)}}
 
 		start := time.Now()
@@ -167,6 +167,60 @@ func TestCloudconnectGcpConnectionCreate_DoesNotRetryAGateFailure(t *testing.T) 
 	})
 }
 
+func TestCloudconnectV2GcpConnectionCreate_RetriesAccessNotPropagated(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		server, recorder := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
+			http.MethodPost: {
+				problemResponse(http.StatusUnprocessableEntity, "onboarding.registration_gate_failed", true),
+				problemResponse(http.StatusConflict, "onboarding.connection_busy", true),
+				jsonResponse(http.StatusCreated, testGcpConnectionJSON),
+			},
+		})
+
+		r := &cloudconnectV2GcpConnectionResource{client: newTestV2Client(t, server, "")}
+		plan := gcpConnectionTestPlan(t, []string{"core", "bigquery-finops"}, gcpFeatureInputsValue(t, "EU"))
+		resp := &resource.CreateResponse{State: tfsdk.State{Schema: plan.Schema, Raw: tftypes.NewValue(plan.Raw.Type(), nil)}}
+
+		start := time.Now()
+		r.Create(t.Context(), resource.CreateRequest{Plan: plan}, resp)
+
+		if resp.Diagnostics.HasError() {
+			t.Fatalf("unexpected errors: %v", resp.Diagnostics)
+		}
+		assertDistinctKeys(t, recorder.requestKeys(http.MethodPost), 3)
+		if elapsed, want := time.Since(start), 2*problemRetryInterval; elapsed != want {
+			t.Errorf("elapsed = %v, want %v", elapsed, want)
+		}
+	})
+}
+
+func TestCloudconnectV2GcpConnectionUpdate_ReportsAStaleEtag(t *testing.T) {
+	var ifMatch []string
+	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ifMatch = append(ifMatch, r.Header.Get("If-Match"))
+		writeProblem(w, http.StatusPreconditionFailed, "precondition_failed", false)
+	}))
+
+	r := &cloudconnectV2GcpConnectionResource{client: newTestV2Client(t, server, "")}
+	plan := gcpConnectionTestPlan(t, []string{"core"}, resource_cloudconnect_v2_gcp_connection.NewFeatureInputsValueNull())
+	s := gcpConnectionTestSchema(t)
+	state := tfsdk.State{Schema: s, Raw: onboardingTestRaw(t, s, map[string]tftypes.Value{
+		"id":   tftypes.NewValue(tftypes.String, "google-cloud-100000000000000000001"),
+		"etag": tftypes.NewValue(tftypes.String, `"1.stale"`),
+	})}
+	resp := &resource.UpdateResponse{State: state}
+
+	r.Update(t.Context(), resource.UpdateRequest{Plan: plan, State: state}, resp)
+
+	errs := resp.Diagnostics.Errors()
+	if len(errs) != 1 || errs[0].Summary() != "GCP Cloud Connect Connection Changed Outside Terraform" {
+		t.Fatalf("errors = %v, want one changed-outside-Terraform error", errs)
+	}
+	if want := []string{`"1.stale"`}; strings.Join(ifMatch, " ") != strings.Join(want, " ") {
+		t.Errorf("If-Match = %v, want %v: a stale update must not be repeated", ifMatch, want)
+	}
+}
+
 // requestJSON marshals a request body to a generic map, to check which keys it sends.
 func requestJSON(t *testing.T, body any) map[string]any {
 	t.Helper()
@@ -181,17 +235,17 @@ func requestJSON(t *testing.T, body any) map[string]any {
 	return out
 }
 
-func TestCloudconnectGcpConnectionToUpdateRequest_FeatureInputs(t *testing.T) {
+func TestCloudconnectV2GcpConnectionToUpdateRequest_FeatureInputs(t *testing.T) {
 	ctx := t.Context()
 	eu := gcpFeatureInputsValue(t, "EU")
 	us := gcpFeatureInputsValue(t, "US")
-	null := resource_cloudconnect_gcp_connection.NewFeatureInputsValueNull()
-	unknown := resource_cloudconnect_gcp_connection.NewFeatureInputsValueUnknown()
+	null := resource_cloudconnect_v2_gcp_connection.NewFeatureInputsValueNull()
+	unknown := resource_cloudconnect_v2_gcp_connection.NewFeatureInputsValueUnknown()
 
 	tests := []struct {
 		name      string
-		planned   resource_cloudconnect_gcp_connection.FeatureInputsValue
-		stored    resource_cloudconnect_gcp_connection.FeatureInputsValue
+		planned   resource_cloudconnect_v2_gcp_connection.FeatureInputsValue
+		stored    resource_cloudconnect_v2_gcp_connection.FeatureInputsValue
 		wantKey   bool
 		wantValue any
 	}{
@@ -204,7 +258,7 @@ func TestCloudconnectGcpConnectionToUpdateRequest_FeatureInputs(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var plan, state cloudconnectGcpConnectionResourceModel
+			var plan, state cloudconnectV2GcpConnectionResourceModel
 			plan.FeatureIds = types.SetValueMust(types.StringType, []attr.Value{types.StringValue("core")})
 			plan.CatalogVersion = types.StringUnknown()
 			plan.FeatureInputs = tt.planned
@@ -237,10 +291,10 @@ func TestCloudconnectGcpConnectionToUpdateRequest_FeatureInputs(t *testing.T) {
 	}
 }
 
-func TestCloudconnectGcpConnectionToCreateRequest_OmittedAttributes(t *testing.T) {
+func TestCloudconnectV2GcpConnectionToCreateRequest_OmittedAttributes(t *testing.T) {
 	ctx := t.Context()
-	plan := gcpConnectionTestPlan(t, []string{"core"}, resource_cloudconnect_gcp_connection.NewFeatureInputsValueNull())
-	var model cloudconnectGcpConnectionResourceModel
+	plan := gcpConnectionTestPlan(t, []string{"core"}, resource_cloudconnect_v2_gcp_connection.NewFeatureInputsValueNull())
+	var model cloudconnectV2GcpConnectionResourceModel
 	if diags := plan.Get(ctx, &model); diags.HasError() {
 		t.Fatalf("plan: %v", diags)
 	}
@@ -290,11 +344,11 @@ func TestBuildGcpFeatureInputs(t *testing.T) {
 func TestPlanGcpFeatureInputsDefaultsWhenConfigNull(t *testing.T) {
 	eu := gcpFeatureInputsValue(t, "EU")
 	us := gcpFeatureInputsValue(t, "US")
-	attrTypes := resource_cloudconnect_gcp_connection.FeatureInputsValue{}.AttributeTypes(t.Context())
+	attrTypes := resource_cloudconnect_v2_gcp_connection.FeatureInputsValue{}.AttributeTypes(t.Context())
 	objectNull := types.ObjectNull(attrTypes)
 	objectUnknown := types.ObjectUnknown(attrTypes)
 
-	toObject := func(v resource_cloudconnect_gcp_connection.FeatureInputsValue) types.Object {
+	toObject := func(v resource_cloudconnect_v2_gcp_connection.FeatureInputsValue) types.Object {
 		obj, diags := v.ToObjectValue(t.Context())
 		if diags.HasError() {
 			t.Fatalf("ToObjectValue: %v", diags)
@@ -352,13 +406,13 @@ func TestPlanGcpFeatureInputsDefaultsWhenConfigNull(t *testing.T) {
 	}
 }
 
-func TestCloudconnectGcpFeatureInputsValidator(t *testing.T) {
+func TestCloudconnectV2GcpFeatureInputsValidator(t *testing.T) {
 	ctx := t.Context()
 	s := gcpConnectionTestSchema(t)
 	eu := gcpFeatureInputsValue(t, "EU")
-	finopsNull := resource_cloudconnect_gcp_connection.NewFeatureInputsValueMust(
-		resource_cloudconnect_gcp_connection.FeatureInputsValue{}.AttributeTypes(ctx),
-		map[string]attr.Value{"bigquery_finops": resource_cloudconnect_gcp_connection.NewBigqueryFinopsValueNull()},
+	finopsNull := resource_cloudconnect_v2_gcp_connection.NewFeatureInputsValueMust(
+		resource_cloudconnect_v2_gcp_connection.FeatureInputsValue{}.AttributeTypes(ctx),
+		map[string]attr.Value{"bigquery_finops": resource_cloudconnect_v2_gcp_connection.NewBigqueryFinopsValueNull()},
 	)
 	ids := func(values ...attr.Value) types.Set { return types.SetValueMust(types.StringType, values) }
 
@@ -368,8 +422,8 @@ func TestCloudconnectGcpFeatureInputsValidator(t *testing.T) {
 		featureIDs    types.Set
 		wantError     bool
 	}{
-		{name: "no inputs", featureInputs: resource_cloudconnect_gcp_connection.NewFeatureInputsValueNull(), featureIDs: ids(types.StringValue("core"))},
-		{name: "unknown inputs are deferred", featureInputs: resource_cloudconnect_gcp_connection.NewFeatureInputsValueUnknown(), featureIDs: ids(types.StringValue("core"))},
+		{name: "no inputs", featureInputs: resource_cloudconnect_v2_gcp_connection.NewFeatureInputsValueNull(), featureIDs: ids(types.StringValue("core"))},
+		{name: "unknown inputs are deferred", featureInputs: resource_cloudconnect_v2_gcp_connection.NewFeatureInputsValueUnknown(), featureIDs: ids(types.StringValue("core"))},
 		{name: "inputs without bigquery_finops", featureInputs: finopsNull, featureIDs: ids(types.StringValue("core"))},
 		{name: "feature enabled", featureInputs: eu, featureIDs: ids(types.StringValue("core"), types.StringValue("bigquery-finops"))},
 		{name: "feature missing", featureInputs: eu, featureIDs: ids(types.StringValue("core")), wantError: true},
@@ -384,7 +438,7 @@ func TestCloudconnectGcpFeatureInputsValidator(t *testing.T) {
 				"feature_ids":    tfValue(t, tt.featureIDs),
 			})}
 			resp := &resource.ValidateConfigResponse{}
-			cloudconnectGcpFeatureInputsValidator{}.ValidateResource(ctx, resource.ValidateConfigRequest{Config: config}, resp)
+			cloudconnectV2GcpFeatureInputsValidator{}.ValidateResource(ctx, resource.ValidateConfigRequest{Config: config}, resp)
 
 			if !tt.wantError {
 				if len(resp.Diagnostics) != 0 {
@@ -404,7 +458,7 @@ func TestCloudconnectGcpFeatureInputsValidator(t *testing.T) {
 	}
 }
 
-func TestCloudconnectGcpConnectionDelete_RefreshesStaleEtag(t *testing.T) {
+func TestCloudconnectV2GcpConnectionDelete_RefreshesStaleEtag(t *testing.T) {
 	var deleteQueries, deleteEtags []string
 	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet {
@@ -420,7 +474,7 @@ func TestCloudconnectGcpConnectionDelete_RefreshesStaleEtag(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 
-	r := &cloudconnectGcpConnectionResource{client: newTestV2Client(t, server, "")}
+	r := &cloudconnectV2GcpConnectionResource{client: newTestV2Client(t, server, "")}
 	s := gcpConnectionTestSchema(t)
 	state := tfsdk.State{Schema: s, Raw: onboardingTestRaw(t, s, map[string]tftypes.Value{
 		"id":   tftypes.NewValue(tftypes.String, "google-cloud-100000000000000000001"),

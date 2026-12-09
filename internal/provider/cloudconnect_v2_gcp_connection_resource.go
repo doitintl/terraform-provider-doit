@@ -3,11 +3,9 @@ package provider
 import (
 	"context"
 	"fmt"
-	"uuid"
 
-	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
-	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_cloudconnect_gcp_connection"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_cloudconnect_v2_gcp_connection"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework-validators/objectvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -18,62 +16,44 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 )
 
-type cloudconnectGcpConnectionResource struct {
+type cloudconnectV2GcpConnectionResource struct {
 	client *modelsv2.ClientWithResponses
 }
 
 // Ensure the implementation satisfies expected interfaces.
 var (
-	_ resource.Resource                     = (*cloudconnectGcpConnectionResource)(nil)
-	_ resource.ResourceWithConfigure        = (*cloudconnectGcpConnectionResource)(nil)
-	_ resource.ResourceWithImportState      = (*cloudconnectGcpConnectionResource)(nil)
-	_ resource.ResourceWithConfigValidators = (*cloudconnectGcpConnectionResource)(nil)
-	_ resource.ResourceWithModifyPlan       = (*cloudconnectGcpConnectionResource)(nil)
+	_ resource.Resource                     = (*cloudconnectV2GcpConnectionResource)(nil)
+	_ resource.ResourceWithConfigure        = (*cloudconnectV2GcpConnectionResource)(nil)
+	_ resource.ResourceWithImportState      = (*cloudconnectV2GcpConnectionResource)(nil)
+	_ resource.ResourceWithConfigValidators = (*cloudconnectV2GcpConnectionResource)(nil)
+	_ resource.ResourceWithModifyPlan       = (*cloudconnectV2GcpConnectionResource)(nil)
 )
 
-// NewCloudconnectGcpConnectionResource creates a new GCP Cloud Connect connection resource instance.
-func NewCloudconnectGcpConnectionResource() resource.Resource {
-	return &cloudconnectGcpConnectionResource{}
+// NewCloudconnectV2GcpConnectionResource creates a new GCP Cloud Connect connection resource instance.
+func NewCloudconnectV2GcpConnectionResource() resource.Resource {
+	return &cloudconnectV2GcpConnectionResource{}
 }
 
-// Configure builds the v2 API client from the provider configured client.
-func (r *cloudconnectGcpConnectionResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
-	if req.ProviderData == nil {
+func (r *cloudconnectV2GcpConnectionResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
+	clients, diags := resourceClients(req.ProviderData)
+	resp.Diagnostics.Append(diags...)
+	if clients == nil {
 		return
 	}
-
-	client, ok := req.ProviderData.(*models.ClientWithResponses)
-	if !ok {
-		resp.Diagnostics.AddError(
-			"Unexpected Resource Configure Type",
-			fmt.Sprintf("Expected *models.ClientWithResponses, got: %T. Please report this issue to the provider developers.", req.ProviderData),
-		)
-		return
-	}
-
-	v2Client, err := newV2Client(client)
-	if err != nil {
-		resp.Diagnostics.AddError(
-			"Unexpected Resource Configure Type",
-			"Could not create the v2 API client: "+err.Error()+". Please report this issue to the provider developers.",
-		)
-		return
-	}
-
-	r.client = v2Client
+	r.client = clients.v2
 }
 
-func (r *cloudconnectGcpConnectionResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
-	resp.TypeName = req.ProviderTypeName + "_cloudconnect_gcp_connection"
+func (r *cloudconnectV2GcpConnectionResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
+	resp.TypeName = req.ProviderTypeName + "_cloudconnect_v2_gcp_connection"
 }
 
 // ImportState imports a connection by its ID.
-func (r *cloudconnectGcpConnectionResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+func (r *cloudconnectV2GcpConnectionResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }
 
-func (r *cloudconnectGcpConnectionResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
-	s := resource_cloudconnect_gcp_connection.CloudconnectGcpConnectionResourceSchema(ctx)
+func (r *cloudconnectV2GcpConnectionResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+	s := resource_cloudconnect_v2_gcp_connection.CloudconnectV2GcpConnectionResourceSchema(ctx)
 
 	// Stable Computed-only attributes.
 	if attr, ok := s.Attributes["id"].(schema.StringAttribute); ok {
@@ -149,7 +129,7 @@ func (r *cloudconnectGcpConnectionResource) Schema(ctx context.Context, _ resour
 		"dataset_id":        "BigQuery dataset ID. Required when `scope_kind` is `gcp_dataset`. Changing it replaces the connection.",
 		"role_id":           "ID of the custom IAM role created for the connection. Defaults to `doit_cmp_role` for an organization or project and to a dataset role for a dataset. Changing it replaces the connection.",
 		"service_account":   "The customer's Google Cloud service account that DoiT impersonates. One service account can hold only one connection. Changing it replaces the connection.",
-		"catalog_version":   "Catalog version from `doit_cloudconnect_gcp_requirements`. When set, the API refuses the change if the feature catalog changed since. When omitted, the provider stores the version the API recorded.",
+		"catalog_version":   "Catalog version from `doit_cloudconnect_v2_gcp_requirements`. When set, the API refuses the change if the feature catalog changed since. When omitted, the provider stores the version the API recorded.",
 	})
 	if attr, ok := s.Attributes["health"].(schema.SingleNestedAttribute); ok {
 		if features, ok := attr.Attributes["features"].(schema.ListNestedAttribute); ok {
@@ -167,14 +147,15 @@ func (r *cloudconnectGcpConnectionResource) Schema(ctx context.Context, _ resour
 		s.Attributes["health"] = attr
 	}
 	if attr, ok := s.Attributes["feature_ids"].(schema.SetAttribute); ok {
-		attr.Description = "Cloud Connect features to enable. Valid IDs depend on the customer and the scope; `doit_cloudconnect_gcp_requirements` lists them."
+		attr.Description = "Cloud Connect features to enable. Valid IDs depend on the customer and the scope; `doit_cloudconnect_v2_gcp_requirements` lists them."
 		attr.MarkdownDescription = attr.Description
 		s.Attributes["feature_ids"] = attr
 	}
 
 	s.Description = "Registers a Google Cloud organization, project or BigQuery dataset with DoiT Cloud Connect, so DoiT can read it through a customer service account it impersonates.\n\n" +
-		"Use `doit_cloudconnect_gcp_requirements` to find the service account placement, the IAM permissions and the feature IDs for the scope. " +
-		"The API refuses the registration until IAM changes have propagated, which Google documents as typically 2 minutes and sometimes 7 or more, so wait after granting access in the same apply, for example with `time_sleep`.\n\n" +
+		"Use `doit_cloudconnect_v2_gcp_requirements` to find the service account placement, the IAM permissions and the feature IDs for the scope. " +
+		"The API refuses the registration until IAM changes have propagated, which Google documents as typically 2 minutes and sometimes 7 or more. " +
+		"The provider retries until the create timeout ends; when access is granted in the same apply, raise `timeouts.create` or wait first, for example with `time_sleep`.\n\n" +
 		"~> **Note:** One Google Cloud service account can hold only one connection. A second connection with the same service account fails with `409 onboarding.connection_exists`.\n\n" +
 		"Destroying the resource removes DoiT's record only; the service account and its IAM bindings stay in place."
 	s.MarkdownDescription = s.Description
@@ -192,7 +173,7 @@ func (r *cloudconnectGcpConnectionResource) Schema(ctx context.Context, _ resour
 
 // ModifyPlan marks the attributes the API changes on every write unknown on
 // updates, including one that only clears feature_inputs.
-func (r *cloudconnectGcpConnectionResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+func (r *cloudconnectV2GcpConnectionResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	planVolatileAttributesUnknownOnUpdate(ctx, req, resp,
 		path.Root("etag"),
 		path.Root("revision"),
@@ -204,14 +185,14 @@ func (r *cloudconnectGcpConnectionResource) ModifyPlan(ctx context.Context, req 
 	)
 }
 
-func (r *cloudconnectGcpConnectionResource) ConfigValidators(_ context.Context) []resource.ConfigValidator {
+func (r *cloudconnectV2GcpConnectionResource) ConfigValidators(_ context.Context) []resource.ConfigValidator {
 	return []resource.ConfigValidator{
-		cloudconnectGcpFeatureInputsValidator{},
+		cloudconnectV2GcpFeatureInputsValidator{},
 	}
 }
 
-func (r *cloudconnectGcpConnectionResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
-	var plan cloudconnectGcpConnectionResourceModel
+func (r *cloudconnectV2GcpConnectionResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
+	var plan cloudconnectV2GcpConnectionResourceModel
 
 	// Read Terraform plan data into the model
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
@@ -233,14 +214,19 @@ func (r *cloudconnectGcpConnectionResource) Create(ctx context.Context, req reso
 		return
 	}
 
-	params := &modelsv2.CreateGcpCloudConnectConnectionParams{
-		IdempotencyKey: uuid.NewV4().String(),
-	}
-	createResp, err := r.client.CreateGcpCloudConnectConnectionWithResponse(ctx, params, apiReq)
+	// IAM access granted in the same apply can take a while to propagate; the
+	// API refuses the registration with a retryable gate failure until it has.
+	var createResp *modelsv2.CreateGcpCloudConnectConnectionResp
+	err := retryOnProblemCodes(ctx, cloudconnectV2GcpRetriedCodes, func(idempotencyKey string) error {
+		var callErr error
+		createResp, callErr = r.client.CreateGcpCloudConnectConnectionWithResponse(ctx,
+			&modelsv2.CreateGcpCloudConnectConnectionParams{IdempotencyKey: idempotencyKey}, apiReq)
+		return callErr
+	})
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Error Creating GCP Cloud Connect Connection",
-			"Could not register GCP Cloud Connect connection, unexpected error: "+err.Error(),
+			apiErrorDetail("Could not register GCP Cloud Connect connection", err),
 		)
 		return
 	}
@@ -262,17 +248,17 @@ func (r *cloudconnectGcpConnectionResource) Create(ctx context.Context, req reso
 	}
 
 	// Plan-first state pattern: overlay Computed-only and resolved fields from the API response.
-	resp.Diagnostics.Append(overlayCloudconnectGcpConnectionComputedFields(ctx, createResp.JSON201, &plan)...)
+	resp.Diagnostics.Append(overlayCloudconnectV2GcpConnectionComputedFields(ctx, createResp.JSON201, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
-	resp.Diagnostics.Append(cloudconnectGcpFollowUpWarnings(createResp.JSON201.FollowUps)...)
+	resp.Diagnostics.Append(cloudconnectV2GcpFollowUpWarnings(createResp.JSON201.FollowUps)...)
 }
 
-func (r *cloudconnectGcpConnectionResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
-	var state cloudconnectGcpConnectionResourceModel
+func (r *cloudconnectV2GcpConnectionResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
+	var state cloudconnectV2GcpConnectionResourceModel
 
 	// Read Terraform prior state data into the model
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
@@ -302,8 +288,8 @@ func (r *cloudconnectGcpConnectionResource) Read(ctx context.Context, req resour
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
-func (r *cloudconnectGcpConnectionResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var plan cloudconnectGcpConnectionResourceModel
+func (r *cloudconnectV2GcpConnectionResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	var plan cloudconnectV2GcpConnectionResourceModel
 
 	// Read Terraform plan data
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
@@ -320,7 +306,7 @@ func (r *cloudconnectGcpConnectionResource) Update(ctx context.Context, req reso
 	defer cancel()
 
 	// Get the ID and ETag from the prior state
-	var state cloudconnectGcpConnectionResourceModel
+	var state cloudconnectV2GcpConnectionResourceModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -332,15 +318,32 @@ func (r *cloudconnectGcpConnectionResource) Update(ctx context.Context, req reso
 		return
 	}
 
-	params := &modelsv2.UpdateGcpCloudConnectConnectionParams{
-		IfMatch:        state.Etag.ValueString(),
-		IdempotencyKey: uuid.NewV4().String(),
-	}
-	updateResp, err := r.client.UpdateGcpCloudConnectConnectionWithApplicationMergePatchPlusJSONBodyWithResponse(ctx, state.Id.ValueString(), params, apiReq)
+	id := state.Id.ValueString()
+	var updateResp *modelsv2.UpdateGcpCloudConnectConnectionResp
+	err := retryOnProblemCodes(ctx, cloudconnectV2GcpRetriedCodes, func(idempotencyKey string) error {
+		var callErr error
+		updateResp, callErr = r.client.UpdateGcpCloudConnectConnectionWithApplicationMergePatchPlusJSONBodyWithResponse(ctx, id,
+			&modelsv2.UpdateGcpCloudConnectConnectionParams{
+				IfMatch:        state.Etag.ValueString(),
+				IdempotencyKey: idempotencyKey,
+			}, apiReq)
+		return callErr
+	})
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Error Updating GCP Cloud Connect Connection",
-			"Could not update GCP Cloud Connect connection, unexpected error: "+err.Error(),
+			apiErrorDetail("Could not update GCP Cloud Connect connection "+id, err),
+		)
+		return
+	}
+
+	// A stale ETag means the connection changed since the last refresh. It is
+	// not retried with the current one: that would overwrite the other change.
+	if updateResp.StatusCode() == 412 {
+		resp.Diagnostics.AddError(
+			"GCP Cloud Connect Connection Changed Outside Terraform",
+			fmt.Sprintf("GCP Cloud Connect connection %s changed since Terraform last read it, so the update was not applied. "+
+				"Run terraform plan or apply again: the refresh shows the current values.", id),
 		)
 		return
 	}
@@ -362,17 +365,17 @@ func (r *cloudconnectGcpConnectionResource) Update(ctx context.Context, req reso
 	}
 
 	// Plan-first state pattern: overlay Computed-only and resolved fields from the API response.
-	resp.Diagnostics.Append(overlayCloudconnectGcpConnectionComputedFields(ctx, updateResp.JSON200, &plan)...)
+	resp.Diagnostics.Append(overlayCloudconnectV2GcpConnectionComputedFields(ctx, updateResp.JSON200, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
-	resp.Diagnostics.Append(cloudconnectGcpFollowUpWarnings(updateResp.JSON200.FollowUps)...)
+	resp.Diagnostics.Append(cloudconnectV2GcpFollowUpWarnings(updateResp.JSON200.FollowUps)...)
 }
 
-func (r *cloudconnectGcpConnectionResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
-	var state cloudconnectGcpConnectionResourceModel
+func (r *cloudconnectV2GcpConnectionResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
+	var state cloudconnectV2GcpConnectionResourceModel
 
 	// Read Terraform prior state data into the model
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
@@ -404,14 +407,14 @@ func (r *cloudconnectGcpConnectionResource) Delete(ctx context.Context, req reso
 	params := &modelsv2.DeleteGcpCloudConnectConnectionParams{
 		CleanupScope:   modelsv2.DeleteGcpCloudConnectConnectionParamsCleanupScopeDoitOnly,
 		IfMatch:        etag,
-		IdempotencyKey: uuid.NewV4().String(),
+		IdempotencyKey: newIdempotencyKey(),
 	}
 
 	deleteResp, err := r.client.DeleteGcpCloudConnectConnectionWithResponse(ctx, id, params)
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Error Deleting GCP Cloud Connect Connection",
-			"Could not disconnect GCP Cloud Connect connection, unexpected error: "+err.Error(),
+			apiErrorDetail("Could not disconnect GCP Cloud Connect connection "+id, err),
 		)
 		return
 	}
@@ -424,12 +427,12 @@ func (r *cloudconnectGcpConnectionResource) Delete(ctx context.Context, req reso
 			return
 		}
 		params.IfMatch = current
-		params.IdempotencyKey = uuid.NewV4().String()
+		params.IdempotencyKey = newIdempotencyKey()
 		deleteResp, err = r.client.DeleteGcpCloudConnectConnectionWithResponse(ctx, id, params)
 		if err != nil {
 			resp.Diagnostics.AddError(
 				"Error Deleting GCP Cloud Connect Connection",
-				"Could not disconnect GCP Cloud Connect connection on retry: "+err.Error(),
+				apiErrorDetail("Could not disconnect GCP Cloud Connect connection "+id, err),
 			)
 			return
 		}
@@ -446,12 +449,12 @@ func (r *cloudconnectGcpConnectionResource) Delete(ctx context.Context, req reso
 
 // currentEtag fetches the connection's current ETag. found is false when the
 // connection no longer exists.
-func (r *cloudconnectGcpConnectionResource) currentEtag(ctx context.Context, id string) (etag string, found bool, diags diag.Diagnostics) {
+func (r *cloudconnectV2GcpConnectionResource) currentEtag(ctx context.Context, id string) (etag string, found bool, diags diag.Diagnostics) {
 	getResp, err := r.client.GetGcpCloudConnectConnectionWithResponse(ctx, id, &modelsv2.GetGcpCloudConnectConnectionParams{})
 	if err != nil {
 		diags.AddError(
 			"Error Deleting GCP Cloud Connect Connection",
-			"Could not fetch GCP Cloud Connect connection to get ETag: "+err.Error(),
+			apiErrorDetail("Could not fetch GCP Cloud Connect connection "+id+" to get ETag", err),
 		)
 		return "", false, diags
 	}

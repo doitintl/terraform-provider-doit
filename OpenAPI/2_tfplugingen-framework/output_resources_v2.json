@@ -42,7 +42,7 @@
 												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 											}
 										],
-										"schema_definition": "stringvalidator.LengthBetween(1, 1024)"
+										"schema_definition": "stringvalidator.UTF8LengthBetween(1, 1024)"
 									}
 								},
 								{
@@ -108,7 +108,7 @@
 			}
 		},
 		{
-			"name": "cloudconnect_gcp_connection",
+			"name": "cloudconnect_v2_gcp_connection",
 			"schema": {
 				"attributes": [
 					{
@@ -131,7 +131,7 @@
 												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 											}
 										],
-										"schema_definition": "stringvalidator.LengthAtMost(1024)"
+										"schema_definition": "stringvalidator.UTF8LengthAtMost(1024)"
 									}
 								},
 								{
@@ -198,7 +198,7 @@
 																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 																	}
 																],
-																"schema_definition": "stringvalidator.LengthAtLeast(1)"
+																"schema_definition": "stringvalidator.UTF8LengthAtLeast(1)"
 															}
 														}
 													]

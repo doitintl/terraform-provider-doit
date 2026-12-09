@@ -50,7 +50,7 @@
 			}
 		},
 		{
-			"name": "cloudconnect_gcp_requirements",
+			"name": "cloudconnect_v2_gcp_requirements",
 			"schema": {
 				"attributes": [
 					{

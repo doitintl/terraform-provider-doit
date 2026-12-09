@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_billing_gcp_requirements"
-	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -36,29 +35,12 @@ func (d *billingGcpRequirementsDataSource) Metadata(_ context.Context, req datas
 }
 
 func (d *billingGcpRequirementsDataSource) Configure(_ context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
-	if req.ProviderData == nil {
+	clients, diags := dataSourceClients(req.ProviderData)
+	resp.Diagnostics.Append(diags...)
+	if clients == nil {
 		return
 	}
-
-	client, ok := req.ProviderData.(*models.ClientWithResponses)
-	if !ok {
-		resp.Diagnostics.AddError(
-			"Unexpected Data Source Configure Type",
-			fmt.Sprintf("Expected *models.ClientWithResponses, got: %T. Please report this issue to the provider developers.", req.ProviderData),
-		)
-		return
-	}
-
-	v2Client, err := newV2Client(client)
-	if err != nil {
-		resp.Diagnostics.AddError(
-			"Unexpected Data Source Configure Type",
-			"Could not create the v2 API client: "+err.Error()+". Please report this issue to the provider developers.",
-		)
-		return
-	}
-
-	d.client = v2Client
+	d.client = clients.v2
 }
 
 func (d *billingGcpRequirementsDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
@@ -104,7 +86,7 @@ func (d *billingGcpRequirementsDataSource) Read(ctx context.Context, req datasou
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Error Reading GCP Billing Requirements",
-			fmt.Sprintf("Unable to resolve GCP billing requirements: %v", err),
+			apiErrorDetail("Could not resolve GCP billing requirements", err),
 		)
 		return
 	}

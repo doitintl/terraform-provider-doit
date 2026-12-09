@@ -4,8 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	ds "github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_gcp_requirements"
-	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
+	ds "github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_gcp_requirements"
 	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
@@ -17,22 +16,22 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 )
 
-var _ datasource.DataSource = (*cloudconnectGcpRequirementsDataSource)(nil)
-var _ datasource.DataSourceWithConfigure = (*cloudconnectGcpRequirementsDataSource)(nil)
+var _ datasource.DataSource = (*cloudconnectV2GcpRequirementsDataSource)(nil)
+var _ datasource.DataSourceWithConfigure = (*cloudconnectV2GcpRequirementsDataSource)(nil)
 
-// NewCloudconnectGcpRequirementsDataSource creates a new GCP Cloud Connect requirements data source instance.
-func NewCloudconnectGcpRequirementsDataSource() datasource.DataSource {
-	return &cloudconnectGcpRequirementsDataSource{}
+// NewCloudconnectV2GcpRequirementsDataSource creates a new GCP Cloud Connect requirements data source instance.
+func NewCloudconnectV2GcpRequirementsDataSource() datasource.DataSource {
+	return &cloudconnectV2GcpRequirementsDataSource{}
 }
 
-type cloudconnectGcpRequirementsDataSource struct {
+type cloudconnectV2GcpRequirementsDataSource struct {
 	client *modelsv2.ClientWithResponses
 }
 
-// cloudconnectGcpRequirementsDataSourceModel adds the request inputs that the
+// cloudconnectV2GcpRequirementsDataSourceModel adds the request inputs that the
 // generator does not produce from the POST request body.
-type cloudconnectGcpRequirementsDataSourceModel struct {
-	ds.CloudconnectGcpRequirementsModel
+type cloudconnectV2GcpRequirementsDataSourceModel struct {
+	ds.CloudconnectV2GcpRequirementsModel
 	FeatureIds     types.Set      `tfsdk:"feature_ids"`
 	FeatureInputs  types.Object   `tfsdk:"feature_inputs"`
 	IdentityInputs types.Object   `tfsdk:"identity_inputs"`
@@ -53,42 +52,25 @@ type gcpRequirementsIdentityInputsModel struct {
 	RoleId           types.String `tfsdk:"role_id"`
 }
 
-func (d *cloudconnectGcpRequirementsDataSource) Metadata(_ context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
-	resp.TypeName = req.ProviderTypeName + "_cloudconnect_gcp_requirements"
+func (d *cloudconnectV2GcpRequirementsDataSource) Metadata(_ context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
+	resp.TypeName = req.ProviderTypeName + "_cloudconnect_v2_gcp_requirements"
 }
 
-func (d *cloudconnectGcpRequirementsDataSource) Configure(_ context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
-	if req.ProviderData == nil {
+func (d *cloudconnectV2GcpRequirementsDataSource) Configure(_ context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
+	clients, diags := dataSourceClients(req.ProviderData)
+	resp.Diagnostics.Append(diags...)
+	if clients == nil {
 		return
 	}
-
-	client, ok := req.ProviderData.(*models.ClientWithResponses)
-	if !ok {
-		resp.Diagnostics.AddError(
-			"Unexpected Data Source Configure Type",
-			fmt.Sprintf("Expected *models.ClientWithResponses, got: %T. Please report this issue to the provider developers.", req.ProviderData),
-		)
-		return
-	}
-
-	v2Client, err := newV2Client(client)
-	if err != nil {
-		resp.Diagnostics.AddError(
-			"Unexpected Data Source Configure Type",
-			"Could not create the v2 API client: "+err.Error()+". Please report this issue to the provider developers.",
-		)
-		return
-	}
-
-	d.client = v2Client
+	d.client = clients.v2
 }
 
-func (d *cloudconnectGcpRequirementsDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
+func (d *cloudconnectV2GcpRequirementsDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	// Start from the generated schema (the response attributes) and add the
 	// request inputs the generator cannot produce from the POST request body.
 	// The response echoes the scope inputs, so they replace the generated
 	// Computed attributes of the same names.
-	s := ds.CloudconnectGcpRequirementsDataSourceSchema(ctx)
+	s := ds.CloudconnectV2GcpRequirementsDataSourceSchema(ctx)
 
 	s.Attributes["scope_kind"] = schema.StringAttribute{
 		Required:            true,
@@ -161,7 +143,7 @@ func (d *cloudconnectGcpRequirementsDataSource) Schema(ctx context.Context, _ da
 		},
 	}
 
-	s.Description = "Resolves what to set up in Google Cloud before registering a `doit_cloudconnect_gcp_connection`: " +
+	s.Description = "Resolves what to set up in Google Cloud before registering a `doit_cloudconnect_v2_gcp_connection`: " +
 		"the service account DoiT impersonates, the IAM permissions of each feature, setup artifacts and the current feature catalog version. " +
 		"The read changes nothing."
 	s.MarkdownDescription = s.Description
@@ -172,8 +154,8 @@ func (d *cloudconnectGcpRequirementsDataSource) Schema(ctx context.Context, _ da
 	resp.Schema = s
 }
 
-func (d *cloudconnectGcpRequirementsDataSource) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {
-	var data cloudconnectGcpRequirementsDataSourceModel
+func (d *cloudconnectV2GcpRequirementsDataSource) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {
+	var data cloudconnectV2GcpRequirementsDataSourceModel
 
 	resp.Diagnostics.Append(req.Config.Get(ctx, &data)...)
 	if resp.Diagnostics.HasError() {
@@ -210,7 +192,7 @@ func (d *cloudconnectGcpRequirementsDataSource) Read(ctx context.Context, req da
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Error Reading GCP Cloud Connect Requirements",
-			fmt.Sprintf("Unable to resolve GCP Cloud Connect requirements: %v", err),
+			apiErrorDetail("Could not resolve GCP Cloud Connect requirements", err),
 		)
 		return
 	}
@@ -223,7 +205,7 @@ func (d *cloudconnectGcpRequirementsDataSource) Read(ctx context.Context, req da
 		return
 	}
 
-	resp.Diagnostics.Append(mapCloudconnectGcpRequirementsToModel(ctx, apiResp.JSON200, &data)...)
+	resp.Diagnostics.Append(mapCloudconnectV2GcpRequirementsToModel(ctx, apiResp.JSON200, &data)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -232,7 +214,7 @@ func (d *cloudconnectGcpRequirementsDataSource) Read(ctx context.Context, req da
 }
 
 // toRequest builds the requirements request from a fully known configuration.
-func (data *cloudconnectGcpRequirementsDataSourceModel) toRequest(ctx context.Context) (modelsv2.ResolveGcpCloudConnectRequirementsJSONRequestBody, diag.Diagnostics) {
+func (data *cloudconnectV2GcpRequirementsDataSourceModel) toRequest(ctx context.Context) (modelsv2.ResolveGcpCloudConnectRequirementsJSONRequestBody, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
 	body := modelsv2.ResolveGcpCloudConnectRequirementsJSONRequestBody{

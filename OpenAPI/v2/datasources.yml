@@ -5,7 +5,7 @@
 provider:
   name: doit
 data_sources:
-  cloudconnect_gcp_requirements:
+  cloudconnect_v2_gcp_requirements:
     read:
       path: /onboarding/v2/cloud-connect/gcp/requirements
       method: POST

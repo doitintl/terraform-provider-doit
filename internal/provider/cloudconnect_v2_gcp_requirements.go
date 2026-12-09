@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 
-	ds "github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_gcp_requirements"
+	ds "github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_gcp_requirements"
 	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
 	"github.com/hashicorp/terraform-plugin-framework-jsontypes/jsontypes"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -12,10 +12,10 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
-// mapCloudconnectGcpRequirementsToModel maps the computed part of the
+// mapCloudconnectV2GcpRequirementsToModel maps the computed part of the
 // requirements response. The scope inputs stay as configured. Lists and maps
 // are empty, never null, when the API returns none.
-func mapCloudconnectGcpRequirementsToModel(ctx context.Context, resp *modelsv2.GcpRequirementsResponse, data *cloudconnectGcpRequirementsDataSourceModel) diag.Diagnostics {
+func mapCloudconnectV2GcpRequirementsToModel(ctx context.Context, resp *modelsv2.GcpRequirementsResponse, data *cloudconnectV2GcpRequirementsDataSourceModel) diag.Diagnostics {
 	var diags diag.Diagnostics
 	var d diag.Diagnostics
 

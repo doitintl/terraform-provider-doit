@@ -12,13 +12,13 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 )
 
-const testAccGcpConnection = "doit_cloudconnect_gcp_connection.this"
+const testAccGcpConnection = "doit_cloudconnect_v2_gcp_connection.this"
 
-// testAccCloudconnectGcpConnection_preCheck skips tests when the GCP Cloud
+// testAccCloudconnectV2GcpConnection_preCheck skips tests when the GCP Cloud
 // Connect variables are not set. The service account must hold the roles that
-// doit_cloudconnect_gcp_requirements returns on the project, and must not be
+// doit_cloudconnect_v2_gcp_requirements returns on the project, and must not be
 // registered in another connection.
-func testAccCloudconnectGcpConnection_preCheck(t *testing.T) {
+func testAccCloudconnectV2GcpConnection_preCheck(t *testing.T) {
 	t.Helper()
 	testAccPreCheckFunc(t)()
 	for _, name := range []string{"TEST_GCP_PROJECT_ID", "TEST_GCP_SERVICE_ACCOUNT_EMAIL", "TEST_GCP_SERVICE_ACCOUNT_UNIQUE_ID"} {
@@ -28,12 +28,12 @@ func testAccCloudconnectGcpConnection_preCheck(t *testing.T) {
 	}
 }
 
-// testAccCloudconnectGcpConnectionConfig declares a project connection. extra
+// testAccCloudconnectV2GcpConnectionConfig declares a project connection. extra
 // is added to the resource block as is.
-func testAccCloudconnectGcpConnectionConfig(featureIDs, extra string) string {
+func testAccCloudconnectV2GcpConnectionConfig(featureIDs, extra string) string {
 	projectID := os.Getenv("TEST_GCP_PROJECT_ID")
 	return fmt.Sprintf(`
-resource "doit_cloudconnect_gcp_connection" "this" {
+resource "doit_cloudconnect_v2_gcp_connection" "this" {
   scope_kind  = "gcp_project"
   project_id  = %[1]q
   feature_ids = %[4]s
@@ -58,14 +58,14 @@ func testAccGcpFeatureInputs(location string) string {
 `, location)
 }
 
-func TestAccCloudconnectGcpConnection_Basic(t *testing.T) {
+func TestAccCloudconnectV2GcpConnection_Basic(t *testing.T) {
 	resource.Test(t, resource.TestCase{ //nolint:paralleltest // sequential: one connection per service account
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
-		PreCheck:                 func() { testAccCloudconnectGcpConnection_preCheck(t) },
+		PreCheck:                 func() { testAccCloudconnectV2GcpConnection_preCheck(t) },
 		TerraformVersionChecks:   testAccTFVersionChecks,
 		Steps: []resource.TestStep{
 			{
-				Config: testAccCloudconnectGcpConnectionConfig(`["core"]`, ""),
+				Config: testAccCloudconnectV2GcpConnectionConfig(`["core"]`, ""),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction(testAccGcpConnection, plancheck.ResourceActionCreate),
@@ -88,7 +88,7 @@ func TestAccCloudconnectGcpConnection_Basic(t *testing.T) {
 				},
 			},
 			{
-				Config: testAccCloudconnectGcpConnectionConfig(`["core"]`, ""),
+				Config: testAccCloudconnectV2GcpConnectionConfig(`["core"]`, ""),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
 				},
@@ -97,15 +97,15 @@ func TestAccCloudconnectGcpConnection_Basic(t *testing.T) {
 	})
 }
 
-// TestAccCloudconnectGcpConnection_FeatureInputs sets the BigQuery FinOps
+// TestAccCloudconnectV2GcpConnection_FeatureInputs sets the BigQuery FinOps
 // inputs, changes them in place, clears them together with a change of
 // feature_ids and resets them to the default location. The service account
 // needs the BigQuery FinOps permissions.
-func TestAccCloudconnectGcpConnection_FeatureInputs(t *testing.T) {
+func TestAccCloudconnectV2GcpConnection_FeatureInputs(t *testing.T) {
 	resource.Test(t, resource.TestCase{ //nolint:paralleltest // sequential: one connection per service account
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck: func() {
-			testAccCloudconnectGcpConnection_preCheck(t)
+			testAccCloudconnectV2GcpConnection_preCheck(t)
 			if os.Getenv("TEST_GCP_BIGQUERY_FINOPS") == "" {
 				t.Skip("TEST_GCP_BIGQUERY_FINOPS not set")
 			}
@@ -113,20 +113,20 @@ func TestAccCloudconnectGcpConnection_FeatureInputs(t *testing.T) {
 		TerraformVersionChecks: testAccTFVersionChecks,
 		Steps: []resource.TestStep{
 			{
-				Config: testAccCloudconnectGcpConnectionConfig(`["core", "bigquery-finops"]`, testAccGcpFeatureInputs("EU")),
+				Config: testAccCloudconnectV2GcpConnectionConfig(`["core", "bigquery-finops"]`, testAccGcpFeatureInputs("EU")),
 				ConfigStateChecks: []statecheck.StateCheck{
 					statecheck.ExpectKnownValue(testAccGcpConnection, tfjsonpath.New("feature_inputs").AtMapKey("bigquery_finops").AtMapKey("location"),
 						knownvalue.StringExact("EU")),
 				},
 			},
 			{
-				Config: testAccCloudconnectGcpConnectionConfig(`["core", "bigquery-finops"]`, testAccGcpFeatureInputs("EU")),
+				Config: testAccCloudconnectV2GcpConnectionConfig(`["core", "bigquery-finops"]`, testAccGcpFeatureInputs("EU")),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
 				},
 			},
 			{
-				Config: testAccCloudconnectGcpConnectionConfig(`["core", "bigquery-finops"]`, testAccGcpFeatureInputs("US")),
+				Config: testAccCloudconnectV2GcpConnectionConfig(`["core", "bigquery-finops"]`, testAccGcpFeatureInputs("US")),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction(testAccGcpConnection, plancheck.ResourceActionUpdate),
@@ -138,14 +138,14 @@ func TestAccCloudconnectGcpConnection_FeatureInputs(t *testing.T) {
 				},
 			},
 			{
-				Config: testAccCloudconnectGcpConnectionConfig(`["core", "bigquery-finops"]`, testAccGcpFeatureInputs("US")),
+				Config: testAccCloudconnectV2GcpConnectionConfig(`["core", "bigquery-finops"]`, testAccGcpFeatureInputs("US")),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
 				},
 			},
 			// Removing the inputs in the same step as a feature change clears them.
 			{
-				Config: testAccCloudconnectGcpConnectionConfig(`["core"]`, ""),
+				Config: testAccCloudconnectV2GcpConnectionConfig(`["core"]`, ""),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction(testAccGcpConnection, plancheck.ResourceActionUpdate),
@@ -159,17 +159,17 @@ func TestAccCloudconnectGcpConnection_FeatureInputs(t *testing.T) {
 				},
 			},
 			{
-				Config: testAccCloudconnectGcpConnectionConfig(`["core"]`, ""),
+				Config: testAccCloudconnectV2GcpConnectionConfig(`["core"]`, ""),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
 				},
 			},
 			// Removing the inputs alone resets the location to the default.
 			{
-				Config: testAccCloudconnectGcpConnectionConfig(`["core", "bigquery-finops"]`, testAccGcpFeatureInputs("EU")),
+				Config: testAccCloudconnectV2GcpConnectionConfig(`["core", "bigquery-finops"]`, testAccGcpFeatureInputs("EU")),
 			},
 			{
-				Config: testAccCloudconnectGcpConnectionConfig(`["core", "bigquery-finops"]`, ""),
+				Config: testAccCloudconnectV2GcpConnectionConfig(`["core", "bigquery-finops"]`, ""),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction(testAccGcpConnection, plancheck.ResourceActionUpdate),
@@ -181,7 +181,7 @@ func TestAccCloudconnectGcpConnection_FeatureInputs(t *testing.T) {
 				},
 			},
 			{
-				Config: testAccCloudconnectGcpConnectionConfig(`["core", "bigquery-finops"]`, ""),
+				Config: testAccCloudconnectV2GcpConnectionConfig(`["core", "bigquery-finops"]`, ""),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
 				},
@@ -190,14 +190,14 @@ func TestAccCloudconnectGcpConnection_FeatureInputs(t *testing.T) {
 	})
 }
 
-func TestAccCloudconnectGcpConnection_Import(t *testing.T) {
+func TestAccCloudconnectV2GcpConnection_Import(t *testing.T) {
 	resource.Test(t, resource.TestCase{ //nolint:paralleltest // sequential: one connection per service account
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
-		PreCheck:                 func() { testAccCloudconnectGcpConnection_preCheck(t) },
+		PreCheck:                 func() { testAccCloudconnectV2GcpConnection_preCheck(t) },
 		TerraformVersionChecks:   testAccTFVersionChecks,
 		Steps: []resource.TestStep{
 			{
-				Config: testAccCloudconnectGcpConnectionConfig(`["core"]`, ""),
+				Config: testAccCloudconnectV2GcpConnectionConfig(`["core"]`, ""),
 			},
 			{
 				ResourceName:      testAccGcpConnection,
@@ -218,7 +218,7 @@ func TestAccCloudconnectGcpConnection_Import(t *testing.T) {
 				GenerateConfig:  true,
 			},
 			{
-				Config: testAccCloudconnectGcpConnectionConfig(`["core"]`, ""),
+				Config: testAccCloudconnectV2GcpConnectionConfig(`["core"]`, ""),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
 				},

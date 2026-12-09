@@ -75,7 +75,7 @@ func problemResponse(status int, code string, retryable bool) func(http.Response
 }
 
 // billingTestPlan plans a create with a 100s create timeout. The timeout is not
-// a multiple of onboardingRetryInterval, so the deadline and a retry timer never
+// a multiple of problemRetryInterval, so the deadline and a retry timer never
 // come due at the same virtual instant.
 func billingTestPlan(t *testing.T, r *billingGcpAccountResource) tfsdk.Plan {
 	t.Helper()
@@ -177,7 +177,7 @@ func TestBillingGcpAccountCreate_RetriesAccessNotPropagated(t *testing.T) {
 			t.Errorf("failure_reason = %v, want null", state.FailureReason)
 		}
 		assertDistinctKeys(t, recorder.requestKeys(http.MethodPost), 3)
-		if want := 2 * onboardingRetryInterval; elapsed != want {
+		if want := 2 * problemRetryInterval; elapsed != want {
 			t.Errorf("elapsed = %v, want %v", elapsed, want)
 		}
 	})
@@ -275,7 +275,7 @@ func TestBillingGcpAccountDelete(t *testing.T) {
 				jsonResponse(http.StatusNoContent, ""),
 			},
 			wantRequests: 3,
-			wantElapsed:  2 * onboardingRetryInterval,
+			wantElapsed:  2 * problemRetryInterval,
 		},
 		{
 			name:         "activating is reported with a hint",

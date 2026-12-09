@@ -3,7 +3,7 @@ package provider
 import (
 	"context"
 
-	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_cloudconnect_gcp_connection"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_cloudconnect_v2_gcp_connection"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -12,24 +12,24 @@ import (
 // gcpBigQueryFinOpsFeatureID is the feature that feature_inputs.bigquery_finops configures.
 const gcpBigQueryFinOpsFeatureID = "bigquery-finops"
 
-// cloudconnectGcpFeatureInputsValidator rejects feature_inputs.bigquery_finops
+// cloudconnectV2GcpFeatureInputsValidator rejects feature_inputs.bigquery_finops
 // when feature_ids does not contain "bigquery-finops". The API drops the inputs
 // of a feature that is not enabled, so the configured inputs would never be
 // stored and every plan would show them as a change.
-type cloudconnectGcpFeatureInputsValidator struct{}
+type cloudconnectV2GcpFeatureInputsValidator struct{}
 
-var _ resource.ConfigValidator = cloudconnectGcpFeatureInputsValidator{}
+var _ resource.ConfigValidator = cloudconnectV2GcpFeatureInputsValidator{}
 
-func (v cloudconnectGcpFeatureInputsValidator) Description(_ context.Context) string {
+func (v cloudconnectV2GcpFeatureInputsValidator) Description(_ context.Context) string {
 	return `feature_inputs.bigquery_finops can only be set when feature_ids contains "bigquery-finops"`
 }
 
-func (v cloudconnectGcpFeatureInputsValidator) MarkdownDescription(ctx context.Context) string {
+func (v cloudconnectV2GcpFeatureInputsValidator) MarkdownDescription(ctx context.Context) string {
 	return v.Description(ctx)
 }
 
-func (v cloudconnectGcpFeatureInputsValidator) ValidateResource(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
-	var featureInputs resource_cloudconnect_gcp_connection.FeatureInputsValue
+func (v cloudconnectV2GcpFeatureInputsValidator) ValidateResource(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var featureInputs resource_cloudconnect_v2_gcp_connection.FeatureInputsValue
 	diags := req.Config.GetAttribute(ctx, path.Root("feature_inputs"), &featureInputs)
 	resp.Diagnostics.Append(diags...)
 	if diags.HasError() {

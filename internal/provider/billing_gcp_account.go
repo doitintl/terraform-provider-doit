@@ -32,7 +32,7 @@ func (r *billingGcpAccountResource) populateState(ctx context.Context, state *bi
 	getResp, err := r.client.GetGcpBillingAccountWithResponse(ctx, id, &modelsv2.GetGcpBillingAccountParams{})
 	if err != nil {
 		return diag.Diagnostics{
-			diag.NewErrorDiagnostic("Error Reading GCP Billing Account", fmt.Sprintf("Could not read GCP billing account connection %s: %s", id, err)),
+			diag.NewErrorDiagnostic("Error Reading GCP Billing Account", apiErrorDetail("Could not read GCP billing account connection "+id, err)),
 		}
 	}
 

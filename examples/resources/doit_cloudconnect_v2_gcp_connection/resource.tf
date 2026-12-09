@@ -1,5 +1,5 @@
 # Connect a project with the core feature
-resource "doit_cloudconnect_gcp_connection" "project" {
+resource "doit_cloudconnect_v2_gcp_connection" "project" {
   scope_kind  = "gcp_project"
   project_id  = "example-project"
   feature_ids = ["core"]
@@ -12,7 +12,7 @@ resource "doit_cloudconnect_gcp_connection" "project" {
 }
 
 # Connect an organization with BigQuery FinOps, storing its logs in the EU
-resource "doit_cloudconnect_gcp_connection" "organization" {
+resource "doit_cloudconnect_v2_gcp_connection" "organization" {
   scope_kind      = "gcp_organization"
   organization_id = "123456789012"
   feature_ids     = ["core", "bigquery-finops"]

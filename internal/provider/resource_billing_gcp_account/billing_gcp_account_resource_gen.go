@@ -28,7 +28,7 @@ func BillingGcpAccountResourceSchema(ctx context.Context) schema.Schema {
 				Description:         "BigQuery dataset the detailed usage cost export writes to. Cannot be changed in place; disconnect and connect again.",
 				MarkdownDescription: "BigQuery dataset the detailed usage cost export writes to. Cannot be changed in place; disconnect and connect again.",
 				Validators: []validator.String{
-					stringvalidator.LengthBetween(1, 1024),
+					stringvalidator.UTF8LengthBetween(1, 1024),
 					stringvalidator.RegexMatches(regexp.MustCompile("^[A-Za-z0-9_]+$"), ""),
 				},
 			},

@@ -3,7 +3,7 @@ package provider
 import (
 	"context"
 
-	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_cloudconnect_gcp_connection"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_cloudconnect_v2_gcp_connection"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
@@ -60,13 +60,13 @@ func (m planGcpFeatureInputsDefaultsWhenConfigNullModifier) PlanModifyObject(ctx
 		return
 	}
 
-	finops, diags := resource_cloudconnect_gcp_connection.NewBigqueryFinopsValue(
-		resource_cloudconnect_gcp_connection.BigqueryFinopsValue{}.AttributeTypes(ctx),
+	finops, diags := resource_cloudconnect_v2_gcp_connection.NewBigqueryFinopsValue(
+		resource_cloudconnect_v2_gcp_connection.BigqueryFinopsValue{}.AttributeTypes(ctx),
 		map[string]attr.Value{"location": types.StringValue(gcpBigQueryFinOpsDefaultLocation)},
 	)
 	resp.Diagnostics.Append(diags...)
-	inputs, diags := resource_cloudconnect_gcp_connection.NewFeatureInputsValue(
-		resource_cloudconnect_gcp_connection.FeatureInputsValue{}.AttributeTypes(ctx),
+	inputs, diags := resource_cloudconnect_v2_gcp_connection.NewFeatureInputsValue(
+		resource_cloudconnect_v2_gcp_connection.FeatureInputsValue{}.AttributeTypes(ctx),
 		map[string]attr.Value{"bigquery_finops": finops},
 	)
 	resp.Diagnostics.Append(diags...)

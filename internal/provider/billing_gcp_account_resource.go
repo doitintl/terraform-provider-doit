@@ -3,9 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
-	"uuid"
 
-	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_billing_gcp_account"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
@@ -31,31 +29,13 @@ func NewBillingGcpAccountResource() resource.Resource {
 	return &billingGcpAccountResource{}
 }
 
-// Configure builds the v2 API client from the provider configured client.
 func (r *billingGcpAccountResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
-	if req.ProviderData == nil {
+	clients, diags := resourceClients(req.ProviderData)
+	resp.Diagnostics.Append(diags...)
+	if clients == nil {
 		return
 	}
-
-	client, ok := req.ProviderData.(*models.ClientWithResponses)
-	if !ok {
-		resp.Diagnostics.AddError(
-			"Unexpected Resource Configure Type",
-			fmt.Sprintf("Expected *models.ClientWithResponses, got: %T. Please report this issue to the provider developers.", req.ProviderData),
-		)
-		return
-	}
-
-	v2Client, err := newV2Client(client)
-	if err != nil {
-		resp.Diagnostics.AddError(
-			"Unexpected Resource Configure Type",
-			"Could not create the v2 API client: "+err.Error()+". Please report this issue to the provider developers.",
-		)
-		return
-	}
-
-	r.client = v2Client
+	r.client = clients.v2
 }
 
 func (r *billingGcpAccountResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -132,18 +112,16 @@ func (r *billingGcpAccountResource) Create(ctx context.Context, req resource.Cre
 	// A module grants DoiT's service account access seconds before it connects,
 	// so the two errors for access that has not propagated yet are retried.
 	var createResp *modelsv2.CreateGcpBillingAccountResp
-	err := retryOnboardingRequest(ctx, []string{billingAccountAccessMissingCode, billingExportNotReadyCode}, func() error {
-		params := &modelsv2.CreateGcpBillingAccountParams{
-			IdempotencyKey: uuid.NewV4().String(),
-		}
+	err := retryOnProblemCodes(ctx, []string{billingAccountAccessMissingCode, billingExportNotReadyCode}, func(idempotencyKey string) error {
 		var callErr error
-		createResp, callErr = r.client.CreateGcpBillingAccountWithResponse(ctx, params, apiReq)
+		createResp, callErr = r.client.CreateGcpBillingAccountWithResponse(ctx,
+			&modelsv2.CreateGcpBillingAccountParams{IdempotencyKey: idempotencyKey}, apiReq)
 		return callErr
 	})
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Error Creating GCP Billing Account",
-			"Could not connect GCP billing account, unexpected error: "+err.Error(),
+			apiErrorDetail("Could not connect GCP billing account "+apiReq.BillingAccountId, err),
 		)
 		return
 	}
@@ -229,7 +207,7 @@ func (r *billingGcpAccountResource) Update(ctx context.Context, req resource.Upd
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Error Updating GCP Billing Account",
-			"Could not read GCP billing account connection, unexpected error: "+err.Error(),
+			apiErrorDetail("Could not read GCP billing account connection "+state.Id.ValueString(), err),
 		)
 		return
 	}
@@ -267,17 +245,15 @@ func (r *billingGcpAccountResource) Delete(ctx context.Context, req resource.Del
 
 	// Another connect or disconnect of the same billing account is retried.
 	var deleteResp *modelsv2.DeleteGcpBillingAccountResp
-	err := retryOnboardingRequest(ctx, []string{billingAccountBusyCode}, func() error {
-		params := &modelsv2.DeleteGcpBillingAccountParams{
-			IdempotencyKey: uuid.NewV4().String(),
-		}
+	err := retryOnProblemCodes(ctx, []string{billingAccountBusyCode}, func(idempotencyKey string) error {
 		var callErr error
-		deleteResp, callErr = r.client.DeleteGcpBillingAccountWithResponse(ctx, state.Id.ValueString(), params)
+		deleteResp, callErr = r.client.DeleteGcpBillingAccountWithResponse(ctx, state.Id.ValueString(),
+			&modelsv2.DeleteGcpBillingAccountParams{IdempotencyKey: idempotencyKey})
 		return callErr
 	})
 	if err != nil {
-		detail := "Could not disconnect GCP billing account, unexpected error: " + err.Error()
-		if problem, ok := onboardingProblemFromError(err); ok && problem.Code == billingConnectionActivatingCode {
+		detail := apiErrorDetail("Could not disconnect GCP billing account "+state.Id.ValueString(), err)
+		if problem, ok := problemFromError(err); ok && problem.Code == billingConnectionActivatingCode {
 			detail += "\n\nThe connection is still activating, which takes up to about 40 minutes after it was connected, and cannot be disconnected until then. Retry when the connection is active or failed."
 		}
 		resp.Diagnostics.AddError("Error Deleting GCP Billing Account", detail)
