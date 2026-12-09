@@ -69,16 +69,16 @@ func (d *cloudconnectV2AwsRequirementsDataSource) Schema(ctx context.Context, _ 
 		MarkdownDescription: "Scope to resolve the requirements for: `aws_account` or `aws_organization` (an AWS Organizations root or OU). " +
 			"The provider has no resource for organization connections yet.",
 	}
-	s.Attributes["account_id"] = cloudconnectV2AwsRequirementsEchoedInput(
+	s.Attributes["account_id"] = cloudconnectV2RequirementsEchoedInput(
 		"12-digit ID of the AWS account, for `scope_kind = \"aws_account\"`. " +
 			"Omit it to discover the catalog, or for an account that does not exist yet.")
-	s.Attributes["management_account_id"] = cloudconnectV2AwsRequirementsEchoedInput(
+	s.Attributes["management_account_id"] = cloudconnectV2RequirementsEchoedInput(
 		"12-digit ID of the AWS Organizations management account, for `scope_kind = \"aws_organization\"`. " +
 			"Omit it to discover the catalog.")
-	s.Attributes["target_id"] = cloudconnectV2AwsRequirementsEchoedInput(
+	s.Attributes["target_id"] = cloudconnectV2RequirementsEchoedInput(
 		"AWS Organizations root ID (`r-...`) or OU ID (`ou-...`), for `scope_kind = \"aws_organization\"`. " +
 			"May be omitted when updating an existing organization stack, or to discover the catalog.")
-	s.Attributes["policy_version"] = cloudconnectV2AwsRequirementsEchoedInput(
+	s.Attributes["policy_version"] = cloudconnectV2RequirementsEchoedInput(
 		"Policy snapshot version (`YYYY-MM-DD`) to resolve the IAM policies against. " +
 			"When omitted, the latest snapshot is used and this attribute shows its version. " +
 			"Pin it in configurations that build IAM resources from this data source, so that a new snapshot does not change the policies. " +
@@ -157,9 +157,9 @@ func (d *cloudconnectV2AwsRequirementsDataSource) Schema(ctx context.Context, _ 
 	resp.Schema = s
 }
 
-// cloudconnectV2AwsRequirementsEchoedInput is an input that the response
+// cloudconnectV2RequirementsEchoedInput is an input that the response
 // echoes: Optional+Computed, so an omitted input shows the API's value.
-func cloudconnectV2AwsRequirementsEchoedInput(description string) schema.StringAttribute {
+func cloudconnectV2RequirementsEchoedInput(description string) schema.StringAttribute {
 	return schema.StringAttribute{
 		Optional:            true,
 		Computed:            true,
