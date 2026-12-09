@@ -97,36 +97,6 @@ const costAnomalyAmountDescription = "Amount in whole US dollars, such as `100` 
 	"The API returns amounts with two decimals; state keeps the configured spelling while the value is unchanged, " +
 	"but an imported notification has the two-decimal spelling."
 
-// setCostAnomalyDescriptions replaces the descriptions of the named attributes.
-func setCostAnomalyDescriptions(attributes map[string]schema.Attribute, descriptions map[string]string) {
-	for name, description := range descriptions {
-		switch a := attributes[name].(type) {
-		case schema.StringAttribute:
-			a.Description, a.MarkdownDescription = description, description
-			attributes[name] = a
-		case schema.Int64Attribute:
-			a.Description, a.MarkdownDescription = description, description
-			attributes[name] = a
-		case schema.BoolAttribute:
-			a.Description, a.MarkdownDescription = description, description
-			attributes[name] = a
-		case schema.ListAttribute:
-			a.Description, a.MarkdownDescription = description, description
-			attributes[name] = a
-		case schema.SingleNestedAttribute:
-			a.Description, a.MarkdownDescription = description, description
-			attributes[name] = a
-		case schema.ListNestedAttribute:
-			a.Description, a.MarkdownDescription = description, description
-			attributes[name] = a
-		default:
-			// Only the kinds the cost anomaly schemas use are supported; any
-			// other kind panics instead of silently keeping its description.
-			panic(fmt.Sprintf("setCostAnomalyDescriptions: unsupported attribute %q (%T)", name, a))
-		}
-	}
-}
-
 // appendCostAnomalyMoneyValidators tightens the generated Money checks to
 // what the API accepts: whole US dollars up to 1,000,000,000, and above zero
 // when positive is set.

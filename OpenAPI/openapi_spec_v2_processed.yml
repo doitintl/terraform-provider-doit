@@ -24,6 +24,483 @@ tags:
   - name: GCP Cloud Connect
     description: Resolve prerequisites and manage Google Cloud organization, project, and dataset Cloud Connect access.
 paths:
+  /onboarding/v2/cloud-connect/aws/accounts:
+    get:
+      operationId: listAwsCloudConnectAccounts
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [AWS Cloud Connect]
+      summary: List AWS Cloud Connect accounts
+      description: >-
+        Lists registered AWS Cloud Connect accounts for the authenticated customer. Supported `filter` keys: `accountId`, `featureIds` (for example `accountId:123456789012|featureIds:core`).
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/Filter"
+          description: |
+            Filter as `key:value` pairs, `|` between keys. Supported keys:
+            `accountId`, `featureIds`. Example: `accountId:123456789012|featureIds:core`.
+            See [Filter](#/components/parameters/Filter) for the full grammar.
+        - $ref: "#/components/parameters/MaxResults"
+        - $ref: "#/components/parameters/PageToken"
+      responses:
+        "200":
+          description: Page of AWS Cloud Connect accounts.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AwsCloudConnectAccountListResponse"
+              examples:
+                page:
+                  summary: Single AWS account page
+                  value:
+                    items:
+                      - id: amazon-web-services-AROAI1234567890EXAMPLE
+                        etag: '"1.b7c2d9e0"'
+                        revision: "1"
+                        accountId: "123456789012"
+                        roleArn: arn:aws:iam::123456789012:role/doitintl_dci_cloudconnect
+                        roleId: AROAI1234567890EXAMPLE
+                        bindingId: binding_aws_account_123456789012
+                        featureIds: [core, quotas]
+                        featureInputs: null
+                        catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                        registeredVia: api
+                        clientUserAgent: terraform-provider-doit/1.6.0
+                        registration:
+                          status: registered
+                          registrationTime: "2026-11-23T12:00:00Z"
+                        baselineChecks:
+                          status: passed
+                          checkTime: "2026-11-23T12:00:00Z"
+                        featureVerification:
+                          status: passed
+                          observationTime: "2026-11-23T12:00:00Z"
+                          checkedRevision: "1"
+                          catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                        followUps: []
+                    rowCount: 1
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    post:
+      operationId: createAwsCloudConnectAccount
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [AWS Cloud Connect]
+      summary: Register an AWS Cloud Connect account
+      description: |
+        Registers an existing AWS IAM role for Cloud Connect access on one AWS
+        account. `accountId` and `roleArn` are immutable after creation; changing
+        either requires replacing the connection. Returns `409` if a connection
+        already exists for the account. With `dryRun=true`, validates schema,
+        catalog, and billing-asset association and returns `200` with
+        `AwsCloudConnectAccountPreview` and `X-Dry-Run: true` (skipping live
+        `AssumeRole` because the session broker cannot probe an unregistered
+        role), or `422 onboarding.registration_gate_failed` if a gate fails.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/DryRun"
+      requestBody:
+        description: AWS IAM role and feature selection to register.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AwsCloudConnectAccountCreate"
+            examples:
+              create:
+                summary: Register AWS account with core and quotas
+                value:
+                  accountId: "123456789012"
+                  roleArn: arn:aws:iam::123456789012:role/doitintl_dci_cloudconnect
+                  featureIds: [core, quotas]
+      responses:
+        "201":
+          description: AWS Cloud Connect account registered.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AwsCloudConnectAccount"
+              examples:
+                created:
+                  summary: Created AWS Cloud Connect account
+                  value:
+                    id: amazon-web-services-AROAI1234567890EXAMPLE
+                    etag: '"1.b7c2d9e0"'
+                    revision: "1"
+                    accountId: "123456789012"
+                    roleArn: arn:aws:iam::123456789012:role/doitintl_dci_cloudconnect
+                    roleId: AROAI1234567890EXAMPLE
+                    bindingId: binding_aws_account_123456789012
+                    featureIds: [core, quotas]
+                    featureInputs: null
+                    catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                    registeredVia: api
+                    clientUserAgent: terraform-provider-doit/1.6.0
+                    registration:
+                      status: registered
+                      registrationTime: "2026-11-23T12:00:00Z"
+                    baselineChecks:
+                      status: passed
+                      checkTime: "2026-11-23T12:00:00Z"
+                    featureVerification:
+                      status: not_checked
+                    followUps: []
+        "200":
+          description: "Dry-run preview when `dryRun=true` (`X-Dry-Run: true`); generated fields (`id`, `etag`, `revision`) are `null`."
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AwsCloudConnectAccountPreview"
+              examples:
+                dryRun:
+                  summary: Ready AWS create dry-run preview
+                  value:
+                    id: null
+                    etag: null
+                    revision: null
+                    accountId: "123456789012"
+                    roleArn: arn:aws:iam::123456789012:role/doitintl_dci_cloudconnect
+                    bindingId: binding_aws_account_123456789012
+                    featureIds: [core, quotas]
+                    featureInputs: null
+                    catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                    registeredVia: api
+                    clientUserAgent: terraform-provider-doit/1.6.0
+                    registration:
+                      status: registered
+                      registrationTime: null
+                    baselineChecks:
+                      status: not_checked
+                      checkTime: null
+                    featureVerification:
+                      status: not_checked
+                    followUps: []
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /onboarding/v2/cloud-connect/aws/accounts/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ResourceId"
+    get:
+      operationId: getAwsCloudConnectAccount
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [AWS Cloud Connect]
+      summary: Get an AWS Cloud Connect account
+      description: Returns the stored state, desired features, and latest verification summary for an AWS Cloud Connect account.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+      responses:
+        "200":
+          description: AWS Cloud Connect account state.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AwsCloudConnectAccount"
+              examples:
+                account:
+                  summary: Registered AWS Cloud Connect account
+                  value:
+                    id: amazon-web-services-AROAI1234567890EXAMPLE
+                    etag: '"1.b7c2d9e0"'
+                    revision: "1"
+                    accountId: "123456789012"
+                    roleArn: arn:aws:iam::123456789012:role/doitintl_dci_cloudconnect
+                    roleId: AROAI1234567890EXAMPLE
+                    bindingId: binding_aws_account_123456789012
+                    featureIds: [core, quotas]
+                    featureInputs: null
+                    catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                    registeredVia: api
+                    clientUserAgent: terraform-provider-doit/1.6.0
+                    registration:
+                      status: registered
+                      registrationTime: "2026-11-23T12:00:00Z"
+                    baselineChecks:
+                      status: passed
+                      checkTime: "2026-11-23T12:00:00Z"
+                    featureVerification:
+                      status: not_checked
+                    followUps: []
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    patch:
+      operationId: updateAwsCloudConnectAccount
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [AWS Cloud Connect]
+      summary: Update an AWS Cloud Connect account
+      description: |
+        Updates desired features or feature inputs for an AWS Cloud Connect
+        account using RFC 7396 JSON Merge Patch. Requires `If-Match` with the
+        current strong `etag`. When `dryRun=true`, validates the patch and
+        returns the projected resource with `X-Dry-Run: true` without mutating
+        state.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/IfMatchRequired"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/DryRun"
+      requestBody:
+        description: RFC 7396 JSON Merge Patch updating AWS features or feature inputs.
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/AwsCloudConnectAccountPatch"
+            examples:
+              updateFeatures:
+                summary: Add security-hub-insights to an existing AWS account
+                value:
+                  featureIds: [core, quotas, security-hub-insights]
+      responses:
+        "200":
+          description: Updated AWS Cloud Connect account (or projected state when `dryRun=true`).
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AwsCloudConnectAccount"
+              examples:
+                updated:
+                  summary: Updated AWS Cloud Connect account
+                  value:
+                    id: amazon-web-services-AROAI1234567890EXAMPLE
+                    etag: '"2.9a4e1c2f"'
+                    revision: "2"
+                    accountId: "123456789012"
+                    roleArn: arn:aws:iam::123456789012:role/doitintl_dci_cloudconnect
+                    roleId: AROAI1234567890EXAMPLE
+                    bindingId: binding_aws_account_123456789012
+                    featureIds: [core, quotas, security-hub-insights]
+                    featureInputs: null
+                    catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                    registeredVia: api
+                    clientUserAgent: terraform-provider-doit/1.6.0
+                    registration:
+                      status: registered
+                      registrationTime: "2026-11-23T12:00:00Z"
+                    baselineChecks:
+                      status: passed
+                      checkTime: "2026-11-23T12:00:00Z"
+                    featureVerification:
+                      status: not_checked
+                    followUps: []
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    delete:
+      operationId: deleteAwsCloudConnectAccount
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [AWS Cloud Connect]
+      summary: Disconnect an AWS Cloud Connect account
+      description: |
+        Removes DoiT's AWS Cloud Connect record and DoiT-managed feature
+        registrations (such as S3 notifications) using `cleanupScope=doit_only`.
+        Does not delete customer IAM roles. Requires `If-Match`.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/IfMatchRequired"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/CleanupScope"
+        - $ref: "#/components/parameters/DryRun"
+      responses:
+        "204":
+          description: AWS Cloud Connect account disconnected.
+          headers:
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+        "200":
+          description: Dry-run preview when `dryRun=true`.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MutationPreview"
+              examples:
+                deleteDryRun:
+                  summary: Ready AWS disconnect dry-run preview
+                  value:
+                    operation: delete
+                    wouldApply: true
+                    catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                    preconditions: []
+                    plannedFollowUps: []
+                    findings: []
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /onboarding/v2/cloud-connect/gcp/requirements:
     post:
       operationId: resolveGcpCloudConnectRequirements
@@ -947,6 +1424,497 @@ components:
           type: string
           examples:
             - 3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+    AwsCachedHealth:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+        - features
+      description: Legacy cached AWS health, without a reliable observation timestamp. May differ from v2 featureVerification; baselineChecks describes registration, not current health.
+      properties:
+        status:
+          type: string
+          examples:
+            - healthy
+          enum:
+            - not_configured
+            - healthy
+            - unhealthy
+            - critical
+            - partial
+            - unknown
+        features:
+          type: array
+          items:
+            description: Cached native feature health, including failed legacy features outside the desired selection.
+            allOf:
+              - $ref: '#/components/schemas/AwsCachedHealthFeaturesItem'
+    AwsCachedHealthFeaturesItem:
+      type: object
+      additionalProperties: false
+      required:
+        - featureId
+        - hasRequiredPermissions
+      description: Cached native feature health, including failed legacy features outside the desired selection.
+      properties:
+        featureId:
+          type: string
+          examples:
+            - core
+        hasRequiredPermissions:
+          type: boolean
+          examples:
+            - true
+    AwsCloudConnectAccount:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - etag
+        - revision
+        - accountId
+        - roleArn
+        - bindingId
+        - featureIds
+        - registration
+        - baselineChecks
+        - featureVerification
+        - followUps
+      description: Registered AWS account Cloud Connect resource.
+      properties:
+        id:
+          type: string
+          readOnly: true
+          description: Opaque connection identifier.
+          examples:
+            - amazon-web-services-AROAI1234567890EXAMPLE
+        etag:
+          type: string
+          readOnly: true
+          pattern: ^"[!-~]+"$
+          description: >-
+            Strong ETag matching the `ETag` response header for this AWS account. Derived solely from configuration `revision` and document incarnation; background health checks, `verify` runs, and follow-up transitions do not change `etag`.
+          examples:
+            - '"1.b7c2d9e0"'
+        revision:
+          type: string
+          readOnly: true
+          description: Opaque configuration revision.
+          examples:
+            - "1"
+        accountId:
+          type: string
+          pattern: ^[0-9]{12}$
+          description: 12-digit AWS account ID.
+          x-doit-confidentiality: customer-data
+          examples:
+            - "123456789012"
+        roleArn:
+          type: string
+          minLength: 20
+          description: ARN of the IAM role DoiT assumes.
+          x-doit-confidentiality: customer-data
+          examples:
+            - arn:aws:iam::123456789012:role/doitintl_dci_cloudconnect
+        roleId:
+          type: string
+          readOnly: true
+          description: AWS unique IAM role ID observed from `GetRole`.
+          x-doit-confidentiality: customer-data
+          examples:
+            - AROAI1234567890EXAMPLE
+        bindingId:
+          type: string
+          readOnly: true
+          description: Read-only deterministic AWS scope binding key used to correlate entries in `followUps`, `plannedFollowUps`, and verification `checks` back to this account.
+          examples:
+            - binding_aws_account_123456789012
+        featureIds:
+          type: array
+          format: set
+          uniqueItems: true
+          items:
+            type: string
+          description: Cloud Connect feature IDs enabled on this AWS account, returned sorted in lexicographical ascending order (set semantics).
+          examples:
+            - - core
+              - quotas
+        featureInputs:
+          oneOf:
+            - $ref: '#/components/schemas/AwsFeatureInputs'
+            - type: "null"
+          description: Typed per-feature inputs stored on the binding (with single-bucket legacy `realtime` fallback on read), or `null` when none are configured.
+          examples:
+            - null
+        catalogVersion:
+          type:
+            - string
+            - "null"
+          description: >-
+            Server catalog version recorded when this AWS connection was last created or patched (unchanged by `verify`, which records its own version under `featureVerification.catalogVersion`), or `null` for legacy records not yet mutated via v2.
+          examples:
+            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+        registeredVia:
+          type: string
+          readOnly: true
+          enum:
+            - api
+            - console
+            - cloudformation_callback
+          description: Writer that created the current record.
+          examples:
+            - api
+        clientUserAgent:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Bounded User-Agent of the client that last mutated the record.
+          examples:
+            - terraform-provider-doit/1.6.0
+        registration:
+          allOf:
+            - $ref: '#/components/schemas/Registration'
+          readOnly: true
+          examples:
+            - status: registered
+              registrationTime: "2026-11-23T12:00:00Z"
+        baselineChecks:
+          allOf:
+            - $ref: '#/components/schemas/BaselineChecks'
+          readOnly: true
+          examples:
+            - status: passed
+              checkTime: "2026-11-23T12:00:00Z"
+        featureVerification:
+          allOf:
+            - $ref: '#/components/schemas/VerificationSummary'
+          readOnly: true
+          examples:
+            - status: not_checked
+        followUps:
+          type: array
+          readOnly: true
+          items:
+            $ref: '#/components/schemas/FollowUp'
+          examples:
+            - []
+        stackName:
+          type:
+            - string
+            - "null"
+          x-doit-confidentiality: customer-data
+          examples:
+            - test-stack
+          description: Existing registered CloudFormation stack name, when known.
+        deploymentTargetId:
+          type:
+            - string
+            - "null"
+          x-doit-confidentiality: customer-data
+          examples:
+            - r-ab12
+          description: Existing AWS Organizations root or OU deployment target ID recorded on a management-account stack, when known.
+        health:
+          oneOf:
+            - $ref: '#/components/schemas/AwsCachedHealth'
+            - type: "null"
+          examples:
+            - status: healthy
+              features:
+                - featureId: core
+                  hasRequiredPermissions: true
+    AwsCloudConnectAccountCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - accountId
+        - roleArn
+        - featureIds
+      description: Request body to register an AWS account for Cloud Connect.
+      properties:
+        accountId:
+          type: string
+          pattern: "^[0-9]{12}$"
+          description: 12-digit AWS account ID. Immutable after creation.
+          x-doit-confidentiality: customer-data
+          examples:
+            - "123456789012"
+        roleArn:
+          type: string
+          minLength: 20
+          description: ARN of the customer-owned IAM role trusting DoiT with the customer External ID. Immutable after creation.
+          x-doit-confidentiality: customer-data
+          examples:
+            - arn:aws:iam::123456789012:role/doitintl_dci_cloudconnect
+        featureIds:
+          type: array
+          format: set
+          uniqueItems: true
+          minItems: 1
+          items:
+            type: string
+          description: >-
+            AWS Cloud Connect feature IDs to enable (set semantics; duplicates return `400 validation_failed`, stored and returned sorted ascending). Valid IDs are dynamic per customer and scope; discover them by calling `resolveAwsCloudConnectRequirements` without `featureIds`.
+          examples:
+            - [core, quotas]
+        featureInputs:
+          oneOf:
+            - $ref: "#/components/schemas/AwsFeatureInputs"
+            - type: "null"
+          description: >-
+            Optional typed per-feature inputs (required for `real-time-data`). Supplying inputs for a feature not present in `featureIds` is rejected with `422 validation_failed`.
+          examples:
+            - null
+        catalogVersion:
+          type:
+            - string
+            - "null"
+          description: >-
+            Optional catalog version from `resolveAwsCloudConnectRequirements` for an optimistic freshness check (`409 onboarding.catalog_version_stale` if stale). Whether supplied or omitted, the server persists the current active catalog version on the AWS connection; IaC providers should treat this as a write-only or computed precondition rather than a drift-tracked configured attribute.
+          examples:
+            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+    AwsCloudConnectAccountListResponse:
+      description: Paginated list of AWS Cloud Connect accounts.
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AwsCloudConnectAccount"
+        pageToken:
+          description: |
+            Opaque continuation token. Present only when more results are available;
+            absent on the final page. Clients pass this back verbatim as the
+            `pageToken` query parameter to fetch the next page.
+          type: string
+          examples:
+            - eyJvZmZzZXQiOjUwLCJzb3J0IjoiY3JlYXRlVGltZSJ9
+        rowCount:
+          description: |
+            Optional best-effort total-count hint. Servers include this when
+            computing it is cheap (indexed count) and MAY return `null` or omit it
+            for expensive-to-count endpoints. Clients MUST NOT assume this field
+            is present or non-null. When present, it is the total across all
+            pages, not just the current page.
+          type:
+            - integer
+            - "null"
+          format: int64
+          minimum: 0
+          examples:
+            - 137
+      additionalProperties: false
+    AwsCloudConnectAccountPatch:
+      type: object
+      additionalProperties: false
+      description: JSON Merge Patch body to update desired features or feature inputs on an AWS Cloud Connect account.
+      properties:
+        featureIds:
+          type: array
+          format: set
+          uniqueItems: true
+          minItems: 1
+          items:
+            type: string
+          description: >-
+            Full replacement set of desired AWS feature IDs (duplicates return `400 validation_failed`; stored and returned sorted ascending). Discover valid IDs via `resolveAwsCloudConnectRequirements`.
+          examples:
+            - [core, quotas, security-hub-insights]
+        featureInputs:
+          oneOf:
+            - $ref: "#/components/schemas/AwsFeatureInputs"
+            - type: "null"
+          description: Typed per-feature inputs merged into existing AWS inputs (set a property or `featureInputs` to `null` to clear; inputs for deselected features are dropped).
+          examples:
+            - null
+        catalogVersion:
+          type:
+            - string
+            - "null"
+          description: >-
+            Optional catalog version from `resolveAwsCloudConnectRequirements` for an optimistic freshness check (`409 onboarding.catalog_version_stale` if stale); the server always records its current active catalog version on commit.
+          examples:
+            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+    AwsCloudConnectAccountPreview:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - etag
+        - revision
+        - accountId
+        - roleArn
+        - bindingId
+        - featureIds
+        - registration
+        - baselineChecks
+        - featureVerification
+        - followUps
+      description: >-
+        Dry-run preview of an AWS Cloud Connect account returned by `createAwsCloudConnectAccount` with `dryRun=true` and `X-Dry-Run: true`. Server-generated identity fields (`id`, `etag`, `revision`) are `null`.
+      properties:
+        id:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Always `null` on a create dry-run preview.
+          examples:
+            - null
+        etag:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Always `null` on a create dry-run preview.
+          examples:
+            - null
+        revision:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Always `null` on a create dry-run preview.
+          examples:
+            - null
+        accountId:
+          type: string
+          pattern: "^[0-9]{12}$"
+          description: 12-digit AWS account ID.
+          x-doit-confidentiality: customer-data
+          examples:
+            - "123456789012"
+        roleArn:
+          type: string
+          minLength: 20
+          description: ARN of the IAM role DoiT assumes.
+          x-doit-confidentiality: customer-data
+          examples:
+            - arn:aws:iam::123456789012:role/doitintl_dci_cloudconnect
+        roleId:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: AWS unique IAM role ID, omitted or `null` on create dry-run because live `GetRole` is skipped.
+          x-doit-confidentiality: customer-data
+          examples:
+            - null
+        bindingId:
+          type: string
+          readOnly: true
+          description: Deterministic AWS scope binding key for this account.
+          examples:
+            - binding_aws_account_123456789012
+        featureIds:
+          type: array
+          format: set
+          uniqueItems: true
+          items:
+            type: string
+          description: AWS Cloud Connect feature IDs that would be enabled, sorted ascending (set semantics).
+          examples:
+            - [core, quotas]
+        featureInputs:
+          oneOf:
+            - $ref: "#/components/schemas/AwsFeatureInputs"
+            - type: "null"
+          description: Typed per-feature inputs that would be stored, or `null` when none are configured.
+          examples:
+            - null
+        catalogVersion:
+          type:
+            - string
+            - "null"
+          description: Active server catalog version that would be recorded on commit.
+          examples:
+            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+        registeredVia:
+          type: string
+          readOnly: true
+          enum:
+            - api
+            - console
+            - cloudformation_callback
+          description: Writer that would create the record.
+          examples:
+            - api
+        clientUserAgent:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Bounded User-Agent of the calling client.
+          examples:
+            - terraform-provider-doit/1.6.0
+        registration:
+          allOf:
+            - $ref: "#/components/schemas/Registration"
+          readOnly: true
+          examples:
+            - status: registered
+              registrationTime: null
+        baselineChecks:
+          allOf:
+            - $ref: "#/components/schemas/BaselineChecks"
+          readOnly: true
+          examples:
+            - status: not_checked
+              checkTime: null
+        featureVerification:
+          allOf:
+            - $ref: "#/components/schemas/VerificationSummary"
+          readOnly: true
+          examples:
+            - status: not_checked
+        followUps:
+          type: array
+          readOnly: true
+          items:
+            $ref: "#/components/schemas/FollowUp"
+          examples:
+            - []
+    AwsFeatureInputs:
+      type: object
+      additionalProperties: false
+      description: Typed per-feature inputs for AWS Cloud Connect features.
+      examples:
+        - realTimeData:
+            bucketName: example-cloudtrail-bucket
+            bucketRegion: us-east-1
+      properties:
+        realTimeData:
+          oneOf:
+            - $ref: "#/components/schemas/AwsRealTimeDataInputs"
+            - type: "null"
+          description: CloudTrail S3 bucket inputs for the `real-time-data` feature, or `null` on `PATCH` to remove them.
+          examples:
+            - bucketName: example-cloudtrail-bucket
+              bucketRegion: us-east-1
+    AwsRealTimeDataInputs:
+      type: object
+      additionalProperties: false
+      required:
+        - bucketName
+        - bucketRegion
+      description: CloudTrail S3 bucket configuration required by the `real-time-data` feature.
+      properties:
+        bucketName:
+          type: string
+          minLength: 1
+          description: Name of the customer S3 bucket receiving AWS CloudTrail logs.
+          x-doit-confidentiality: customer-data
+          examples:
+            - example-cloudtrail-bucket
+        bucketRegion:
+          type: string
+          minLength: 1
+          description: AWS region of the CloudTrail S3 bucket.
+          examples:
+            - us-east-1
     AzureRoleRequirement:
       type: object
       additionalProperties: false
@@ -3300,6 +4268,39 @@ components:
         type: string
         examples:
           - tenant_01H5X8Z2AB3CDEFGHJKMNP0QRS
+    MaxResults:
+      name: maxResults
+      in: query
+      description: |
+        Maximum number of items to return per page. The server MAY return fewer
+        than requested (rate limiting, quota, partial availability). Default 50,
+        ceiling 500 — values above 500 are rejected with `400 validation_failed`
+        (never silently clipped).
+
+        On the last page, `pageToken` is absent in the response.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 50
+        examples:
+          - 50
+    PageToken:
+      name: pageToken
+      in: query
+      description: |
+        Opaque continuation token from a prior response's `pageToken` field.
+        Clients pass it back verbatim to fetch the next page. Absent on the
+        first request; absent on the final page of a paginated series.
+
+        The token encodes the sort state — changing `sortBy` or `sortOrder` on a
+        continuation returns `400 pagination_token_invalid`. Expired tokens
+        return `400 pagination_token_expired`. In both cases the remedy is to
+        restart pagination from the first page.
+      schema:
+        type: string
+        examples:
+          - eyJvZmZzZXQiOjUwLCJzb3J0IjoiY3JlYXRlVGltZSJ9
     IdempotencyKeyRequired:
       name: Idempotency-Key
       in: header
@@ -3352,6 +4353,25 @@ components:
         pattern: ^"[!-~]+"$
         examples:
           - "\"7b1c8ff2a3e5\""
+    Filter:
+      name: filter
+      in: query
+      description: |
+        Filter expression using the DoiT filter grammar. Grammar:
+
+        - `key:value` — equality (`eq` is the default operator and can be omitted: `key:value` ≡ `key:eq:value`)
+        - `key:op:value` — with explicit operator; ops are `eq`, `gt`, `gte`, `lt`, `lte`
+        - `,` — OR within a single key (`status:active,pending`)
+        - `|` — AND across keys (`status:active|owner:alice`); pipe binds tighter
+        - Percent-encode literal `,`, `|`, `:`, and space inside values (`%2C`, `%7C`, `%3A`, `%20`)
+
+        The set of filterable keys is documented per-endpoint. Unknown filter
+        keys return `400 filter_key_not_supported`. There is no NOT operator;
+        enumerate the positive set instead.
+      schema:
+        type: string
+        examples:
+          - "status:active,pending|owner:alice"
     ResourceId:
       name: id
       in: path

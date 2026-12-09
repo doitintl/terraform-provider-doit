@@ -43,8 +43,8 @@ func CloudconnectV2GcpConnectionResourceSchema(ctx context.Context) schema.Schem
 			},
 			"binding_id": schema.StringAttribute{
 				Computed:            true,
-				Description:         "Deterministic GCP scope binding key for this connection.",
-				MarkdownDescription: "Deterministic GCP scope binding key for this connection.",
+				Description:         "Read-only deterministic GCP scope binding key used to correlate entries in `followUps`, `plannedFollowUps`, and verification `checks` back to this connection.",
+				MarkdownDescription: "Read-only deterministic GCP scope binding key used to correlate entries in `followUps`, `plannedFollowUps`, and verification `checks` back to this connection.",
 			},
 			"catalog_version": schema.StringAttribute{
 				Optional:            true,
@@ -54,8 +54,8 @@ func CloudconnectV2GcpConnectionResourceSchema(ctx context.Context) schema.Schem
 			},
 			"client_user_agent": schema.StringAttribute{
 				Computed:            true,
-				Description:         "Bounded User-Agent of the calling client.",
-				MarkdownDescription: "Bounded User-Agent of the calling client.",
+				Description:         "Bounded User-Agent of the client that last mutated the record.",
+				MarkdownDescription: "Bounded User-Agent of the client that last mutated the record.",
 			},
 			"dataset_id": schema.StringAttribute{
 				Optional:            true,
@@ -69,8 +69,8 @@ func CloudconnectV2GcpConnectionResourceSchema(ctx context.Context) schema.Schem
 			},
 			"etag": schema.StringAttribute{
 				Computed:            true,
-				Description:         "Always `null` on a create dry-run preview.",
-				MarkdownDescription: "Always `null` on a create dry-run preview.",
+				Description:         "Strong ETag matching the `ETag` response header for this GCP connection. Derived solely from configuration `revision` and document incarnation; background health checks, `verify` runs, and follow-up transitions do not change `etag`.",
+				MarkdownDescription: "Strong ETag matching the `ETag` response header for this GCP connection. Derived solely from configuration `revision` and document incarnation; background health checks, `verify` runs, and follow-up transitions do not change `etag`.",
 			},
 			"feature_ids": schema.SetAttribute{
 				ElementType:         types.StringType,
@@ -272,8 +272,8 @@ func CloudconnectV2GcpConnectionResourceSchema(ctx context.Context) schema.Schem
 			},
 			"id": schema.StringAttribute{
 				Computed:            true,
-				Description:         "Always `null` on a create dry-run preview.",
-				MarkdownDescription: "Always `null` on a create dry-run preview.",
+				Description:         "Opaque connection identifier.",
+				MarkdownDescription: "Opaque connection identifier.",
 			},
 			"organization_id": schema.StringAttribute{
 				Optional:            true,
@@ -295,8 +295,8 @@ func CloudconnectV2GcpConnectionResourceSchema(ctx context.Context) schema.Schem
 			},
 			"registered_via": schema.StringAttribute{
 				Computed:            true,
-				Description:         "Writer that would create the record.",
-				MarkdownDescription: "Writer that would create the record.",
+				Description:         "Writer that created the current record.",
+				MarkdownDescription: "Writer that created the current record.",
 			},
 			"registration": schema.SingleNestedAttribute{
 				Attributes: map[string]schema.Attribute{
@@ -318,8 +318,8 @@ func CloudconnectV2GcpConnectionResourceSchema(ctx context.Context) schema.Schem
 			},
 			"revision": schema.StringAttribute{
 				Computed:            true,
-				Description:         "Always `null` on a create dry-run preview.",
-				MarkdownDescription: "Always `null` on a create dry-run preview.",
+				Description:         "Opaque configuration revision.",
+				MarkdownDescription: "Opaque configuration revision.",
 			},
 			"role_id": schema.StringAttribute{
 				Optional:            true,

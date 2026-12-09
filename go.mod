@@ -37,7 +37,7 @@ require (
 	github.com/buger/jsonparser v1.6.1 // indirect
 	github.com/cloudflare/circl v1.6.3 // indirect
 	github.com/doitintl/terraform-plugin-codegen-framework v0.0.0-20261102103944-82a62b3174ae // indirect
-	github.com/doitintl/terraform-plugin-codegen-openapi v0.0.0-20261208154944-5cab7aac53ca // indirect
+	github.com/doitintl/terraform-plugin-codegen-openapi v0.0.0-20261209075849-47403c5c4303 // indirect
 	github.com/fatih/color v1.19.0 // indirect
 	github.com/getkin/kin-openapi v0.153.0 // indirect
 	github.com/go-openapi/jsonpointer v1.0.2 // indirect

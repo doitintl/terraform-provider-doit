@@ -84,27 +84,448 @@
 						}
 					},
 					{
+						"name": "failure_reason",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Why the connection is `failed` and what to do next. Present only when `status` is `failed`."
+						}
+					},
+					{
 						"name": "id",
 						"string": {
 							"computed_optional_required": "computed",
-							"description": "Always `null` on a create dry-run preview."
+							"description": "Stable resource identifier, equal to `billingAccountId`."
 						}
 					},
 					{
 						"name": "status",
 						"string": {
 							"computed_optional_required": "computed",
-							"description": "`pending` for a new connection. When the billing account is already\nconnected with the same export, the existing connection's status,\n`pending` or `active`.\n"
-						}
-					},
-					{
-						"name": "failure_reason",
-						"string": {
-							"computed_optional_required": "computed",
-							"description": "Why the connection is `failed` and what to do next. Present only when `status` is `failed`."
+							"description": "Activation state. `pending` while DoiT activates the connection in\nthe background, `active` once billing import is set up, `failed`\nwith `failureReason` when activation or a disconnect did not\nfinish. A `failed` connection can be connected again.\n"
 						}
 					}
 				]
+			}
+		},
+		{
+			"name": "cloudconnect_v2_aws_account",
+			"schema": {
+				"attributes": [
+					{
+						"name": "account_id",
+						"string": {
+							"computed_optional_required": "required",
+							"description": "12-digit AWS account ID. Immutable after creation.",
+							"validators": [
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "regexp"
+											},
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+											}
+										],
+										"schema_definition": "stringvalidator.RegexMatches(regexp.MustCompile(\"^[0-9]{12}$\"), \"\")"
+									}
+								}
+							]
+						}
+					},
+					{
+						"name": "catalog_version",
+						"string": {
+							"computed_optional_required": "computed_optional",
+							"description": "Optional catalog version from `resolveAwsCloudConnectRequirements` for an optimistic freshness check (`409 onboarding.catalog_version_stale` if stale). Whether supplied or omitted, the server persists the current active catalog version on the AWS connection; IaC providers should treat this as a write-only or computed precondition rather than a drift-tracked configured attribute."
+						}
+					},
+					{
+						"name": "feature_ids",
+						"set": {
+							"computed_optional_required": "required",
+							"element_type": {
+								"string": {}
+							},
+							"description": "AWS Cloud Connect feature IDs to enable (set semantics; duplicates return `400 validation_failed`, stored and returned sorted ascending). Valid IDs are dynamic per customer and scope; discover them by calling `resolveAwsCloudConnectRequirements` without `featureIds`.",
+							"validators": [
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
+											}
+										],
+										"schema_definition": "setvalidator.SizeAtLeast(1)"
+									}
+								}
+							]
+						}
+					},
+					{
+						"name": "feature_inputs",
+						"single_nested": {
+							"computed_optional_required": "computed_optional",
+							"attributes": [
+								{
+									"name": "real_time_data",
+									"single_nested": {
+										"computed_optional_required": "computed_optional",
+										"attributes": [
+											{
+												"name": "bucket_name",
+												"string": {
+													"computed_optional_required": "required",
+													"description": "Name of the customer S3 bucket receiving AWS CloudTrail logs.",
+													"validators": [
+														{
+															"custom": {
+																"imports": [
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+																	}
+																],
+																"schema_definition": "stringvalidator.UTF8LengthAtLeast(1)"
+															}
+														}
+													]
+												}
+											},
+											{
+												"name": "bucket_region",
+												"string": {
+													"computed_optional_required": "required",
+													"description": "AWS region of the CloudTrail S3 bucket.",
+													"validators": [
+														{
+															"custom": {
+																"imports": [
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+																	}
+																],
+																"schema_definition": "stringvalidator.UTF8LengthAtLeast(1)"
+															}
+														}
+													]
+												}
+											}
+										],
+										"description": "CloudTrail S3 bucket inputs for the `real-time-data` feature, or `null` on `PATCH` to remove them."
+									}
+								}
+							],
+							"description": "Optional typed per-feature inputs (required for `real-time-data`). Supplying inputs for a feature not present in `featureIds` is rejected with `422 validation_failed`."
+						}
+					},
+					{
+						"name": "role_arn",
+						"string": {
+							"computed_optional_required": "required",
+							"description": "ARN of the customer-owned IAM role trusting DoiT with the customer External ID. Immutable after creation.",
+							"validators": [
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+											}
+										],
+										"schema_definition": "stringvalidator.UTF8LengthAtLeast(20)"
+									}
+								}
+							]
+						}
+					},
+					{
+						"name": "baseline_checks",
+						"single_nested": {
+							"computed_optional_required": "computed",
+							"attributes": [
+								{
+									"name": "check_time",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								},
+								{
+									"name": "status",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								}
+							],
+							"description": "Latest background health check status."
+						}
+					},
+					{
+						"name": "binding_id",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Read-only deterministic AWS scope binding key used to correlate entries in `followUps`, `plannedFollowUps`, and verification `checks` back to this account."
+						}
+					},
+					{
+						"name": "client_user_agent",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Bounded User-Agent of the client that last mutated the record."
+						}
+					},
+					{
+						"name": "deployment_target_id",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Existing AWS Organizations root or OU deployment target ID recorded on a management-account stack, when known."
+						}
+					},
+					{
+						"name": "etag",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Strong ETag matching the `ETag` response header for this AWS account. Derived solely from configuration `revision` and document incarnation; background health checks, `verify` runs, and follow-up transitions do not change `etag`."
+						}
+					},
+					{
+						"name": "feature_verification",
+						"single_nested": {
+							"computed_optional_required": "computed",
+							"attributes": [
+								{
+									"name": "catalog_version",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								},
+								{
+									"name": "checked_revision",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								},
+								{
+									"name": "checks",
+									"list_nested": {
+										"computed_optional_required": "computed",
+										"nested_object": {
+											"attributes": [
+												{
+													"name": "binding_id",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "error_code",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "feature_id",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "missing_permissions",
+													"list": {
+														"computed_optional_required": "computed",
+														"element_type": {
+															"string": {}
+														}
+													}
+												},
+												{
+													"name": "observation_time",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "status",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												}
+											]
+										},
+										"description": "One cached entry per selected binding and feature, rather than individual live probe kinds."
+									}
+								},
+								{
+									"name": "observation_time",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								},
+								{
+									"name": "status",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								}
+							],
+							"description": "Summary of the last synchronous verification check recorded on the connection."
+						}
+					},
+					{
+						"name": "follow_ups",
+						"list_nested": {
+							"computed_optional_required": "computed",
+							"nested_object": {
+								"attributes": [
+									{
+										"name": "binding_id",
+										"string": {
+											"computed_optional_required": "computed"
+										}
+									},
+									{
+										"name": "feature_id",
+										"string": {
+											"computed_optional_required": "computed"
+										}
+									},
+									{
+										"name": "kind",
+										"string": {
+											"computed_optional_required": "computed"
+										}
+									},
+									{
+										"name": "last_error",
+										"single_nested": {
+											"computed_optional_required": "computed",
+											"attributes": [
+												{
+													"name": "code",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "message",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "operation",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												}
+											],
+											"description": "Sanitized error reported by a follow-up or verification step."
+										}
+									},
+									{
+										"name": "status",
+										"string": {
+											"computed_optional_required": "computed"
+										}
+									}
+								]
+							}
+						}
+					},
+					{
+						"name": "health",
+						"single_nested": {
+							"computed_optional_required": "computed",
+							"attributes": [
+								{
+									"name": "features",
+									"list_nested": {
+										"computed_optional_required": "computed",
+										"nested_object": {
+											"attributes": [
+												{
+													"name": "feature_id",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "has_required_permissions",
+													"bool": {
+														"computed_optional_required": "computed"
+													}
+												}
+											]
+										}
+									}
+								},
+								{
+									"name": "status",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								}
+							],
+							"description": "Legacy cached AWS health, without a reliable observation timestamp. May differ from v2 featureVerification; baselineChecks describes registration, not current health."
+						}
+					},
+					{
+						"name": "id",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Opaque connection identifier."
+						}
+					},
+					{
+						"name": "registered_via",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Writer that created the current record."
+						}
+					},
+					{
+						"name": "registration",
+						"single_nested": {
+							"computed_optional_required": "computed",
+							"attributes": [
+								{
+									"name": "registration_time",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								},
+								{
+									"name": "status",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								}
+							],
+							"description": "Registration status of the connection record."
+						}
+					},
+					{
+						"name": "revision",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Opaque configuration revision."
+						}
+					},
+					{
+						"name": "role_id",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "AWS unique IAM role ID observed from `GetRole`."
+						}
+					},
+					{
+						"name": "stack_name",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Existing registered CloudFormation stack name, when known."
+						}
+					}
+				],
+				"description": "Resolve prerequisites and manage AWS account Cloud Connect access.",
+				"markdown_description": "Resolve prerequisites and manage AWS account Cloud Connect access."
 			}
 		},
 		{
@@ -397,21 +818,21 @@
 						"name": "binding_id",
 						"string": {
 							"computed_optional_required": "computed",
-							"description": "Deterministic GCP scope binding key for this connection."
+							"description": "Read-only deterministic GCP scope binding key used to correlate entries in `followUps`, `plannedFollowUps`, and verification `checks` back to this connection."
 						}
 					},
 					{
 						"name": "client_user_agent",
 						"string": {
 							"computed_optional_required": "computed",
-							"description": "Bounded User-Agent of the calling client."
+							"description": "Bounded User-Agent of the client that last mutated the record."
 						}
 					},
 					{
 						"name": "etag",
 						"string": {
 							"computed_optional_required": "computed",
-							"description": "Always `null` on a create dry-run preview."
+							"description": "Strong ETag matching the `ETag` response header for this GCP connection. Derived solely from configuration `revision` and document incarnation; background health checks, `verify` runs, and follow-up transitions do not change `etag`."
 						}
 					},
 					{
@@ -559,48 +980,6 @@
 						}
 					},
 					{
-						"name": "id",
-						"string": {
-							"computed_optional_required": "computed",
-							"description": "Always `null` on a create dry-run preview."
-						}
-					},
-					{
-						"name": "registered_via",
-						"string": {
-							"computed_optional_required": "computed",
-							"description": "Writer that would create the record."
-						}
-					},
-					{
-						"name": "registration",
-						"single_nested": {
-							"computed_optional_required": "computed",
-							"attributes": [
-								{
-									"name": "registration_time",
-									"string": {
-										"computed_optional_required": "computed"
-									}
-								},
-								{
-									"name": "status",
-									"string": {
-										"computed_optional_required": "computed"
-									}
-								}
-							],
-							"description": "Registration status of the connection record."
-						}
-					},
-					{
-						"name": "revision",
-						"string": {
-							"computed_optional_required": "computed",
-							"description": "Always `null` on a create dry-run preview."
-						}
-					},
-					{
 						"name": "health",
 						"single_nested": {
 							"computed_optional_required": "computed",
@@ -653,6 +1032,48 @@
 								}
 							],
 							"description": "Cached native GCP health status from Firestore, or `null` when unavailable."
+						}
+					},
+					{
+						"name": "id",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Opaque connection identifier."
+						}
+					},
+					{
+						"name": "registered_via",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Writer that created the current record."
+						}
+					},
+					{
+						"name": "registration",
+						"single_nested": {
+							"computed_optional_required": "computed",
+							"attributes": [
+								{
+									"name": "registration_time",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								},
+								{
+									"name": "status",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								}
+							],
+							"description": "Registration status of the connection record."
+						}
+					},
+					{
+						"name": "revision",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Opaque configuration revision."
 						}
 					}
 				],

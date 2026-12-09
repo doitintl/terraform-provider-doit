@@ -117,7 +117,7 @@ func (r *cloudconnectV2GcpConnectionResource) Schema(ctx context.Context, _ reso
 		"feature_inputs.bigquery_finops.location", // defaults to US
 	)
 
-	setCostAnomalyDescriptions(s.Attributes, map[string]string{
+	setAttributeDescriptions(s.Attributes, map[string]string{
 		"id":                "The ID of the connection.",
 		"etag":              "Current ETag of the connection. The provider sends it with updates and deletes to detect changes made outside Terraform.",
 		"revision":          "Configuration revision of the connection.",
@@ -134,12 +134,12 @@ func (r *cloudconnectV2GcpConnectionResource) Schema(ctx context.Context, _ reso
 	})
 	if attr, ok := s.Attributes["health"].(schema.SingleNestedAttribute); ok {
 		if features, ok := attr.Attributes["features"].(schema.ListNestedAttribute); ok {
-			setCostAnomalyDescriptions(features.NestedObject.Attributes, map[string]string{
+			setAttributeDescriptions(features.NestedObject.Attributes, map[string]string{
 				"status": "Last known health of the feature.",
 			})
 			attr.Attributes["features"] = features
 		}
-		setCostAnomalyDescriptions(attr.Attributes, map[string]string{
+		setAttributeDescriptions(attr.Attributes, map[string]string{
 			"features": "Last known health of each enabled feature.",
 			"status":   "Last known overall health of the connection.",
 		})
@@ -226,9 +226,9 @@ func (r *cloudconnectV2GcpConnectionResource) Create(ctx context.Context, req re
 	})
 	if err != nil {
 		detail := apiErrorDetail("Could not register GCP Cloud Connect connection", err)
-		if problem, ok := problemFromError(err); ok && problem.Code == cloudconnectV2GcpConnectionExistsCode {
-			detail += fmt.Sprintf("\n\nOne service account can hold only one connection. If this DoiT account already has the connection, "+
-				"import it instead of creating it: terraform import <address> google-cloud-%s", plan.ServiceAccount.UniqueId.ValueString())
+		if problem, ok := problemFromError(err); ok && problem.Code == problemCodeConnectionExists {
+			detail += fmt.Sprintf("\n\nThe service account is connected already. Import the existing connection instead of creating a new one:\n\n"+
+				"  terraform import <resource address> google-cloud-%s", plan.ServiceAccount.UniqueId.ValueString())
 		}
 		resp.Diagnostics.AddError("Error Creating GCP Cloud Connect Connection", detail)
 		return
@@ -446,7 +446,7 @@ func (r *cloudconnectV2GcpConnectionResource) Delete(ctx context.Context, req re
 // request is changing the connection is retried.
 func (r *cloudconnectV2GcpConnectionResource) disconnect(ctx context.Context, id, etag string) (*modelsv2.DeleteGcpCloudConnectConnectionResp, error) {
 	var deleteResp *modelsv2.DeleteGcpCloudConnectConnectionResp
-	err := retryOnProblemCodes(ctx, []string{cloudconnectV2GcpConnectionBusyCode}, func(idempotencyKey string) error {
+	err := retryOnProblemCodes(ctx, []string{problemCodeConnectionBusy}, func(idempotencyKey string) error {
 		var callErr error
 		deleteResp, callErr = r.client.DeleteGcpCloudConnectConnectionWithResponse(ctx, id, &modelsv2.DeleteGcpCloudConnectConnectionParams{
 			CleanupScope:   modelsv2.DeleteGcpCloudConnectConnectionParamsCleanupScopeDoitOnly,

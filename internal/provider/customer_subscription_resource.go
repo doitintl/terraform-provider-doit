@@ -109,7 +109,7 @@ func (r *customerSubscriptionResource) Schema(ctx context.Context, _ resource.Sc
 
 	// The generated descriptions are written for API clients (dry runs,
 	// If-Match, camelCase names); describe the Terraform behavior instead.
-	setCostAnomalyDescriptions(s.Attributes, map[string]string{
+	setAttributeDescriptions(s.Attributes, map[string]string{
 		"id":         "The ID of the subscription.",
 		"name":       "Display name, set by the API: the name of the first source (by `type`) followed by `(Dashboard Subscription)`, `(Report Subscription)` or `(Commitment Subscription)`. It follows renames of that source.",
 		"created_by": "Email address of the user or service account that created the subscription.",
@@ -409,7 +409,7 @@ func customizeCustomerSubscriptionRecipientsSchema(recipients schema.SingleNeste
 		recipients.Attributes["slack_channels"] = slack
 	}
 
-	setCostAnomalyDescriptions(recipients.Attributes, map[string]string{
+	setAttributeDescriptions(recipients.Attributes, map[string]string{
 		"emails":         "Email addresses that receive the deliveries, in the configured order. Each must be a user or a pending invite in an approved domain of the organization. The API stores them in lowercase; state keeps the configured spelling while the address is unchanged. Use `[]` when email is unused.",
 		"slack_channels": "Slack channel IDs (such as `C0123ABCD`), in the configured order. Each must be connected to the organization's Slack workspace. Use `[]` when Slack is unused.",
 	})
@@ -435,7 +435,7 @@ func customizeCustomerSubscriptionEntriesSchema(subscriptions schema.SetNestedAt
 				schedule.Attributes[name] = attr
 			}
 		}
-		setCostAnomalyDescriptions(schedule.Attributes, map[string]string{
+		setAttributeDescriptions(schedule.Attributes, map[string]string{
 			"time_zone":            "IANA time zone used to calculate deliveries, such as `Europe/Berlin`.",
 			"start_date":           "When the schedule starts (RFC 3339). The start day is the calendar date of this instant in `time_zone`, not in UTC: to start on 2026-11-03 in `America/Los_Angeles`, use `2026-11-03T00:00:00-08:00`. The API stores the instant in UTC; state keeps the configured spelling while the instant is unchanged.",
 			"time":                 "Delivery time (RFC 3339). Only the hour and minute of this instant, read in `time_zone`, are used for deliveries; the date part is stored but has no effect. State keeps the configured spelling while the instant is unchanged.",
@@ -448,7 +448,7 @@ func customizeCustomerSubscriptionEntriesSchema(subscriptions schema.SetNestedAt
 	}
 
 	if source, ok := entry["source"].(schema.SingleNestedAttribute); ok {
-		setCostAnomalyDescriptions(source.Attributes, map[string]string{
+		setAttributeDescriptions(source.Attributes, map[string]string{
 			"id":   "ID of the dashboard, report (`doit_report`), or commitment (`doit_commitments`) to deliver.",
 			"name": "Current name of the source, read from the source itself.",
 		})
@@ -456,7 +456,7 @@ func customizeCustomerSubscriptionEntriesSchema(subscriptions schema.SetNestedAt
 	}
 
 	if pdfSettings, ok := entry["pdf_settings"].(schema.SingleNestedAttribute); ok {
-		setCostAnomalyDescriptions(pdfSettings.Attributes, map[string]string{
+		setAttributeDescriptions(pdfSettings.Attributes, map[string]string{
 			"show_filters":        "Include the summary of the report filters in the PDF.",
 			"include_table":       "Include the data table in the PDF.",
 			"include_annotations": "Include annotations in the PDF time range.",
@@ -465,7 +465,7 @@ func customizeCustomerSubscriptionEntriesSchema(subscriptions schema.SetNestedAt
 	}
 
 	if permissions, ok := entry["permissions"].(schema.SingleNestedAttribute); ok {
-		setCostAnomalyDescriptions(permissions.Attributes, map[string]string{
+		setAttributeDescriptions(permissions.Attributes, map[string]string{
 			"can_edit_recipients": "Whether the provider's credentials may change the recipients.",
 			"can_delete":          "Whether the provider's credentials may delete this entry.",
 			"can_unsubscribe":     "Whether the provider's credentials may remove their own email from the recipients.",
@@ -473,7 +473,7 @@ func customizeCustomerSubscriptionEntriesSchema(subscriptions schema.SetNestedAt
 		entry["permissions"] = permissions
 	}
 
-	setCostAnomalyDescriptions(entry, map[string]string{
+	setAttributeDescriptions(entry, map[string]string{
 		"type":         "What to deliver: `dashboard-subscription`, `report-subscription`, or `commitment-manager`. Each type may appear once.",
 		"source":       "The dashboard, report, or commitment to deliver.",
 		"schedule":     "Delivery schedule.",

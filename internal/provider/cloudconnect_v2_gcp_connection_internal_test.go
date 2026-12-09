@@ -560,7 +560,7 @@ func gcpConnectionTestState(t *testing.T, etag string) tfsdk.State {
 
 func TestCloudconnectV2GcpConnectionCreate_SuggestsImportWhenTheConnectionExists(t *testing.T) {
 	server, recorder := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
-		http.MethodPost: {problemResponse(http.StatusConflict, cloudconnectV2GcpConnectionExistsCode, false)},
+		http.MethodPost: {problemResponse(http.StatusConflict, problemCodeConnectionExists, false)},
 	})
 
 	r := &cloudconnectV2GcpConnectionResource{client: newTestV2Client(t, server, "")}
@@ -570,7 +570,7 @@ func TestCloudconnectV2GcpConnectionCreate_SuggestsImportWhenTheConnectionExists
 	r.Create(t.Context(), resource.CreateRequest{Plan: plan}, resp)
 
 	errs := resp.Diagnostics.Errors()
-	if len(errs) != 1 || !strings.Contains(errs[0].Detail(), "terraform import <address> google-cloud-100000000000000000001") {
+	if len(errs) != 1 || !strings.Contains(errs[0].Detail(), "terraform import <resource address> google-cloud-100000000000000000001") {
 		t.Fatalf("errors = %v, want one error with the import command", errs)
 	}
 	if got := len(recorder.requestKeys(http.MethodPost)); got != 1 {
@@ -584,7 +584,7 @@ func TestCloudconnectV2GcpConnectionUpdate_RetriesABusyConnectionWithTheSameEtag
 		server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			ifMatch = append(ifMatch, r.Header.Get("If-Match"))
 			if len(ifMatch) == 1 {
-				writeProblem(w, http.StatusConflict, cloudconnectV2GcpConnectionBusyCode, true)
+				writeProblem(w, http.StatusConflict, problemCodeConnectionBusy, true)
 				return
 			}
 			jsonResponse(http.StatusOK, testGcpConnectionJSON)(w)
@@ -610,7 +610,7 @@ func TestCloudconnectV2GcpConnectionDelete_RetriesABusyConnection(t *testing.T) 
 	synctest.Test(t, func(t *testing.T) {
 		server, recorder := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
 			http.MethodDelete: {
-				problemResponse(http.StatusConflict, cloudconnectV2GcpConnectionBusyCode, true),
+				problemResponse(http.StatusConflict, problemCodeConnectionBusy, true),
 				jsonResponse(http.StatusNoContent, ""),
 			},
 		})

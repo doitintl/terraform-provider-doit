@@ -13,19 +13,12 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
-// Problem codes of the GCP Cloud Connect API that the resource handles.
-const (
-	cloudconnectV2GcpRegistrationGateFailedCode = "onboarding.registration_gate_failed"
-	cloudconnectV2GcpConnectionBusyCode         = "onboarding.connection_busy"
-	cloudconnectV2GcpConnectionExistsCode       = "onboarding.connection_exists"
-)
-
 // cloudconnectV2GcpRetriedCodes are the refusals of a create or update that
 // clear by themselves: access that has not propagated yet, and another request
 // that is changing the same connection.
 var cloudconnectV2GcpRetriedCodes = []string{
-	cloudconnectV2GcpRegistrationGateFailedCode,
-	cloudconnectV2GcpConnectionBusyCode,
+	problemCodeRegistrationGateFailed,
+	problemCodeConnectionBusy,
 }
 
 type cloudconnectV2GcpConnectionResourceModel struct {

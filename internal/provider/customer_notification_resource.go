@@ -92,7 +92,7 @@ func (r *customerNotificationResource) Schema(ctx context.Context, _ resource.Sc
 
 	// The generated descriptions are written for API clients (dry runs,
 	// If-Match, camelCase names); describe the Terraform behavior instead.
-	setCostAnomalyDescriptions(s.Attributes, map[string]string{
+	setAttributeDescriptions(s.Attributes, map[string]string{
 		"id":           "The ID of the notification.",
 		"name":         "Display name of the notification (1–200 characters).",
 		"create_time":  "When the notification was created (RFC 3339, UTC).",
@@ -218,13 +218,13 @@ func (r *customerNotificationResource) Schema(ctx context.Context, _ resource.Sc
 		for _, t := range customerNotificationTypes() {
 			typeDescriptions[t.attr] = customerNotificationTypeDescription(t)
 		}
-		setCostAnomalyDescriptions(settings.Attributes, typeDescriptions)
+		setAttributeDescriptions(settings.Attributes, typeDescriptions)
 
 		if costAnomalies, ok := settings.Attributes["cost_anomalies"].(schema.SingleNestedAttribute); ok {
 			costAnomalies.PlanModifiers = append(costAnomalies.PlanModifiers, useNullForOmittedNotificationSetting())
 			if minExcessCost, ok := costAnomalies.Attributes["min_excess_cost"].(schema.SingleNestedAttribute); ok {
 				appendCostAnomalyMoneyValidators(minExcessCost.Attributes, false)
-				setCostAnomalyDescriptions(minExcessCost.Attributes, map[string]string{
+				setAttributeDescriptions(minExcessCost.Attributes, map[string]string{
 					"amount": costAnomalyAmountDescription + " Must be between `0` and `1000000000`.",
 				})
 				costAnomalies.Attributes["min_excess_cost"] = minExcessCost
@@ -256,12 +256,12 @@ func (r *customerNotificationResource) Schema(ctx context.Context, _ resource.Sc
 					if minIncrease, ok := whenCostGrows.Attributes["min_increase"].(schema.SingleNestedAttribute); ok {
 						minIncrease.PlanModifiers = append(minIncrease.PlanModifiers, useNullForOmittedNotificationSetting())
 						appendCostAnomalyMoneyValidators(minIncrease.Attributes, true)
-						setCostAnomalyDescriptions(minIncrease.Attributes, map[string]string{
+						setAttributeDescriptions(minIncrease.Attributes, map[string]string{
 							"amount": costAnomalyAmountDescription + " Must be between `1` and `1000000000`.",
 						})
 						whenCostGrows.Attributes["min_increase"] = minIncrease
 					}
-					setCostAnomalyDescriptions(whenCostGrows.Attributes, map[string]string{
+					setAttributeDescriptions(whenCostGrows.Attributes, map[string]string{
 						"match":            "How to combine `percent_increase` and `min_increase`: `or` resends when either is reached, `and` when both are. Required when both are set.",
 						"percent_increase": "Minimum cost increase in percent (`10` means 10%) that triggers a resend.",
 						"min_increase":     "Minimum cost increase that triggers a resend.",
@@ -269,20 +269,20 @@ func (r *customerNotificationResource) Schema(ctx context.Context, _ resource.Sc
 					})
 					repeat.Attributes["when_cost_grows"] = whenCostGrows
 				}
-				setCostAnomalyDescriptions(repeat.Attributes, map[string]string{
+				setAttributeDescriptions(repeat.Attributes, map[string]string{
 					"when_cost_grows": "Resend when the anomaly's cost grows. Set `percent_increase`, `min_increase`, or both.",
 				})
 				costAnomalies.Attributes["repeat"] = repeat
 			}
 
 			if allocations, ok := costAnomalies.Attributes["allocations"].(schema.SingleNestedAttribute); ok {
-				setCostAnomalyDescriptions(allocations.Attributes, map[string]string{
+				setAttributeDescriptions(allocations.Attributes, map[string]string{
 					"ids": "IDs of custom single allocations, kept in the configured order. Must be `[]` when `mode` is `all`, and non-empty without duplicates for `include` and `exclude`. Preset and group allocations are rejected.",
 				})
 				costAnomalies.Attributes["allocations"] = allocations
 			}
 
-			setCostAnomalyDescriptions(costAnomalies.Attributes, map[string]string{
+			setAttributeDescriptions(costAnomalies.Attributes, map[string]string{
 				"min_severity":    "Minimum anomaly severity: `warning` notifies about warning and critical anomalies, `critical` only about critical ones.",
 				"allocations":     "Allocations whose anomalies trigger the notification.",
 				"min_excess_cost": "Minimum excess cost of an anomaly (not total spend) that triggers the notification.",
@@ -589,7 +589,7 @@ func customizeCustomerNotificationDestinationsSchema(destinations schema.SingleN
 		destinations.Attributes["teams_channels"] = teams
 	}
 
-	setCostAnomalyDescriptions(destinations.Attributes, map[string]string{
+	setAttributeDescriptions(destinations.Attributes, map[string]string{
 		"emails":         "Email addresses that receive the notification, in the configured order. The API stores them in lowercase; state keeps the configured spelling while the address is unchanged. Use `[]` when email is unused.",
 		"slack_channels": "Slack channel IDs (such as `C0123ABCD`), in the configured order. Use `[]` when Slack is unused.",
 		"teams_channels": "Microsoft Teams conversation IDs (such as `19:abc@thread.tacv2`), in the configured order. Use `[]` when Teams is unused. Requires a Teams entitlement.",

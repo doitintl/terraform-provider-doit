@@ -109,7 +109,7 @@ func (r *customMetricResource) Schema(ctx context.Context, _ resource.SchemaRequ
 
 	// The generated descriptions are written for API clients (If-Match,
 	// camelCase names); describe the Terraform behavior instead.
-	setCostAnomalyDescriptions(s.Attributes, map[string]string{
+	setAttributeDescriptions(s.Attributes, map[string]string{
 		"id":          "The ID of the custom metric. Reports use it as `metric = { type = \"custom\", value = <id> }`.",
 		"etag":        "Current ETag of the custom metric. The provider sends it with updates and deletes to detect changes made outside Terraform.",
 		"owner":       "Email address of the user or service account that created the custom metric. Only the owner can delete it.",
