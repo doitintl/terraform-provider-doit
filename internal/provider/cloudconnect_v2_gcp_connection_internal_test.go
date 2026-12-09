@@ -422,13 +422,20 @@ func TestPlanGcpFeatureInputsDefaultsWhenConfigNull_ConnectionWithoutStoredInput
 		})
 	}
 
+	eu, diags := gcpFeatureInputsValue(t, "EU").ToObjectValue(t.Context())
+	if diags.HasError() {
+		t.Fatalf("ToObjectValue: %v", diags)
+	}
+
 	tests := []struct {
-		name     string
-		stateIDs []string
-		want     types.Object
+		name        string
+		stateIDs    []string
+		stateInputs types.Object
+		want        types.Object
 	}{
-		{name: "the feature was already enabled: left without inputs", stateIDs: []string{"core", "bigquery-finops"}, want: objectNull},
-		{name: "the feature is being added: default location", stateIDs: []string{"core"}, want: us},
+		{name: "the feature was already enabled: left without inputs", stateIDs: []string{"core", "bigquery-finops"}, stateInputs: objectNull, want: objectNull},
+		{name: "the feature is being added: default location", stateIDs: []string{"core"}, stateInputs: objectNull, want: us},
+		{name: "stored inputs are removed: default location", stateIDs: []string{"core", "bigquery-finops"}, stateInputs: eu, want: us},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -436,7 +443,7 @@ func TestPlanGcpFeatureInputsDefaultsWhenConfigNull_ConnectionWithoutStoredInput
 				Config:      tfsdk.Config{Schema: s, Raw: raw("core", "bigquery-finops")},
 				ConfigValue: objectNull,
 				State:       tfsdk.State{Schema: s, Raw: raw(tt.stateIDs...)},
-				StateValue:  objectNull,
+				StateValue:  tt.stateInputs,
 				PlanValue:   objectNull,
 			}
 			resp := &planmodifier.ObjectResponse{PlanValue: req.PlanValue}

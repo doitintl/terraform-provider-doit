@@ -22,59 +22,77 @@ Destroying the resource removes DoiT's record only. The service account, its IAM
 ## Example Usage
 
 ```terraform
+locals {
+  project_id = "example-project"
+  role_id    = "doit_cmp_role"
+}
+
 # What DoiT needs on the project for the selected features
 data "doit_cloudconnect_v2_gcp_requirements" "project" {
   scope_kind  = "gcp_project"
-  project_id  = "example-project"
+  project_id  = local.project_id
   feature_ids = ["core"]
 }
 
 locals {
-  # The service account, the role and the permissions to set up
-  setup = jsondecode(one(data.doit_cloudconnect_v2_gcp_requirements.project.artifacts).parameters)
+  identity = data.doit_cloudconnect_v2_gcp_requirements.project.identity
+}
+
+# The APIs DoiT's own setup script enables in the service account's project
+resource "google_project_service" "doit" {
+  for_each = toset(["cloudresourcemanager.googleapis.com", "serviceusage.googleapis.com"])
+
+  project            = local.identity.service_account_project_id
+  service            = each.value
+  disable_on_destroy = false
 }
 
 # The service account DoiT impersonates. Its description ties it to your DoiT
 # account, and the registration is refused without it.
 resource "google_service_account" "doit" {
-  project      = local.setup.projectId
-  account_id   = local.setup.serviceAccountId
+  project      = local.identity.service_account_project_id
+  account_id   = local.identity.service_account_id
   display_name = "DoiT Console"
-  description  = local.setup.customerBinding
+  description  = local.identity.customer_binding
+
+  depends_on = [google_project_service.doit]
 }
 
 resource "google_project_iam_custom_role" "doit" {
-  project     = local.setup.projectId
-  role_id     = local.setup.roleId
+  project     = local.project_id
+  role_id     = local.role_id
   title       = "DoiT Console Service Account"
-  permissions = local.setup.permissions
+  permissions = data.doit_cloudconnect_v2_gcp_requirements.project.permissions
 }
 
 resource "google_project_iam_member" "doit" {
-  project = local.setup.projectId
+  project = local.project_id
   role    = google_project_iam_custom_role.doit.name
   member  = google_service_account.doit.member
 }
 
 resource "google_service_account_iam_member" "doit_impersonation" {
   service_account_id = google_service_account.doit.name
-  role               = "roles/iam.serviceAccountTokenCreator"
-  member             = local.setup.impersonationMember
+  role               = local.identity.impersonation_role
+  member             = local.identity.impersonation_principal
 }
 
 # Connect the project. The provider retries while the access granted above
-# propagates in Google Cloud.
+# propagates in Google Cloud, which can take longer than the default timeout.
 resource "doit_cloudconnect_v2_gcp_connection" "project" {
-  scope_kind      = "gcp_project"
-  project_id      = "example-project"
-  role_id         = local.setup.roleId
-  feature_ids     = ["core"]
-  catalog_version = data.doit_cloudconnect_v2_gcp_requirements.project.catalog_version
+  scope_kind  = "gcp_project"
+  project_id  = local.project_id
+  role_id     = google_project_iam_custom_role.doit.role_id
+  feature_ids = ["core"]
 
   service_account = {
     email      = google_service_account.doit.email
     unique_id  = google_service_account.doit.unique_id
-    project_id = local.setup.projectId
+    project_id = google_service_account.doit.project
+  }
+
+  timeouts = {
+    create = "15m"
   }
 
   depends_on = [
@@ -115,7 +133,7 @@ resource "doit_cloudconnect_v2_gcp_connection" "organization" {
 
 ### Optional
 
-- `catalog_version` (String) Catalog version from `doit_cloudconnect_v2_gcp_requirements`. When set, the API refuses the change if the feature catalog changed since. When omitted, the provider stores the version the API recorded.
+- `catalog_version` (String) Catalog version from `doit_cloudconnect_v2_gcp_requirements`. When set, the API refuses the change if the feature catalog changed since, and a new catalog version plans an update. When omitted, the provider stores the version the API recorded. Do not take it from a read that pins `policy_version`: the API refuses that version as stale once DoiT publishes a newer one.
 - `dataset_id` (String) BigQuery dataset ID. Required when `scope_kind` is `gcp_dataset`. Changing it replaces the connection.
 - `feature_inputs` (Attributes) Inputs of features that need them. Omit it to use the defaults (`US` for the `bigquery-finops` location); removing it resets the stored inputs to the defaults. A connection registered before DoiT recorded the location reads back without inputs, also after an import. Leave `feature_inputs` out for it unless the location is known: setting it stores that location and runs the log-sink step again. (see [below for nested schema](#nestedatt--feature_inputs))
 - `organization_id` (String) Numeric Google Cloud organization ID. Required when `scope_kind` is `gcp_organization`. Changing it replaces the connection.

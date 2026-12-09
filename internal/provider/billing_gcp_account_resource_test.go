@@ -15,11 +15,13 @@ import (
 // testAccBillingGcpAccount_preCheck skips tests when the GCP billing account
 // variables are not set. The account must not be connected to DoiT, and the
 // DoiT service account from doit_billing_gcp_requirements must hold the
-// required roles on it and on the export dataset.
+// required roles on it and on the export dataset. TEST_GCP_BILLING_CONNECT is
+// an explicit opt-in: the tests start a real billing import that takes up to
+// about 40 minutes to activate and cannot be disconnected until then.
 func testAccBillingGcpAccount_preCheck(t *testing.T) {
 	t.Helper()
 	testAccPreCheckFunc(t)()
-	for _, name := range []string{"TEST_GCP_BILLING_ACCOUNT_ID", "TEST_GCP_BILLING_EXPORT_PROJECT", "TEST_GCP_BILLING_EXPORT_DATASET"} {
+	for _, name := range []string{"TEST_GCP_BILLING_CONNECT", "TEST_GCP_BILLING_ACCOUNT_ID", "TEST_GCP_BILLING_EXPORT_PROJECT", "TEST_GCP_BILLING_EXPORT_DATASET"} {
 		if os.Getenv(name) == "" {
 			t.Skip(name + " not set")
 		}

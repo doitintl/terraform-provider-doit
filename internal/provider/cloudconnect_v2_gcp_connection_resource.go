@@ -130,7 +130,7 @@ func (r *cloudconnectV2GcpConnectionResource) Schema(ctx context.Context, _ reso
 		"dataset_id":        "BigQuery dataset ID. Required when `scope_kind` is `gcp_dataset`. Changing it replaces the connection.",
 		"role_id":           "ID of the custom IAM role created for the connection. Defaults to `doit_cmp_role` for an organization or project and to a dataset role for a dataset. Changing it replaces the connection.",
 		"service_account":   "The customer's Google Cloud service account that DoiT impersonates. One service account can hold only one connection. Changing it replaces the connection.",
-		"catalog_version":   "Catalog version from `doit_cloudconnect_v2_gcp_requirements`. When set, the API refuses the change if the feature catalog changed since. When omitted, the provider stores the version the API recorded.",
+		"catalog_version":   "Catalog version from `doit_cloudconnect_v2_gcp_requirements`. When set, the API refuses the change if the feature catalog changed since, and a new catalog version plans an update. When omitted, the provider stores the version the API recorded. Do not take it from a read that pins `policy_version`: the API refuses that version as stale once DoiT publishes a newer one.",
 	})
 	if attr, ok := s.Attributes["health"].(schema.SingleNestedAttribute); ok {
 		if features, ok := attr.Attributes["features"].(schema.ListNestedAttribute); ok {
@@ -227,8 +227,12 @@ func (r *cloudconnectV2GcpConnectionResource) Create(ctx context.Context, req re
 	if err != nil {
 		detail := apiErrorDetail("Could not register GCP Cloud Connect connection", err)
 		if problem, ok := problemFromError(err); ok && problem.Code == problemCodeConnectionExists {
-			detail += fmt.Sprintf("\n\nThe service account is connected already. Import the existing connection instead of creating a new one:\n\n"+
-				"  terraform import <resource address> google-cloud-%s", plan.ServiceAccount.UniqueId.ValueString())
+			detail += fmt.Sprintf("\n\nThe service account is connected already, and one service account holds one connection. "+
+				"If the existing connection is for this same scope, import it instead of creating a new one:\n\n"+
+				"  terraform import <resource address> google-cloud-%s\n\n"+
+				"For another scope, use a different service account. If the import reports that the connection does not exist, "+
+				"the service account is connected in another DoiT account, or was connected before it was recreated with a new unique ID.",
+				plan.ServiceAccount.UniqueId.ValueString())
 		}
 		resp.Diagnostics.AddError("Error Creating GCP Cloud Connect Connection", detail)
 		return

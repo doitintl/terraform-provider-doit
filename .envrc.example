@@ -40,6 +40,7 @@ export TEST_CUSTOMER_ID="your-customer-id"
 # export TEST_GCP_ORGANIZATION_ID="your-numeric-organization-id"  # optional: BigQuery FinOps exists only at organization scope
 # export TEST_GCP_ORG_SERVICE_ACCOUNT_EMAIL="your-org-sa@your-gcp-project-id.iam.gserviceaccount.com"  # a second service account in TEST_GCP_PROJECT_ID; holds the core and bigquery-finops permissions on the organization
 # export TEST_GCP_ORG_SERVICE_ACCOUNT_UNIQUE_ID="your-org-service-account-unique-id"
+# export TEST_GCP_BILLING_CONNECT="1"  # opt-in: connects a real billing account, which takes up to about 40 minutes to activate and cannot be disconnected until then
 # export TEST_GCP_BILLING_ACCOUNT_ID="your-billing-account-id"  # not connected to DoiT; roles from doit_billing_gcp_requirements granted
 # export TEST_GCP_BILLING_EXPORT_PROJECT="your-billing-export-project-id"
 # export TEST_GCP_BILLING_EXPORT_DATASET="your-billing-export-dataset"

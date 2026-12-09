@@ -1,56 +1,74 @@
+locals {
+  project_id = "example-project"
+  role_id    = "doit_cmp_role"
+}
+
 # What DoiT needs on the project for the selected features
 data "doit_cloudconnect_v2_gcp_requirements" "project" {
   scope_kind  = "gcp_project"
-  project_id  = "example-project"
+  project_id  = local.project_id
   feature_ids = ["core"]
 }
 
 locals {
-  # The service account, the role and the permissions to set up
-  setup = jsondecode(one(data.doit_cloudconnect_v2_gcp_requirements.project.artifacts).parameters)
+  identity = data.doit_cloudconnect_v2_gcp_requirements.project.identity
+}
+
+# The APIs DoiT's own setup script enables in the service account's project
+resource "google_project_service" "doit" {
+  for_each = toset(["cloudresourcemanager.googleapis.com", "serviceusage.googleapis.com"])
+
+  project            = local.identity.service_account_project_id
+  service            = each.value
+  disable_on_destroy = false
 }
 
 # The service account DoiT impersonates. Its description ties it to your DoiT
 # account, and the registration is refused without it.
 resource "google_service_account" "doit" {
-  project      = local.setup.projectId
-  account_id   = local.setup.serviceAccountId
+  project      = local.identity.service_account_project_id
+  account_id   = local.identity.service_account_id
   display_name = "DoiT Console"
-  description  = local.setup.customerBinding
+  description  = local.identity.customer_binding
+
+  depends_on = [google_project_service.doit]
 }
 
 resource "google_project_iam_custom_role" "doit" {
-  project     = local.setup.projectId
-  role_id     = local.setup.roleId
+  project     = local.project_id
+  role_id     = local.role_id
   title       = "DoiT Console Service Account"
-  permissions = local.setup.permissions
+  permissions = data.doit_cloudconnect_v2_gcp_requirements.project.permissions
 }
 
 resource "google_project_iam_member" "doit" {
-  project = local.setup.projectId
+  project = local.project_id
   role    = google_project_iam_custom_role.doit.name
   member  = google_service_account.doit.member
 }
 
 resource "google_service_account_iam_member" "doit_impersonation" {
   service_account_id = google_service_account.doit.name
-  role               = "roles/iam.serviceAccountTokenCreator"
-  member             = local.setup.impersonationMember
+  role               = local.identity.impersonation_role
+  member             = local.identity.impersonation_principal
 }
 
 # Connect the project. The provider retries while the access granted above
-# propagates in Google Cloud.
+# propagates in Google Cloud, which can take longer than the default timeout.
 resource "doit_cloudconnect_v2_gcp_connection" "project" {
-  scope_kind      = "gcp_project"
-  project_id      = "example-project"
-  role_id         = local.setup.roleId
-  feature_ids     = ["core"]
-  catalog_version = data.doit_cloudconnect_v2_gcp_requirements.project.catalog_version
+  scope_kind  = "gcp_project"
+  project_id  = local.project_id
+  role_id     = google_project_iam_custom_role.doit.role_id
+  feature_ids = ["core"]
 
   service_account = {
     email      = google_service_account.doit.email
     unique_id  = google_service_account.doit.unique_id
-    project_id = local.setup.projectId
+    project_id = google_service_account.doit.project
+  }
+
+  timeouts = {
+    create = "15m"
   }
 
   depends_on = [
