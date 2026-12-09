@@ -13,11 +13,11 @@ import (
 
 // newTestV2Client builds the v2 client the way the provider does: on the
 // retrying client, so non-2xx statuses become errors as in production.
-func newTestV2Client(t *testing.T, server *httptest.Server, customerContext string) *modelsv2.ClientWithResponses {
+func newTestV2Client(t *testing.T, server *httptest.Server) *modelsv2.ClientWithResponses {
 	t.Helper()
 	// NewTestServer starts on the first Client() call and sets server.URL then.
 	httpClient := server.Client()
-	clients, err := newAPIClientsWithHTTPClient(server.URL, "test-token", customerContext, "1.9.0", "dev", httpClient)
+	clients, err := newAPIClientsWithHTTPClient(server.URL, "test-token", "", "1.9.0", "dev", httpClient)
 	if err != nil {
 		t.Fatalf("failed to create clients: %v", err)
 	}

@@ -56,7 +56,7 @@ func TestBillingGcpRequirementsDataSource_Read(t *testing.T) {
 			`"grants":[{"role":"roles/billing.viewer","target":"billing_account"},{"role":"roles/bigquery.dataViewer","target":"export_dataset"}],`+
 			`"prerequisites":["Enable the detailed usage cost export."]}`)},
 	})
-	d := &billingGcpRequirementsDataSource{client: newTestV2Client(t, server, "")}
+	d := &billingGcpRequirementsDataSource{client: newTestV2Client(t, server)}
 
 	data, resp := readBillingGcpRequirementsTestConfig(t, d, false)
 	if resp.Diagnostics.HasError() {
@@ -84,7 +84,7 @@ func TestBillingGcpRequirementsDataSource_Read(t *testing.T) {
 
 func TestBillingGcpRequirementsDataSource_UnknownConfig(t *testing.T) {
 	server, recorder := newBillingTestServer(t, nil)
-	d := &billingGcpRequirementsDataSource{client: newTestV2Client(t, server, "")}
+	d := &billingGcpRequirementsDataSource{client: newTestV2Client(t, server)}
 
 	data, resp := readBillingGcpRequirementsTestConfig(t, d, true)
 	if resp.Diagnostics.HasError() {
@@ -103,7 +103,7 @@ func TestBillingGcpRequirementsDataSource_ReportsARefusal(t *testing.T) {
 	server, _ := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
 		http.MethodPost: {problemResponse(http.StatusForbidden, "forbidden", false)},
 	})
-	d := &billingGcpRequirementsDataSource{client: newTestV2Client(t, server, "")}
+	d := &billingGcpRequirementsDataSource{client: newTestV2Client(t, server)}
 
 	_, resp := readBillingGcpRequirementsTestConfig(t, d, false)
 

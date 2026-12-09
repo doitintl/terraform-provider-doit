@@ -134,11 +134,7 @@ func mapBillingGcpRequirementsToModel(ctx context.Context, resp *modelsv2.GcpBil
 	data.Grants, d = types.ListValueFrom(ctx, datasource_billing_gcp_requirements.GrantsValue{}.Type(ctx), grants)
 	diags.Append(d...)
 
-	prerequisites := resp.Prerequisites
-	if prerequisites == nil {
-		prerequisites = []string{}
-	}
-	data.Prerequisites, d = types.ListValueFrom(ctx, types.StringType, prerequisites)
+	data.Prerequisites, d = mapStringList(ctx, &resp.Prerequisites)
 	diags.Append(d...)
 
 	return diags

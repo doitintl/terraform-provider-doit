@@ -105,7 +105,7 @@ func billingTestPlan(t *testing.T, r *billingGcpAccountResource) tfsdk.Plan {
 
 func createBillingTestAccount(t *testing.T, server *httptest.Server) (billingGcpAccountResourceModel, diag.Diagnostics) {
 	t.Helper()
-	r := &billingGcpAccountResource{client: newTestV2Client(t, server, "")}
+	r := &billingGcpAccountResource{client: newTestV2Client(t, server)}
 	plan := billingTestPlan(t, r)
 	resp := &resource.CreateResponse{State: tfsdk.State{Schema: plan.Schema, Raw: tftypes.NewValue(plan.Raw.Type(), nil)}}
 	r.Create(t.Context(), resource.CreateRequest{Plan: plan}, resp)
@@ -119,7 +119,7 @@ func createBillingTestAccount(t *testing.T, server *httptest.Server) (billingGcp
 
 func deleteBillingTestAccount(t *testing.T, server *httptest.Server) diag.Diagnostics {
 	t.Helper()
-	r := &billingGcpAccountResource{client: newTestV2Client(t, server, "")}
+	r := &billingGcpAccountResource{client: newTestV2Client(t, server)}
 	schemaResp := &resource.SchemaResponse{}
 	r.Schema(t.Context(), resource.SchemaRequest{}, schemaResp)
 	state := tfsdk.State{Schema: schemaResp.Schema, Raw: onboardingTestRaw(t, schemaResp.Schema, map[string]tftypes.Value{
@@ -329,7 +329,7 @@ func TestMapBillingGcpAccountToModel_FailedWithoutExport(t *testing.T) {
 	server, _ := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
 		http.MethodGet: {jsonResponse(http.StatusOK, resp)},
 	})
-	r := &billingGcpAccountResource{client: newTestV2Client(t, server, "")}
+	r := &billingGcpAccountResource{client: newTestV2Client(t, server)}
 
 	var state billingGcpAccountResourceModel
 	state.Id = types.StringValue(testBillingAccountID)
@@ -369,7 +369,7 @@ func TestBillingGcpAccountRead_WarnsWhileFailed(t *testing.T) {
 			server, _ := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
 				http.MethodGet: {jsonResponse(http.StatusOK, tt.response)},
 			})
-			r := &billingGcpAccountResource{client: newTestV2Client(t, server, "")}
+			r := &billingGcpAccountResource{client: newTestV2Client(t, server)}
 			schemaResp := &resource.SchemaResponse{}
 			r.Schema(t.Context(), resource.SchemaRequest{}, schemaResp)
 			state := tfsdk.State{Schema: schemaResp.Schema, Raw: onboardingTestRaw(t, schemaResp.Schema, map[string]tftypes.Value{

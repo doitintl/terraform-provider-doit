@@ -179,20 +179,9 @@ func buildGcpRequirementsFeatures(ctx context.Context, features []modelsv2.Requi
 func buildGcpRequirementsFeature(ctx context.Context, feature modelsv2.RequirementsFeature) (ds.FeaturesValue, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
-	additionalScopes := []ds.AdditionalScopesValue{}
+	var additionalScopes []modelsv2.PermissionFragment
 	if feature.AdditionalScopes != nil {
-		for _, scope := range *feature.AdditionalScopes {
-			permissions, d := mapStringList(ctx, &scope.Permissions)
-			diags.Append(d...)
-			value, d := ds.NewAdditionalScopesValue(ds.AdditionalScopesValue{}.AttributeTypes(ctx), map[string]attr.Value{
-				"permissions": permissions,
-				"phase":       types.StringValue(scope.Phase),
-				"recipient":   types.StringValue(scope.Recipient),
-				"scope_kind":  types.StringValue(scope.ScopeKind),
-			})
-			diags.Append(d...)
-			additionalScopes = append(additionalScopes, value)
-		}
+		additionalScopes = *feature.AdditionalScopes
 	}
 
 	requiredInputs := []ds.RequiredInputsValue{}
@@ -228,7 +217,7 @@ func buildGcpRequirementsFeature(ctx context.Context, feature modelsv2.Requireme
 		return ds.NewFeaturesValueNull(), diags
 	}
 
-	additionalScopesList, d := types.ListValueFrom(ctx, ds.AdditionalScopesValue{}.Type(ctx), additionalScopes)
+	additionalScopesList, d := buildGcpRequirementsAdditionalScopes(ctx, additionalScopes)
 	diags.Append(d...)
 	requiredInputsList, d := types.ListValueFrom(ctx, ds.RequiredInputsValue{}.Type(ctx), requiredInputs)
 	diags.Append(d...)

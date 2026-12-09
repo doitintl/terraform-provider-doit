@@ -97,7 +97,7 @@ func TestCloudconnectV2GcpConnectionCreate_StoresTheRegisteredConnection(t *test
 			http.MethodPost: {jsonResponse(http.StatusCreated, testGcpConnectionJSON)},
 		})
 
-		r := &cloudconnectV2GcpConnectionResource{client: newTestV2Client(t, server, "")}
+		r := &cloudconnectV2GcpConnectionResource{client: newTestV2Client(t, server)}
 		plan := gcpConnectionTestPlan(t, []string{"core", "bigquery-finops"}, gcpFeatureInputsValue(t, "EU"))
 		resp := &resource.CreateResponse{State: tfsdk.State{Schema: plan.Schema, Raw: tftypes.NewValue(plan.Raw.Type(), nil)}}
 
@@ -148,7 +148,7 @@ func TestCloudconnectV2GcpConnectionCreate_DoesNotRetryAGateFailure(t *testing.T
 			http.MethodPost: {problemResponse(http.StatusUnprocessableEntity, "onboarding.registration_gate_failed", false)},
 		})
 
-		r := &cloudconnectV2GcpConnectionResource{client: newTestV2Client(t, server, "")}
+		r := &cloudconnectV2GcpConnectionResource{client: newTestV2Client(t, server)}
 		plan := gcpConnectionTestPlan(t, []string{"core"}, resource_cloudconnect_v2_gcp_connection.NewFeatureInputsValueNull())
 		resp := &resource.CreateResponse{State: tfsdk.State{Schema: plan.Schema, Raw: tftypes.NewValue(plan.Raw.Type(), nil)}}
 
@@ -177,7 +177,7 @@ func TestCloudconnectV2GcpConnectionCreate_RetriesAccessNotPropagated(t *testing
 			},
 		})
 
-		r := &cloudconnectV2GcpConnectionResource{client: newTestV2Client(t, server, "")}
+		r := &cloudconnectV2GcpConnectionResource{client: newTestV2Client(t, server)}
 		plan := gcpConnectionTestPlan(t, []string{"core", "bigquery-finops"}, gcpFeatureInputsValue(t, "EU"))
 		resp := &resource.CreateResponse{State: tfsdk.State{Schema: plan.Schema, Raw: tftypes.NewValue(plan.Raw.Type(), nil)}}
 
@@ -201,7 +201,7 @@ func TestCloudconnectV2GcpConnectionUpdate_ReportsAStaleEtag(t *testing.T) {
 		writeProblem(w, http.StatusPreconditionFailed, "precondition_failed", false)
 	}))
 
-	r := &cloudconnectV2GcpConnectionResource{client: newTestV2Client(t, server, "")}
+	r := &cloudconnectV2GcpConnectionResource{client: newTestV2Client(t, server)}
 	plan := gcpConnectionTestPlan(t, []string{"core"}, resource_cloudconnect_v2_gcp_connection.NewFeatureInputsValueNull())
 	s := gcpConnectionTestSchema(t)
 	state := tfsdk.State{Schema: s, Raw: onboardingTestRaw(t, s, map[string]tftypes.Value{
@@ -534,7 +534,7 @@ func TestCloudconnectV2GcpConnectionDelete_RefreshesStaleEtag(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 
-	r := &cloudconnectV2GcpConnectionResource{client: newTestV2Client(t, server, "")}
+	r := &cloudconnectV2GcpConnectionResource{client: newTestV2Client(t, server)}
 	s := gcpConnectionTestSchema(t)
 	state := tfsdk.State{Schema: s, Raw: onboardingTestRaw(t, s, map[string]tftypes.Value{
 		"id":   tftypes.NewValue(tftypes.String, "google-cloud-100000000000000000001"),
@@ -570,7 +570,7 @@ func TestCloudconnectV2GcpConnectionCreate_SuggestsImportWhenTheConnectionExists
 		http.MethodPost: {problemResponse(http.StatusConflict, problemCodeConnectionExists, false)},
 	})
 
-	r := &cloudconnectV2GcpConnectionResource{client: newTestV2Client(t, server, "")}
+	r := &cloudconnectV2GcpConnectionResource{client: newTestV2Client(t, server)}
 	plan := gcpConnectionTestPlan(t, []string{"core"}, resource_cloudconnect_v2_gcp_connection.NewFeatureInputsValueNull())
 	resp := &resource.CreateResponse{State: tfsdk.State{Schema: plan.Schema, Raw: tftypes.NewValue(plan.Raw.Type(), nil)}}
 
@@ -597,7 +597,7 @@ func TestCloudconnectV2GcpConnectionUpdate_RetriesABusyConnectionWithTheSameEtag
 			jsonResponse(http.StatusOK, testGcpConnectionJSON)(w)
 		}))
 
-		r := &cloudconnectV2GcpConnectionResource{client: newTestV2Client(t, server, "")}
+		r := &cloudconnectV2GcpConnectionResource{client: newTestV2Client(t, server)}
 		plan := gcpConnectionTestPlan(t, []string{"core", "bigquery-finops"}, gcpFeatureInputsValue(t, "EU"))
 		state := gcpConnectionTestState(t, `"1.current"`)
 		resp := &resource.UpdateResponse{State: state}
@@ -622,7 +622,7 @@ func TestCloudconnectV2GcpConnectionDelete_RetriesABusyConnection(t *testing.T) 
 			},
 		})
 
-		r := &cloudconnectV2GcpConnectionResource{client: newTestV2Client(t, server, "")}
+		r := &cloudconnectV2GcpConnectionResource{client: newTestV2Client(t, server)}
 		state := gcpConnectionTestState(t, `"1.current"`)
 		resp := &resource.DeleteResponse{State: state}
 
@@ -656,7 +656,7 @@ func TestCloudconnectV2GcpConnectionDelete_ConnectionAlreadyGone(t *testing.T) {
 				http.MethodDelete: {problemResponse(http.StatusPreconditionFailed, "precondition_failed", false)},
 			})
 
-			r := &cloudconnectV2GcpConnectionResource{client: newTestV2Client(t, server, "")}
+			r := &cloudconnectV2GcpConnectionResource{client: newTestV2Client(t, server)}
 			s := gcpConnectionTestSchema(t)
 			state := tfsdk.State{Schema: s, Raw: onboardingTestRaw(t, s, map[string]tftypes.Value{
 				"id":   tftypes.NewValue(tftypes.String, "google-cloud-100000000000000000001"),

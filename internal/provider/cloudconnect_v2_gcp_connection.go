@@ -3,7 +3,6 @@ package provider
 import (
 	"context"
 	"fmt"
-	"time"
 
 	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_cloudconnect_v2_gcp_connection"
@@ -155,7 +154,7 @@ func buildGcpConnectionRegistration(ctx context.Context, registration *modelsv2.
 	return resource_cloudconnect_v2_gcp_connection.NewRegistrationValue(
 		resource_cloudconnect_v2_gcp_connection.RegistrationValue{}.AttributeTypes(ctx),
 		map[string]attr.Value{
-			"registration_time": timeValue(nullableToPointer(registration.RegistrationTime)),
+			"registration_time": nullableTimeToString(registration.RegistrationTime),
 			"status":            types.StringValue(string(registration.Status)),
 		},
 	)
@@ -168,7 +167,7 @@ func buildGcpConnectionBaselineChecks(ctx context.Context, checks *modelsv2.Base
 	return resource_cloudconnect_v2_gcp_connection.NewBaselineChecksValue(
 		resource_cloudconnect_v2_gcp_connection.BaselineChecksValue{}.AttributeTypes(ctx),
 		map[string]attr.Value{
-			"check_time": timeValue(nullableToPointer(checks.CheckTime)),
+			"check_time": nullableTimeToString(checks.CheckTime),
 			"status":     types.StringValue(string(checks.Status)),
 		},
 	)
@@ -190,7 +189,7 @@ func buildGcpConnectionFeatureVerification(ctx context.Context, verification *mo
 			"catalog_version":  types.StringPointerValue(nullableToPointer(verification.CatalogVersion)),
 			"checked_revision": types.StringPointerValue(nullableToPointer(verification.CheckedRevision)),
 			"checks":           checks,
-			"observation_time": timeValue(nullableToPointer(verification.ObservationTime)),
+			"observation_time": nullableTimeToString(verification.ObservationTime),
 			"status":           types.StringValue(string(verification.Status)),
 		},
 	)
@@ -205,11 +204,7 @@ func buildGcpConnectionVerificationChecks(ctx context.Context, checks *[]modelsv
 	values := []resource_cloudconnect_v2_gcp_connection.ChecksValue{}
 	if checks != nil {
 		for _, check := range *checks {
-			missingPermissions := []string{}
-			if check.MissingPermissions != nil {
-				missingPermissions = *check.MissingPermissions
-			}
-			permissions, d := types.ListValueFrom(ctx, types.StringType, missingPermissions)
+			permissions, d := mapStringList(ctx, check.MissingPermissions)
 			diags.Append(d...)
 
 			value, d := resource_cloudconnect_v2_gcp_connection.NewChecksValue(
@@ -219,7 +214,7 @@ func buildGcpConnectionVerificationChecks(ctx context.Context, checks *[]modelsv
 					"error_code":          types.StringPointerValue(check.ErrorCode),
 					"feature_id":          types.StringValue(check.FeatureId),
 					"missing_permissions": permissions,
-					"observation_time":    timeValue(nullableToPointer(check.ObservationTime)),
+					"observation_time":    nullableTimeToString(check.ObservationTime),
 					"status":              types.StringValue(string(check.Status)),
 				},
 			)
@@ -325,14 +320,6 @@ func buildGcpConnectionFollowUps(ctx context.Context, followUps *[]modelsv2.Foll
 	list, d := types.ListValueFrom(ctx, elemType, values)
 	diags.Append(d...)
 	return list, diags
-}
-
-// timeValue formats an API timestamp, or returns null when there is none.
-func timeValue(t *time.Time) types.String {
-	if t == nil {
-		return types.StringNull()
-	}
-	return types.StringValue(t.UTC().Format(time.RFC3339Nano))
 }
 
 // overlayCloudconnectV2GcpConnectionComputedFields keeps the planned values and

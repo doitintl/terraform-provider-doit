@@ -53,7 +53,7 @@ func TestBillingGcpAccountDataSource_Read(t *testing.T) {
 	server, _ := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
 		http.MethodGet: {jsonResponse(http.StatusOK, testBillingAccountJSON)},
 	})
-	d := &billingGcpAccountDataSource{client: newTestV2Client(t, server, "")}
+	d := &billingGcpAccountDataSource{client: newTestV2Client(t, server)}
 
 	data, resp := readBillingGcpAccountTestConfig(t, d, testBillingAccountID)
 	if resp.Diagnostics.HasError() {
@@ -75,7 +75,7 @@ func TestBillingGcpAccountDataSource_FailedWithoutExport(t *testing.T) {
 	server, _ := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
 		http.MethodGet: {jsonResponse(http.StatusOK, `{"id":"012345-6789AB-CDEF01","billingAccountId":"012345-6789AB-CDEF01","status":"failed","failureReason":"connect again"}`)},
 	})
-	d := &billingGcpAccountDataSource{client: newTestV2Client(t, server, "")}
+	d := &billingGcpAccountDataSource{client: newTestV2Client(t, server)}
 
 	data, resp := readBillingGcpAccountTestConfig(t, d, testBillingAccountID)
 	if resp.Diagnostics.HasError() {
@@ -92,7 +92,7 @@ func TestBillingGcpAccountDataSource_FailedWithoutExport(t *testing.T) {
 
 func TestBillingGcpAccountDataSource_UnknownConfig(t *testing.T) {
 	server, recorder := newBillingTestServer(t, nil)
-	d := &billingGcpAccountDataSource{client: newTestV2Client(t, server, "")}
+	d := &billingGcpAccountDataSource{client: newTestV2Client(t, server)}
 
 	data, resp := readBillingGcpAccountTestConfig(t, d, "")
 	if resp.Diagnostics.HasError() {
@@ -112,7 +112,7 @@ func TestBillingGcpAccountDataSource_NotConnected(t *testing.T) {
 	server, _ := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
 		http.MethodGet: {problemResponse(http.StatusNotFound, "not_found", false)},
 	})
-	d := &billingGcpAccountDataSource{client: newTestV2Client(t, server, "")}
+	d := &billingGcpAccountDataSource{client: newTestV2Client(t, server)}
 
 	_, resp := readBillingGcpAccountTestConfig(t, d, testBillingAccountID)
 
@@ -129,7 +129,7 @@ func TestBillingGcpAccountDataSource_ReportsARefusal(t *testing.T) {
 	server, _ := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
 		http.MethodGet: {problemResponse(http.StatusForbidden, "forbidden", false)},
 	})
-	d := &billingGcpAccountDataSource{client: newTestV2Client(t, server, "")}
+	d := &billingGcpAccountDataSource{client: newTestV2Client(t, server)}
 
 	_, resp := readBillingGcpAccountTestConfig(t, d, testBillingAccountID)
 

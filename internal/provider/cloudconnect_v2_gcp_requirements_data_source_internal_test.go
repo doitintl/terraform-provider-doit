@@ -42,7 +42,7 @@ func readGcpRequirementsTestConfig(t *testing.T, d *cloudconnectV2GcpRequirement
 
 func TestCloudconnectV2GcpRequirementsDataSource_UnknownConfig(t *testing.T) {
 	server, recorder := newBillingTestServer(t, nil)
-	d := &cloudconnectV2GcpRequirementsDataSource{client: newTestV2Client(t, server, "")}
+	d := &cloudconnectV2GcpRequirementsDataSource{client: newTestV2Client(t, server)}
 
 	tests := []struct {
 		name              string
@@ -87,7 +87,7 @@ func TestCloudconnectV2GcpRequirementsDataSource_ReportsARefusal(t *testing.T) {
 	server, _ := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
 		http.MethodPost: {problemResponse(http.StatusUnprocessableEntity, "validation_failed", false)},
 	})
-	d := &cloudconnectV2GcpRequirementsDataSource{client: newTestV2Client(t, server, "")}
+	d := &cloudconnectV2GcpRequirementsDataSource{client: newTestV2Client(t, server)}
 
 	resp := readGcpRequirementsTestConfig(t, d, map[string]tftypes.Value{
 		"scope_kind": tftypes.NewValue(tftypes.String, "gcp_project"),
