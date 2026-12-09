@@ -324,16 +324,16 @@ Read-Only:
 Read-Only:
 
 - `application_id` (String) DoiT multi-tenant Microsoft Entra application UUID for Azure Cloud Connect.
-- `customer_binding` (String) Required Azure role assignment description marker (`doit-cloud-connect:<sha256>`).
+- `customer_binding` (String) Marker (`doit-cloud-connect-owner:<sha256>`) that ties the service account to your DoiT account. Set it as the description of the service account: DoiT refuses the registration without it. Null when `preconditions.status` is not `satisfied` or no `feature_ids` are selected.
 - `external_id` (String) Customer External ID for AWS IAM trust policy.
 - `findings` (Attributes List) (see [below for nested schema](#nestedatt--identity--findings))
-- `impersonation_principal` (String)
-- `impersonation_role` (String)
+- `impersonation_principal` (String) DoiT principal to grant `impersonation_role` on the service account, as an IAM member (`serviceAccount:<email>`).
+- `impersonation_role` (String) Role to grant `impersonation_principal` on the service account, so that DoiT can impersonate it.
 - `kind` (String)
 - `role_name` (String)
 - `service_account_email` (String)
-- `service_account_id` (String)
-- `service_account_project_id` (String)
+- `service_account_id` (String) Account ID of the service account (the part of the email before `@`).
+- `service_account_project_id` (String) Project that hosts the service account DoiT impersonates.
 - `status` (String)
 - `trusted_principals` (List of String)
 

@@ -32,6 +32,13 @@ resource "google_service_account" "doit" {
   description  = local.identity.customer_binding
 
   depends_on = [google_project_service.doit]
+
+  lifecycle {
+    precondition {
+      condition     = local.identity.customer_binding != null
+      error_message = "DoiT returned no description for the service account. See `preconditions.findings` of the requirements read: a selected feature may not be in your plan."
+    }
+  }
 }
 
 resource "google_project_iam_custom_role" "doit" {

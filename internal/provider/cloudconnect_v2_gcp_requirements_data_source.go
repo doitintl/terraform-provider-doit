@@ -149,6 +149,21 @@ func (d *cloudconnectV2GcpRequirementsDataSource) Schema(ctx context.Context, _ 
 		},
 	}
 
+	// The spec describes customer_binding for Azure and leaves the Google
+	// Cloud identity fields without a description.
+	identity := s.Attributes["identity"].(schema.SingleNestedAttribute) //nolint:forcetypeassert // The generated schema defines it.
+	for name, description := range map[string]string{
+		"customer_binding":           "Marker (`doit-cloud-connect-owner:<sha256>`) that ties the service account to your DoiT account. Set it as the description of the service account: DoiT refuses the registration without it. Null when `preconditions.status` is not `satisfied` or no `feature_ids` are selected.",
+		"service_account_project_id": "Project that hosts the service account DoiT impersonates.",
+		"service_account_id":         "Account ID of the service account (the part of the email before `@`).",
+		"impersonation_principal":    "DoiT principal to grant `impersonation_role` on the service account, as an IAM member (`serviceAccount:<email>`).",
+		"impersonation_role":         "Role to grant `impersonation_principal` on the service account, so that DoiT can impersonate it.",
+	} {
+		a := identity.Attributes[name].(schema.StringAttribute) //nolint:forcetypeassert // The generated schema defines it.
+		a.Description, a.MarkdownDescription = description, description
+		identity.Attributes[name] = a
+	}
+
 	s.Description = "Resolves what to set up in Google Cloud before registering a `doit_cloudconnect_v2_gcp_connection`: " +
 		"the service account DoiT impersonates, the IAM permissions of each feature, setup artifacts and the current feature catalog version. " +
 		"The read changes nothing."
