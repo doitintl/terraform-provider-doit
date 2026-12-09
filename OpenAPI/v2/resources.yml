@@ -4,4 +4,17 @@
 # while this file has no entries.
 provider:
   name: doit
-resources: {}
+resources:
+  cloudconnect_v2_aws_account:
+    create:
+      path: /onboarding/v2/cloud-connect/aws/accounts
+      method: POST
+    read:
+      path: /onboarding/v2/cloud-connect/aws/accounts/{id}
+      method: GET
+    update:
+      path: /onboarding/v2/cloud-connect/aws/accounts/{id}
+      method: PATCH
+    delete:
+      path: /onboarding/v2/cloud-connect/aws/accounts/{id}
+      method: DELETE

@@ -121,14 +121,6 @@ func describeAttributionReportDataSource(attributes map[string]schema.Attribute,
 	}, attributePath)
 }
 
-// appendDescriptionNote appends note as its own line of a generated description.
-func appendDescriptionNote(description, note string) string {
-	if description == "" {
-		return note
-	}
-	return description + "\n" + note
-}
-
 // Documentation for doit_report_query, the one place attribution queries work.
 const (
 	attributionQueryDataSourceNote = "`attribution` queries one DoiT Attribute attribution. It needs an Attribute " +
