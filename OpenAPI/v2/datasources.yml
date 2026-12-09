@@ -4,4 +4,11 @@
 # while this file has no entries.
 provider:
   name: doit
-data_sources: {}
+data_sources:
+  cloudconnect_v2_aws_requirements:
+    read:
+      path: /onboarding/v2/cloud-connect/aws/requirements
+      method: POST
+    schema:
+      ignores:
+        - dryRun
