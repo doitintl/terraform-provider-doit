@@ -1,0 +1,1161 @@
+{
+	"datasources": [
+		{
+			"name": "cloudconnect_v2_aws_requirements",
+			"schema": {
+				"attributes": [
+					{
+						"name": "account_id",
+						"string": {
+							"computed_optional_required": "computed"
+						}
+					},
+					{
+						"name": "artifacts",
+						"list_nested": {
+							"computed_optional_required": "computed",
+							"nested_object": {
+								"attributes": [
+									{
+										"name": "artifact_id",
+										"string": {
+											"computed_optional_required": "computed"
+										}
+									},
+									{
+										"name": "changes",
+										"list_nested": {
+											"computed_optional_required": "computed",
+											"nested_object": {
+												"attributes": [
+													{
+														"name": "action",
+														"string": {
+															"computed_optional_required": "computed"
+														}
+													},
+													{
+														"name": "member",
+														"string": {
+															"computed_optional_required": "computed"
+														}
+													},
+													{
+														"name": "resource",
+														"string": {
+															"computed_optional_required": "computed"
+														}
+													},
+													{
+														"name": "role",
+														"string": {
+															"computed_optional_required": "computed"
+														}
+													},
+													{
+														"name": "values",
+														"list": {
+															"computed_optional_required": "computed",
+															"element_type": {
+																"string": {}
+															}
+														}
+													}
+												]
+											}
+										}
+									},
+									{
+										"name": "entrypoint",
+										"string": {
+											"computed_optional_required": "computed"
+										}
+									},
+									{
+										"name": "files",
+										"list_nested": {
+											"computed_optional_required": "computed",
+											"nested_object": {
+												"attributes": [
+													{
+														"name": "path",
+														"string": {
+															"computed_optional_required": "computed"
+														}
+													},
+													{
+														"name": "sha256",
+														"string": {
+															"computed_optional_required": "computed"
+														}
+													},
+													{
+														"name": "url",
+														"string": {
+															"computed_optional_required": "computed"
+														}
+													}
+												]
+											}
+										}
+									},
+									{
+										"name": "findings",
+										"list_nested": {
+											"computed_optional_required": "computed",
+											"nested_object": {
+												"attributes": [
+													{
+														"name": "code",
+														"string": {
+															"computed_optional_required": "computed"
+														}
+													},
+													{
+														"name": "feature_id",
+														"string": {
+															"computed_optional_required": "computed"
+														}
+													},
+													{
+														"name": "field",
+														"string": {
+															"computed_optional_required": "computed"
+														}
+													},
+													{
+														"name": "message",
+														"string": {
+															"computed_optional_required": "computed"
+														}
+													},
+													{
+														"name": "missing_inputs",
+														"list": {
+															"computed_optional_required": "computed",
+															"element_type": {
+																"string": {}
+															}
+														}
+													},
+													{
+														"name": "missing_permissions",
+														"list": {
+															"computed_optional_required": "computed",
+															"element_type": {
+																"string": {}
+															}
+														}
+													}
+												]
+											}
+										}
+									},
+									{
+										"name": "inline_content",
+										"string": {
+											"computed_optional_required": "computed"
+										}
+									},
+									{
+										"name": "kind",
+										"string": {
+											"computed_optional_required": "computed"
+										}
+									},
+									{
+										"name": "parameters",
+										"string": {
+											"computed_optional_required": "computed",
+											"custom_type": {
+												"import": {
+													"path": "github.com/hashicorp/terraform-plugin-framework-jsontypes/jsontypes"
+												},
+												"type": "jsontypes.NormalizedType{}",
+												"value_type": "jsontypes.Normalized"
+											},
+											"description": "Resolved artifact parameters keyed by parameter name. Value is JSON-encoded."
+										}
+									},
+									{
+										"name": "registration",
+										"string": {
+											"computed_optional_required": "computed"
+										}
+									},
+									{
+										"name": "registration_handoff",
+										"single_nested": {
+											"computed_optional_required": "computed",
+											"attributes": [
+												{
+													"name": "connection_id",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "descriptor_file",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "endpoint_path",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "form_fields",
+													"map": {
+														"computed_optional_required": "computed",
+														"element_type": {
+															"string": {}
+														},
+														"description": "Optional additional registration form fields such as BigQuery location or dataset ID."
+													}
+												},
+												{
+													"name": "method",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												}
+											],
+											"description": "Registration step to call after manual or shell artifact deployment."
+										}
+									},
+									{
+										"name": "required_tools",
+										"list": {
+											"computed_optional_required": "computed",
+											"element_type": {
+												"string": {}
+											}
+										}
+									},
+									{
+										"name": "requirements_satisfied",
+										"bool": {
+											"computed_optional_required": "computed"
+										}
+									},
+									{
+										"name": "source",
+										"string": {
+											"computed_optional_required": "computed"
+										}
+									},
+									{
+										"name": "template_url",
+										"string": {
+											"computed_optional_required": "computed"
+										}
+									},
+									{
+										"name": "trust_statements",
+										"list_nested": {
+											"computed_optional_required": "computed",
+											"nested_object": {
+												"attributes": [
+													{
+														"name": "external_id",
+														"string": {
+															"computed_optional_required": "computed"
+														}
+													},
+													{
+														"name": "principal",
+														"string": {
+															"computed_optional_required": "computed"
+														}
+													}
+												]
+											},
+											"description": "Cross-account trust statements required by the artifact when declared separately."
+										}
+									},
+									{
+										"name": "update",
+										"single_nested": {
+											"computed_optional_required": "computed",
+											"attributes": [
+												{
+													"name": "parameters",
+													"list_nested": {
+														"computed_optional_required": "computed",
+														"nested_object": {
+															"attributes": [
+																{
+																	"name": "parameter_key",
+																	"string": {
+																		"computed_optional_required": "computed"
+																	}
+																},
+																{
+																	"name": "parameter_value",
+																	"string": {
+																		"computed_optional_required": "computed"
+																	}
+																},
+																{
+																	"name": "use_previous_value",
+																	"bool": {
+																		"computed_optional_required": "computed"
+																	}
+																}
+															]
+														},
+														"description": "Full CloudFormation parameter list for updating the stack."
+													}
+												},
+												{
+													"name": "preserved_parameters",
+													"list": {
+														"computed_optional_required": "computed",
+														"element_type": {
+															"string": {}
+														},
+														"description": "Parameter keys preserved at their deployed values (for example externally provisioned `ExpertAdvice`)."
+													}
+												},
+												{
+													"name": "stack_name",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "Name of the existing CloudFormation stack to update."
+													}
+												},
+												{
+													"name": "stack_set",
+													"single_nested": {
+														"computed_optional_required": "computed",
+														"attributes": [
+															{
+																"name": "parameters",
+																"list_nested": {
+																	"computed_optional_required": "computed",
+																	"nested_object": {
+																		"attributes": [
+																			{
+																				"name": "parameter_key",
+																				"string": {
+																					"computed_optional_required": "computed"
+																				}
+																			},
+																			{
+																				"name": "parameter_value",
+																				"string": {
+																					"computed_optional_required": "computed"
+																				}
+																			},
+																			{
+																				"name": "use_previous_value",
+																				"bool": {
+																					"computed_optional_required": "computed"
+																				}
+																			}
+																		]
+																	},
+																	"description": "Full CloudFormation parameter list for updating the StackSet."
+																}
+															},
+															{
+																"name": "stack_set_name",
+																"string": {
+																	"computed_optional_required": "computed",
+																	"description": "Name of the CloudFormation StackSet to update."
+																}
+															}
+														],
+														"description": "Alternative members-only organization update instructions. No AWS mutation is performed. Choose this or the parent-stack update, which updates management resources and members. The member template URL comes from the parent artifact's `files` list (`member.yml`); callers format the `aws cloudformation update-stack-set` CLI using PascalCase AWS parameter keys (`ParameterKey`, `ParameterValue`, `UsePreviousValue`) in `us-east-1` with `--permission-model SERVICE_MANAGED`."
+													}
+												}
+											],
+											"description": "Data-only update instructions for an existing customer-owned stack in `us-east-1` using the canonical role, only when requirements are satisfied. Selected switches are enabled and deselected switches disabled; other parameters retain deployed values. Externally provisioned Expert Advice can be preserved (`preservedParameters`). The template URL comes from `artifact.templateUrl` (member) or `artifact.files` (`management.yml` for organization). Callers format their own AWS CLI (`CAPABILITY_NAMED_IAM`) or console links (console links cannot prefill parameters). No AWS mutation or customer-specific template upload occurs."
+										}
+									},
+									{
+										"name": "version",
+										"string": {
+											"computed_optional_required": "computed"
+										}
+									}
+								]
+							}
+						}
+					},
+					{
+						"name": "auxiliary_roles",
+						"list_nested": {
+							"computed_optional_required": "computed",
+							"nested_object": {
+								"attributes": [
+									{
+										"name": "description",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Optional IAM role description."
+										}
+									},
+									{
+										"name": "inline_policies",
+										"list_nested": {
+											"computed_optional_required": "computed",
+											"nested_object": {
+												"attributes": [
+													{
+														"name": "description",
+														"string": {
+															"computed_optional_required": "computed",
+															"description": "Human-readable policy description."
+														}
+													},
+													{
+														"name": "document",
+														"string": {
+															"computed_optional_required": "computed",
+															"description": "Compact canonical IAM policy JSON string."
+														}
+													},
+													{
+														"name": "name",
+														"string": {
+															"computed_optional_required": "computed",
+															"description": "Policy name suffix or inline policy name."
+														}
+													}
+												]
+											},
+											"description": "Inline IAM policies to attach to this auxiliary role."
+										}
+									},
+									{
+										"name": "key",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Stable identifier for Terraform auxiliary role indexing."
+										}
+									},
+									{
+										"name": "managed_policy_arns",
+										"list": {
+											"computed_optional_required": "computed",
+											"element_type": {
+												"string": {}
+											},
+											"description": "AWS-managed policy ARNs to attach to this auxiliary role."
+										}
+									},
+									{
+										"name": "max_session_duration",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Maximum session duration as an ISO 8601 duration when non-default; convert to seconds for AWS IAM."
+										}
+									},
+									{
+										"name": "role_name",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "AWS IAM role name."
+										}
+									},
+									{
+										"name": "tags",
+										"map": {
+											"computed_optional_required": "computed",
+											"element_type": {
+												"string": {}
+											},
+											"description": "Resource tags to apply to the auxiliary role."
+										}
+									},
+									{
+										"name": "trust_policy_document",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Compact canonical assume-role trust policy JSON string."
+										}
+									}
+								]
+							},
+							"description": "Feature-specific auxiliary IAM roles required alongside the primary role (empty on discovery calls)."
+						}
+					},
+					{
+						"name": "catalog_version",
+						"string": {
+							"computed_optional_required": "computed"
+						}
+					},
+					{
+						"name": "features",
+						"list_nested": {
+							"computed_optional_required": "computed",
+							"nested_object": {
+								"attributes": [
+									{
+										"name": "additional_scopes",
+										"list_nested": {
+											"computed_optional_required": "computed",
+											"nested_object": {
+												"attributes": [
+													{
+														"name": "permissions",
+														"list": {
+															"computed_optional_required": "computed",
+															"element_type": {
+																"string": {}
+															},
+															"description": "Cloud IAM permission strings required at the secondary scope."
+														}
+													},
+													{
+														"name": "phase",
+														"string": {
+															"computed_optional_required": "computed",
+															"description": "Lifecycle phase when these permissions are required (for example `deployment` or `runtime`)."
+														}
+													},
+													{
+														"name": "recipient",
+														"string": {
+															"computed_optional_required": "computed",
+															"description": "Principal that receives these permissions (for example `service_account`)."
+														}
+													},
+													{
+														"name": "scope_kind",
+														"string": {
+															"computed_optional_required": "computed",
+															"description": "Secondary cloud scope kind where these additional permissions must be granted (for example `gcp_project`)."
+														}
+													}
+												]
+											},
+											"description": "Additional permission grants required on secondary scopes outside the primary target scope (for example GCP host-project permissions)."
+										}
+									},
+									{
+										"name": "findings",
+										"list_nested": {
+											"computed_optional_required": "computed",
+											"nested_object": {
+												"attributes": [
+													{
+														"name": "code",
+														"string": {
+															"computed_optional_required": "computed"
+														}
+													},
+													{
+														"name": "feature_id",
+														"string": {
+															"computed_optional_required": "computed"
+														}
+													},
+													{
+														"name": "field",
+														"string": {
+															"computed_optional_required": "computed"
+														}
+													},
+													{
+														"name": "message",
+														"string": {
+															"computed_optional_required": "computed"
+														}
+													},
+													{
+														"name": "missing_inputs",
+														"list": {
+															"computed_optional_required": "computed",
+															"element_type": {
+																"string": {}
+															}
+														}
+													},
+													{
+														"name": "missing_permissions",
+														"list": {
+															"computed_optional_required": "computed",
+															"element_type": {
+																"string": {}
+															}
+														}
+													}
+												]
+											},
+											"description": "Feature-specific prerequisite or validation findings."
+										}
+									},
+									{
+										"name": "health_checks",
+										"list": {
+											"computed_optional_required": "computed",
+											"element_type": {
+												"string": {}
+											},
+											"description": "Health-check kinds evaluated for this feature."
+										}
+									},
+									{
+										"name": "id",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Feature identifier evaluated at this scope."
+										}
+									},
+									{
+										"name": "managed_policies",
+										"list": {
+											"computed_optional_required": "computed",
+											"element_type": {
+												"string": {}
+											},
+											"description": "Accepted cloud managed policies for this feature."
+										}
+									},
+									{
+										"name": "permissions",
+										"list": {
+											"computed_optional_required": "computed",
+											"element_type": {
+												"string": {}
+											},
+											"description": "Cloud IAM permissions required at the primary target scope for this feature (GCP IAM permission strings or AWS IAM action names)."
+										}
+									},
+									{
+										"name": "required_inputs",
+										"list_nested": {
+											"computed_optional_required": "computed",
+											"nested_object": {
+												"attributes": [
+													{
+														"name": "allowed_values",
+														"list": {
+															"computed_optional_required": "computed",
+															"element_type": {
+																"string": {}
+															},
+															"description": "Enumerated valid values when `type` is `enum`."
+														}
+													},
+													{
+														"name": "default",
+														"string": {
+															"computed_optional_required": "computed",
+															"description": "Server default applied when the input is omitted or cleared."
+														}
+													},
+													{
+														"name": "description",
+														"string": {
+															"computed_optional_required": "computed",
+															"description": "Human-readable explanation of the input."
+														}
+													},
+													{
+														"name": "name",
+														"string": {
+															"computed_optional_required": "computed",
+															"description": "Input parameter name required by this feature."
+														}
+													},
+													{
+														"name": "required",
+														"bool": {
+															"computed_optional_required": "computed",
+															"description": "Whether this input must be supplied when selecting the feature."
+														}
+													},
+													{
+														"name": "type",
+														"string": {
+															"computed_optional_required": "computed",
+															"description": "Expected input value type (`string` or `enum`)."
+														}
+													}
+												]
+											},
+											"description": "Inputs that must be supplied before this feature's requirements are satisfied."
+										}
+									},
+									{
+										"name": "requirements_satisfied",
+										"bool": {
+											"computed_optional_required": "computed",
+											"description": "Whether all prerequisites and required inputs for this feature are satisfied."
+										}
+									},
+									{
+										"name": "resolved_inputs",
+										"map": {
+											"computed_optional_required": "computed",
+											"element_type": {
+												"string": {}
+											},
+											"description": "Resolved per-input values including catalog defaults."
+										}
+									},
+									{
+										"name": "roles",
+										"list_nested": {
+											"computed_optional_required": "computed",
+											"nested_object": {
+												"attributes": [
+													{
+														"name": "name",
+														"string": {
+															"computed_optional_required": "computed",
+															"description": "Azure built-in role display name (for example `Reader`)."
+														}
+													},
+													{
+														"name": "role_definition_id",
+														"string": {
+															"computed_optional_required": "computed",
+															"description": "Azure built-in role definition UUID to assign at the management group scope."
+														}
+													}
+												]
+											},
+											"description": "Azure built-in roles required at the management group scope for this feature."
+										}
+									},
+									{
+										"name": "status",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Availability and entitlement status of this feature for the customer and scope."
+										}
+									}
+								]
+							}
+						}
+					},
+					{
+						"name": "follow_ups",
+						"list_nested": {
+							"computed_optional_required": "computed",
+							"nested_object": {
+								"attributes": [
+									{
+										"name": "executor",
+										"string": {
+											"computed_optional_required": "computed"
+										}
+									},
+									{
+										"name": "kind",
+										"string": {
+											"computed_optional_required": "computed"
+										}
+									},
+									{
+										"name": "required_for",
+										"list": {
+											"computed_optional_required": "computed",
+											"element_type": {
+												"string": {}
+											}
+										}
+									}
+								]
+							}
+						}
+					},
+					{
+						"name": "identity",
+						"single_nested": {
+							"computed_optional_required": "computed",
+							"attributes": [
+								{
+									"name": "application_id",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "DoiT multi-tenant Microsoft Entra application UUID for Azure Cloud Connect."
+									}
+								},
+								{
+									"name": "customer_binding",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "Required Azure role assignment description marker (`doit-cloud-connect:\u003csha256\u003e`)."
+									}
+								},
+								{
+									"name": "external_id",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "Customer External ID for AWS IAM trust policy."
+									}
+								},
+								{
+									"name": "findings",
+									"list_nested": {
+										"computed_optional_required": "computed",
+										"nested_object": {
+											"attributes": [
+												{
+													"name": "code",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "feature_id",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "field",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "message",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "missing_inputs",
+													"list": {
+														"computed_optional_required": "computed",
+														"element_type": {
+															"string": {}
+														}
+													}
+												},
+												{
+													"name": "missing_permissions",
+													"list": {
+														"computed_optional_required": "computed",
+														"element_type": {
+															"string": {}
+														}
+													}
+												}
+											]
+										}
+									}
+								},
+								{
+									"name": "impersonation_principal",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								},
+								{
+									"name": "impersonation_role",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								},
+								{
+									"name": "kind",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								},
+								{
+									"name": "role_name",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								},
+								{
+									"name": "service_account_email",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								},
+								{
+									"name": "service_account_id",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								},
+								{
+									"name": "service_account_project_id",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								},
+								{
+									"name": "status",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								},
+								{
+									"name": "trusted_principals",
+									"list": {
+										"computed_optional_required": "computed",
+										"element_type": {
+											"string": {}
+										}
+									}
+								}
+							],
+							"description": "Resolved identity details required to grant Cloud Connect access."
+						}
+					},
+					{
+						"name": "inline_policies",
+						"list_nested": {
+							"computed_optional_required": "computed",
+							"nested_object": {
+								"attributes": [
+									{
+										"name": "description",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Human-readable policy description."
+										}
+									},
+									{
+										"name": "document",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Compact canonical IAM policy JSON string."
+										}
+									},
+									{
+										"name": "name",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Policy name suffix or inline policy name."
+										}
+									}
+								]
+							},
+							"description": "Inline IAM policies for the primary role, where each `name` is the literal AWS inline policy name such as `PartnerAccess` (empty on discovery calls)."
+						}
+					},
+					{
+						"name": "managed_policy_arns",
+						"list": {
+							"computed_optional_required": "computed",
+							"element_type": {
+								"string": {}
+							},
+							"description": "AWS-managed policy ARNs to attach to the primary role (empty on discovery calls)."
+						}
+					},
+					{
+						"name": "management_account_id",
+						"string": {
+							"computed_optional_required": "computed"
+						}
+					},
+					{
+						"name": "oidc_providers",
+						"list_nested": {
+							"computed_optional_required": "computed",
+							"nested_object": {
+								"attributes": [
+									{
+										"name": "client_id_list",
+										"list": {
+											"computed_optional_required": "computed",
+											"element_type": {
+												"string": {}
+											},
+											"description": "Allowed OIDC client IDs (audiences)."
+										}
+									},
+									{
+										"name": "key",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Stable identifier for Terraform OIDC provider indexing."
+										}
+									},
+									{
+										"name": "tags",
+										"map": {
+											"computed_optional_required": "computed",
+											"element_type": {
+												"string": {}
+											},
+											"description": "Resource tags to apply to the OIDC provider."
+										}
+									},
+									{
+										"name": "thumbprint_list",
+										"list": {
+											"computed_optional_required": "computed",
+											"element_type": {
+												"string": {}
+											},
+											"description": "OIDC root CA certificate thumbprints."
+										}
+									},
+									{
+										"name": "url",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "OIDC issuer URL."
+										}
+									}
+								]
+							},
+							"description": "AWS IAM OIDC providers required by selected features (empty on discovery calls)."
+						}
+					},
+					{
+						"name": "payer_account_id",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Associated AWS payer account ID when known, otherwise `null`."
+						}
+					},
+					{
+						"name": "policies",
+						"list_nested": {
+							"computed_optional_required": "computed",
+							"nested_object": {
+								"attributes": [
+									{
+										"name": "description",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Human-readable policy description."
+										}
+									},
+									{
+										"name": "document",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Compact canonical IAM policy JSON string."
+										}
+									},
+									{
+										"name": "name",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Policy name suffix or inline policy name."
+										}
+									}
+								]
+							},
+							"description": "Customer-managed IAM policy documents split to stay within AWS's 6,144-byte limit, where each `name` is a stable short suffix such as `core`, `write`, or `real-time-data` intended for `${roleName}-${name}` (empty on discovery calls).\n"
+						}
+					},
+					{
+						"name": "policy_version",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Resolved immutable policy snapshot version (`YYYY-MM-DD`)."
+						}
+					},
+					{
+						"name": "preconditions",
+						"single_nested": {
+							"computed_optional_required": "computed",
+							"attributes": [
+								{
+									"name": "findings",
+									"list_nested": {
+										"computed_optional_required": "computed",
+										"nested_object": {
+											"attributes": [
+												{
+													"name": "code",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "feature_id",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "field",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "message",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "missing_inputs",
+													"list": {
+														"computed_optional_required": "computed",
+														"element_type": {
+															"string": {}
+														}
+													}
+												},
+												{
+													"name": "missing_permissions",
+													"list": {
+														"computed_optional_required": "computed",
+														"element_type": {
+															"string": {}
+														}
+													}
+												}
+											]
+										}
+									}
+								},
+								{
+									"name": "status",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								}
+							],
+							"description": "Precondition evaluation summary for the target scope."
+						}
+					},
+					{
+						"name": "scope_kind",
+						"string": {
+							"computed_optional_required": "computed"
+						}
+					},
+					{
+						"name": "target_id",
+						"string": {
+							"computed_optional_required": "computed"
+						}
+					},
+					{
+						"name": "trust_policy_document",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Canonical assume-role trust policy JSON string for the primary role when features are selected, otherwise `null`."
+						}
+					},
+					{
+						"name": "variant",
+						"string": {
+							"computed_optional_required": "computed"
+						}
+					}
+				],
+				"description": "Resolve prerequisites and manage AWS account Cloud Connect access.",
+				"markdown_description": "Resolve prerequisites and manage AWS account Cloud Connect access."
+			}
+		}
+	],
+	"provider": {
+		"name": "doit"
+	},
+	"version": "0.1"
+}
