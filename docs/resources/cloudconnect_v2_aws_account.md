@@ -99,7 +99,6 @@ resource "doit_cloudconnect_v2_aws_account" "with_real_time_data" {
 
 ### Optional
 
-- `catalog_version` (String) Catalog version the connection was last created or updated against. The API records its current catalog version on every create and update. Setting it makes the change a freshness check: the API rejects the request (`409 onboarding.catalog_version_stale`) once the catalog has moved on, so a configured value has to be updated before the next change. Leave it unset unless you need that check.
 - `feature_inputs` (Attributes) Inputs of the features that need them. Omitting it removes the stored inputs. (see [below for nested schema](#nestedatt--feature_inputs))
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))
 
@@ -107,6 +106,7 @@ resource "doit_cloudconnect_v2_aws_account" "with_real_time_data" {
 
 - `baseline_checks` (Attributes) Latest background health check status. (see [below for nested schema](#nestedatt--baseline_checks))
 - `binding_id` (String) Read-only deterministic AWS scope binding key used to correlate entries in `followUps`, `plannedFollowUps`, and verification `checks` back to this account.
+- `catalog_version` (String) Version of the Cloud Connect feature catalog that the API recorded when the connection was last created or changed. Unset for connections not changed since before the v2 API.
 - `client_user_agent` (String) Bounded User-Agent of the client that last mutated the record.
 - `deployment_target_id` (String) Existing AWS Organizations root or OU deployment target ID recorded on a management-account stack, when known.
 - `etag` (String) Strong ETag matching the `ETag` response header for this AWS account. Derived solely from configuration `revision` and document incarnation; background health checks, `verify` runs, and follow-up transitions do not change `etag`.

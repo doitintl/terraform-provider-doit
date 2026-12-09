@@ -344,10 +344,11 @@ func mapCloudconnectV2AwsFollowUps(ctx context.Context, apiFollowUps *[]modelsv2
 //   - id, binding_id, role_id, registered_via, registration: stable
 //     Computed-only → always from the API.
 //   - etag, revision, health, feature_verification, follow_ups,
-//     baseline_checks, client_user_agent, stack_name, deployment_target_id:
+//     baseline_checks, client_user_agent, stack_name, deployment_target_id,
+//     catalog_version:
 //     volatile Computed-only → from the API when unknown (ModifyPlan makes
 //     them unknown on every update).
-//   - catalog_version, feature_inputs (and feature_inputs.real_time_data):
+//   - feature_inputs (and feature_inputs.real_time_data):
 //     Optional+Computed → from the API when unknown.
 func overlayCloudconnectV2AwsAccountComputedFields(ctx context.Context, apiResp *modelsv2.AwsCloudConnectAccount, plan *cloudconnectV2AwsAccountResourceModel) diag.Diagnostics {
 	// Phase 1: the fully resolved state.
@@ -393,10 +394,11 @@ func overlayCloudconnectV2AwsAccountComputedFields(ctx context.Context, apiResp 
 		plan.DeploymentTargetId = resolved.DeploymentTargetId
 	}
 
-	// Optional+Computed.
 	if plan.CatalogVersion.IsUnknown() {
 		plan.CatalogVersion = resolved.CatalogVersion
 	}
+
+	// Optional+Computed.
 	overlayCloudconnectV2AwsFeatureInputs(&resolved.FeatureInputs, &plan.FeatureInputs)
 
 	return diags
@@ -441,22 +443,15 @@ func (plan *cloudconnectV2AwsAccountResourceModel) toCreateRequest(ctx context.C
 		}
 	}
 
-	if !plan.CatalogVersion.IsUnknown() && !plan.CatalogVersion.IsNull() {
-		req.CatalogVersion = valueToNullable(plan.CatalogVersion.ValueString())
-	}
-
 	return req, diags
 }
 
 // toUpdateRequest builds the JSON Merge Patch body. feature_ids is always sent
 // (it replaces the stored set, so sending an unchanged one is a no-op and the
 // body is never empty). feature_inputs is sent only when it differs from
-// state: null removes the stored inputs. catalog_version is sent only when the
-// configuration sets it (configCatalogVersion): it is a freshness check, and
-// the plan can hold the stored value of an omitted catalog_version (an update
-// that only a plan modifier caused), which would turn into a check the user
-// never asked for and fail once the catalog moves on.
-func (plan *cloudconnectV2AwsAccountResourceModel) toUpdateRequest(ctx context.Context, state *cloudconnectV2AwsAccountResourceModel, configCatalogVersion types.String) (modelsv2.AwsCloudConnectAccountPatch, diag.Diagnostics) {
+// state: null removes the stored inputs. catalogVersion, the API's catalog
+// freshness check, is never sent (see catalog_version in Schema).
+func (plan *cloudconnectV2AwsAccountResourceModel) toUpdateRequest(ctx context.Context, state *cloudconnectV2AwsAccountResourceModel) (modelsv2.AwsCloudConnectAccountPatch, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
 	var req modelsv2.AwsCloudConnectAccountPatch
@@ -466,10 +461,6 @@ func (plan *cloudconnectV2AwsAccountResourceModel) toUpdateRequest(ctx context.C
 	req.FeatureIds = &featureIDs
 
 	setCloudconnectV2AwsFeatureInputsPatch(&req, plan.FeatureInputs, state.FeatureInputs)
-
-	if !configCatalogVersion.IsUnknown() && !configCatalogVersion.IsNull() {
-		req.CatalogVersion = valueToNullable(configCatalogVersion.ValueString())
-	}
 
 	return req, diags
 }

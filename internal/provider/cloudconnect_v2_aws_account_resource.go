@@ -67,7 +67,7 @@ func (r *cloudconnectV2AwsAccountResource) Schema(ctx context.Context, _ resourc
 		"~> Do not manage the same account with this resource and `doit_cloudconnect_aws_account`: both manage the same connection."
 
 	// Create-only in the API (PATCH accepts only feature_ids, feature_inputs
-	// and catalog_version).
+	// and the catalog_version freshness check).
 	for _, name := range []string{"account_id", "role_arn"} {
 		if attr, ok := s.Attributes[name].(schema.StringAttribute); ok {
 			attr.PlanModifiers = append(attr.PlanModifiers, stringplanmodifier.RequiresReplace())
@@ -98,14 +98,25 @@ func (r *cloudconnectV2AwsAccountResource) Schema(ctx context.Context, _ resourc
 	}
 
 	// etag, revision, health, feature_verification, follow_ups,
-	// baseline_checks, client_user_agent, stack_name and deployment_target_id
-	// change on updates or in the background: no UseStateForUnknown, and
-	// ModifyPlan marks them unknown on every update.
+	// baseline_checks, client_user_agent, stack_name, deployment_target_id
+	// and catalog_version change on updates or in the background: no
+	// UseStateForUnknown, and ModifyPlan marks them unknown on every update.
 
-	// catalog_version (Category B): the API records its current catalog
-	// version on every create and update, whether the request sends one or
-	// not, so an omitted value is not cleared but resolved from the response.
-	acknowledgeNotClearable(s, "catalog_version")
+	// catalog_version is read-only. The spec accepts catalogVersion in create
+	// and PATCH requests, but there it is a freshness check (409
+	// onboarding.catalog_version_stale when the active catalog has moved on),
+	// not a value the API stores: a PATCH that changes only catalogVersion is
+	// a no-op and the response keeps the version of the last real change
+	// (probed 2026-12-09). As a configurable attribute it would plan the same
+	// update on every run. CMP-57943 asks to make the response field
+	// read-only and move the check to a request header; the generator then
+	// produces this Computed attribute by itself, and the check could come
+	// back as a separate attribute.
+	if attr, ok := s.Attributes["catalog_version"].(schema.StringAttribute); ok {
+		attr.Optional = false
+		attr.Computed = true
+		s.Attributes["catalog_version"] = attr
+	}
 
 	// feature_inputs and feature_inputs.real_time_data (Category A): omitting
 	// the block removes the stored inputs (the update sends null). Their
@@ -131,10 +142,8 @@ func (r *cloudconnectV2AwsAccountResource) Schema(ctx context.Context, _ resourc
 		"feature_ids": "Cloud Connect features to enable on the account, such as `core` or `real-time-data`. " +
 			"The features available depend on the account and its entitlements.",
 		"feature_inputs": "Inputs of the features that need them. Omitting it removes the stored inputs.",
-		"catalog_version": "Catalog version the connection was last created or updated against. " +
-			"The API records its current catalog version on every create and update. " +
-			"Setting it makes the change a freshness check: the API rejects the request (`409 onboarding.catalog_version_stale`) " +
-			"once the catalog has moved on, so a configured value has to be updated before the next change. Leave it unset unless you need that check.",
+		"catalog_version": "Version of the Cloud Connect feature catalog that the API recorded when the connection was last created " +
+			"or changed. Unset for connections not changed since before the v2 API.",
 		"follow_ups": "Follow-up steps that changes to the connection started, such as the S3 bucket notification of `real-time-data`, " +
 			"including those of earlier changes. A step that fails is reported as a warning by the apply that started it.",
 		"health": "Cached health of the connection per feature, including features that are no longer selected. " +
@@ -171,6 +180,7 @@ func (r *cloudconnectV2AwsAccountResource) ModifyPlan(ctx context.Context, req r
 		path.Root("client_user_agent"),
 		path.Root("stack_name"),
 		path.Root("deployment_target_id"),
+		path.Root("catalog_version"),
 	)
 }
 
@@ -302,14 +312,7 @@ func (r *cloudconnectV2AwsAccountResource) Update(ctx context.Context, req resou
 	ctx, cancel := context.WithTimeout(ctx, updateTimeout)
 	defer cancel()
 
-	// catalog_version is sent only when configured (see toUpdateRequest).
-	var configCatalogVersion types.String
-	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("catalog_version"), &configCatalogVersion)...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	apiReq, diags := plan.toUpdateRequest(ctx, &state, configCatalogVersion)
+	apiReq, diags := plan.toUpdateRequest(ctx, &state)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return

@@ -226,6 +226,18 @@ func TestCloudconnectV2AwsAccountSchema_CreateOnlyAttributesRequireReplace(t *te
 	}
 }
 
+// catalog_version is read-only (CMP-57943): the API does not store the
+// catalogVersion a request sends.
+func TestCloudconnectV2AwsAccountSchema_CatalogVersionIsReadOnly(t *testing.T) {
+	attr, ok := testCloudconnectV2AwsSchema(t).Attributes["catalog_version"].(schema.StringAttribute)
+	if !ok {
+		t.Fatalf("catalog_version is %T", testCloudconnectV2AwsSchema(t).Attributes["catalog_version"])
+	}
+	if attr.Optional || attr.Required || !attr.Computed {
+		t.Errorf("catalog_version: Optional=%v Required=%v Computed=%v, want Computed only", attr.Optional, attr.Required, attr.Computed)
+	}
+}
+
 func TestCloudconnectV2AwsAccountToCreateRequest(t *testing.T) {
 	ctx := t.Context()
 
@@ -235,7 +247,7 @@ func TestCloudconnectV2AwsAccountToCreateRequest(t *testing.T) {
 		want   string
 	}{
 		{
-			name:   "inputs and catalog version unknown",
+			name:   "no inputs, catalog version unknown",
 			modify: func(m *cloudconnectV2AwsAccountResourceModel) { m.CatalogVersion = types.StringUnknown() },
 			want:   `{"accountId":"123456789012","featureIds":["core"],"roleArn":"arn:aws:iam::123456789012:role/doit"}`,
 		},
@@ -247,13 +259,13 @@ func TestCloudconnectV2AwsAccountToCreateRequest(t *testing.T) {
 			want: `{"accountId":"123456789012","featureIds":["core"],"roleArn":"arn:aws:iam::123456789012:role/doit"}`,
 		},
 		{
-			name: "real-time data inputs and catalog version",
+			name: "real-time data inputs; a known catalog version is not sent",
 			modify: func(m *cloudconnectV2AwsAccountResourceModel) {
 				m.FeatureIds = types.SetValueMust(types.StringType, []attr.Value{types.StringValue("real-time-data")})
 				m.FeatureInputs = testCloudconnectV2AwsFeatureInputs(ctx, testCloudconnectV2AwsRealTimeData(ctx, "bucket", "eu-west-1"))
 				m.CatalogVersion = types.StringValue("sha256-abc")
 			},
-			want: `{"accountId":"123456789012","catalogVersion":"sha256-abc","featureIds":["real-time-data"],` +
+			want: `{"accountId":"123456789012","featureIds":["real-time-data"],` +
 				`"featureInputs":{"realTimeData":{"bucketName":"bucket","bucketRegion":"eu-west-1"}},"roleArn":"arn:aws:iam::123456789012:role/doit"}`,
 		},
 	}
@@ -283,29 +295,27 @@ func TestCloudconnectV2AwsAccountToUpdateRequest(t *testing.T) {
 	tests := []struct {
 		name        string
 		state, plan resource_cloudconnect_v2_aws_account.FeatureInputsValue
-		catalog     types.String
 		want        string
 	}{
-		{"inputs unchanged", rtdA, rtdA, types.StringNull(), `{"featureIds":["core"]}`},
-		{"inputs unchanged, both null", null, null, types.StringNull(), `{"featureIds":["core"]}`},
-		{"inputs unknown", rtdA, unknown, types.StringNull(), `{"featureIds":["core"]}`},
-		{"inputs removed", rtdA, null, types.StringNull(), `{"featureIds":["core"],"featureInputs":null}`},
-		{"real_time_data removed, block kept", rtdA, empty, types.StringNull(), `{"featureIds":["core"],"featureInputs":{"realTimeData":null}}`},
-		{"inputs added", null, rtdA, types.StringNull(),
+		{"inputs unchanged", rtdA, rtdA, `{"featureIds":["core"]}`},
+		{"inputs unchanged, both null", null, null, `{"featureIds":["core"]}`},
+		{"inputs unknown", rtdA, unknown, `{"featureIds":["core"]}`},
+		{"inputs removed", rtdA, null, `{"featureIds":["core"],"featureInputs":null}`},
+		{"real_time_data removed, block kept", rtdA, empty, `{"featureIds":["core"],"featureInputs":{"realTimeData":null}}`},
+		{"inputs added", null, rtdA,
 			`{"featureIds":["core"],"featureInputs":{"realTimeData":{"bucketName":"bucket-a","bucketRegion":"us-east-1"}}}`},
-		{"inputs changed", rtdA, rtdB, types.StringNull(),
+		{"inputs changed", rtdA, rtdB,
 			`{"featureIds":["core"],"featureInputs":{"realTimeData":{"bucketName":"bucket-b","bucketRegion":"us-east-1"}}}`},
-		{"catalog version configured", null, null, types.StringValue("sha256-abc"), `{"catalogVersion":"sha256-abc","featureIds":["core"]}`},
-		{"catalog version unknown", null, null, types.StringUnknown(), `{"featureIds":["core"]}`},
 	}
 
-	// The plan holds the stored catalog version while the configuration omits
-	// it: nothing is sent.
-	t.Run("catalog version stored, not configured", func(t *testing.T) {
+	// catalog_version is read-only: a known value is never sent, so it cannot
+	// turn into the API's freshness check.
+	t.Run("catalog version known", func(t *testing.T) {
 		state := testCloudconnectV2AwsModel(ctx)
 		state.CatalogVersion = types.StringValue("sha256-old")
 		plan := state
-		req, diags := plan.toUpdateRequest(ctx, &state, types.StringNull())
+		plan.CatalogVersion = types.StringValue("sha256-new")
+		req, diags := plan.toUpdateRequest(ctx, &state)
 		if diags.HasError() {
 			t.Fatalf("diagnostics: %v", diags)
 		}
@@ -318,8 +328,7 @@ func TestCloudconnectV2AwsAccountToUpdateRequest(t *testing.T) {
 			state.FeatureInputs = tt.state
 			plan := testCloudconnectV2AwsModel(ctx)
 			plan.FeatureInputs = tt.plan
-			plan.CatalogVersion = tt.catalog
-			req, diags := plan.toUpdateRequest(ctx, &state, tt.catalog)
+			req, diags := plan.toUpdateRequest(ctx, &state)
 			if diags.HasError() {
 				t.Fatalf("diagnostics: %v", diags)
 			}
@@ -636,7 +645,7 @@ func TestCloudconnectV2AwsAccountUpdate(t *testing.T) {
 			plan.Etag = types.StringUnknown()
 			plan.Revision = types.StringUnknown()
 
-			// The configuration omits catalog_version and feature_inputs.
+			// The configuration omits feature_inputs.
 			config := testCloudconnectV2AwsModel(ctx)
 			config.FeatureIds = plan.FeatureIds
 

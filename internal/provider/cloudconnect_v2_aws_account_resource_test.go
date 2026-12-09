@@ -97,6 +97,7 @@ func TestAccCloudconnectV2AwsAccount_Basic(t *testing.T) {
 						plancheck.ExpectResourceAction(testCloudconnectV2AwsAddr, plancheck.ResourceActionUpdate),
 						plancheck.ExpectUnknownValue(testCloudconnectV2AwsAddr, tfjsonpath.New("etag")),
 						plancheck.ExpectUnknownValue(testCloudconnectV2AwsAddr, tfjsonpath.New("revision")),
+						plancheck.ExpectUnknownValue(testCloudconnectV2AwsAddr, tfjsonpath.New("catalog_version")),
 						plancheck.ExpectKnownValue(testCloudconnectV2AwsAddr, tfjsonpath.New("feature_inputs"), knownvalue.Null()),
 					},
 				},
