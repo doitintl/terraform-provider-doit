@@ -287,6 +287,20 @@ func Ps4cAwsOrganizationDataSourceSchema(ctx context.Context) schema.Schema {
 				Description:         "Trailing 30 days of commitment coverage, grouped by SP type.",
 				MarkdownDescription: "Trailing 30 days of commitment coverage, grouped by SP type.",
 			},
+			"discount_view": schema.StringAttribute{
+				Optional:            true,
+				Computed:            true,
+				Description:         "Contract discounts applied to `monthlyStats` and `dailyCoverage`. In each `monthlyStats` entry it sets `esr` and `costWithSavings`; `onDemandCost` is the on-demand list price, so it is the same for every value. In each `dailyCoverage` entry it sets every cost. `stats30d` and `savingsTotals` don't follow this parameter. Matching is case-insensitive; the value is lowercased before validation. Any other value returns `400` with code `validation_failed`.\n\nOmit it to get the same figures as the Overview in the DoiT Console. Once your account is onboarded to PerfectScale for Commitments for AWS, that is the discount selection saved in its settings, which is `edp_ppa` unless it was changed. Before onboarding, or if the saved selection can't be read, the standard figures are returned. The standard figures apply EDP and private pricing to on-demand and Spot usage only: their monthly `esr` equals `none`, and their monthly `costWithSavings` need not match any of the four values. Months and days recorded before discount breakdowns were available always return the standard figures.\nPossible values: `none`, `edp`, `ppa`, `edp_ppa`",
+				MarkdownDescription: "Contract discounts applied to `monthlyStats` and `dailyCoverage`. In each `monthlyStats` entry it sets `esr` and `costWithSavings`; `onDemandCost` is the on-demand list price, so it is the same for every value. In each `dailyCoverage` entry it sets every cost. `stats30d` and `savingsTotals` don't follow this parameter. Matching is case-insensitive; the value is lowercased before validation. Any other value returns `400` with code `validation_failed`.\n\nOmit it to get the same figures as the Overview in the DoiT Console. Once your account is onboarded to PerfectScale for Commitments for AWS, that is the discount selection saved in its settings, which is `edp_ppa` unless it was changed. Before onboarding, or if the saved selection can't be read, the standard figures are returned. The standard figures apply EDP and private pricing to on-demand and Spot usage only: their monthly `esr` equals `none`, and their monthly `costWithSavings` need not match any of the four values. Months and days recorded before discount breakdowns were available always return the standard figures.\nPossible values: `none`, `edp`, `ppa`, `edp_ppa`",
+				Validators: []validator.String{
+					stringvalidator.OneOf(
+						"none",
+						"edp",
+						"ppa",
+						"edp_ppa",
+					),
+				},
+			},
 			"display_name": schema.StringAttribute{
 				Computed:            true,
 				Description:         "Human-readable account name, if available. Defaults to the AWS Organizations account name; may be overridden by a custom name set on the asset in the DoiT Console. Null when no name is available.",
@@ -775,6 +789,7 @@ func Ps4cAwsOrganizationDataSourceSchema(ctx context.Context) schema.Schema {
 
 type Ps4cAwsOrganizationModel struct {
 	DailyCoverage           DailyCoverageValue           `tfsdk:"daily_coverage"`
+	DiscountView            types.String                 `tfsdk:"discount_view"`
 	DisplayName             types.String                 `tfsdk:"display_name"`
 	ManagementAccountId     types.String                 `tfsdk:"management_account_id"`
 	MonthlyPotentialSavings MonthlyPotentialSavingsValue `tfsdk:"monthly_potential_savings"`

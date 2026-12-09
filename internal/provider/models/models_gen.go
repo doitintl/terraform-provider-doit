@@ -5203,6 +5203,30 @@ func (e ComposerSortOrder) Valid() bool {
 	}
 }
 
+// Defines values for DiscountView.
+const (
+	DiscountViewEdp    DiscountView = "edp"
+	DiscountViewEdpPpa DiscountView = "edp_ppa"
+	DiscountViewNone   DiscountView = "none"
+	DiscountViewPpa    DiscountView = "ppa"
+)
+
+// Valid indicates whether the value is a known member of the DiscountView enum.
+func (e DiscountView) Valid() bool {
+	switch e {
+	case DiscountViewEdp:
+		return true
+	case DiscountViewEdpPpa:
+		return true
+	case DiscountViewNone:
+		return true
+	case DiscountViewPpa:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EligibleSpendGranularity.
 const (
 	EligibleSpendGranularityDay   EligibleSpendGranularity = "day"
@@ -6025,6 +6049,30 @@ func (e ListComposerRecipeResultsParamsSortOrder) Valid() bool {
 	case ListComposerRecipeResultsParamsSortOrderAsc:
 		return true
 	case ListComposerRecipeResultsParamsSortOrderDesc:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetAwsOrganizationParamsDiscountView.
+const (
+	GetAwsOrganizationParamsDiscountViewEdp    GetAwsOrganizationParamsDiscountView = "edp"
+	GetAwsOrganizationParamsDiscountViewEdpPpa GetAwsOrganizationParamsDiscountView = "edp_ppa"
+	GetAwsOrganizationParamsDiscountViewNone   GetAwsOrganizationParamsDiscountView = "none"
+	GetAwsOrganizationParamsDiscountViewPpa    GetAwsOrganizationParamsDiscountView = "ppa"
+)
+
+// Valid indicates whether the value is a known member of the GetAwsOrganizationParamsDiscountView enum.
+func (e GetAwsOrganizationParamsDiscountView) Valid() bool {
+	switch e {
+	case GetAwsOrganizationParamsDiscountViewEdp:
+		return true
+	case GetAwsOrganizationParamsDiscountViewEdpPpa:
+		return true
+	case GetAwsOrganizationParamsDiscountViewNone:
+		return true
+	case GetAwsOrganizationParamsDiscountViewPpa:
 		return true
 	default:
 		return false
@@ -15204,6 +15252,9 @@ type ComposerSortOrder string
 // CustomerId defines model for customerId.
 type CustomerId = string
 
+// DiscountView defines model for discountView.
+type DiscountView string
+
 // DryRun defines model for dryRun.
 type DryRun = bool
 
@@ -16424,6 +16475,11 @@ type ListAwsOrganizationsParams struct {
 
 // GetAwsOrganizationParams defines parameters for GetAwsOrganization.
 type GetAwsOrganizationParams struct {
+	// DiscountView Contract discounts applied to `monthlyStats` and `dailyCoverage`. In each `monthlyStats` entry it sets `esr` and `costWithSavings`; `onDemandCost` is the on-demand list price, so it is the same for every value. In each `dailyCoverage` entry it sets every cost. `stats30d` and `savingsTotals` don't follow this parameter. Matching is case-insensitive; the value is lowercased before validation. Any other value returns `400` with code `validation_failed`.
+	//
+	// Omit it to get the same figures as the Overview in the DoiT Console. Once your account is onboarded to PerfectScale for Commitments for AWS, that is the discount selection saved in its settings, which is `edp_ppa` unless it was changed. Before onboarding, or if the saved selection can't be read, the standard figures are returned. The standard figures apply EDP and private pricing to on-demand and Spot usage only: their monthly `esr` equals `none`, and their monthly `costWithSavings` need not match any of the four values. Months and days recorded before discount breakdowns were available always return the standard figures.
+	DiscountView *GetAwsOrganizationParamsDiscountView `form:"discountView,omitempty" json:"discountView,omitempty"`
+
 	// XTenantId Customer (tenant) ID for the request. This is separate from authentication: you still pass your personal or service account API token in the `Authorization` header (`Bearer <token>`). See [Get Started](https://developer.doit.com/docs/start).
 	//
 	// **When to omit (most callers):** If your personal or service account token belongs to a single customer, omit this header. The API resolves that customer from the token.
@@ -16431,6 +16487,9 @@ type GetAwsOrganizationParams struct {
 	// **When to send:** If your credential can access more than one customer, set `X-Tenant-Id` to the customer ID you want to act on. A service account can select an active direct or nested descendant of its home customer; the endpoint's normal permissions, entitlements, and resource-ownership checks still apply. A service-account target outside that customer subtree returns `403 Forbidden`. Prefer this header over the legacy `customerContext` query parameter, which only applies to legacy API keys and is ignored by personal and service account tokens.
 	XTenantId *TenantId `json:"X-Tenant-Id,omitempty"`
 }
+
+// GetAwsOrganizationParamsDiscountView defines parameters for GetAwsOrganization.
+type GetAwsOrganizationParamsDiscountView string
 
 // ListGcpBillingAccountsParams defines parameters for ListGcpBillingAccounts.
 type ListGcpBillingAccountsParams struct {
@@ -33075,6 +33134,33 @@ func NewGetAwsOrganizationRequest(server string, managementAccountId ManagementA
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.DiscountView != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "discountView", *params.DiscountView, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)

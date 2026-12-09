@@ -14533,6 +14533,25 @@
 						}
 					},
 					{
+						"name": "discount_view",
+						"string": {
+							"computed_optional_required": "computed_optional",
+							"description": "Contract discounts applied to `monthlyStats` and `dailyCoverage`. In each `monthlyStats` entry it sets `esr` and `costWithSavings`; `onDemandCost` is the on-demand list price, so it is the same for every value. In each `dailyCoverage` entry it sets every cost. `stats30d` and `savingsTotals` don't follow this parameter. Matching is case-insensitive; the value is lowercased before validation. Any other value returns `400` with code `validation_failed`.\n\nOmit it to get the same figures as the Overview in the DoiT Console. Once your account is onboarded to PerfectScale for Commitments for AWS, that is the discount selection saved in its settings, which is `edp_ppa` unless it was changed. Before onboarding, or if the saved selection can't be read, the standard figures are returned. The standard figures apply EDP and private pricing to on-demand and Spot usage only: their monthly `esr` equals `none`, and their monthly `costWithSavings` need not match any of the four values. Months and days recorded before discount breakdowns were available always return the standard figures.",
+							"validators": [
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+											}
+										],
+										"schema_definition": "stringvalidator.OneOf(\n\"none\",\n\"edp\",\n\"ppa\",\n\"edp_ppa\",\n)"
+									}
+								}
+							]
+						}
+					},
+					{
 						"name": "daily_coverage",
 						"single_nested": {
 							"computed_optional_required": "computed",
