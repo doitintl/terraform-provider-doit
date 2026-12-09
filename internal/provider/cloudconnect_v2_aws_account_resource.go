@@ -259,8 +259,8 @@ func (r *cloudconnectV2AwsAccountResource) Create(ctx context.Context, req resou
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 
-	addCloudconnectV2AwsFollowUpWarnings(&resp.Diagnostics,
-		failedCloudconnectV2AwsFollowUps(createResp.JSON201.FollowUps, plan.FeatureIds))
+	addCloudconnectV2FollowUpWarnings(&resp.Diagnostics,
+		failedCloudconnectV2FollowUps(createResp.JSON201.FollowUps, plan.FeatureIds))
 }
 
 // connectionExistsHint returns an import hint when err refuses a create
@@ -386,8 +386,8 @@ func (r *cloudconnectV2AwsAccountResource) Update(ctx context.Context, req resou
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 
-	addCloudconnectV2AwsFollowUpWarnings(&resp.Diagnostics,
-		failedCloudconnectV2AwsFollowUps(updateResp.JSON200.FollowUps, plan.FeatureIds, state.FeatureIds))
+	addCloudconnectV2FollowUpWarnings(&resp.Diagnostics,
+		failedCloudconnectV2FollowUps(updateResp.JSON200.FollowUps, plan.FeatureIds, state.FeatureIds))
 }
 
 func (r *cloudconnectV2AwsAccountResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {

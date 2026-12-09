@@ -1,0 +1,188 @@
+package provider_test
+
+import (
+	"fmt"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/hashicorp/terraform-plugin-testing/statecheck"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+)
+
+// An Azure tenant can have one management group connection, across all DoiT
+// customers, so these tests are sequential: they all connect the tenant of
+// TEST_AZURE_TENANT_ID. The tenant must not be connected to another DoiT
+// customer, and DoiT's application needs Reader at the management groups,
+// assigned with the customer binding as description (the setup script of the
+// requirements API does that).
+
+const testCloudconnectV2AzureAddr = "doit_cloudconnect_v2_azure_management_group.this"
+
+func testAccCloudconnectV2AzureManagementGroup_preCheck(t *testing.T) {
+	t.Helper()
+	testAccPreCheckFunc(t)()
+	if os.Getenv("TEST_AZURE_TENANT_ID") == "" || os.Getenv("TEST_AZURE_MANAGEMENT_GROUP_ID") == "" {
+		t.Skip("TEST_AZURE_TENANT_ID and TEST_AZURE_MANAGEMENT_GROUP_ID must be set")
+	}
+}
+
+func testAccCloudconnectV2AzureManagementGroupConfig(tenantID, managementGroupID, features string) string {
+	return fmt.Sprintf(`
+resource "doit_cloudconnect_v2_azure_management_group" "this" {
+  tenant_id           = %q
+  management_group_id = %q
+  feature_ids         = %s
+}
+`, tenantID, managementGroupID, features)
+}
+
+// TestAccCloudconnectV2AzureManagementGroup_Basic creates a connection,
+// changes its features, and imports it.
+func TestAccCloudconnectV2AzureManagementGroup_Basic(t *testing.T) {
+	tenantID := strings.ToLower(os.Getenv("TEST_AZURE_TENANT_ID"))
+	groupID := strings.ToLower(os.Getenv("TEST_AZURE_MANAGEMENT_GROUP_ID"))
+	advisor := testAccCloudconnectV2AzureManagementGroupConfig(tenantID, groupID, `["advisor"]`)
+	// advisor and cloud-diagrams both need only Reader.
+	advisorDiagrams := testAccCloudconnectV2AzureManagementGroupConfig(tenantID, groupID, `["advisor", "cloud-diagrams"]`)
+
+	resource.Test(t, resource.TestCase{ //nolint:paralleltest // sequential: one connection per Azure tenant
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 func() { testAccCloudconnectV2AzureManagementGroup_preCheck(t) },
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			{
+				Config: advisor,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(testCloudconnectV2AzureAddr, plancheck.ResourceActionCreate),
+						plancheck.ExpectUnknownValue(testCloudconnectV2AzureAddr, tfjsonpath.New("catalog_version")),
+					},
+				},
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(testCloudconnectV2AzureAddr, tfjsonpath.New("tenant_id"), knownvalue.StringExact(tenantID)),
+					statecheck.ExpectKnownValue(testCloudconnectV2AzureAddr, tfjsonpath.New("management_group_id"), knownvalue.StringExact(groupID)),
+					statecheck.ExpectKnownValue(testCloudconnectV2AzureAddr, tfjsonpath.New("feature_ids"),
+						knownvalue.SetExact([]knownvalue.Check{knownvalue.StringExact("advisor")})),
+					statecheck.ExpectKnownValue(testCloudconnectV2AzureAddr, tfjsonpath.New("id"), knownvalue.NotNull()),
+					statecheck.ExpectKnownValue(testCloudconnectV2AzureAddr, tfjsonpath.New("etag"), knownvalue.NotNull()),
+					statecheck.ExpectKnownValue(testCloudconnectV2AzureAddr, tfjsonpath.New("catalog_version"), knownvalue.NotNull()),
+					statecheck.ExpectKnownValue(testCloudconnectV2AzureAddr, tfjsonpath.New("registered_via"), knownvalue.StringExact("api")),
+					statecheck.ExpectKnownValue(testCloudconnectV2AzureAddr, tfjsonpath.New("registration").AtMapKey("status"),
+						knownvalue.StringExact("registered")),
+				},
+			},
+			expectEmptyPlanStep(advisor),
+			{
+				Config: advisorDiagrams,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(testCloudconnectV2AzureAddr, plancheck.ResourceActionUpdate),
+						plancheck.ExpectUnknownValue(testCloudconnectV2AzureAddr, tfjsonpath.New("etag")),
+						plancheck.ExpectUnknownValue(testCloudconnectV2AzureAddr, tfjsonpath.New("revision")),
+						plancheck.ExpectUnknownValue(testCloudconnectV2AzureAddr, tfjsonpath.New("catalog_version")),
+						plancheck.ExpectUnknownValue(testCloudconnectV2AzureAddr, tfjsonpath.New("registration")),
+					},
+				},
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(testCloudconnectV2AzureAddr, tfjsonpath.New("feature_ids"),
+						knownvalue.SetExact([]knownvalue.Check{knownvalue.StringExact("advisor"), knownvalue.StringExact("cloud-diagrams")})),
+				},
+			},
+			expectEmptyPlanStep(advisorDiagrams),
+			{
+				ResourceName:      testCloudconnectV2AzureAddr,
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				ResourceName:    testCloudconnectV2AzureAddr,
+				ImportState:     true,
+				ImportStateKind: resource.ImportBlockWithID,
+				GenerateConfig:  true,
+			},
+		},
+	})
+}
+
+// TestAccCloudconnectV2AzureManagementGroup_MixedCase: the API stores the ids
+// in lower case. A configuration that spells them in upper or mixed case keeps
+// its spelling, plans no change after a refresh, and a change in case only
+// updates in place instead of replacing the connection.
+func TestAccCloudconnectV2AzureManagementGroup_MixedCase(t *testing.T) {
+	tenantID := strings.ToUpper(os.Getenv("TEST_AZURE_TENANT_ID"))
+	groupID := strings.ToUpper(os.Getenv("TEST_AZURE_MANAGEMENT_GROUP_ID"))
+	upper := testAccCloudconnectV2AzureManagementGroupConfig(tenantID, groupID, `["advisor"]`)
+	lower := testAccCloudconnectV2AzureManagementGroupConfig(strings.ToLower(tenantID), strings.ToLower(groupID), `["advisor"]`)
+
+	resource.Test(t, resource.TestCase{ //nolint:paralleltest // sequential: one connection per Azure tenant
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 func() { testAccCloudconnectV2AzureManagementGroup_preCheck(t) },
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			{
+				Config: upper,
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(testCloudconnectV2AzureAddr, tfjsonpath.New("tenant_id"), knownvalue.StringExact(tenantID)),
+					statecheck.ExpectKnownValue(testCloudconnectV2AzureAddr, tfjsonpath.New("management_group_id"), knownvalue.StringExact(groupID)),
+				},
+			},
+			// The refresh reads the ids in lower case; the plan stays empty.
+			expectEmptyPlanStep(upper),
+			{
+				Config: lower,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(testCloudconnectV2AzureAddr, plancheck.ResourceActionUpdate),
+					},
+				},
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(testCloudconnectV2AzureAddr, tfjsonpath.New("management_group_id"),
+						knownvalue.StringExact(strings.ToLower(groupID))),
+				},
+			},
+			expectEmptyPlanStep(lower),
+		},
+	})
+}
+
+// TestAccCloudconnectV2AzureManagementGroup_Replace changes the management
+// group within the tenant. The tenant can have one connection, so the
+// replacement must delete the old connection before it creates the new one.
+func TestAccCloudconnectV2AzureManagementGroup_Replace(t *testing.T) {
+	tenantID := strings.ToLower(os.Getenv("TEST_AZURE_TENANT_ID"))
+	first := testAccCloudconnectV2AzureManagementGroupConfig(tenantID,
+		strings.ToLower(os.Getenv("TEST_AZURE_MANAGEMENT_GROUP_ID")), `["advisor"]`)
+	second := testAccCloudconnectV2AzureManagementGroupConfig(tenantID,
+		strings.ToLower(os.Getenv("TEST_AZURE_MANAGEMENT_GROUP_ID_2")), `["advisor"]`)
+
+	resource.Test(t, resource.TestCase{ //nolint:paralleltest // sequential: one connection per Azure tenant
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck: func() {
+			testAccCloudconnectV2AzureManagementGroup_preCheck(t)
+			if os.Getenv("TEST_AZURE_MANAGEMENT_GROUP_ID_2") == "" {
+				t.Skip("TEST_AZURE_MANAGEMENT_GROUP_ID_2 must be set")
+			}
+		},
+		TerraformVersionChecks: testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			{Config: first},
+			{
+				Config: second,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(testCloudconnectV2AzureAddr, plancheck.ResourceActionDestroyBeforeCreate),
+					},
+				},
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(testCloudconnectV2AzureAddr, tfjsonpath.New("management_group_id"),
+						knownvalue.StringExact(strings.ToLower(os.Getenv("TEST_AZURE_MANAGEMENT_GROUP_ID_2")))),
+				},
+			},
+			expectEmptyPlanStep(second),
+		},
+	})
+}

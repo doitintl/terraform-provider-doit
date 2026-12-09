@@ -501,6 +501,480 @@ paths:
           $ref: "#/components/responses/InternalServerError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /onboarding/v2/cloud-connect/azure/management-groups:
+    get:
+      operationId: listAzureCloudConnectManagementGroups
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [Azure Cloud Connect]
+      summary: List Azure Cloud Connect management-group connections
+      description: |
+        Lists registered Microsoft Azure management-group Cloud Connect
+        connections for the authenticated customer. Legacy tenant-only billing
+        benefit records are not returned here. Supported `filter` keys:
+        `tenantId`, `managementGroupId`, `featureIds` (for example
+        `tenantId:11111111-1111-4111-8111-111111111111`).
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/Filter"
+          description: |
+            Filter as `key:value` pairs, `|` between keys. Supported keys:
+            `tenantId`, `managementGroupId`, `featureIds`. Example:
+            `tenantId:11111111-1111-4111-8111-111111111111`.
+            See [Filter](#/components/parameters/Filter) for the full grammar.
+        - $ref: "#/components/parameters/MaxResults"
+        - $ref: "#/components/parameters/PageToken"
+      responses:
+        "200":
+          description: Page of Azure Cloud Connect management-group connections.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AzureCloudConnectManagementGroupListResponse"
+              examples:
+                page:
+                  summary: Single Azure management-group page
+                  value:
+                    items:
+                      - id: microsoft-azure-11111111-1111-4111-8111-111111111111
+                        etag: '"1.e4f6a8b2"'
+                        revision: "1"
+                        tenantId: 11111111-1111-4111-8111-111111111111
+                        managementGroupId: mg-finops
+                        bindingId: binding_azure_management_group_mg-finops
+                        featureIds: [advisor]
+                        catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                        registeredVia: api
+                        clientUserAgent: terraform-provider-doit/1.6.0
+                        registration:
+                          status: registered
+                          registrationTime: "2026-11-23T12:00:00Z"
+                        baselineChecks:
+                          status: passed
+                          checkTime: "2026-11-23T12:00:00Z"
+                        featureVerification:
+                          status: not_checked
+                        followUps: []
+                    rowCount: 1
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    post:
+      operationId: createAzureCloudConnectManagementGroup
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [Azure Cloud Connect]
+      summary: Register an Azure Cloud Connect management group
+      description: |
+        Registers DoiT's Entra enterprise application at a Microsoft Azure
+        management group after the required unconditional role assignments have
+        been created with the customer binding description marker returned by
+        `resolveAzureCloudConnectRequirements`. Each Azure tenant supports at
+        most one management-group Cloud Connect connection; registering a
+        second management group in the same tenant returns `409
+        onboarding.connection_exists`. `tenantId` and `managementGroupId` are
+        immutable after creation; changing either requires replacing the
+        connection. With `dryRun=true`, runs the live authentication and
+        role-assignment checks without persisting and returns `200` with
+        `AzureCloudConnectManagementGroupPreview` and `X-Dry-Run: true`, or
+        `422 onboarding.registration_gate_failed` if a gate fails.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/DryRun"
+      requestBody:
+        description: Azure tenant, management group, and feature selection to register.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AzureCloudConnectManagementGroupCreate"
+            examples:
+              create:
+                summary: Register Azure management group with advisor
+                value:
+                  tenantId: 11111111-1111-4111-8111-111111111111
+                  managementGroupId: mg-finops
+                  featureIds: [advisor]
+      responses:
+        "201":
+          description: Azure Cloud Connect management group registered.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AzureCloudConnectManagementGroup"
+              examples:
+                created:
+                  summary: Created Azure management-group connection
+                  value:
+                    id: microsoft-azure-11111111-1111-4111-8111-111111111111
+                    etag: '"1.e4f6a8b2"'
+                    revision: "1"
+                    tenantId: 11111111-1111-4111-8111-111111111111
+                    managementGroupId: mg-finops
+                    bindingId: binding_azure_management_group_mg-finops
+                    featureIds: [advisor]
+                    catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                    registeredVia: api
+                    clientUserAgent: terraform-provider-doit/1.6.0
+                    registration:
+                      status: registered
+                      registrationTime: "2026-11-23T12:00:00Z"
+                    baselineChecks:
+                      status: passed
+                      checkTime: "2026-11-23T12:00:00Z"
+                    featureVerification:
+                      status: not_checked
+                    followUps: []
+        "200":
+          description: "Dry-run preview when `dryRun=true` (`X-Dry-Run: true`); generated fields (`id`, `etag`, `revision`) are `null`."
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AzureCloudConnectManagementGroupPreview"
+              examples:
+                dryRun:
+                  summary: Ready Azure create dry-run preview
+                  value:
+                    id: null
+                    etag: null
+                    revision: null
+                    tenantId: 11111111-1111-4111-8111-111111111111
+                    managementGroupId: mg-finops
+                    bindingId: binding_azure_management_group_mg-finops
+                    featureIds: [advisor]
+                    catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                    registeredVia: api
+                    clientUserAgent: terraform-provider-doit/1.6.0
+                    registration:
+                      status: registered
+                      registrationTime: null
+                    baselineChecks:
+                      status: passed
+                      checkTime: null
+                    featureVerification:
+                      status: not_checked
+                    followUps: []
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /onboarding/v2/cloud-connect/azure/management-groups/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ResourceId"
+    get:
+      operationId: getAzureCloudConnectManagementGroup
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [Azure Cloud Connect]
+      summary: Get an Azure Cloud Connect management-group connection
+      description: Returns the stored state, desired features, and latest verification summary for an Azure management-group Cloud Connect connection.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+      responses:
+        "200":
+          description: Azure Cloud Connect management-group connection state.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AzureCloudConnectManagementGroup"
+              examples:
+                managementGroup:
+                  summary: Registered Azure management-group connection
+                  value:
+                    id: microsoft-azure-11111111-1111-4111-8111-111111111111
+                    etag: '"1.e4f6a8b2"'
+                    revision: "1"
+                    tenantId: 11111111-1111-4111-8111-111111111111
+                    managementGroupId: mg-finops
+                    bindingId: binding_azure_management_group_mg-finops
+                    featureIds: [advisor]
+                    catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                    registeredVia: api
+                    clientUserAgent: terraform-provider-doit/1.6.0
+                    registration:
+                      status: registered
+                      registrationTime: "2026-11-23T12:00:00Z"
+                    baselineChecks:
+                      status: passed
+                      checkTime: "2026-11-23T12:00:00Z"
+                    featureVerification:
+                      status: not_checked
+                    followUps: []
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    patch:
+      operationId: updateAzureCloudConnectManagementGroup
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [Azure Cloud Connect]
+      summary: Update an Azure Cloud Connect management-group connection
+      description: |
+        Updates desired features for an Azure management-group Cloud Connect
+        connection using RFC 7396 JSON Merge Patch. Requires `If-Match`. When
+        `dryRun=true`, validates live management-group role assignments and
+        returns the projected resource with `X-Dry-Run: true` without mutating
+        state.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/IfMatchRequired"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/DryRun"
+      requestBody:
+        description: RFC 7396 JSON Merge Patch updating enabled Azure features.
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/AzureCloudConnectManagementGroupPatch"
+            examples:
+              updateFeatures:
+                summary: Add composer to an Azure management-group connection
+                value:
+                  featureIds: [advisor, composer]
+      responses:
+        "200":
+          description: Updated Azure Cloud Connect management-group connection (or projected state when `dryRun=true`).
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AzureCloudConnectManagementGroup"
+              examples:
+                updated:
+                  summary: Updated Azure management-group connection
+                  value:
+                    id: microsoft-azure-11111111-1111-4111-8111-111111111111
+                    etag: '"2.f1a3b5c7"'
+                    revision: "2"
+                    tenantId: 11111111-1111-4111-8111-111111111111
+                    managementGroupId: mg-finops
+                    bindingId: binding_azure_management_group_mg-finops
+                    featureIds: [advisor, composer]
+                    catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                    registeredVia: api
+                    clientUserAgent: terraform-provider-doit/1.6.0
+                    registration:
+                      status: registered
+                      registrationTime: "2026-11-23T12:00:00Z"
+                    baselineChecks:
+                      status: passed
+                      checkTime: "2026-11-23T12:00:00Z"
+                    featureVerification:
+                      status: not_checked
+                    followUps: []
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    delete:
+      operationId: deleteAzureCloudConnectManagementGroup
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [Azure Cloud Connect]
+      summary: Disconnect an Azure Cloud Connect management-group connection
+      description: |
+        Removes DoiT's Azure management-group Cloud Connect record using
+        `cleanupScope=doit_only`. Does not delete customer Azure role
+        assignments or the Entra service principal. Requires `If-Match`.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/IfMatchRequired"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/CleanupScope"
+        - $ref: "#/components/parameters/DryRun"
+      responses:
+        "204":
+          description: Azure Cloud Connect management-group connection disconnected.
+          headers:
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+        "200":
+          description: Dry-run preview when `dryRun=true`.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MutationPreview"
+              examples:
+                deleteDryRun:
+                  summary: Ready Azure disconnect dry-run preview
+                  value:
+                    operation: delete
+                    wouldApply: true
+                    catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                    preconditions: []
+                    plannedFollowUps: []
+                    findings: []
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
 components:
   securitySchemes:
     bearerAuth:
@@ -1008,6 +1482,351 @@ components:
           description: AWS region of the CloudTrail S3 bucket.
           examples:
             - us-east-1
+    AzureCloudConnectManagementGroup:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - etag
+        - revision
+        - tenantId
+        - managementGroupId
+        - bindingId
+        - featureIds
+        - registration
+        - baselineChecks
+        - featureVerification
+        - followUps
+      description: >-
+        Registered Microsoft Azure management-group Cloud Connect resource. Each Azure tenant holds at most one management-group connection (`409 onboarding.connection_exists` on a second registration in the same tenant).
+      properties:
+        id:
+          type: string
+          readOnly: true
+          description: Opaque server-assigned Azure connection identifier. Do not construct client-side; pass the returned `id` to subsequent calls.
+          examples:
+            - microsoft-azure-11111111-1111-4111-8111-111111111111
+        etag:
+          type: string
+          readOnly: true
+          pattern: '^"[!-~]+"$'
+          description: >-
+            Strong ETag matching the `ETag` response header for this Azure management group. Derived solely from configuration `revision` and document incarnation; background health checks, `verify` runs, and follow-up transitions do not change `etag`.
+          examples:
+            - '"1.b7c2d9e0"'
+        revision:
+          type: string
+          readOnly: true
+          description: Opaque configuration revision.
+          examples:
+            - "1"
+        tenantId:
+          type: string
+          pattern: "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+          description: Microsoft Entra tenant UUID, normalized to lowercase.
+          x-doit-confidentiality: customer-data
+          examples:
+            - 11111111-1111-4111-8111-111111111111
+        managementGroupId:
+          type: string
+          pattern: "^[a-z0-9._()-]{1,90}$"
+          description: Bare Azure management group ID, normalized to lowercase.
+          x-doit-confidentiality: customer-data
+          examples:
+            - example-platform
+        bindingId:
+          type: string
+          readOnly: true
+          description: >-
+            Read-only deterministic Azure scope binding key used to correlate entries in `followUps`, `plannedFollowUps`, and verification `checks` back to this management group.
+          examples:
+            - binding_azure_management_group_0123456789abcdef0123456789abcdef
+        featureIds:
+          type: array
+          format: set
+          uniqueItems: true
+          items:
+            type: string
+          description: >-
+            Cloud Connect feature IDs enabled on this Azure management group, returned sorted in lexicographical ascending order (set semantics).
+          examples:
+            - [advisor]
+        catalogVersion:
+          type:
+            - string
+            - "null"
+          description: >-
+            Server catalog version recorded when this Azure connection was last created or patched (unchanged by `verify`, which records its own version under `featureVerification.catalogVersion`), or `null` for legacy records not yet mutated via v2.
+          examples:
+            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+        registeredVia:
+          type: string
+          readOnly: true
+          enum:
+            - api
+            - console
+            - cloudformation_callback
+          description: Writer that created the current record.
+          examples:
+            - api
+        clientUserAgent:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Bounded User-Agent of the client that last mutated the record.
+          examples:
+            - terraform-provider-doit/1.6.0
+        registration:
+          allOf:
+            - $ref: "#/components/schemas/Registration"
+          readOnly: true
+          examples:
+            - status: registered
+              registrationTime: "2026-11-23T12:00:00Z"
+        baselineChecks:
+          allOf:
+            - $ref: "#/components/schemas/BaselineChecks"
+          readOnly: true
+          examples:
+            - status: passed
+              checkTime: "2026-11-23T12:00:00Z"
+        featureVerification:
+          allOf:
+            - $ref: "#/components/schemas/VerificationSummary"
+          readOnly: true
+          examples:
+            - status: not_checked
+        followUps:
+          type: array
+          readOnly: true
+          items:
+            $ref: "#/components/schemas/FollowUp"
+          examples:
+            - []
+    AzureCloudConnectManagementGroupCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - tenantId
+        - managementGroupId
+        - featureIds
+      description: Request body to register a Microsoft Azure management group for Cloud Connect.
+      properties:
+        tenantId:
+          type: string
+          pattern: "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+          description: Microsoft Entra tenant UUID. Immutable after creation; normalized to lowercase on storage and returned lowercase in responses and dry-run previews.
+          x-doit-confidentiality: customer-data
+          examples:
+            - 11111111-1111-4111-8111-111111111111
+        managementGroupId:
+          type: string
+          pattern: "^[A-Za-z0-9._()-]{1,90}$"
+          description: >-
+            Bare Azure management group ID (not a display name or full ARM resource path). Immutable after creation; normalized to lowercase on storage and returned lowercase in responses and dry-run previews.
+          x-doit-confidentiality: customer-data
+          examples:
+            - example-platform
+        featureIds:
+          type: array
+          format: set
+          uniqueItems: true
+          minItems: 1
+          items:
+            type: string
+          description: >-
+            Azure Cloud Connect feature IDs to enable (set semantics; duplicates return `400 validation_failed`, stored and returned sorted ascending). Valid IDs are dynamic per customer and scope; discover them by calling `resolveAzureCloudConnectRequirements` without `featureIds`.
+          examples:
+            - [advisor]
+        catalogVersion:
+          type:
+            - string
+            - "null"
+          description: >-
+            Optional catalog version from `resolveAzureCloudConnectRequirements` for an optimistic freshness check (`409 onboarding.catalog_version_stale` if stale). Whether supplied or omitted, the server persists the current active catalog version on the Azure connection; IaC providers should treat this as a write-only or computed precondition rather than a drift-tracked configured attribute.
+          examples:
+            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+    AzureCloudConnectManagementGroupListResponse:
+      description: Paginated list of Azure Cloud Connect management-group connections.
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AzureCloudConnectManagementGroup"
+        pageToken:
+          description: |
+            Opaque continuation token. Present only when more results are available;
+            absent on the final page. Clients pass this back verbatim as the
+            `pageToken` query parameter to fetch the next page.
+          type: string
+          examples:
+            - eyJvZmZzZXQiOjUwLCJzb3J0IjoiY3JlYXRlVGltZSJ9
+        rowCount:
+          description: |
+            Optional best-effort total-count hint. Servers include this when
+            computing it is cheap (indexed count) and MAY return `null` or omit it
+            for expensive-to-count endpoints. Clients MUST NOT assume this field
+            is present or non-null. When present, it is the total across all
+            pages, not just the current page.
+          type:
+            - integer
+            - "null"
+          format: int64
+          minimum: 0
+          examples:
+            - 137
+      additionalProperties: false
+    AzureCloudConnectManagementGroupPatch:
+      type: object
+      additionalProperties: false
+      description: JSON Merge Patch body to update desired features on an Azure Cloud Connect management-group connection.
+      properties:
+        featureIds:
+          type: array
+          format: set
+          uniqueItems: true
+          minItems: 1
+          items:
+            type: string
+          description: >-
+            Full replacement set of desired Azure feature IDs (duplicates return `400 validation_failed`; stored and returned sorted ascending). Discover valid IDs via `resolveAzureCloudConnectRequirements`.
+          examples:
+            - [advisor, composer]
+        catalogVersion:
+          type:
+            - string
+            - "null"
+          description: >-
+            Optional catalog version from `resolveAzureCloudConnectRequirements` for an optimistic freshness check (`409 onboarding.catalog_version_stale` if stale); the server always records its current active catalog version on commit.
+          examples:
+            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+    AzureCloudConnectManagementGroupPreview:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - etag
+        - revision
+        - tenantId
+        - managementGroupId
+        - bindingId
+        - featureIds
+        - registration
+        - baselineChecks
+        - featureVerification
+        - followUps
+      description: >-
+        Dry-run preview of an Azure Cloud Connect management-group connection returned by `createAzureCloudConnectManagementGroup` with `dryRun=true` and `X-Dry-Run: true`. Server-generated identity fields (`id`, `etag`, `revision`) are `null`.
+      properties:
+        id:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Always `null` on a create dry-run preview.
+          examples:
+            - null
+        etag:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Always `null` on a create dry-run preview.
+          examples:
+            - null
+        revision:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Always `null` on a create dry-run preview.
+          examples:
+            - null
+        tenantId:
+          type: string
+          pattern: "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+          description: Microsoft Entra tenant UUID, normalized to lowercase to match persisted create/read responses.
+          x-doit-confidentiality: customer-data
+          examples:
+            - 11111111-1111-4111-8111-111111111111
+        managementGroupId:
+          type: string
+          pattern: "^[a-z0-9._()-]{1,90}$"
+          description: Bare Azure management group ID, normalized to lowercase to match persisted create/read responses.
+          x-doit-confidentiality: customer-data
+          examples:
+            - example-platform
+        bindingId:
+          type: string
+          readOnly: true
+          description: Deterministic Azure scope binding key for this management group.
+          examples:
+            - binding_azure_management_group_0123456789abcdef0123456789abcdef
+        featureIds:
+          type: array
+          format: set
+          uniqueItems: true
+          items:
+            type: string
+          description: Azure Cloud Connect feature IDs that would be enabled, sorted ascending (set semantics).
+          examples:
+            - [advisor]
+        catalogVersion:
+          type:
+            - string
+            - "null"
+          description: Active server catalog version that would be recorded on commit.
+          examples:
+            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+        registeredVia:
+          type: string
+          readOnly: true
+          enum:
+            - api
+            - console
+            - cloudformation_callback
+          description: Writer that would create the record.
+          examples:
+            - api
+        clientUserAgent:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Bounded User-Agent of the calling client.
+          examples:
+            - terraform-provider-doit/1.6.0
+        registration:
+          allOf:
+            - $ref: "#/components/schemas/Registration"
+          readOnly: true
+          examples:
+            - status: registered
+              registrationTime: null
+        baselineChecks:
+          allOf:
+            - $ref: "#/components/schemas/BaselineChecks"
+          readOnly: true
+          examples:
+            - status: passed
+              checkTime: null
+        featureVerification:
+          allOf:
+            - $ref: "#/components/schemas/VerificationSummary"
+          readOnly: true
+          examples:
+            - status: not_checked
+        followUps:
+          type: array
+          readOnly: true
+          items:
+            $ref: "#/components/schemas/FollowUp"
+          examples:
+            - []
     BaselineChecks:
       type: object
       additionalProperties: false

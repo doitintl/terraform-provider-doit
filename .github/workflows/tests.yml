@@ -215,6 +215,9 @@ jobs:
           TEST_AWS_ROLE_ARN: ${{ vars.TEST_AWS_ROLE_ARN }}
           TEST_AWS_S3_BUCKET: ${{ vars.TEST_AWS_S3_BUCKET }}
           TEST_AWS_S3_BUCKET_REGION: ${{ vars.TEST_AWS_S3_BUCKET_REGION }}
+          TEST_AZURE_TENANT_ID: ${{ vars.TEST_AZURE_TENANT_ID }}
+          TEST_AZURE_MANAGEMENT_GROUP_ID: ${{ vars.TEST_AZURE_MANAGEMENT_GROUP_ID }}
+          TEST_AZURE_MANAGEMENT_GROUP_ID_2: ${{ vars.TEST_AZURE_MANAGEMENT_GROUP_ID_2 }}
         run: |
           gotestsum \
             --format standard-verbose \

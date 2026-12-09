@@ -18,3 +18,16 @@ resources:
     delete:
       path: /onboarding/v2/cloud-connect/aws/accounts/{id}
       method: DELETE
+  cloudconnect_v2_azure_management_group:
+    create:
+      path: /onboarding/v2/cloud-connect/azure/management-groups
+      method: POST
+    read:
+      path: /onboarding/v2/cloud-connect/azure/management-groups/{id}
+      method: GET
+    update:
+      path: /onboarding/v2/cloud-connect/azure/management-groups/{id}
+      method: PATCH
+    delete:
+      path: /onboarding/v2/cloud-connect/azure/management-groups/{id}
+      method: DELETE
