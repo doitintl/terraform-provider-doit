@@ -341,7 +341,7 @@ type AwsCloudConnectAccount struct {
 	// Examples: binding_aws_account_123456789012
 	BindingId *string `json:"bindingId,omitempty"`
 
-	// CatalogVersion Server catalog version recorded when this AWS connection was last created or patched (unchanged by `verify`, which records its own version under `featureVerification.catalogVersion`), or `null` for legacy records not yet mutated via v2.
+	// CatalogVersion Server catalog version recorded when this AWS connection was last created or committed by a `PATCH` (a `PATCH` that changes desired state or retries a failed follow-up; a `PATCH` with no effective changes leaves `catalogVersion`, `revision`, and `etag` unchanged, and `verify` records its own version under `featureVerification.catalogVersion`), or `null` for legacy records not yet mutated via v2.
 	//
 	// Examples: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
 	CatalogVersion nullable.Nullable[string] `json:"catalogVersion,omitempty"`
@@ -426,11 +426,6 @@ type AwsCloudConnectAccountCreate struct {
 	// Examples: 123456789012
 	AccountId string `json:"accountId"`
 
-	// CatalogVersion Optional catalog version from `resolveAwsCloudConnectRequirements` for an optimistic freshness check (`409 onboarding.catalog_version_stale` if stale). Whether supplied or omitted, the server persists the current active catalog version on the AWS connection; IaC providers should treat this as a write-only or computed precondition rather than a drift-tracked configured attribute.
-	//
-	// Examples: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
-	CatalogVersion nullable.Nullable[string] `json:"catalogVersion,omitempty"`
-
 	// FeatureIds AWS Cloud Connect feature IDs to enable (set semantics; duplicates return `400 validation_failed`, stored and returned sorted ascending). Valid IDs are dynamic per customer and scope; discover them by calling `resolveAwsCloudConnectRequirements` without `featureIds`.
 	//
 	// Examples: ["core","quotas"]
@@ -472,11 +467,6 @@ type AwsCloudConnectAccountListResponse struct {
 
 // AwsCloudConnectAccountPatch JSON Merge Patch body to update desired features or feature inputs on an AWS Cloud Connect account.
 type AwsCloudConnectAccountPatch struct {
-	// CatalogVersion Optional catalog version from `resolveAwsCloudConnectRequirements` for an optimistic freshness check (`409 onboarding.catalog_version_stale` if stale); the server always records its current active catalog version on commit.
-	//
-	// Examples: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
-	CatalogVersion nullable.Nullable[string] `json:"catalogVersion,omitempty"`
-
 	// FeatureIds Full replacement set of desired AWS feature IDs (duplicates return `400 validation_failed`; stored and returned sorted ascending). Discover valid IDs via `resolveAwsCloudConnectRequirements`.
 	//
 	// Examples: ["core","quotas","security-hub-insights"]
@@ -920,6 +910,9 @@ type Filter = string
 // IdempotencyKeyRequired Examples: 01H5X8Z2AB3CDEFGHJKMNP0QRS
 type IdempotencyKeyRequired = string
 
+// IfCatalogVersion defines model for IfCatalogVersion.
+type IfCatalogVersion = string
+
 // IfMatchRequired Examples: "7b1c8ff2a3e5"
 type IfMatchRequired = string
 
@@ -1135,6 +1128,9 @@ type CreateAwsCloudConnectAccountParams struct {
 	// body → `422 idempotency_key_reused`. Concurrent replay while the first is
 	// still processing → `409 idempotency_request_in_progress` (retryable).
 	IdempotencyKey IdempotencyKeyRequired `json:"Idempotency-Key"`
+
+	// IfCatalogVersion Catalog version returned by `resolveAwsCloudConnectRequirements`, `resolveGcpCloudConnectRequirements`, or `resolveAzureCloudConnectRequirements` (matching this resource), for an optimistic freshness check. When supplied and the active catalog has moved on, the server rejects the mutation with `409 onboarding.catalog_version_stale`. Included in the `Idempotency-Key` fingerprint; retrying with a refreshed value requires a new `Idempotency-Key`.
+	IfCatalogVersion *IfCatalogVersion `json:"If-Catalog-Version,omitempty"`
 }
 
 // DeleteAwsCloudConnectAccountParams defines parameters for DeleteAwsCloudConnectAccount.
@@ -1241,6 +1237,9 @@ type UpdateAwsCloudConnectAccountParams struct {
 	// body → `422 idempotency_key_reused`. Concurrent replay while the first is
 	// still processing → `409 idempotency_request_in_progress` (retryable).
 	IdempotencyKey IdempotencyKeyRequired `json:"Idempotency-Key"`
+
+	// IfCatalogVersion Catalog version returned by `resolveAwsCloudConnectRequirements`, `resolveGcpCloudConnectRequirements`, or `resolveAzureCloudConnectRequirements` (matching this resource), for an optimistic freshness check. When supplied and the active catalog has moved on, the server rejects the mutation with `409 onboarding.catalog_version_stale`. Included in the `Idempotency-Key` fingerprint; retrying with a refreshed value requires a new `Idempotency-Key`.
+	IfCatalogVersion *IfCatalogVersion `json:"If-Catalog-Version,omitempty"`
 }
 
 // CreateAwsCloudConnectAccountJSONRequestBody defines body for CreateAwsCloudConnectAccount for application/json ContentType.
@@ -1990,6 +1989,17 @@ func NewCreateAwsCloudConnectAccountRequestWithBody(server string, params *Creat
 
 		req.Header.Set("Idempotency-Key", headerParam1)
 
+		if params.IfCatalogVersion != nil {
+			var headerParam2 string
+
+			headerParam2, err = runtime.StyleParamWithOptions("simple", false, "If-Catalog-Version", *params.IfCatalogVersion, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("If-Catalog-Version", headerParam2)
+		}
+
 	}
 
 	return req, nil
@@ -2247,6 +2257,17 @@ func NewUpdateAwsCloudConnectAccountRequestWithBody(server string, id ResourceId
 		}
 
 		req.Header.Set("Idempotency-Key", headerParam2)
+
+		if params.IfCatalogVersion != nil {
+			var headerParam3 string
+
+			headerParam3, err = runtime.StyleParamWithOptions("simple", false, "If-Catalog-Version", *params.IfCatalogVersion, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("If-Catalog-Version", headerParam3)
+		}
 
 	}
 

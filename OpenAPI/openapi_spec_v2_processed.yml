@@ -15,12 +15,16 @@ x-cli-config:
 security:
   - bearerAuth: []
 tags:
+  - name: AWS Billing
+    description: Onboard an AWS management (payer) account's Data Export or Cost and Usage Report for DoiT billing.
   - name: AWS Cloud Connect
     description: Resolve prerequisites and manage AWS account Cloud Connect access.
   - name: Azure Billing
     description: Resolve prerequisites and manage Microsoft Azure billing export connections.
   - name: Azure Cloud Connect
     description: Resolve prerequisites and manage Microsoft Azure management-group Cloud Connect access.
+  - name: GCP Billing
+    description: Resolve prerequisites and manage Google Cloud billing account connections.
   - name: GCP Cloud Connect
     description: Resolve prerequisites and manage Google Cloud organization, project, and dataset Cloud Connect access.
 paths:
@@ -120,6 +124,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/XTenantIDOptional"
         - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/IfCatalogVersion"
         - $ref: "#/components/parameters/DryRun"
       requestBody:
         description: AWS IAM role and feature selection to register.
@@ -332,6 +337,7 @@ paths:
         - $ref: "#/components/parameters/XTenantIDOptional"
         - $ref: "#/components/parameters/IfMatchRequired"
         - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/IfCatalogVersion"
         - $ref: "#/components/parameters/DryRun"
       requestBody:
         description: RFC 7396 JSON Merge Patch updating AWS features or feature inputs.
@@ -643,8 +649,9 @@ components:
           type:
             - string
             - "null"
+          readOnly: true
           description: >-
-            Server catalog version recorded when this AWS connection was last created or patched (unchanged by `verify`, which records its own version under `featureVerification.catalogVersion`), or `null` for legacy records not yet mutated via v2.
+            Server catalog version recorded when this AWS connection was last created or committed by a `PATCH` (a `PATCH` that changes desired state or retries a failed follow-up; a `PATCH` with no effective changes leaves `catalogVersion`, `revision`, and `etag` unchanged, and `verify` records its own version under `featureVerification.catalogVersion`), or `null` for legacy records not yet mutated via v2.
           examples:
             - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
         registeredVia:
@@ -759,14 +766,6 @@ components:
             Optional typed per-feature inputs (required for `real-time-data`). Supplying inputs for a feature not present in `featureIds` is rejected with `422 validation_failed`.
           examples:
             - null
-        catalogVersion:
-          type:
-            - string
-            - "null"
-          description: >-
-            Optional catalog version from `resolveAwsCloudConnectRequirements` for an optimistic freshness check (`409 onboarding.catalog_version_stale` if stale). Whether supplied or omitted, the server persists the current active catalog version on the AWS connection; IaC providers should treat this as a write-only or computed precondition rather than a drift-tracked configured attribute.
-          examples:
-            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
     AwsCloudConnectAccountListResponse:
       description: Paginated list of AWS Cloud Connect accounts.
       type: object
@@ -823,14 +822,6 @@ components:
           description: Typed per-feature inputs merged into existing AWS inputs (set a property or `featureInputs` to `null` to clear; inputs for deselected features are dropped).
           examples:
             - null
-        catalogVersion:
-          type:
-            - string
-            - "null"
-          description: >-
-            Optional catalog version from `resolveAwsCloudConnectRequirements` for an optimistic freshness check (`409 onboarding.catalog_version_stale` if stale); the server always records its current active catalog version on commit.
-          examples:
-            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
     AwsCloudConnectAccountPreview:
       type: object
       additionalProperties: false
@@ -922,6 +913,7 @@ components:
           type:
             - string
             - "null"
+          readOnly: true
           description: Active server catalog version that would be recorded on commit.
           examples:
             - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
@@ -1545,6 +1537,85 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            validationFailed:
+              summary: A parameter has an invalid value
+              value:
+                type: https://developer.doit.com/errors/validation_failed
+                title: The request body or parameters failed validation
+                status: 400
+                detail: 'sortBy: field not sortable on this endpoint'
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: validation_failed
+                retryable: false
+                details:
+                  - issue: value_not_in_enum
+                    field: sortBy
+                    allowed:
+                      - create_time
+                      - update_time
+                      - name
+                      - status
+                docsUrl: https://developer.doit.com/docs/errors/validation_failed
+            filterKeyNotSupported:
+              summary: Filter on a field the endpoint cannot filter on
+              value:
+                type: https://developer.doit.com/errors/filter_key_not_supported
+                title: The filter expression references a field this endpoint cannot filter on
+                status: 400
+                detail: 'filter: ''color'' is not a supported filter key on this endpoint'
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: filter_key_not_supported
+                retryable: false
+                details:
+                  - issue: filter_key_not_supported
+                    field: filter
+                    key: color
+                docsUrl: https://developer.doit.com/docs/errors/filter_key_not_supported
+            tenantIdRequired:
+              summary: Caller has access to several tenants and sent no X-Tenant-Id
+              value:
+                type: https://developer.doit.com/errors/tenant_id_required
+                title: The caller has multi-tenant access; X-Tenant-Id header is required
+                status: 400
+                detail: The X-Tenant-Id header is required because this credential can access more than one tenant
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: tenant_id_required
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/tenant_id_required
+            idempotencyKeyRequired:
+              summary: Mutating request without an Idempotency-Key
+              value:
+                type: https://developer.doit.com/errors/idempotency_key_required
+                title: This mutating operation requires an Idempotency-Key header
+                status: 400
+                detail: The Idempotency-Key header is required on this operation
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: idempotency_key_required
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/idempotency_key_required
+            paginationTokenInvalid:
+              summary: pageToken cannot be decoded
+              value:
+                type: https://developer.doit.com/errors/pagination_token_invalid
+                title: The pageToken cannot be decoded, has the wrong shape, or its sort was changed
+                status: 400
+                detail: pageToken is not a valid pagination token
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: pagination_token_invalid
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/pagination_token_invalid
+            paginationTokenExpired:
+              summary: pageToken is past its validity window
+              value:
+                type: https://developer.doit.com/errors/pagination_token_expired
+                title: The pageToken is past its server-side validity window; restart pagination
+                status: 400
+                detail: pageToken has expired; restart pagination without a pageToken
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: pagination_token_expired
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/pagination_token_expired
     Unauthorized:
       description: |
         `401 Unauthorized`. Authentication credentials are missing or invalid.
@@ -1567,6 +1638,18 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            unauthorized:
+              summary: Credentials missing or invalid
+              value:
+                type: https://developer.doit.com/errors/unauthorized
+                title: Authentication credentials are missing or invalid
+                status: 401
+                detail: The Authorization header is missing or the token is not valid
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: unauthorized
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/unauthorized
     Forbidden:
       description: |
         `403 Forbidden`. Caller is authenticated but not permitted to perform this
@@ -1586,6 +1669,18 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            forbidden:
+              summary: Caller not permitted to perform the action
+              value:
+                type: https://developer.doit.com/errors/forbidden
+                title: The caller is authenticated but not permitted to perform the action
+                status: 403
+                detail: You do not have permission to perform this action on this resource
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: forbidden
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/forbidden
     RateLimited:
       description: |
         `429 Too Many Requests`. The caller exceeded the request rate for this
@@ -1619,6 +1714,29 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            rateLimited:
+              summary: Requests arriving too fast
+              value:
+                type: https://developer.doit.com/errors/rate_limited
+                title: Requests are arriving faster than the caller's rate limit permits
+                status: 429
+                detail: Rate limit reached; retry after the number of seconds in the Retry-After header
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: rate_limited
+                retryable: true
+                docsUrl: https://developer.doit.com/docs/errors/rate_limited
+            quotaExceeded:
+              summary: Plan quota used up
+              value:
+                type: https://developer.doit.com/errors/quota_exceeded
+                title: The caller has exhausted the quota for this operation
+                status: 429
+                detail: The monthly request quota for this plan is used up; it resets at the start of the next month or you can upgrade the plan
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: quota_exceeded
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/quota_exceeded
     InternalServerError:
       description: |
         `500 Internal Server Error`. Unexpected server-side error; the request
@@ -1642,6 +1760,18 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            internalError:
+              summary: Unexpected server error
+              value:
+                type: https://developer.doit.com/errors/internal_error
+                title: The server encountered an unexpected error
+                status: 500
+                detail: An unexpected error occurred; include the request ID if you contact support
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: internal_error
+                retryable: true
+                docsUrl: https://developer.doit.com/docs/errors/internal_error
     ServiceUnavailable:
       description: |
         `503 Service Unavailable`. The service is temporarily unable to handle
@@ -1668,6 +1798,18 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            serviceUnavailable:
+              summary: Service temporarily unavailable
+              value:
+                type: https://developer.doit.com/errors/service_unavailable
+                title: The service is temporarily unavailable; retry with backoff
+                status: 503
+                detail: The service is temporarily unavailable; retry after the number of seconds in the Retry-After header
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: service_unavailable
+                retryable: true
+                docsUrl: https://developer.doit.com/docs/errors/service_unavailable
     UnsupportedMediaType:
       description: |
         `415 Unsupported Media Type`. Request `Content-Type` is not one this
@@ -1691,6 +1833,18 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            unsupportedMediaType:
+              summary: Content-Type not supported by the operation
+              value:
+                type: https://developer.doit.com/errors/unsupported_media_type
+                title: The request Content-Type is not supported by this operation
+                status: 415
+                detail: The request Content-Type is not one this operation accepts; see the operation's request body media types
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: unsupported_media_type
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/unsupported_media_type
     UnprocessableContent:
       description: |
         `422 Unprocessable Content`. Request body is well-formed but semantically
@@ -1720,6 +1874,33 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            validationFailed:
+              summary: Body is well-formed but violates a rule
+              value:
+                type: https://developer.doit.com/errors/validation_failed
+                title: The request body or parameters failed validation
+                status: 422
+                detail: endTime must be after startTime
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: validation_failed
+                retryable: false
+                details:
+                  - issue: must_be_after
+                    field: /endTime
+                    otherField: /startTime
+                docsUrl: https://developer.doit.com/docs/errors/validation_failed
+            idempotencyKeyReused:
+              summary: Idempotency-Key reused with a different body
+              value:
+                type: https://developer.doit.com/errors/idempotency_key_reused
+                title: The Idempotency-Key was previously used with a different request body
+                status: 422
+                detail: This Idempotency-Key was already used with a different request body; send a new key
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: idempotency_key_reused
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/idempotency_key_reused
     NotFound:
       description: |
         `404 Not Found`. Resource does not exist or is not visible to the caller —
@@ -1740,6 +1921,18 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            notFound:
+              summary: Resource does not exist or is not visible
+              value:
+                type: https://developer.doit.com/errors/not_found
+                title: The requested resource does not exist or is not visible to the caller
+                status: 404
+                detail: The requested resource does not exist
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: not_found
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/not_found
     Conflict:
       description: |
         `409 Conflict`. The request conflicts with current server state.
@@ -1769,6 +1962,45 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            conflict:
+              summary: Generic conflict
+              value:
+                type: https://developer.doit.com/errors/conflict
+                title: The request conflicts with the current state of the resource
+                status: 409
+                detail: A resource with this name already exists
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: conflict
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/conflict
+            deleteBlockedByDependencies:
+              summary: Resource still has dependents
+              value:
+                type: https://developer.doit.com/errors/delete_blocked_by_dependencies
+                title: The resource has dependents that must be removed first
+                status: 409
+                detail: The resource cannot be deleted while other resources depend on it
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: delete_blocked_by_dependencies
+                retryable: false
+                details:
+                  - issue: dependent_resource
+                    field: id
+                    dependents:
+                      - 01H5X8Z2AB3CDEFGHJKMNPQRST
+                docsUrl: https://developer.doit.com/docs/errors/delete_blocked_by_dependencies
+            idempotencyRequestInProgress:
+              summary: Earlier request with this Idempotency-Key still running
+              value:
+                type: https://developer.doit.com/errors/idempotency_request_in_progress
+                title: A prior request with this Idempotency-Key is still processing
+                status: 409
+                detail: A request with this Idempotency-Key is still being processed; retry after a short delay
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: idempotency_request_in_progress
+                retryable: true
+                docsUrl: https://developer.doit.com/docs/errors/idempotency_request_in_progress
     PreconditionFailed:
       description: |
         `412 Precondition Failed`. The `If-Match` ETag does not match the current
@@ -1792,6 +2024,18 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            preconditionFailed:
+              summary: If-Match ETag does not match
+              value:
+                type: https://developer.doit.com/errors/precondition_failed
+                title: The If-Match ETag does not match the current resource ETag
+                status: 412
+                detail: The If-Match ETag does not match the current ETag of the resource; fetch the resource again and retry
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: precondition_failed
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/precondition_failed
     PreconditionRequired:
       description: |
         `428 Precondition Required`. A mutation to a Terraform-ready resource was
@@ -1815,6 +2059,18 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            preconditionRequired:
+              summary: If-Match header missing
+              value:
+                type: https://developer.doit.com/errors/precondition_required
+                title: This mutating operation requires an If-Match header
+                status: 428
+                detail: The If-Match header is required on this operation
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: precondition_required
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/precondition_required
     RequestTooLarge:
       description: Request payload exceeds the 256 KiB limit.
       headers:
@@ -1955,6 +2211,18 @@ components:
         type: string
         examples:
           - "status:active,pending|owner:alice"
+    IfCatalogVersion:
+      name: If-Catalog-Version
+      in: header
+      required: false
+      description: >-
+        Catalog version returned by `resolveAwsCloudConnectRequirements`, `resolveGcpCloudConnectRequirements`, or `resolveAzureCloudConnectRequirements` (matching this resource), for an optimistic freshness check. When supplied and the active catalog has moved on, the server rejects the mutation with `409 onboarding.catalog_version_stale`. Included in the `Idempotency-Key` fingerprint; retrying with a refreshed value requires a new `Idempotency-Key`.
+      schema:
+        type: string
+        minLength: 1
+      examples:
+        default:
+          value: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
     ResourceId:
       name: id
       in: path

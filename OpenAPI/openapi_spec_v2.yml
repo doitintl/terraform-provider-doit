@@ -15,12 +15,16 @@ x-cli-config:
 security:
   - bearerAuth: []
 tags:
+  - name: AWS Billing
+    description: Onboard an AWS management (payer) account's Data Export or Cost and Usage Report for DoiT billing.
   - name: AWS Cloud Connect
     description: Resolve prerequisites and manage AWS account Cloud Connect access.
   - name: Azure Billing
     description: Resolve prerequisites and manage Microsoft Azure billing export connections.
   - name: Azure Cloud Connect
     description: Resolve prerequisites and manage Microsoft Azure management-group Cloud Connect access.
+  - name: GCP Billing
+    description: Resolve prerequisites and manage Google Cloud billing account connections.
   - name: GCP Cloud Connect
     description: Resolve prerequisites and manage Google Cloud organization, project, and dataset Cloud Connect access.
 paths:
@@ -231,6 +235,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/XTenantIDOptional"
         - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/IfCatalogVersion"
         - $ref: "#/components/parameters/DryRun"
       requestBody:
         description: AWS IAM role and feature selection to register.
@@ -443,6 +448,7 @@ paths:
         - $ref: "#/components/parameters/XTenantIDOptional"
         - $ref: "#/components/parameters/IfMatchRequired"
         - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/IfCatalogVersion"
         - $ref: "#/components/parameters/DryRun"
       requestBody:
         description: RFC 7396 JSON Merge Patch updating AWS features or feature inputs.
@@ -982,6 +988,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/XTenantIDOptional"
         - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/IfCatalogVersion"
         - $ref: "#/components/parameters/DryRun"
       requestBody:
         description: Google Cloud scope, keyless service account identity, and feature selection to register.
@@ -1210,6 +1217,7 @@ paths:
         - $ref: "#/components/parameters/XTenantIDOptional"
         - $ref: "#/components/parameters/IfMatchRequired"
         - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/IfCatalogVersion"
         - $ref: "#/components/parameters/DryRun"
       requestBody:
         description: RFC 7396 JSON Merge Patch updating enabled GCP features.
@@ -1756,6 +1764,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/XTenantIDOptional"
         - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/IfCatalogVersion"
         - $ref: "#/components/parameters/DryRun"
       requestBody:
         description: Azure tenant, management group, and feature selection to register.
@@ -1963,6 +1972,7 @@ paths:
         - $ref: "#/components/parameters/XTenantIDOptional"
         - $ref: "#/components/parameters/IfMatchRequired"
         - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/IfCatalogVersion"
         - $ref: "#/components/parameters/DryRun"
       requestBody:
         description: RFC 7396 JSON Merge Patch updating enabled Azure features.
@@ -2298,6 +2308,735 @@ paths:
           $ref: "#/components/responses/UnprocessableContent"
         "415":
           $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /onboarding/v2/billing/aws/requirements:
+    post:
+      operationId: resolveAwsBillingRequirements
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [AWS Billing]
+      summary: Resolve AWS billing onboarding requirements
+      description: |
+        Returns what DoiT needs in an AWS management (payer) account to
+        onboard its billing without the CloudFormation stack, for example with
+        Terraform: the IAM role to create (`roleName`), the external ID its
+        trust policy requires (`externalId`), the trust policy document
+        (`trustPolicyDocument`), the permission policies to attach to the role
+        (`policies`), with their resources scoped to `accountId` and
+        `s3Bucket`, and the steps to take in AWS (`prerequisites`). The role
+        and policies are the ones the stack that `createAwsBillingAccount`
+        returns would create. Once the role, policies and the export exist,
+        create the account with `exportName` and `readyToActivate: true`. Read-only; `dryRun=true` returns the same
+        response with `X-Dry-Run: true`.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/DryRun"
+      requestBody:
+        description: The AWS management account and the bucket its export writes to.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AwsBillingRequirementsRequest"
+            examples:
+              account:
+                summary: Requirements for an account and its export bucket
+                value:
+                  accountId: "123456789012"
+                  s3Bucket: example-cur-bucket
+      responses:
+        "200":
+          description: Resolved AWS billing onboarding requirements.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AwsBillingRequirementsResponse"
+              examples:
+                requirements:
+                  summary: Role, trust policy and permissions for the account
+                  value:
+                    roleName: doitintl_cmp
+                    externalId: EXAMPLECUSTOMERID
+                    trustPolicyDocument: '{"Version":"2012-10-17","Statement":[{"Sid":"Management","Effect":"Allow","Principal":{"AWS":["arn:aws:iam::068664126052:role/doitintl_cmp_prod","arn:aws:iam::068664126052:role/cmp-aws-payer-prod"]},"Action":"sts:AssumeRole","Condition":{"StringEquals":{"sts:ExternalId":"EXAMPLECUSTOMERID"}}}]}'
+                    policies:
+                      - name: doitintl_cmp
+                        description: DoiT billing onboarding permissions, a customer managed policy attached to the role.
+                        document: '{"Version":"2012-10-17","Statement":[{"Sid":"Organization","Effect":"Allow","Action":["organizations:DescribeAccount","organizations:DescribeHandshake","organizations:DescribeOrganization","organizations:ListAccounts*","organizations:ListHandshakes*","organizations:ListParents","organizations:ListTagsForResource"],"Resource":"*"},{"Sid":"HealthKnownIssues","Effect":"Allow","Action":["health:EnableHealthServiceAccessForOrganization","health:DescribeEventsForOrganization","health:DescribeEvents"],"Resource":"*"},{"Sid":"Finops","Effect":"Allow","Action":["ec2:DescribeReservedInstances","savingsplans:DescribeSavingsPlans","ce:Get*","ce:List*","ce:Describe*","cur:DescribeReportDefinitions","bcm-data-exports:ListExports","bcm-data-exports:GetExport","ce:UpdateCostAllocationTagsStatus"],"Resource":"*"},{"Sid":"Onboarding","Effect":"Allow","Action":["iam:GetRole","iam:GetPolicy"],"Resource":["arn:aws:iam::123456789012:role/doitintl_cmp","arn:aws:iam::123456789012:policy/doitintl_cmp"]},{"Sid":"BillingBucket","Effect":"Allow","Action":["s3:ListBucket"],"Resource":"arn:aws:s3:::example-cur-bucket"},{"Sid":"BillingObject","Effect":"Allow","Action":["s3:GetObject"],"Resource":"arn:aws:s3:::example-cur-bucket/*"}]}'
+                    prerequisites:
+                      - Create the IAM role doitintl_cmp with trustPolicyDocument, and create and attach each of policies as a customer managed policy of the same name.
+                      - Create a Data Export (2.0) or legacy Cost and Usage Report (1.0) writing to s3Bucket, then create the account with exportName and readyToActivate set to true.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /onboarding/v2/billing/aws/accounts:
+    get:
+      operationId: listAwsBillingAccounts
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [AWS Billing]
+      summary: List AWS billing accounts
+      description: |
+        Lists the authenticated customer's AWS billing accounts, onboarding and
+        active, sorted by account ID ascending. Defaults to `50` items per page
+        (`maxResults` up to `500`). `pageToken` is a keyset cursor on the last
+        account ID returned, so a page stays correct while accounts are added
+        or removed; a token the service didn't issue returns
+        `400 pagination_token_invalid`.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/MaxResults"
+        - $ref: "#/components/parameters/PageToken"
+      responses:
+        "200":
+          description: Page of AWS billing accounts.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AwsBillingAccountListResponse"
+              examples:
+                page:
+                  summary: One active AWS billing account
+                  value:
+                    items:
+                      - id: "123456789012"
+                        etag: '"b1.5f0c2a9e7d3b41c68a2e9f1d0c7b6a54"'
+                        accountId: "123456789012"
+                        s3Bucket: example-cur-bucket
+                        exportName: doitintl-export
+                        exportVersion: "2.0"
+                        readyToActivate: false
+                        state: active
+                        next: null
+                        stack:
+                          state: connected
+                          updateTime: "2026-11-26T12:00:00Z"
+                          templateUrl: https://doit-cmp-ops-pub.s3.amazonaws.com/prod/saas_create_role_N_policies.yml
+                          stackName: DoiTSaaSAddBillingOrg
+                          region: us-east-1
+                          roleName: doitintl_cmp
+                          parameters:
+                            CustomerId: EXAMPLECUSTOMERID
+                            S3Bucket: example-cur-bucket
+                          quickCreateUrl: https://console.aws.amazon.com/cloudformation/home?region=us-east-1#/stacks/quickcreate?templateUrl=https%3A%2F%2Fdoit-cmp-ops-pub.s3.amazonaws.com%2Fprod%2Fsaas_create_role_N_policies.yml&stackName=DoiTSaaSAddBillingOrg&param_CustomerId=EXAMPLECUSTOMERID&param_S3Bucket=example-cur-bucket
+                        exports:
+                          state: valid
+                          items:
+                            - id: 9c1f3e5a7b2d4c6e
+                              name: doitintl-export
+                              version: "2.0"
+                              bucket: example-cur-bucket
+                              pathPrefix: cur2
+                              format: parquet
+                              granularity: HOURLY
+                              selected: true
+                              validationErrors: []
+                        errors: []
+                        activateTime: "2026-11-26T12:05:00Z"
+                    rowCount: 1
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    post:
+      operationId: createAwsBillingAccount
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [AWS Billing]
+      summary: Start onboarding an AWS billing account
+      description: |
+        Starts onboarding an AWS management (payer) account's Data Export or
+        Cost and Usage Report for DoiT billing, and returns the CloudFormation
+        stack to deploy in that account: `stack.templateUrl` with
+        `stack.parameters`, or `stack.quickCreateUrl`. The stack creates the
+        `doitintl_cmp` role, whose external ID is
+        `stack.parameters.CustomerId`. The DoiT account is created first; the
+        stack is deployed with what it returns.
+
+        With `exportName` (and `exportVersion`: `2.0` for a Data Export, used
+        when it's omitted, or `1.0` for a legacy Cost and Usage Report), billing is
+        activated without another call: once the stack is deployed, the
+        discovery that finds the named export activates billing with it, and
+        the account reads `active`. Only an export writing to the account's
+        `s3Bucket` is activated. Poll the account until then, at its
+        `Retry-After` interval while it carries one. A discovered export list
+        without the named export reads `activation_failed` with an
+        `export_not_found` error naming the exports found, and
+        `next: fix_export`: create the export in AWS or change the name with
+        `PATCH`, and the next discovery activates it.
+
+        With `readyToActivate: true` (requires `exportName`), no stack is
+        deployed: the caller has already created, for example with Terraform,
+        the `doitintl_cmp` role, its trust and permission policies (returned by
+        `resolveAwsBillingRequirements`), and the export writing to `s3Bucket`.
+        DoiT then reaches the role, discovers the account's exports once,
+        without retries, and activates billing with the named export within
+        the request. A role created moments before may not be assumable yet,
+        as IAM takes a few seconds to propagate it: when the role can't be
+        assumed or looked up, DoiT tries it once more after 30 seconds before
+        failing. Success returns `201` with the account `active`,
+        `readyToActivate: true`, `stack.state: skipped` and `activation`, what
+        DoiT triggered after activating; only the response of a create that
+        activated billing, or repeated one for an active account, carries
+        `activation`. A failure keeps the account with the error recorded in
+        `errors` and returns `422 onboarding.billing_activation_failed`, with
+        the reason in `details[].issue` and the step in `details[].step`: the
+        recorded error type when the role can't be assumed or trusted, or
+        discovery fails (for example `role_not_assumable`, or `general` at
+        `export_refresh` when no export in the bucket meets the requirements,
+        with the validation failures in `detail`), and `export_not_found`
+        when the named export isn't among the discovered ones. Fix
+        the cause in AWS and repeat the create with a new `Idempotency-Key`:
+        a failed response is replayed for the same key. Until billing is
+        active, the repeat may also correct `s3Bucket` or the export, since a
+        failed create never reached the caller's state. The repeat clears the
+        recorded errors and discovers and activates again; once billing is
+        active, a repeat returns `201` with the account without discovering
+        again. A failure on DoiT's side answers `500`, which isn't stored for
+        the `Idempotency-Key`.
+        `409 onboarding.billing_account_busy` means another operation, such as
+        a stack callback, holds the account; retry later, honouring
+        `Retry-After` if present. The busy answer isn't stored for the
+        `Idempotency-Key`, so the retry may reuse it.
+
+        With `dryRun=true`, `readyToActivate` is validated and the same
+        account checks run, but DoiT doesn't reach AWS: the role, the
+        discovery and the activation aren't checked, so the real create can
+        still return the `409` and `422` above. The preview reads
+        `readyToActivate: true`, `stack.state: skipped` and `next: discover`.
+
+        Create is idempotent on the account: repeating it with the same body
+        returns the same account with `201`. Another `s3Bucket` or export for
+        an account already onboarding returns
+        `409 conflict` with `details[].issue: use_patch` and `details[].field`
+        naming it (change them with `PATCH`), or `issue: billing_active` once
+        billing is active. Another `readyToActivate` value returns
+        `409 conflict` with `issue: delete_required` and `field:
+        readyToActivate`, or `issue: billing_active` once billing is active:
+        `PATCH` doesn't change it, so delete the account to onboard it the
+        other way. An
+        account connected to another DoiT customer returns
+        `409 onboarding.billing_account_already_connected`. Resellers, their
+        customers and a reseller's shared payer onboard in the DoiT Console;
+        the API returns `403 onboarding.billing_customer_type_unsupported`. With
+        `dryRun=true` it runs the same checks and returns `200` with
+        `AwsBillingAccountPreview` and `X-Dry-Run: true`, the account it would
+        create with `id` and `etag` `null`, without writing.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/DryRun"
+      requestBody:
+        description: AWS management account, the bucket its export writes to and, optionally, the export to activate.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AwsBillingAccountCreate"
+            examples:
+              autoActivate:
+                summary: Onboard and activate the named Data Export once discovered
+                value:
+                  accountId: "123456789012"
+                  s3Bucket: example-cur-bucket
+                  exportName: doitintl-export
+              readyToActivate:
+                summary: Activate billing now with a role and export created without the stack
+                value:
+                  accountId: "123456789012"
+                  s3Bucket: example-cur-bucket
+                  exportName: doitintl-export
+                  exportVersion: "2.0"
+                  readyToActivate: true
+      responses:
+        "201":
+          description: >-
+            AWS billing onboarding started, or already started with the same body; with `readyToActivate`, billing is active.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AwsBillingAccount"
+              examples:
+                created:
+                  summary: Onboarding started; deploy the stack next
+                  value:
+                    id: "123456789012"
+                    etag: '"b1.2d8e6a0f4c9b17e35a6d2c8f0e4b9a17"'
+                    accountId: "123456789012"
+                    s3Bucket: example-cur-bucket
+                    exportName: doitintl-export
+                    exportVersion: "2.0"
+                    readyToActivate: false
+                    state: pending_stack
+                    next: deploy_stack
+                    stack:
+                      state: pending
+                      updateTime: "2026-11-26T12:00:00Z"
+                      templateUrl: https://doit-cmp-ops-pub.s3.amazonaws.com/prod/saas_create_role_N_policies.yml
+                      stackName: DoiTSaaSAddBillingOrg
+                      region: us-east-1
+                      roleName: doitintl_cmp
+                      parameters:
+                        CustomerId: EXAMPLECUSTOMERID
+                        S3Bucket: example-cur-bucket
+                      quickCreateUrl: https://console.aws.amazon.com/cloudformation/home?region=us-east-1#/stacks/quickcreate?templateUrl=https%3A%2F%2Fdoit-cmp-ops-pub.s3.amazonaws.com%2Fprod%2Fsaas_create_role_N_policies.yml&stackName=DoiTSaaSAddBillingOrg&param_CustomerId=EXAMPLECUSTOMERID&param_S3Bucket=example-cur-bucket
+                    errors: []
+                activated:
+                  summary: Billing activated within the request (`readyToActivate`)
+                  value:
+                    id: "123456789012"
+                    etag: '"b1.7a4c1e9f2b6d3a8c5e0f4b7d2a9c6e13"'
+                    accountId: "123456789012"
+                    s3Bucket: example-cur-bucket
+                    exportName: doitintl-export
+                    exportVersion: "2.0"
+                    readyToActivate: true
+                    state: active
+                    next: null
+                    stack:
+                      state: skipped
+                      updateTime: "2026-11-26T12:00:05Z"
+                      templateUrl: ""
+                      stackName: ""
+                      region: ""
+                      roleName: ""
+                      parameters: {}
+                    exports:
+                      state: valid
+                      items:
+                        - id: 9c1f3e5a7b2d4c6e
+                          name: doitintl-export
+                          version: "2.0"
+                          bucket: example-cur-bucket
+                          pathPrefix: cur2
+                          format: parquet
+                          granularity: HOURLY
+                          selected: true
+                          validationErrors: []
+                    errors: []
+                    activateTime: "2026-11-26T12:00:05Z"
+                    activation:
+                      assetDiscovery: requested
+        "200":
+          description: "Dry-run preview when `dryRun=true` (`X-Dry-Run: true`)."
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AwsBillingAccountPreview"
+              examples:
+                dryRun:
+                  summary: The account a create would start
+                  value:
+                    id: null
+                    etag: null
+                    accountId: "123456789012"
+                    s3Bucket: example-cur-bucket
+                    exportName: doitintl-export
+                    exportVersion: "2.0"
+                    readyToActivate: false
+                    state: pending_stack
+                    next: deploy_stack
+                    stack:
+                      state: pending
+                      updateTime: "2026-11-26T12:00:00Z"
+                      templateUrl: https://doit-cmp-ops-pub.s3.amazonaws.com/prod/saas_create_role_N_policies.yml
+                      stackName: DoiTSaaSAddBillingOrg
+                      region: us-east-1
+                      roleName: doitintl_cmp
+                      parameters:
+                        CustomerId: EXAMPLECUSTOMERID
+                        S3Bucket: example-cur-bucket
+                      quickCreateUrl: https://console.aws.amazon.com/cloudformation/home?region=us-east-1#/stacks/quickcreate?templateUrl=https%3A%2F%2Fdoit-cmp-ops-pub.s3.amazonaws.com%2Fprod%2Fsaas_create_role_N_policies.yml&stackName=DoiTSaaSAddBillingOrg&param_CustomerId=EXAMPLECUSTOMERID&param_S3Bucket=example-cur-bucket
+                    errors: []
+                dryRunReadyToActivate:
+                  summary: The account a `readyToActivate` create would start, without reaching AWS
+                  value:
+                    id: null
+                    etag: null
+                    accountId: "123456789012"
+                    s3Bucket: example-cur-bucket
+                    exportName: doitintl-export
+                    exportVersion: "2.0"
+                    readyToActivate: true
+                    state: pending_stack
+                    next: discover
+                    stack:
+                      state: skipped
+                      templateUrl: ""
+                      stackName: ""
+                      region: ""
+                      roleName: ""
+                      parameters: {}
+                    errors: []
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/AwsBillingCreateConflict"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/AwsBillingCreateUnprocessable"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /onboarding/v2/billing/aws/accounts/{id}:
+    parameters:
+      - $ref: "#/components/parameters/AwsBillingAccountId"
+    get:
+      operationId: getAwsBillingAccount
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [AWS Billing]
+      summary: Get an AWS billing account
+      description: |
+        Returns the account's onboarding: `state`, `next` (the caller's next
+        step), the stack to deploy, the discovered exports, the recorded errors
+        and, once active, `activateTime`. While the account waits for its stack
+        or an export the response carries `Retry-After` (30 seconds); without
+        it, follow `next`. An account that isn't onboarding for the customer
+        returns `404 not_found`.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+      responses:
+        "200":
+          description: AWS billing account.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AwsBillingAccount"
+              examples:
+                active:
+                  summary: Billing active with the named Data Export
+                  value:
+                    id: "123456789012"
+                    etag: '"b1.5f0c2a9e7d3b41c68a2e9f1d0c7b6a54"'
+                    accountId: "123456789012"
+                    s3Bucket: example-cur-bucket
+                    exportName: doitintl-export
+                    exportVersion: "2.0"
+                    readyToActivate: false
+                    state: active
+                    next: null
+                    stack:
+                      state: connected
+                      updateTime: "2026-11-26T12:00:00Z"
+                      templateUrl: https://doit-cmp-ops-pub.s3.amazonaws.com/prod/saas_create_role_N_policies.yml
+                      stackName: DoiTSaaSAddBillingOrg
+                      region: us-east-1
+                      roleName: doitintl_cmp
+                      parameters:
+                        CustomerId: EXAMPLECUSTOMERID
+                        S3Bucket: example-cur-bucket
+                      quickCreateUrl: https://console.aws.amazon.com/cloudformation/home?region=us-east-1#/stacks/quickcreate?templateUrl=https%3A%2F%2Fdoit-cmp-ops-pub.s3.amazonaws.com%2Fprod%2Fsaas_create_role_N_policies.yml&stackName=DoiTSaaSAddBillingOrg&param_CustomerId=EXAMPLECUSTOMERID&param_S3Bucket=example-cur-bucket
+                    exports:
+                      state: valid
+                      items:
+                        - id: 9c1f3e5a7b2d4c6e
+                          name: doitintl-export
+                          version: "2.0"
+                          bucket: example-cur-bucket
+                          pathPrefix: cur2
+                          format: parquet
+                          granularity: HOURLY
+                          selected: true
+                          validationErrors: []
+                    errors: []
+                    activateTime: "2026-11-26T12:05:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    patch:
+      operationId: patchAwsBillingAccount
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [AWS Billing]
+      summary: Update an AWS billing account
+      description: |
+        Changes the account's `s3Bucket`, `exportName` or `exportVersion` with
+        JSON Merge Patch (`application/merge-patch+json`) until billing is
+        active; afterwards a change returns
+        `409 conflict` (`details[].issue: billing_active`). A new bucket marks the stack
+        pending again, to be deployed for that bucket, and drops the exports
+        discovered in the old one; a stack still deployed for the old bucket
+        no longer counts, so its exports are neither discovered nor activated.
+        A new export only changes which export the
+        next discovery activates. A patch that sets `exportName` sets
+        `exportVersion` too, or it returns `400 validation_failed`, so a stored
+        version is never replaced by the default; `exportName: null`, with
+        `exportVersion` omitted or `null`, removes the export and its version,
+        leaving activation to the Console. An account created with
+        `readyToActivate` returns `409 conflict` (`details[].issue:
+        use_create`) for a change: nothing discovers it afterwards, so change
+        its bucket or export by creating it again with `readyToActivate`,
+        which discovers and activates with them. Requires `If-Match`
+        with the account's current `etag`: without it the request returns
+        `428 precondition_required`, and a stale one
+        `412 precondition_failed`. With `dryRun=true` it returns the projected
+        account with `X-Dry-Run: true` without writing.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/IfMatchRequired"
+        - $ref: "#/components/parameters/DryRun"
+      requestBody:
+        description: Fields to change before billing is active.
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/AwsBillingAccountPatch"
+            examples:
+              nameExport:
+                summary: Name the export to activate once discovered
+                value:
+                  exportName: doitintl-export
+                  exportVersion: "2.0"
+      responses:
+        "200":
+          description: Updated AWS billing account, or the projected one when `dryRun=true`.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AwsBillingAccount"
+              examples:
+                updated:
+                  summary: Export named while the stack is pending
+                  value:
+                    id: "123456789012"
+                    etag: '"b1.2d8e6a0f4c9b17e35a6d2c8f0e4b9a17"'
+                    accountId: "123456789012"
+                    s3Bucket: example-cur-bucket
+                    exportName: doitintl-export
+                    exportVersion: "2.0"
+                    readyToActivate: false
+                    state: pending_stack
+                    next: deploy_stack
+                    stack:
+                      state: pending
+                      updateTime: "2026-11-26T12:00:00Z"
+                      templateUrl: https://doit-cmp-ops-pub.s3.amazonaws.com/prod/saas_create_role_N_policies.yml
+                      stackName: DoiTSaaSAddBillingOrg
+                      region: us-east-1
+                      roleName: doitintl_cmp
+                      parameters:
+                        CustomerId: EXAMPLECUSTOMERID
+                        S3Bucket: example-cur-bucket
+                      quickCreateUrl: https://console.aws.amazon.com/cloudformation/home?region=us-east-1#/stacks/quickcreate?templateUrl=https%3A%2F%2Fdoit-cmp-ops-pub.s3.amazonaws.com%2Fprod%2Fsaas_create_role_N_policies.yml&stackName=DoiTSaaSAddBillingOrg&param_CustomerId=EXAMPLECUSTOMERID&param_S3Bucket=example-cur-bucket
+                    errors: []
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    delete:
+      operationId: deleteAwsBillingAccount
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [AWS Billing]
+      summary: Delete an AWS billing account
+      description: |
+        Removes the account's onboarding, the assets of the payer and its
+        member accounts, and its billing connection, as the Console's reset
+        does, so the account can be onboarded again. An account that isn't
+        onboarding returns `404 not_found`, which a retried destroy treats as
+        already gone. Returns `409 delete_blocked_by_dependencies`,
+        listing each account in `details[].accountId` (at most 20), while a
+        Cloud Connect feature connection uses those assets: delete those
+        connections first. A reseller's shared payer returns
+        `403 onboarding.billing_customer_type_unsupported`. Requires
+        `If-Match`. With `dryRun=true` it runs the same checks and returns
+        `204` with `X-Dry-Run: true` without removing anything. The
+        CloudFormation stack, its role and the exports stay in the customer's
+        AWS account.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/IfMatchRequired"
+        - $ref: "#/components/parameters/DryRun"
+      responses:
+        "204":
+          description: AWS billing account deleted, or the checks passed when `dryRun=true`.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
         "429":
           $ref: "#/components/responses/RateLimited"
         "500":
@@ -2761,9 +3500,9 @@ paths:
                   summary: Single Azure billing connection page
                   value:
                     items:
-                      - id: 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+                      - id: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
                         etag: "\"a1b2c3d4e5f60718\""
-                        subscriptionId: 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+                        subscriptionId: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
                         resourceGroup: doit-billing-data-export
                         storageAccount: examplecustomer
                         container: exportcontainer
@@ -2823,7 +3562,7 @@ paths:
               create:
                 summary: Connect an Azure subscription with default storage coordinates
                 value:
-                  subscriptionId: 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+                  subscriptionId: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
                   storageAccount: examplecustomer
                   resourceGroup: doit-billing-data-export
                   container: exportcontainer
@@ -2854,9 +3593,9 @@ paths:
                 created:
                   summary: Connected Azure billing subscription
                   value:
-                    id: 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+                    id: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
                     etag: "\"a1b2c3d4e5f60718\""
-                    subscriptionId: 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+                    subscriptionId: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
                     resourceGroup: doit-billing-data-export
                     storageAccount: examplecustomer
                     container: exportcontainer
@@ -2891,7 +3630,7 @@ paths:
                   value:
                     id: null
                     etag: null
-                    subscriptionId: 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+                    subscriptionId: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
                     resourceGroup: doit-billing-data-export
                     storageAccount: examplecustomer
                     container: exportcontainer
@@ -2959,9 +3698,9 @@ paths:
                 subscription:
                   summary: Connected Azure billing subscription
                   value:
-                    id: 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+                    id: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
                     etag: "\"a1b2c3d4e5f60718\""
-                    subscriptionId: 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+                    subscriptionId: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
                     resourceGroup: doit-billing-data-export
                     storageAccount: examplecustomer
                     container: exportcontainer
@@ -3045,9 +3784,9 @@ paths:
                 updated:
                   summary: Updated Azure billing subscription
                   value:
-                    id: 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+                    id: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
                     etag: "\"b2c3d4e5f6071829\""
-                    subscriptionId: 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+                    subscriptionId: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
                     resourceGroup: doit-billing-data-export
                     storageAccount: examplecustomer2
                     container: exportcontainer
@@ -3141,9 +3880,9 @@ paths:
                 deleteDryRun:
                   summary: Dry-run preview of Azure billing subscription disconnect
                   value:
-                    id: 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+                    id: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
                     etag: "\"a1b2c3d4e5f60718\""
-                    subscriptionId: 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+                    subscriptionId: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
                     resourceGroup: doit-billing-data-export
                     storageAccount: examplecustomer
                     container: exportcontainer
@@ -3222,9 +3961,9 @@ paths:
                 enabled:
                   summary: Azure billing subscription with amortized cost enabled
                   value:
-                    id: 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+                    id: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
                     etag: "\"c3d4e5f60718293a\""
-                    subscriptionId: 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+                    subscriptionId: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
                     resourceGroup: doit-billing-data-export
                     storageAccount: examplecustomer
                     container: exportcontainer
@@ -3268,6 +4007,158 @@ components:
       type: http
       scheme: bearer
   schemas:
+    AwsBillingIdempotencyInProgress:
+      description: >-
+        A prior request with the same `Idempotency-Key` is still processing; retry with backoff.
+      allOf:
+        - $ref: "#/components/schemas/ProblemDetails"
+        - type: object
+          properties:
+            code:
+              type: string
+              const: idempotency_request_in_progress
+            retryable:
+              type: boolean
+              const: true
+    AwsBillingConflict:
+      description: >-
+        The AWS account is already onboarding differently. `details[].issue` says what to do: `use_patch` to change `s3Bucket` or the export with `PATCH`, `delete_required` to change `readyToActivate` by deleting the account, or `billing_active` when billing is active and only deleting the account changes it. `details[].field` names the field that differs.
+      allOf:
+        - $ref: "#/components/schemas/ProblemDetails"
+        - type: object
+          properties:
+            code:
+              type: string
+              const: conflict
+            retryable:
+              type: boolean
+              const: false
+            details:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
+                required:
+                  - issue
+                properties:
+                  issue:
+                    type: string
+                    description: >-
+                      `use_patch`, `delete_required` or `billing_active`. The list is open; handle values you don't recognise.
+                    examples:
+                      - use_patch
+                  field:
+                    type: string
+                    description: >-
+                      The field that differs: `s3Bucket`, `exportName` or `readyToActivate`.
+                    examples:
+                      - s3Bucket
+    AwsBillingAccountAlreadyConnected:
+      description: >-
+        The AWS account is connected to another DoiT customer.
+      allOf:
+        - $ref: "#/components/schemas/ProblemDetails"
+        - type: object
+          properties:
+            code:
+              type: string
+              const: onboarding.billing_account_already_connected
+            retryable:
+              type: boolean
+              const: false
+            details:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
+                required:
+                  - issue
+                properties:
+                  issue:
+                    type: string
+                    description: >-
+                      `delete_required`.
+                    examples:
+                      - delete_required
+    AwsBillingAccountBusy:
+      description: >-
+        Another operation, such as a stack callback, holds the AWS account; retry later, honouring `Retry-After` if present. The answer isn't stored for the `Idempotency-Key`, so the retry may reuse it.
+      allOf:
+        - $ref: "#/components/schemas/ProblemDetails"
+        - type: object
+          properties:
+            code:
+              type: string
+              const: onboarding.billing_account_busy
+            retryable:
+              type: boolean
+              const: false
+            details:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
+                required:
+                  - issue
+                properties:
+                  issue:
+                    type: string
+                    description: >-
+                      `operation_in_progress`.
+                    examples:
+                      - operation_in_progress
+    AwsBillingIdempotencyKeyReused:
+      description: >-
+        The `Idempotency-Key` was used with a different request body; send a new key.
+      allOf:
+        - $ref: "#/components/schemas/ProblemDetails"
+        - type: object
+          properties:
+            code:
+              type: string
+              const: idempotency_key_reused
+            retryable:
+              type: boolean
+              const: false
+    AwsBillingActivationFailed:
+      description: >-
+        A `readyToActivate` create didn't activate billing because of what DoiT found in AWS. The account keeps the error in `errors`; fix the cause in AWS and create the account again with a new `Idempotency-Key`.
+      allOf:
+        - $ref: "#/components/schemas/ProblemDetails"
+        - type: object
+          properties:
+            code:
+              type: string
+              const: onboarding.billing_activation_failed
+            retryable:
+              type: boolean
+              const: false
+            details:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
+                required:
+                  - issue
+                properties:
+                  issue:
+                    type: string
+                    description: >-
+                      Why billing wasn't activated: the error type the step recorded, such as `role_not_assumable`, `insufficient_permissions`, `stack_account_mismatch`, `linked_account` or `general` (for example no export in the bucket meeting the requirements, at `export_refresh`); `export_not_found` when the named export isn't among the discovered ones; or `not_activated` when discovery found the export but didn't activate it. The list is open; handle values you don't recognise.
+                    examples:
+                      - role_not_assumable
+                  step:
+                    type: string
+                    description: >-
+                      The step that failed: `export_discovery`, `export_refresh` or `activation`. The list is open; handle values you don't recognise.
+                    examples:
+                      - export_discovery
+                  field:
+                    type: string
+                    description: >-
+                      `exportName` for `export_not_found`; absent otherwise.
+                    examples:
+                      - exportName
     ProblemDetails:
       description: |
         RFC 9457 Problem Details envelope with DoiT extensions. Every DoiT API
@@ -3723,14 +4614,6 @@ components:
             Optional typed per-feature inputs (required for `real-time-data`). Supplying inputs for a feature not present in `featureIds` is rejected with `422 validation_failed`.
           examples:
             - null
-        catalogVersion:
-          type:
-            - string
-            - "null"
-          description: >-
-            Optional catalog version from `resolveAwsCloudConnectRequirements` for an optimistic freshness check (`409 onboarding.catalog_version_stale` if stale). Whether supplied or omitted, the server persists the current active catalog version on the AWS connection; IaC providers should treat this as a write-only or computed precondition rather than a drift-tracked configured attribute.
-          examples:
-            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
     AwsCloudConnectAccount:
       type: object
       additionalProperties: false
@@ -3816,8 +4699,9 @@ components:
           type:
             - string
             - "null"
+          readOnly: true
           description: >-
-            Server catalog version recorded when this AWS connection was last created or patched (unchanged by `verify`, which records its own version under `featureVerification.catalogVersion`), or `null` for legacy records not yet mutated via v2.
+            Server catalog version recorded when this AWS connection was last created or committed by a `PATCH` (a `PATCH` that changes desired state or retries a failed follow-up; a `PATCH` with no effective changes leaves `catalogVersion`, `revision`, and `etag` unchanged, and `verify` records its own version under `featureVerification.catalogVersion`), or `null` for legacy records not yet mutated via v2.
           examples:
             - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
         registeredVia:
@@ -3978,6 +4862,7 @@ components:
           type:
             - string
             - "null"
+          readOnly: true
           description: Active server catalog version that would be recorded on commit.
           examples:
             - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
@@ -4046,14 +4931,6 @@ components:
           description: Typed per-feature inputs merged into existing AWS inputs (set a property or `featureInputs` to `null` to clear; inputs for deselected features are dropped).
           examples:
             - null
-        catalogVersion:
-          type:
-            - string
-            - "null"
-          description: >-
-            Optional catalog version from `resolveAwsCloudConnectRequirements` for an optimistic freshness check (`409 onboarding.catalog_version_stale` if stale); the server always records its current active catalog version on commit.
-          examples:
-            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
     MutationPreview:
       type: object
       additionalProperties: false
@@ -4484,14 +5361,6 @@ components:
             Optional typed per-feature inputs (for example `bigqueryFinops.location`). Supplying inputs for a feature not present in `featureIds` is rejected with `422 validation_failed`. When `bigquery-finops` is selected and `location` is omitted or `null`, the server resolves and stores `US`.
           examples:
             - null
-        catalogVersion:
-          type:
-            - string
-            - "null"
-          description: >-
-            Optional catalog version from `resolveGcpCloudConnectRequirements` for an optimistic freshness check (`409 onboarding.catalog_version_stale` if stale). Whether supplied or omitted, the server persists the current active catalog version on the GCP connection; IaC providers should treat this as a write-only or computed precondition rather than a drift-tracked configured attribute.
-          examples:
-            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
     GcpCloudConnectConnection:
       type: object
       additionalProperties: false
@@ -4607,8 +5476,9 @@ components:
           type:
             - string
             - "null"
+          readOnly: true
           description: >-
-            Server catalog version recorded when this GCP connection was last created or patched (unchanged by `verify`, which records its own version under `featureVerification.catalogVersion`), or `null` for legacy records not yet mutated via v2.
+            Server catalog version recorded when this GCP connection was last created or committed by a `PATCH` (a `PATCH` that changes desired state or retries a failed follow-up; a `PATCH` with no effective changes leaves `catalogVersion`, `revision`, and `etag` unchanged, and `verify` records its own version under `featureVerification.catalogVersion`), or `null` for legacy records not yet mutated via v2.
           examples:
             - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
         registeredVia:
@@ -4781,6 +5651,7 @@ components:
           type:
             - string
             - "null"
+          readOnly: true
           description: Active server catalog version that would be recorded on commit.
           examples:
             - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
@@ -4850,14 +5721,6 @@ components:
             Typed per-feature inputs merged into existing GCP inputs (set a property or `featureInputs` to `null` to clear; inputs for deselected features are dropped). When `bigquery-finops` remains selected, clearing a previously recorded `location` resolves back to `US`; for legacy pre-v2 connections with `bigquery-finops` and no recorded `projectLocation`, omitting `location` leaves it unset without defaulting to `US` or re-running `create_bigquery_lens_log_sink`. Re-sending the same `location` does not re-run `create_bigquery_lens_log_sink` unless retrying a failed follow-up; changing `location` re-runs the follow-up.
           examples:
             - null
-        catalogVersion:
-          type:
-            - string
-            - "null"
-          description: >-
-            Optional catalog version from `resolveGcpCloudConnectRequirements` for an optimistic freshness check (`409 onboarding.catalog_version_stale` if stale); the server always records its current active catalog version on commit.
-          examples:
-            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
     GcpBatchVerificationResult:
       type: object
       additionalProperties: false
@@ -5078,14 +5941,6 @@ components:
             Azure Cloud Connect feature IDs to enable (set semantics; duplicates return `400 validation_failed`, stored and returned sorted ascending). Valid IDs are dynamic per customer and scope; discover them by calling `resolveAzureCloudConnectRequirements` without `featureIds`.
           examples:
             - [advisor]
-        catalogVersion:
-          type:
-            - string
-            - "null"
-          description: >-
-            Optional catalog version from `resolveAzureCloudConnectRequirements` for an optimistic freshness check (`409 onboarding.catalog_version_stale` if stale). Whether supplied or omitted, the server persists the current active catalog version on the Azure connection; IaC providers should treat this as a write-only or computed precondition rather than a drift-tracked configured attribute.
-          examples:
-            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
     AzureCloudConnectManagementGroup:
       type: object
       additionalProperties: false
@@ -5159,8 +6014,9 @@ components:
           type:
             - string
             - "null"
+          readOnly: true
           description: >-
-            Server catalog version recorded when this Azure connection was last created or patched (unchanged by `verify`, which records its own version under `featureVerification.catalogVersion`), or `null` for legacy records not yet mutated via v2.
+            Server catalog version recorded when this Azure connection was last created or committed by a `PATCH` (a `PATCH` that changes desired state or retries a failed follow-up; a `PATCH` with no effective changes leaves `catalogVersion`, `revision`, and `etag` unchanged, and `verify` records its own version under `featureVerification.catalogVersion`), or `null` for legacy records not yet mutated via v2.
           examples:
             - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
         registeredVia:
@@ -5280,6 +6136,7 @@ components:
           type:
             - string
             - "null"
+          readOnly: true
           description: Active server catalog version that would be recorded on commit.
           examples:
             - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
@@ -5341,14 +6198,6 @@ components:
             Full replacement set of desired Azure feature IDs (duplicates return `400 validation_failed`; stored and returned sorted ascending). Discover valid IDs via `resolveAzureCloudConnectRequirements`.
           examples:
             - [advisor, composer]
-        catalogVersion:
-          type:
-            - string
-            - "null"
-          description: >-
-            Optional catalog version from `resolveAzureCloudConnectRequirements` for an optimistic freshness check (`409 onboarding.catalog_version_stale` if stale); the server always records its current active catalog version on commit.
-          examples:
-            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
     AzureBatchVerificationResult:
       type: object
       additionalProperties: false
@@ -5422,6 +6271,404 @@ components:
           type: boolean
           examples:
             - true
+    AwsBillingRequirementsRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - accountId
+        - s3Bucket
+      description: The AWS management account and bucket to resolve the billing onboarding requirements for.
+      properties:
+        accountId:
+          type: string
+          pattern: "^[0-9]{12}$"
+          description: The 12-digit AWS management (payer) account ID; it scopes the permission policy's IAM resources.
+          x-doit-confidentiality: customer-data
+          examples:
+            - "123456789012"
+        s3Bucket:
+          description: >-
+            The S3 bucket the account's Data Export or Cost and Usage Report writes to; it scopes the permission policy's S3 resources. 3 to 63 lowercase letters, numbers, dots and hyphens, starting and ending with a letter or number, with no two dots in a row.
+          type: string
+          minLength: 3
+          maxLength: 63
+          pattern: "^[a-z0-9](?:\\.?[a-z0-9-])*\\.?[a-z0-9]$"
+          x-doit-confidentiality: customer-data
+          examples:
+            - example-cur-bucket
+    AwsBillingRequirementsResponse:
+      type: object
+      additionalProperties: false
+      readOnly: true
+      required:
+        - roleName
+        - externalId
+        - trustPolicyDocument
+        - policies
+        - prerequisites
+      description: The IAM role DoiT assumes in the AWS management account to onboard its billing, and its policies.
+      properties:
+        roleName:
+          type: string
+          description: The name of the IAM role to create.
+          examples:
+            - doitintl_cmp
+        externalId:
+          type: string
+          description: The external ID the role's trust policy requires, the DoiT customer ID.
+          x-doit-confidentiality: customer-data
+          examples:
+            - EXAMPLECUSTOMERID
+        trustPolicyDocument:
+          type: string
+          description: Compact canonical assume-role trust policy JSON string for the role.
+          x-doit-confidentiality: customer-data
+          examples:
+            - '{"Version":"2012-10-17","Statement":[{"Sid":"Management","Effect":"Allow","Principal":{"AWS":["arn:aws:iam::068664126052:role/doitintl_cmp_prod","arn:aws:iam::068664126052:role/cmp-aws-payer-prod"]},"Action":"sts:AssumeRole","Condition":{"StringEquals":{"sts:ExternalId":"EXAMPLECUSTOMERID"}}}]}'
+        policies:
+          type: array
+          description: >-
+            The permission policies to create as customer managed policies and attach to the role; each `name` is the exact policy name, not a suffix.
+          items:
+            $ref: "#/components/schemas/AwsIamPolicyDocument"
+          examples:
+            - - name: doitintl_cmp
+                description: DoiT billing onboarding permissions, a customer managed policy attached to the role.
+                document: '{"Version":"2012-10-17","Statement":[{"Sid":"BillingBucket","Effect":"Allow","Action":["s3:ListBucket"],"Resource":"arn:aws:s3:::example-cur-bucket"}]}'
+        prerequisites:
+          type: array
+          description: The steps to take in AWS before creating the account with `readyToActivate`.
+          items:
+            type: string
+          examples:
+            - - Create the IAM role doitintl_cmp with trustPolicyDocument, and create and attach each of policies as a customer managed policy of the same name.
+    AwsBillingAccountListResponse:
+      description: Paginated list of AWS billing accounts.
+      allOf:
+        - $ref: "#/components/schemas/ListResponseEnvelope"
+        - type: object
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/AwsBillingAccount"
+    AwsBillingAccountCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - accountId
+        - s3Bucket
+      description: Request payload to start onboarding an AWS management account's billing.
+      properties:
+        accountId:
+          type: string
+          pattern: "^[0-9]{12}$"
+          description: The 12-digit AWS management (payer) account ID. Immutable; another account is another resource.
+          x-doit-confidentiality: customer-data
+          examples:
+            - "123456789012"
+        s3Bucket:
+          description: >-
+            The S3 bucket the account's Data Export or Cost and Usage Report writes to: 3 to 63 lowercase letters, numbers, dots and hyphens, starting and ending with a letter or number, with no two dots in a row.
+          type: string
+          minLength: 3
+          maxLength: 63
+          pattern: "^[a-z0-9](?:\\.?[a-z0-9-])*\\.?[a-z0-9]$"
+          x-doit-confidentiality: customer-data
+          examples:
+            - example-cur-bucket
+        exportName:
+          type: string
+          description: >-
+            The Data Export or legacy Cost and Usage Report to activate billing with once discovery finds it, by its name in AWS. Billing then activates without another call.
+          minLength: 1
+          maxLength: 256
+          pattern: "^[0-9A-Za-z!\\-_.*'()]+$"
+          x-doit-confidentiality: customer-data
+          examples:
+            - doitintl-export
+        exportVersion:
+          type: string
+          pattern: "^[12]\\.0$"
+          description: >-
+            `2.0` for a Data Export, `1.0` for a legacy Cost and Usage Report. Requires `exportName`; `2.0` when `exportName` is set without it.
+          examples:
+            - "2.0"
+        readyToActivate:
+          type: boolean
+          default: false
+          description: >-
+            `true` when the `doitintl_cmp` role (see `resolveAwsBillingRequirements`) and the export named by `exportName` already exist in the account, so no CloudFormation stack is deployed: DoiT discovers the exports once and activates billing with `exportName` within the request. Requires `exportName`. Set on create only and stored on the account, which returns it; `PATCH` doesn't change it, and a create with the other value for an account already onboarding returns `409 conflict` (`details[].issue: delete_required`, or `billing_active` once billing is active); delete the account to change it.
+          examples:
+            - true
+    AwsBillingAccount:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - etag
+        - accountId
+        - s3Bucket
+        - exportName
+        - exportVersion
+        - readyToActivate
+        - state
+        - next
+        - stack
+        - errors
+      description: An AWS management account's billing onboarding, from the stack to deploy to active billing.
+      properties:
+        id:
+          type: string
+          readOnly: true
+          description: Resource identifier, the 12-digit AWS management account ID.
+          x-doit-confidentiality: customer-data
+          examples:
+            - "123456789012"
+        etag:
+          type: string
+          readOnly: true
+          description: Strong ETag of the account's onboarding state; it changes only when the account does.
+          examples:
+            - '"b1.5f0c2a9e7d3b41c68a2e9f1d0c7b6a54"'
+        accountId:
+          type: string
+          pattern: "^[0-9]{12}$"
+          description: The AWS management (payer) account ID.
+          x-doit-confidentiality: customer-data
+          examples:
+            - "123456789012"
+        s3Bucket:
+          type:
+            - string
+            - "null"
+          description: The bucket the stack is deployed for; `null` only for a Console onboarding that recorded none yet.
+          x-doit-confidentiality: customer-data
+          examples:
+            - example-cur-bucket
+        exportName:
+          type:
+            - string
+            - "null"
+          description: >-
+            The export billing is active with once active; before that the export to activate once discovered; `null` when neither.
+          x-doit-confidentiality: customer-data
+          examples:
+            - doitintl-export
+        exportVersion:
+          type:
+            - string
+            - "null"
+          pattern: "^[12]\\.0$"
+          description: The version of `exportName`, `null` with it.
+          examples:
+            - "2.0"
+        readyToActivate:
+          type: boolean
+          description: >-
+            `true` when the account onboards without the CloudFormation stack, as created with `readyToActivate`; `stack.state` is then `skipped`. Set on create only.
+          examples:
+            - false
+        state:
+          type: string
+          readOnly: true
+          enum:
+            - pending_stack
+            - stack_failed
+            - exports_found
+            - exports_invalid
+            - no_exports
+            - activation_failed
+            - active
+          description: >-
+            Where the onboarding is: waiting for the stack, the stack's role unreachable, exports found, found but not meeting the requirements, none found yet, activation failed (the reason in `errors`), or billing active.
+          examples:
+            - active
+        next:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          enum:
+            - deploy_stack
+            - discover
+            - fix_export
+            - fix_account
+            - activate
+            - delete
+            - null
+          description: >-
+            The next step, `null` once active. `deploy_stack`, `fix_export` and `fix_account` are fixed in AWS; `delete` starts again with another account. `discover` and `activate` are taken by DoiT on its own when `exportName` is set: poll the account until it is active. Without `exportName`, the onboarding is completed in the DoiT Console.
+          examples:
+            - null
+        stack:
+          $ref: "#/components/schemas/AwsBillingStack"
+        exports:
+          $ref: "#/components/schemas/AwsBillingExports"
+        errors:
+          type: array
+          readOnly: true
+          description: The errors the onboarding steps recorded, by step.
+          items:
+            $ref: "#/components/schemas/AwsBillingStepError"
+          examples:
+            - []
+        activateTime:
+          type: string
+          format: date-time
+          readOnly: true
+          description: When billing was activated; absent until then.
+          examples:
+            - "2026-11-26T12:05:00Z"
+        activation:
+          $ref: "#/components/schemas/AwsBillingActivation"
+    AwsBillingAccountPreview:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - etag
+        - accountId
+        - s3Bucket
+        - exportName
+        - exportVersion
+        - readyToActivate
+        - state
+        - next
+        - stack
+        - errors
+      description: >-
+        Dry-run preview of an AWS billing account returned by `createAwsBillingAccount` with `dryRun=true` and `X-Dry-Run: true`. Server-generated identity fields (`id`, `etag`) are `null`.
+      properties:
+        id:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Always `null` on a create dry-run preview.
+          examples:
+            - null
+        etag:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Always `null` on a create dry-run preview.
+          examples:
+            - null
+        accountId:
+          type: string
+          pattern: "^[0-9]{12}$"
+          description: The AWS management (payer) account ID.
+          x-doit-confidentiality: customer-data
+          examples:
+            - "123456789012"
+        s3Bucket:
+          type:
+            - string
+            - "null"
+          description: The bucket the stack would be deployed for.
+          x-doit-confidentiality: customer-data
+          examples:
+            - example-cur-bucket
+        exportName:
+          type:
+            - string
+            - "null"
+          description: The export to activate once discovered; `null` when none is named.
+          x-doit-confidentiality: customer-data
+          examples:
+            - doitintl-export
+        exportVersion:
+          type:
+            - string
+            - "null"
+          pattern: "^[12]\\.0$"
+          description: The version of `exportName`, `null` with it.
+          examples:
+            - "2.0"
+        readyToActivate:
+          type: boolean
+          description: >-
+            `true` when the account onboards without the CloudFormation stack, as the create asks with `readyToActivate`; `stack.state` is then `skipped`. Set on create only.
+          examples:
+            - false
+        state:
+          type: string
+          readOnly: true
+          enum:
+            - pending_stack
+            - stack_failed
+            - exports_found
+            - exports_invalid
+            - no_exports
+            - activation_failed
+            - active
+          description: >-
+            The state the account would start in, `pending_stack` for a new account. A `readyToActivate` preview doesn't reach AWS, so it doesn't show the outcome of discovery or activation.
+          examples:
+            - pending_stack
+        next:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          enum:
+            - deploy_stack
+            - discover
+            - fix_export
+            - fix_account
+            - activate
+            - delete
+            - null
+          description: >-
+            The next step the account would carry: `deploy_stack` for a new account, `discover` for one created with `readyToActivate`, which the create itself takes.
+          examples:
+            - deploy_stack
+        stack:
+          $ref: "#/components/schemas/AwsBillingStack"
+        errors:
+          type: array
+          readOnly: true
+          description: The errors the onboarding would record; empty for a new account.
+          items:
+            $ref: "#/components/schemas/AwsBillingStepError"
+          examples:
+            - []
+    AwsBillingAccountPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: JSON Merge Patch payload to change an AWS billing account before billing is active.
+      properties:
+        s3Bucket:
+          description: The S3 bucket the account's export writes to; the stack is deployed again for a new one.
+          type: string
+          minLength: 3
+          maxLength: 63
+          pattern: "^[a-z0-9](?:\\.?[a-z0-9-])*\\.?[a-z0-9]$"
+          x-doit-confidentiality: customer-data
+          examples:
+            - example-cur-bucket
+        exportName:
+          type:
+            - string
+            - "null"
+          description: The export to activate billing with once discovery finds it; `null` removes it.
+          minLength: 1
+          maxLength: 256
+          pattern: "^[0-9A-Za-z!\\-_.*'()]+$"
+          x-doit-confidentiality: customer-data
+          examples:
+            - doitintl-export
+        exportVersion:
+          type:
+            - string
+            - "null"
+          pattern: "^[12]\\.0$"
+          description: "`2.0` for a Data Export, `1.0` for a legacy Cost and Usage Report. Required whenever `exportName` is set, and only with it."
+          examples:
+            - "2.0"
     GcpBillingRequirementsResponse:
       type: object
       additionalProperties: false
@@ -5666,7 +6913,7 @@ components:
             Microsoft Azure subscription UUID where the export storage account lives (accepted case-insensitively and normalized to lowercase). Immutable after creation; changing it requires disconnecting and reconnecting.
           x-doit-confidentiality: customer-data
           examples:
-            - 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+            - aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
         storageAccount:
           type: string
           pattern: "^[a-z0-9]{3,24}$"
@@ -5728,7 +6975,7 @@ components:
           description: Stable resource identifier equal to the normalized lowercase Azure subscription UUID.
           x-doit-confidentiality: customer-data
           examples:
-            - 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+            - aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
         etag:
           type: string
           readOnly: true
@@ -5745,7 +6992,7 @@ components:
           description: Microsoft Azure subscription UUID (normalized to lowercase). Immutable after creation.
           x-doit-confidentiality: customer-data
           examples:
-            - 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+            - aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
         resourceGroup:
           type: string
           description: Azure resource group containing the billing export storage account.
@@ -5850,7 +7097,7 @@ components:
           description: Microsoft Azure subscription UUID (normalized to lowercase). Immutable after creation.
           x-doit-confidentiality: customer-data
           examples:
-            - 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+            - aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
         resourceGroup:
           type: string
           description: Azure resource group containing the billing export storage account.
@@ -7564,6 +8811,199 @@ components:
           description: Required Cost Management export overwrite mode (`OverwritePreviousReport`).
           examples:
             - OverwritePreviousReport
+    AwsBillingStack:
+      type: object
+      additionalProperties: false
+      readOnly: true
+      required:
+        - state
+        - templateUrl
+        - stackName
+        - region
+        - roleName
+        - parameters
+      description: >-
+        The CloudFormation stack to deploy in the AWS management account, and its state. For an account created with `readyToActivate`, no stack is deployed: `state` is `skipped`, `updateTime` is set, `quickCreateUrl` is absent, and `templateUrl`, `stackName`, `region`, `roleName` and `parameters` are empty.
+      properties:
+        state:
+          type: string
+          enum:
+            - pending
+            - connected
+            - failed
+            - timed_out
+            - skipped
+          description: >-
+            `pending` until DoiT can reach the stack's role, `connected` once it can, `failed` when it can't, `timed_out` when a pending stack has waited 10 minutes, and `skipped` when the account was created with `readyToActivate`, its role created without the stack (see `resolveAwsBillingRequirements`).
+          examples:
+            - connected
+        updateTime:
+          type: string
+          format: date-time
+          description: When the account's onboarding was last updated, by any step.
+          examples:
+            - "2026-11-26T12:00:00Z"
+        templateUrl:
+          type: string
+          description: The CloudFormation template to deploy.
+          examples:
+            - https://doit-cmp-ops-pub.s3.amazonaws.com/prod/saas_create_role_N_policies.yml
+        stackName:
+          type: string
+          examples:
+            - DoiTSaaSAddBillingOrg
+        region:
+          type: string
+          examples:
+            - us-east-1
+        roleName:
+          type: string
+          description: The IAM role the stack creates for DoiT.
+          examples:
+            - doitintl_cmp
+        parameters:
+          type: object
+          additionalProperties:
+            type: string
+          description: "The stack's parameters: `CustomerId` (also the role's external ID) and `S3Bucket`."
+          examples:
+            - CustomerId: EXAMPLECUSTOMERID
+              S3Bucket: example-cur-bucket
+        quickCreateUrl:
+          type: string
+          format: uri
+          description: AWS Console link that opens the stack with its parameters filled in; absent without a bucket.
+          examples:
+            - https://console.aws.amazon.com/cloudformation/home?region=us-east-1#/stacks/quickcreate?stackName=DoiTSaaSAddBillingOrg
+    AwsBillingExports:
+      type: object
+      additionalProperties: false
+      readOnly: true
+      required:
+        - state
+        - items
+      description: The exports the last discovery found in the account's bucket; absent before the first discovery.
+      properties:
+        state:
+          type: string
+          enum:
+            - valid
+            - invalid
+            - none
+          examples:
+            - valid
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AwsBillingExport"
+    AwsBillingStepError:
+      type: object
+      additionalProperties: false
+      readOnly: true
+      required:
+        - step
+        - type
+        - message
+        - updateTime
+      description: An error an onboarding step recorded.
+      properties:
+        step:
+          type: string
+          description: >-
+            The onboarding step that recorded the error: `init_onboarding`, `export_discovery`, `export_refresh` or `activation`. The list is open; handle values you don't recognise.
+          examples:
+            - activation
+            - export_discovery
+        type:
+          type: string
+          description: >-
+            The error type, for example `role_not_assumable`, `incorrect_cur_file`, `export_not_found`, `account_already_connected`, `linked_account` or `general`.
+          examples:
+            - export_not_found
+        message:
+          type: string
+          examples:
+            - "export doitintl-export (version 2.0) isn't among the account's discovered exports: other-export (version 2.0)"
+        updateTime:
+          type: string
+          format: date-time
+          examples:
+            - "2026-11-26T12:00:00Z"
+    AwsBillingActivation:
+      type: object
+      additionalProperties: false
+      readOnly: true
+      required:
+        - assetDiscovery
+      description: What DoiT triggered after it activated billing.
+      properties:
+        assetDiscovery:
+          type: string
+          description: >-
+            Whether discovery of the organization's member accounts as DoiT assets was `requested`, or `failed`. `failed` doesn't undo the activation; the assets appear with the next scheduled discovery. The list is open; handle values you don't recognise.
+          examples:
+            - requested
+            - failed
+    AwsBillingExport:
+      type: object
+      additionalProperties: false
+      readOnly: true
+      required:
+        - id
+        - name
+        - version
+        - bucket
+        - pathPrefix
+        - selected
+        - validationErrors
+      description: A Data Export or legacy Cost and Usage Report discovered for the account.
+      properties:
+        id:
+          type: string
+          description: Stable identifier of the export across discoveries.
+          examples:
+            - 9c1f3e5a7b2d4c6e
+        name:
+          type: string
+          description: The export's name in AWS.
+          x-doit-confidentiality: customer-data
+          examples:
+            - doitintl-export
+        version:
+          type: string
+          pattern: "^[12]\\.0$"
+          examples:
+            - "2.0"
+        bucket:
+          type: string
+          x-doit-confidentiality: customer-data
+          examples:
+            - example-cur-bucket
+        pathPrefix:
+          type: string
+          x-doit-confidentiality: customer-data
+          examples:
+            - cur2
+        format:
+          type: string
+          examples:
+            - parquet
+        granularity:
+          type: string
+          examples:
+            - HOURLY
+        selected:
+          type: boolean
+          description: True for the export billing is active with.
+          examples:
+            - true
+        validationErrors:
+          type: array
+          description: Why the export doesn't meet DoiT's requirements; empty when it does.
+          items:
+            type: string
+          examples:
+            - []
   responses:
     BadRequest:
       description: |
@@ -7585,6 +9025,85 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            validationFailed:
+              summary: A parameter has an invalid value
+              value:
+                type: https://developer.doit.com/errors/validation_failed
+                title: The request body or parameters failed validation
+                status: 400
+                detail: 'sortBy: field not sortable on this endpoint'
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: validation_failed
+                retryable: false
+                details:
+                  - issue: value_not_in_enum
+                    field: sortBy
+                    allowed:
+                      - create_time
+                      - update_time
+                      - name
+                      - status
+                docsUrl: https://developer.doit.com/docs/errors/validation_failed
+            filterKeyNotSupported:
+              summary: Filter on a field the endpoint cannot filter on
+              value:
+                type: https://developer.doit.com/errors/filter_key_not_supported
+                title: The filter expression references a field this endpoint cannot filter on
+                status: 400
+                detail: 'filter: ''color'' is not a supported filter key on this endpoint'
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: filter_key_not_supported
+                retryable: false
+                details:
+                  - issue: filter_key_not_supported
+                    field: filter
+                    key: color
+                docsUrl: https://developer.doit.com/docs/errors/filter_key_not_supported
+            tenantIdRequired:
+              summary: Caller has access to several tenants and sent no X-Tenant-Id
+              value:
+                type: https://developer.doit.com/errors/tenant_id_required
+                title: The caller has multi-tenant access; X-Tenant-Id header is required
+                status: 400
+                detail: The X-Tenant-Id header is required because this credential can access more than one tenant
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: tenant_id_required
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/tenant_id_required
+            idempotencyKeyRequired:
+              summary: Mutating request without an Idempotency-Key
+              value:
+                type: https://developer.doit.com/errors/idempotency_key_required
+                title: This mutating operation requires an Idempotency-Key header
+                status: 400
+                detail: The Idempotency-Key header is required on this operation
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: idempotency_key_required
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/idempotency_key_required
+            paginationTokenInvalid:
+              summary: pageToken cannot be decoded
+              value:
+                type: https://developer.doit.com/errors/pagination_token_invalid
+                title: The pageToken cannot be decoded, has the wrong shape, or its sort was changed
+                status: 400
+                detail: pageToken is not a valid pagination token
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: pagination_token_invalid
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/pagination_token_invalid
+            paginationTokenExpired:
+              summary: pageToken is past its validity window
+              value:
+                type: https://developer.doit.com/errors/pagination_token_expired
+                title: The pageToken is past its server-side validity window; restart pagination
+                status: 400
+                detail: pageToken has expired; restart pagination without a pageToken
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: pagination_token_expired
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/pagination_token_expired
     Unauthorized:
       description: |
         `401 Unauthorized`. Authentication credentials are missing or invalid.
@@ -7607,6 +9126,18 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            unauthorized:
+              summary: Credentials missing or invalid
+              value:
+                type: https://developer.doit.com/errors/unauthorized
+                title: Authentication credentials are missing or invalid
+                status: 401
+                detail: The Authorization header is missing or the token is not valid
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: unauthorized
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/unauthorized
     Forbidden:
       description: |
         `403 Forbidden`. Caller is authenticated but not permitted to perform this
@@ -7626,6 +9157,18 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            forbidden:
+              summary: Caller not permitted to perform the action
+              value:
+                type: https://developer.doit.com/errors/forbidden
+                title: The caller is authenticated but not permitted to perform the action
+                status: 403
+                detail: You do not have permission to perform this action on this resource
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: forbidden
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/forbidden
     RateLimited:
       description: |
         `429 Too Many Requests`. The caller exceeded the request rate for this
@@ -7659,6 +9202,29 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            rateLimited:
+              summary: Requests arriving too fast
+              value:
+                type: https://developer.doit.com/errors/rate_limited
+                title: Requests are arriving faster than the caller's rate limit permits
+                status: 429
+                detail: Rate limit reached; retry after the number of seconds in the Retry-After header
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: rate_limited
+                retryable: true
+                docsUrl: https://developer.doit.com/docs/errors/rate_limited
+            quotaExceeded:
+              summary: Plan quota used up
+              value:
+                type: https://developer.doit.com/errors/quota_exceeded
+                title: The caller has exhausted the quota for this operation
+                status: 429
+                detail: The monthly request quota for this plan is used up; it resets at the start of the next month or you can upgrade the plan
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: quota_exceeded
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/quota_exceeded
     InternalServerError:
       description: |
         `500 Internal Server Error`. Unexpected server-side error; the request
@@ -7682,6 +9248,18 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            internalError:
+              summary: Unexpected server error
+              value:
+                type: https://developer.doit.com/errors/internal_error
+                title: The server encountered an unexpected error
+                status: 500
+                detail: An unexpected error occurred; include the request ID if you contact support
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: internal_error
+                retryable: true
+                docsUrl: https://developer.doit.com/docs/errors/internal_error
     ServiceUnavailable:
       description: |
         `503 Service Unavailable`. The service is temporarily unable to handle
@@ -7708,6 +9286,18 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            serviceUnavailable:
+              summary: Service temporarily unavailable
+              value:
+                type: https://developer.doit.com/errors/service_unavailable
+                title: The service is temporarily unavailable; retry with backoff
+                status: 503
+                detail: The service is temporarily unavailable; retry after the number of seconds in the Retry-After header
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: service_unavailable
+                retryable: true
+                docsUrl: https://developer.doit.com/docs/errors/service_unavailable
     UnsupportedMediaType:
       description: |
         `415 Unsupported Media Type`. Request `Content-Type` is not one this
@@ -7731,6 +9321,18 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            unsupportedMediaType:
+              summary: Content-Type not supported by the operation
+              value:
+                type: https://developer.doit.com/errors/unsupported_media_type
+                title: The request Content-Type is not supported by this operation
+                status: 415
+                detail: The request Content-Type is not one this operation accepts; see the operation's request body media types
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: unsupported_media_type
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/unsupported_media_type
     UnprocessableContent:
       description: |
         `422 Unprocessable Content`. Request body is well-formed but semantically
@@ -7760,6 +9362,33 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            validationFailed:
+              summary: Body is well-formed but violates a rule
+              value:
+                type: https://developer.doit.com/errors/validation_failed
+                title: The request body or parameters failed validation
+                status: 422
+                detail: endTime must be after startTime
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: validation_failed
+                retryable: false
+                details:
+                  - issue: must_be_after
+                    field: /endTime
+                    otherField: /startTime
+                docsUrl: https://developer.doit.com/docs/errors/validation_failed
+            idempotencyKeyReused:
+              summary: Idempotency-Key reused with a different body
+              value:
+                type: https://developer.doit.com/errors/idempotency_key_reused
+                title: The Idempotency-Key was previously used with a different request body
+                status: 422
+                detail: This Idempotency-Key was already used with a different request body; send a new key
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: idempotency_key_reused
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/idempotency_key_reused
     NotFound:
       description: |
         `404 Not Found`. Resource does not exist or is not visible to the caller —
@@ -7780,6 +9409,18 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            notFound:
+              summary: Resource does not exist or is not visible
+              value:
+                type: https://developer.doit.com/errors/not_found
+                title: The requested resource does not exist or is not visible to the caller
+                status: 404
+                detail: The requested resource does not exist
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: not_found
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/not_found
     Conflict:
       description: |
         `409 Conflict`. The request conflicts with current server state.
@@ -7809,6 +9450,45 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            conflict:
+              summary: Generic conflict
+              value:
+                type: https://developer.doit.com/errors/conflict
+                title: The request conflicts with the current state of the resource
+                status: 409
+                detail: A resource with this name already exists
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: conflict
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/conflict
+            deleteBlockedByDependencies:
+              summary: Resource still has dependents
+              value:
+                type: https://developer.doit.com/errors/delete_blocked_by_dependencies
+                title: The resource has dependents that must be removed first
+                status: 409
+                detail: The resource cannot be deleted while other resources depend on it
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: delete_blocked_by_dependencies
+                retryable: false
+                details:
+                  - issue: dependent_resource
+                    field: id
+                    dependents:
+                      - 01H5X8Z2AB3CDEFGHJKMNPQRST
+                docsUrl: https://developer.doit.com/docs/errors/delete_blocked_by_dependencies
+            idempotencyRequestInProgress:
+              summary: Earlier request with this Idempotency-Key still running
+              value:
+                type: https://developer.doit.com/errors/idempotency_request_in_progress
+                title: A prior request with this Idempotency-Key is still processing
+                status: 409
+                detail: A request with this Idempotency-Key is still being processed; retry after a short delay
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: idempotency_request_in_progress
+                retryable: true
+                docsUrl: https://developer.doit.com/docs/errors/idempotency_request_in_progress
     PreconditionFailed:
       description: |
         `412 Precondition Failed`. The `If-Match` ETag does not match the current
@@ -7832,6 +9512,18 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            preconditionFailed:
+              summary: If-Match ETag does not match
+              value:
+                type: https://developer.doit.com/errors/precondition_failed
+                title: The If-Match ETag does not match the current resource ETag
+                status: 412
+                detail: The If-Match ETag does not match the current ETag of the resource; fetch the resource again and retry
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: precondition_failed
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/precondition_failed
     PreconditionRequired:
       description: |
         `428 Precondition Required`. A mutation to a Terraform-ready resource was
@@ -7855,6 +9547,18 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            preconditionRequired:
+              summary: If-Match header missing
+              value:
+                type: https://developer.doit.com/errors/precondition_required
+                title: This mutating operation requires an If-Match header
+                status: 428
+                detail: The If-Match header is required on this operation
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: precondition_required
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/precondition_required
     RequestTooLarge:
       description: Request payload exceeds the 256 KiB limit.
       headers:
@@ -7872,6 +9576,150 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/ProblemDetails"
+    AwsBillingCreateConflict:
+      description: |-
+        The AWS billing account was not created or activated. Branch on `code`:
+
+        - `idempotency_request_in_progress`: A prior request with the same `Idempotency-Key` is still processing;
+          retry with backoff.
+        - `conflict`: The AWS account is already onboarding differently. `details[].issue` says what to do:
+          `use_patch` to change `s3Bucket` or the export with `PATCH`, `delete_required` to change `readyToActivate`
+          by deleting the account, or `billing_active` when billing is active and only deleting the account changes
+          it. `details[].field` names the field that differs.
+        - `onboarding.billing_account_already_connected`: The AWS account is connected to another DoiT customer.
+        - `onboarding.billing_account_busy`: Another operation, such as a stack callback, holds the AWS account; retry
+          later, honouring `Retry-After` if present. The answer isn't stored for the `Idempotency-Key`, so the retry
+          may reuse it.
+      headers:
+        Request-Id:
+          $ref: "#/components/headers/RequestID"
+        Content-Language:
+          $ref: "#/components/headers/ContentLanguage"
+        X-RateLimit-Limit:
+          $ref: "#/components/headers/XRateLimitLimit"
+        X-RateLimit-Remaining:
+          $ref: "#/components/headers/XRateLimitRemaining"
+        X-RateLimit-Reset:
+          $ref: "#/components/headers/XRateLimitReset"
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+      content:
+        application/problem+json:
+          schema:
+            oneOf:
+              - $ref: "#/components/schemas/AwsBillingIdempotencyInProgress"
+              - $ref: "#/components/schemas/AwsBillingConflict"
+              - $ref: "#/components/schemas/AwsBillingAccountAlreadyConnected"
+              - $ref: "#/components/schemas/AwsBillingAccountBusy"
+            discriminator:
+              propertyName: code
+              mapping:
+                idempotency_request_in_progress: "#/components/schemas/AwsBillingIdempotencyInProgress"
+                conflict: "#/components/schemas/AwsBillingConflict"
+                onboarding.billing_account_already_connected: "#/components/schemas/AwsBillingAccountAlreadyConnected"
+                onboarding.billing_account_busy: "#/components/schemas/AwsBillingAccountBusy"
+          examples:
+            idempotencyInProgress:
+              summary: "A prior request with this Idempotency-Key is still processing"
+              value:
+                type: https://developer.doit.com/errors/idempotency_request_in_progress
+                title: "A prior request with this Idempotency-Key is still processing"
+                status: 409
+                detail: "A request with this Idempotency-Key is still being processed; retry after a short delay"
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: idempotency_request_in_progress
+                retryable: true
+            conflict:
+              summary: "The request conflicts with the current state of the resource"
+              value:
+                type: https://developer.doit.com/errors/conflict
+                title: "The request conflicts with the current state of the resource"
+                status: 409
+                detail: "The AWS account is already onboarding with another bucket; change it with PATCH."
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: conflict
+                retryable: false
+                details:
+                  - issue: use_patch
+                    field: s3Bucket
+            accountAlreadyConnected:
+              summary: "The billing account already has a DoiT billing connection"
+              value:
+                type: https://developer.doit.com/errors/onboarding.billing_account_already_connected
+                title: "The billing account already has a DoiT billing connection"
+                status: 409
+                detail: "The AWS account is connected to another customer."
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: onboarding.billing_account_already_connected
+                retryable: false
+                details:
+                  - issue: delete_required
+            accountBusy:
+              summary: "The billing account is busy with another connect or disconnect; retry later"
+              value:
+                type: https://developer.doit.com/errors/onboarding.billing_account_busy
+                title: "The billing account is busy with another connect or disconnect; retry later"
+                status: 409
+                detail: "Another onboarding operation is running for the AWS account; retry after Retry-After."
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: onboarding.billing_account_busy
+                retryable: false
+                details:
+                  - issue: operation_in_progress
+    AwsBillingCreateUnprocessable:
+      description: |-
+        The request was understood but the AWS billing account was not activated. Branch on `code`:
+
+        - `idempotency_key_reused`: The `Idempotency-Key` was used with a different request body; send a new key.
+        - `onboarding.billing_activation_failed`: A `readyToActivate` create didn't activate billing because of what
+          DoiT found in AWS. The account keeps the error in `errors`; fix the cause in AWS and create the account
+          again with a new `Idempotency-Key`.
+      headers:
+        Request-Id:
+          $ref: "#/components/headers/RequestID"
+        Content-Language:
+          $ref: "#/components/headers/ContentLanguage"
+        X-RateLimit-Limit:
+          $ref: "#/components/headers/XRateLimitLimit"
+        X-RateLimit-Remaining:
+          $ref: "#/components/headers/XRateLimitRemaining"
+        X-RateLimit-Reset:
+          $ref: "#/components/headers/XRateLimitReset"
+      content:
+        application/problem+json:
+          schema:
+            oneOf:
+              - $ref: "#/components/schemas/AwsBillingIdempotencyKeyReused"
+              - $ref: "#/components/schemas/AwsBillingActivationFailed"
+            discriminator:
+              propertyName: code
+              mapping:
+                idempotency_key_reused: "#/components/schemas/AwsBillingIdempotencyKeyReused"
+                onboarding.billing_activation_failed: "#/components/schemas/AwsBillingActivationFailed"
+          examples:
+            idempotencyKeyReused:
+              summary: "The Idempotency-Key was previously used with a different request body"
+              value:
+                type: https://developer.doit.com/errors/idempotency_key_reused
+                title: "The Idempotency-Key was previously used with a different request body"
+                status: 422
+                detail: "This Idempotency-Key was already used with a different request body; send a new key"
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: idempotency_key_reused
+                retryable: false
+            activationFailed:
+              summary: "Billing wasn't activated; the reason is in details"
+              value:
+                type: https://developer.doit.com/errors/onboarding.billing_activation_failed
+                title: "Billing wasn't activated; the reason is in details"
+                status: 422
+                detail: "The AWS role doitintl_cmp can't be assumed with the customer's external ID."
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: onboarding.billing_activation_failed
+                retryable: false
+                details:
+                  - issue: role_not_assumable
+                    step: export_discovery
   parameters:
     XTenantIDOptional:
       name: X-Tenant-Id
@@ -7995,6 +9843,18 @@ components:
         type: string
         examples:
           - "status:active,pending|owner:alice"
+    IfCatalogVersion:
+      name: If-Catalog-Version
+      in: header
+      required: false
+      description: >-
+        Catalog version returned by `resolveAwsCloudConnectRequirements`, `resolveGcpCloudConnectRequirements`, or `resolveAzureCloudConnectRequirements` (matching this resource), for an optimistic freshness check. When supplied and the active catalog has moved on, the server rejects the mutation with `409 onboarding.catalog_version_stale`. Included in the `Idempotency-Key` fingerprint; retrying with a refreshed value requires a new `Idempotency-Key`.
+      schema:
+        type: string
+        minLength: 1
+      examples:
+        default:
+          value: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
     ResourceId:
       name: id
       in: path
@@ -8019,6 +9879,16 @@ components:
       examples:
         default:
           value: doit_only
+    AwsBillingAccountId:
+      name: id
+      in: path
+      required: true
+      description: The 12-digit AWS management (payer) account ID.
+      schema:
+        type: string
+      examples:
+        default:
+          value: "123456789012"
     GcpBillingAccountId:
       name: id
       in: path
@@ -8036,7 +9906,7 @@ components:
       description: Microsoft Azure subscription UUID (accepted case-insensitively and normalized to lowercase).
       schema:
         type: string
-      example: 3a1e5768-f380-4e00-8d77-1f5d53ccaf05
+      example: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
   headers:
     RequestID:
       description: |
