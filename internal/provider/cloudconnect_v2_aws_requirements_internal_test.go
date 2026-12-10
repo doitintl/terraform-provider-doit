@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io"
 	"maps"
+	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -186,7 +187,7 @@ func newTestCCV2ReqServerAt(t *testing.T, path string, status int, contentType, 
 
 // testCCV2ReqJSON converts a Terraform value into its JSON form: null as nil,
 // unknown as testCCV2ReqUnknown, lists and sets as []any, maps and objects as
-// map[string]any.
+// map[string]any, numbers as float64 (as encoding/json decodes them).
 func testCCV2ReqJSON(t *testing.T, v tftypes.Value) any {
 	t.Helper()
 	if !v.IsKnown() {
@@ -230,6 +231,13 @@ func testCCV2ReqJSON(t *testing.T, v tftypes.Value) any {
 			t.Fatal(err)
 		}
 		return b
+	case v.Type().Is(tftypes.Number):
+		var n big.Float
+		if err := v.As(&n); err != nil {
+			t.Fatal(err)
+		}
+		f, _ := n.Float64()
+		return f
 	}
 	t.Fatalf("unsupported type %s", v.Type())
 	return nil

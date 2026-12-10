@@ -176,9 +176,11 @@ func mapCloudconnectV2RequirementsList[T any, V attr.Value](ctx context.Context,
 	return list, diags
 }
 
-// mapCloudconnectV2RequirementsStringMap maps a map of strings, {} for none.
+// mapCloudconnectV2RequirementsStringMap maps a map of strings, {} for none:
+// a nil pointer, or a pointer to a nil map (a non-pointer field the API sent
+// as null or left out).
 func mapCloudconnectV2RequirementsStringMap(ctx context.Context, m *map[string]string) (types.Map, diag.Diagnostics) {
-	if m == nil {
+	if m == nil || *m == nil {
 		return types.MapValueFrom(ctx, types.StringType, map[string]string{})
 	}
 	return types.MapValueFrom(ctx, types.StringType, *m)
