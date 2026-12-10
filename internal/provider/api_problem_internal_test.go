@@ -88,6 +88,18 @@ func TestAPIErrorDetail(t *testing.T) {
 		t.Errorf("apiErrorDetail() =\n%s\nwant\n%s", got, want)
 	}
 
+	// An entry names its feature when it has no field, and carries its message.
+	entitled := apiErrorDetail("Could not update", testFailure(422, nil,
+		`{"code":"validation_failed","details":[{"featureId":"cloud-diagrams","issue":"feature_not_entitled","message":"Feature is not included in the customer's plan"},`+
+			`{"field":"tenantId","featureId":"ignored","issue":"invalid","message":"Not a UUID"},{"issue":"bare","message":"only a message"}]}`))
+	wantEntitled := "Could not update: The API refused the request (HTTP 422, validation_failed).\n\n" +
+		"- cloud-diagrams: feature_not_entitled (Feature is not included in the customer's plan)\n" +
+		"- tenantId: invalid (Not a UUID)\n" +
+		"- bare (only a message)"
+	if entitled != wantEntitled {
+		t.Errorf("apiErrorDetail(details with featureId and message) =\n%s\nwant\n%s", entitled, wantEntitled)
+	}
+
 	minimal := apiErrorDetail("Could not read", testFailure(404, nil, `{"code":"not_found"}`))
 	if want := "Could not read: The API refused the request (HTTP 404, not_found)."; minimal != want {
 		t.Errorf("apiErrorDetail(minimal) = %q, want %q", minimal, want)

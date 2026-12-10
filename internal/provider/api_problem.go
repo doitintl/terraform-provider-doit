@@ -40,6 +40,10 @@ type apiProblem struct {
 type apiProblemDetail struct {
 	Issue string `json:"issue"`
 	Field string `json:"field"`
+	// FeatureID names the Cloud Connect feature the entry is about
+	// (feature_not_entitled). Message explains the issue in words.
+	FeatureID string `json:"featureId"`
+	Message   string `json:"message"`
 }
 
 // Problem codes the retry client acts on itself.
@@ -128,7 +132,12 @@ func (p *apiProblem) RequestID() string {
 //
 //	- exportDatasetId: table_missing
 //
-//	Request ID: req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+// An entry shows its field, or else its feature ID, before the issue, and its
+// message in parentheses after it:
+//
+//   - cloud-diagrams: feature_not_entitled (Feature is not included in the customer's plan)
+//
+//     Request ID: req_01H5X8Z2AB3CDEFGHJKMNP0QRS
 //
 // Any other error is appended as it is: "<action>: <err>".
 func apiErrorDetail(action string, err error) string {
@@ -149,10 +158,17 @@ func apiErrorDetail(action string, err error) string {
 	if len(problem.Details) > 0 {
 		b.WriteString("\n")
 		for _, d := range problem.Details {
-			if d.Field != "" {
-				fmt.Fprintf(&b, "\n- %s: %s", d.Field, d.Issue)
+			subject := d.Field
+			if subject == "" {
+				subject = d.FeatureID
+			}
+			if subject != "" {
+				fmt.Fprintf(&b, "\n- %s: %s", subject, d.Issue)
 			} else {
 				fmt.Fprintf(&b, "\n- %s", d.Issue)
+			}
+			if d.Message != "" {
+				fmt.Fprintf(&b, " (%s)", d.Message)
 			}
 		}
 	}
