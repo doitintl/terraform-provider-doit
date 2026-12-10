@@ -4,4 +4,37 @@
 # while this file has no entries.
 provider:
   name: doit
-data_sources: {}
+data_sources:
+  cloudconnect_v2_aws_account:
+    read:
+      path: /onboarding/v2/cloud-connect/aws/accounts/{id}
+      method: GET
+  # Also used by cloudconnect_v2_aws_account.go to look up the id of an
+  # existing connection (filter accountId) when a create answers 409
+  # onboarding.connection_exists: the id embeds the IAM role id, so it cannot
+  # be derived from the account id.
+  cloudconnect_v2_aws_accounts:
+    read:
+      path: /onboarding/v2/cloud-connect/aws/accounts
+      method: GET
+  cloudconnect_v2_aws_requirements:
+    read:
+      path: /onboarding/v2/cloud-connect/aws/requirements
+      method: POST
+    schema:
+      ignores:
+        - dryRun
+  cloudconnect_v2_azure_requirements:
+    read:
+      path: /onboarding/v2/cloud-connect/azure/requirements
+      method: POST
+    schema:
+      ignores:
+        - dryRun
+  billing_v2_aws_requirements:
+    read:
+      path: /onboarding/v2/billing/aws/requirements
+      method: POST
+    schema:
+      ignores:
+        - dryRun

@@ -16,6 +16,7 @@ import (
 
 	"github.com/oapi-codegen/nullable"
 	"github.com/oapi-codegen/runtime"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
 // Defines values for AwsCachedHealthStatus.
@@ -84,6 +85,66 @@ func (e AwsCloudConnectAccountPreviewRegisteredVia) Valid() bool {
 	case AwsCloudConnectAccountPreviewRegisteredViaCloudformationCallback:
 		return true
 	case AwsCloudConnectAccountPreviewRegisteredViaConsole:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AwsRequirementsRequestScopeKind.
+const (
+	AwsRequirementsRequestScopeKindAwsAccount      AwsRequirementsRequestScopeKind = "aws_account"
+	AwsRequirementsRequestScopeKindAwsOrganization AwsRequirementsRequestScopeKind = "aws_organization"
+)
+
+// Valid indicates whether the value is a known member of the AwsRequirementsRequestScopeKind enum.
+func (e AwsRequirementsRequestScopeKind) Valid() bool {
+	switch e {
+	case AwsRequirementsRequestScopeKindAwsAccount:
+		return true
+	case AwsRequirementsRequestScopeKindAwsOrganization:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AwsRequirementsResponseScopeKind.
+const (
+	AwsRequirementsResponseScopeKindAwsAccount      AwsRequirementsResponseScopeKind = "aws_account"
+	AwsRequirementsResponseScopeKindAwsOrganization AwsRequirementsResponseScopeKind = "aws_organization"
+)
+
+// Valid indicates whether the value is a known member of the AwsRequirementsResponseScopeKind enum.
+func (e AwsRequirementsResponseScopeKind) Valid() bool {
+	switch e {
+	case AwsRequirementsResponseScopeKindAwsAccount:
+		return true
+	case AwsRequirementsResponseScopeKindAwsOrganization:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AwsRequirementsResponseVariant.
+const (
+	AwsRequirementsResponseVariantLessThannil        AwsRequirementsResponseVariant = "<nil>"
+	AwsRequirementsResponseVariantManagementAccount  AwsRequirementsResponseVariant = "management_account"
+	AwsRequirementsResponseVariantOrganizationMember AwsRequirementsResponseVariant = "organization_member"
+	AwsRequirementsResponseVariantStandalone         AwsRequirementsResponseVariant = "standalone"
+)
+
+// Valid indicates whether the value is a known member of the AwsRequirementsResponseVariant enum.
+func (e AwsRequirementsResponseVariant) Valid() bool {
+	switch e {
+	case AwsRequirementsResponseVariantLessThannil:
+		return true
+	case AwsRequirementsResponseVariantManagementAccount:
+		return true
+	case AwsRequirementsResponseVariantOrganizationMember:
+		return true
+	case AwsRequirementsResponseVariantStandalone:
 		return true
 	default:
 		return false
@@ -165,6 +226,21 @@ const (
 func (e CloudCleanupScope) Valid() bool {
 	switch e {
 	case CloudCleanupScopeDoitOnly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CloudFormationParameterUsePreviousValue.
+const (
+	CloudFormationParameterUsePreviousValueTrue CloudFormationParameterUsePreviousValue = true
+)
+
+// Valid indicates whether the value is a known member of the CloudFormationParameterUsePreviousValue enum.
+func (e CloudFormationParameterUsePreviousValue) Valid() bool {
+	switch e {
+	case CloudFormationParameterUsePreviousValueTrue:
 		return true
 	default:
 		return false
@@ -294,6 +370,183 @@ func (e RegistrationStatus) Valid() bool {
 	}
 }
 
+// Defines values for RegistrationHandoffMethod.
+const (
+	RegistrationHandoffMethodApiRegister RegistrationHandoffMethod = "api_register"
+	RegistrationHandoffMethodApiUpdate   RegistrationHandoffMethod = "api_update"
+)
+
+// Valid indicates whether the value is a known member of the RegistrationHandoffMethod enum.
+func (e RegistrationHandoffMethod) Valid() bool {
+	switch e {
+	case RegistrationHandoffMethodApiRegister:
+		return true
+	case RegistrationHandoffMethodApiUpdate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RequiredInputType.
+const (
+	RequiredInputTypeEnum   RequiredInputType = "enum"
+	RequiredInputTypeString RequiredInputType = "string"
+)
+
+// Valid indicates whether the value is a known member of the RequiredInputType enum.
+func (e RequiredInputType) Valid() bool {
+	switch e {
+	case RequiredInputTypeEnum:
+		return true
+	case RequiredInputTypeString:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RequirementsArtifactKind.
+const (
+	RequirementsArtifactKindCloudformation RequirementsArtifactKind = "cloudformation"
+	RequirementsArtifactKindShell          RequirementsArtifactKind = "shell"
+	RequirementsArtifactKindTerraform      RequirementsArtifactKind = "terraform"
+)
+
+// Valid indicates whether the value is a known member of the RequirementsArtifactKind enum.
+func (e RequirementsArtifactKind) Valid() bool {
+	switch e {
+	case RequirementsArtifactKindCloudformation:
+		return true
+	case RequirementsArtifactKindShell:
+		return true
+	case RequirementsArtifactKindTerraform:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RequirementsArtifactRegistration.
+const (
+	RequirementsArtifactRegistrationCallback RequirementsArtifactRegistration = "callback"
+	RequirementsArtifactRegistrationManual   RequirementsArtifactRegistration = "manual"
+	RequirementsArtifactRegistrationProvider RequirementsArtifactRegistration = "provider"
+)
+
+// Valid indicates whether the value is a known member of the RequirementsArtifactRegistration enum.
+func (e RequirementsArtifactRegistration) Valid() bool {
+	switch e {
+	case RequirementsArtifactRegistrationCallback:
+		return true
+	case RequirementsArtifactRegistrationManual:
+		return true
+	case RequirementsArtifactRegistrationProvider:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RequirementsFeatureStatus.
+const (
+	RequirementsFeatureStatusAvailable      RequirementsFeatureStatus = "available"
+	RequirementsFeatureStatusInputsRequired RequirementsFeatureStatus = "inputs_required"
+	RequirementsFeatureStatusNotEntitled    RequirementsFeatureStatus = "not_entitled"
+)
+
+// Valid indicates whether the value is a known member of the RequirementsFeatureStatus enum.
+func (e RequirementsFeatureStatus) Valid() bool {
+	switch e {
+	case RequirementsFeatureStatusAvailable:
+		return true
+	case RequirementsFeatureStatusInputsRequired:
+		return true
+	case RequirementsFeatureStatusNotEntitled:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RequirementsFollowUpExecutor.
+const (
+	RequirementsFollowUpExecutorCustomerController RequirementsFollowUpExecutor = "customer_controller"
+	RequirementsFollowUpExecutorDoitBackend        RequirementsFollowUpExecutor = "doit_backend"
+)
+
+// Valid indicates whether the value is a known member of the RequirementsFollowUpExecutor enum.
+func (e RequirementsFollowUpExecutor) Valid() bool {
+	switch e {
+	case RequirementsFollowUpExecutorCustomerController:
+		return true
+	case RequirementsFollowUpExecutorDoitBackend:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RequirementsIdentityKind.
+const (
+	RequirementsIdentityKindAwsIamRole            RequirementsIdentityKind = "aws_iam_role"
+	RequirementsIdentityKindAzureServicePrincipal RequirementsIdentityKind = "azure_service_principal"
+	RequirementsIdentityKindGcpServiceAccount     RequirementsIdentityKind = "gcp_service_account"
+)
+
+// Valid indicates whether the value is a known member of the RequirementsIdentityKind enum.
+func (e RequirementsIdentityKind) Valid() bool {
+	switch e {
+	case RequirementsIdentityKindAwsIamRole:
+		return true
+	case RequirementsIdentityKindAzureServicePrincipal:
+		return true
+	case RequirementsIdentityKindGcpServiceAccount:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RequirementsIdentityStatus.
+const (
+	RequirementsIdentityStatusError      RequirementsIdentityStatus = "error"
+	RequirementsIdentityStatusResolved   RequirementsIdentityStatus = "resolved"
+	RequirementsIdentityStatusUnresolved RequirementsIdentityStatus = "unresolved"
+)
+
+// Valid indicates whether the value is a known member of the RequirementsIdentityStatus enum.
+func (e RequirementsIdentityStatus) Valid() bool {
+	switch e {
+	case RequirementsIdentityStatusError:
+		return true
+	case RequirementsIdentityStatusResolved:
+		return true
+	case RequirementsIdentityStatusUnresolved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RequirementsPreconditionsStatus.
+const (
+	RequirementsPreconditionsStatusBlocked   RequirementsPreconditionsStatus = "blocked"
+	RequirementsPreconditionsStatusSatisfied RequirementsPreconditionsStatus = "satisfied"
+)
+
+// Valid indicates whether the value is a known member of the RequirementsPreconditionsStatus enum.
+func (e RequirementsPreconditionsStatus) Valid() bool {
+	switch e {
+	case RequirementsPreconditionsStatusBlocked:
+		return true
+	case RequirementsPreconditionsStatusSatisfied:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for VerificationSummaryStatus.
 const (
 	VerificationSummaryStatusFailed     VerificationSummaryStatus = "failed"
@@ -363,6 +616,77 @@ func (e DeleteAzureCloudConnectManagementGroupParamsCleanupScope) Valid() bool {
 	}
 }
 
+// ArtifactChange Declarative customer-side cloud change for IaC reconciliation.
+type ArtifactChange struct {
+	// Action Examples: ensure_role_assignment
+	Action string `json:"action"`
+
+	// Member Examples: 22222222-2222-4222-8222-222222222222
+	Member *string `json:"member,omitempty"`
+
+	// Resource Examples: /providers/Microsoft.Management/managementGroups/example-platform
+	Resource string `json:"resource"`
+
+	// Role Examples: acdd72a7-3385-48ef-bd42-f606fba81ae7
+	Role *string `json:"role,omitempty"`
+
+	// Values Examples: ["doit-cloud-connect:0123456789abcdef"]
+	Values *[]string `json:"values,omitempty"`
+}
+
+// ArtifactFile Published template or script file referenced by a deployment artifact.
+type ArtifactFile struct {
+	// Path Examples: member.yml
+	Path string `json:"path"`
+
+	// Sha256 Examples: 3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+	Sha256 string `json:"sha256"`
+
+	// Url Examples: https://example.com/member.yml
+	Url string `json:"url"`
+}
+
+// AwsBillingRequirementsRequest The AWS management account and bucket to resolve the billing onboarding requirements for.
+type AwsBillingRequirementsRequest struct {
+	// AccountId The 12-digit AWS management (payer) account ID; it scopes the permission policy's IAM resources.
+	//
+	// Examples: 123456789012
+	AccountId string `json:"accountId"`
+
+	// S3Bucket The S3 bucket the account's Data Export or Cost and Usage Report writes to; it scopes the permission policy's S3 resources. 3 to 63 lowercase letters, numbers, dots and hyphens, starting and ending with a letter or number, with no two dots in a row.
+	//
+	// Examples: example-cur-bucket
+	S3Bucket string `json:"s3Bucket"`
+}
+
+// AwsBillingRequirementsResponse The IAM role DoiT assumes in the AWS management account to onboard its billing, and its policies.
+type AwsBillingRequirementsResponse struct {
+	// ExternalId The external ID the role's trust policy requires, the DoiT customer ID.
+	//
+	// Examples: EXAMPLECUSTOMERID
+	ExternalId string `json:"externalId"`
+
+	// Policies The permission policies to create as customer managed policies and attach to the role; each `name` is the exact policy name, not a suffix.
+	//
+	// Examples: [{"description":"DoiT billing onboarding permissions, a customer managed policy attached to the role.","document":"{\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"BillingBucket\",\"Effect\":\"Allow\",\"Action\":[\"s3:ListBucket\"],\"Resource\":\"arn:aws:s3:::example-cur-bucket\"}]}","name":"doitintl_cmp"}]
+	Policies []AwsIamPolicyDocument `json:"policies"`
+
+	// Prerequisites The steps to take in AWS before creating the account with `readyToActivate`.
+	//
+	// Examples: ["Create the IAM role doitintl_cmp with trustPolicyDocument, and create and attach each of policies as a customer managed policy of the same name."]
+	Prerequisites []string `json:"prerequisites"`
+
+	// RoleName The name of the IAM role to create.
+	//
+	// Examples: doitintl_cmp
+	RoleName string `json:"roleName"`
+
+	// TrustPolicyDocument Compact canonical assume-role trust policy JSON string for the role.
+	//
+	// Examples: {"Version":"2012-10-17","Statement":[{"Sid":"Management","Effect":"Allow","Principal":{"AWS":["arn:aws:iam::068664126052:role/doitintl_cmp_prod","arn:aws:iam::068664126052:role/cmp-aws-payer-prod"]},"Action":"sts:AssumeRole","Condition":{"StringEquals":{"sts:ExternalId":"EXAMPLECUSTOMERID"}}}]}
+	TrustPolicyDocument string `json:"trustPolicyDocument"`
+}
+
 // AwsCachedHealth Legacy cached AWS health, without a reliable observation timestamp. May differ from v2 featureVerification; baselineChecks describes registration, not current health.
 type AwsCachedHealth struct {
 	Features []AwsCachedHealthFeaturesItem `json:"features"`
@@ -398,7 +722,7 @@ type AwsCloudConnectAccount struct {
 	// Examples: binding_aws_account_123456789012
 	BindingId *string `json:"bindingId,omitempty"`
 
-	// CatalogVersion Server catalog version recorded when this AWS connection was last created or patched (unchanged by `verify`, which records its own version under `featureVerification.catalogVersion`), or `null` for legacy records not yet mutated via v2.
+	// CatalogVersion Server catalog version recorded when this AWS connection was last created or committed by a `PATCH` (a `PATCH` that changes desired state or retries a failed follow-up; a `PATCH` with no effective changes leaves `catalogVersion`, `revision`, and `etag` unchanged, and `verify` records its own version under `featureVerification.catalogVersion`), or `null` for legacy records not yet mutated via v2.
 	//
 	// Examples: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
 	CatalogVersion nullable.Nullable[string] `json:"catalogVersion,omitempty"`
@@ -483,11 +807,6 @@ type AwsCloudConnectAccountCreate struct {
 	// Examples: 123456789012
 	AccountId string `json:"accountId"`
 
-	// CatalogVersion Optional catalog version from `resolveAwsCloudConnectRequirements` for an optimistic freshness check (`409 onboarding.catalog_version_stale` if stale). Whether supplied or omitted, the server persists the current active catalog version on the AWS connection; IaC providers should treat this as a write-only or computed precondition rather than a drift-tracked configured attribute.
-	//
-	// Examples: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
-	CatalogVersion nullable.Nullable[string] `json:"catalogVersion,omitempty"`
-
 	// FeatureIds AWS Cloud Connect feature IDs to enable (set semantics; duplicates return `400 validation_failed`, stored and returned sorted ascending). Valid IDs are dynamic per customer and scope; discover them by calling `resolveAwsCloudConnectRequirements` without `featureIds`.
 	//
 	// Examples: ["core","quotas"]
@@ -529,11 +848,6 @@ type AwsCloudConnectAccountListResponse struct {
 
 // AwsCloudConnectAccountPatch JSON Merge Patch body to update desired features or feature inputs on an AWS Cloud Connect account.
 type AwsCloudConnectAccountPatch struct {
-	// CatalogVersion Optional catalog version from `resolveAwsCloudConnectRequirements` for an optimistic freshness check (`409 onboarding.catalog_version_stale` if stale); the server always records its current active catalog version on commit.
-	//
-	// Examples: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
-	CatalogVersion nullable.Nullable[string] `json:"catalogVersion,omitempty"`
-
 	// FeatureIds Full replacement set of desired AWS feature IDs (duplicates return `400 validation_failed`; stored and returned sorted ascending). Discover valid IDs via `resolveAwsCloudConnectRequirements`.
 	//
 	// Examples: ["core","quotas","security-hub-insights"]
@@ -635,6 +949,95 @@ type AwsFeatureInputs struct {
 	RealTimeData nullable.Nullable[AwsRealTimeDataInputs] `json:"realTimeData,omitempty"`
 }
 
+// AwsIamAuxiliaryRole Feature-specific auxiliary AWS IAM role required alongside the primary CrossAccountRole.
+type AwsIamAuxiliaryRole struct {
+	// Description Optional IAM role description.
+	//
+	// Examples: DoiT role to send asg events
+	Description *string `json:"description,omitempty"`
+
+	// InlinePolicies Inline IAM policies to attach to this auxiliary role.
+	//
+	// Examples: []
+	InlinePolicies []AwsIamPolicyDocument `json:"inlinePolicies"`
+
+	// Key Stable identifier for Terraform auxiliary role indexing.
+	//
+	// Examples: spot-scaling-asg-opt
+	Key string `json:"key"`
+
+	// ManagedPolicyArns AWS-managed policy ARNs to attach to this auxiliary role.
+	//
+	// Examples: []
+	ManagedPolicyArns []string `json:"managedPolicyArns"`
+
+	// MaxSessionDuration Maximum session duration as an ISO 8601 duration when non-default; convert to seconds for AWS IAM.
+	//
+	// Examples: PT6H
+	MaxSessionDuration *string `json:"maxSessionDuration,omitempty"`
+
+	// RoleName AWS IAM role name.
+	//
+	// Examples: doitintl-asg-opt
+	RoleName string `json:"roleName"`
+
+	// Tags Resource tags to apply to the auxiliary role.
+	//
+	// Examples: {"doit:support":"true"}
+	Tags *map[string]string `json:"tags,omitempty"`
+
+	// TrustPolicyDocument Compact canonical assume-role trust policy JSON string.
+	//
+	// Examples: {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"events.amazonaws.com"},"Action":"sts:AssumeRole"}]}
+	TrustPolicyDocument string `json:"trustPolicyDocument"`
+}
+
+// AwsIamOidcProvider AWS IAM OIDC identity provider required by a selected feature.
+type AwsIamOidcProvider struct {
+	// ClientIdList Allowed OIDC client IDs (audiences).
+	//
+	// Examples: ["123456789012"]
+	ClientIdList []string `json:"clientIdList"`
+
+	// Key Stable identifier for Terraform OIDC provider indexing.
+	//
+	// Examples: support-cre
+	Key string `json:"key"`
+
+	// Tags Resource tags to apply to the OIDC provider.
+	//
+	// Examples: {"doit:support":"true"}
+	Tags *map[string]string `json:"tags,omitempty"`
+
+	// ThumbprintList OIDC root CA certificate thumbprints.
+	//
+	// Examples: ["15c2b40aa2f322798666a6b332aaa03a6773019b"]
+	ThumbprintList []string `json:"thumbprintList"`
+
+	// Url OIDC issuer URL.
+	//
+	// Examples: https://support.cre.doit-intl.com
+	Url string `json:"url"`
+}
+
+// AwsIamPolicyDocument Canonical, compact AWS IAM policy JSON document ready to attach to a role.
+type AwsIamPolicyDocument struct {
+	// Description Human-readable policy description.
+	//
+	// Examples: DoiT core read-only permissions.
+	Description *string `json:"description,omitempty"`
+
+	// Document Compact canonical IAM policy JSON string.
+	//
+	// Examples: {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["iam:Get*","iam:List*"],"Resource":"*"}]}
+	Document string `json:"document"`
+
+	// Name Policy name suffix or inline policy name.
+	//
+	// Examples: core
+	Name string `json:"name"`
+}
+
 // AwsRealTimeDataInputs CloudTrail S3 bucket configuration required by the `real-time-data` feature.
 type AwsRealTimeDataInputs struct {
 	// BucketName Name of the customer S3 bucket receiving AWS CloudTrail logs.
@@ -648,6 +1051,142 @@ type AwsRealTimeDataInputs struct {
 	BucketRegion string `json:"bucketRegion"`
 }
 
+// AwsRequirementsRequest Request body to resolve AWS Cloud Connect requirements. Set `accountId`
+// when `scopeKind` is `aws_account` (or omit for catalog discovery or
+// new-account creation before the account ID is known), or
+// `managementAccountId` and `targetId` when `scopeKind` is
+// `aws_organization` (`targetId` may be omitted when updating an existing
+// organization stack, and identifiers may be omitted for catalog discovery).
+type AwsRequirementsRequest struct {
+	// AccountId 12-digit AWS account ID when `scopeKind` is `aws_account`.
+	//
+	// Examples: 123456789012
+	AccountId *string `json:"accountId,omitempty"`
+
+	// DiscoveryInputs Optional customer environment hints for AWS organization discovery.
+	DiscoveryInputs *AwsRequirementsRequestDiscoveryInputs `json:"discoveryInputs,omitempty"`
+
+	// FeatureIds Optional feature IDs to evaluate; omit to discover all catalog features.
+	//
+	// Examples: ["core","quotas"]
+	FeatureIds *[]string `json:"featureIds,omitempty"`
+
+	// FeatureInputs Typed per-feature inputs for AWS Cloud Connect features.
+	//
+	// Examples: {"realTimeData":{"bucketName":"example-cloudtrail-bucket","bucketRegion":"us-east-1"}}
+	FeatureInputs *AwsFeatureInputs `json:"featureInputs,omitempty"`
+
+	// ManagementAccountId 12-digit AWS Organizations management account ID when `scopeKind` is `aws_organization`.
+	//
+	// Examples: 123456789012
+	ManagementAccountId *string `json:"managementAccountId,omitempty"`
+
+	// PolicyVersion Optional immutable policy snapshot version (`YYYY-MM-DD`). Omit to resolve against the latest published snapshot. Pin a specific version in Terraform modules to avoid unexpected IAM diffs when new permissions are added.
+	//
+	// Examples: 2026-12-01
+	PolicyVersion *string `json:"policyVersion,omitempty"`
+
+	// ScopeKind Examples: aws_account
+	ScopeKind AwsRequirementsRequestScopeKind `json:"scopeKind"`
+
+	// TargetId AWS Organizations root ID (`r-...`) or OU ID (`ou-...`) when `scopeKind` is `aws_organization`.
+	//
+	// Examples: ou-ab12-cdef3456
+	TargetId *string `json:"targetId,omitempty"`
+}
+
+// AwsRequirementsRequestScopeKind Examples: aws_account
+type AwsRequirementsRequestScopeKind string
+
+// AwsRequirementsRequestDiscoveryInputs Optional customer environment hints for AWS organization discovery.
+type AwsRequirementsRequestDiscoveryInputs struct {
+	// ManagementAccountId Examples: 123456789012
+	ManagementAccountId *string `json:"managementAccountId,omitempty"`
+}
+
+// AwsRequirementsResponse Resolved AWS Cloud Connect requirements.
+type AwsRequirementsResponse struct {
+	// AccountId Examples: 123456789012
+	AccountId nullable.Nullable[string] `json:"accountId,omitempty"`
+
+	// Artifacts Examples: []
+	Artifacts []RequirementsArtifact `json:"artifacts"`
+
+	// AuxiliaryRoles Feature-specific auxiliary IAM roles required alongside the primary role (empty on discovery calls).
+	//
+	// Examples: []
+	AuxiliaryRoles []AwsIamAuxiliaryRole `json:"auxiliaryRoles"`
+
+	// CatalogVersion Examples: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+	CatalogVersion string `json:"catalogVersion"`
+
+	// Features Examples: []
+	Features []RequirementsFeature `json:"features"`
+
+	// FollowUps Examples: []
+	FollowUps []RequirementsFollowUp `json:"followUps"`
+
+	// Identity Resolved identity details required to grant Cloud Connect access.
+	Identity RequirementsIdentity `json:"identity"`
+
+	// InlinePolicies Inline IAM policies for the primary role, where each `name` is the literal AWS inline policy name such as `PartnerAccess` (empty on discovery calls).
+	//
+	// Examples: []
+	InlinePolicies []AwsIamPolicyDocument `json:"inlinePolicies"`
+
+	// ManagedPolicyArns AWS-managed policy ARNs to attach to the primary role (empty on discovery calls).
+	//
+	// Examples: []
+	ManagedPolicyArns []string `json:"managedPolicyArns"`
+
+	// ManagementAccountId Examples: null
+	ManagementAccountId nullable.Nullable[string] `json:"managementAccountId,omitempty"`
+
+	// OidcProviders AWS IAM OIDC providers required by selected features (empty on discovery calls).
+	//
+	// Examples: []
+	OidcProviders []AwsIamOidcProvider `json:"oidcProviders"`
+
+	// PayerAccountId Associated AWS payer account ID when known, otherwise `null`.
+	//
+	// Examples: 123456789012
+	PayerAccountId nullable.Nullable[string] `json:"payerAccountId,omitempty"`
+
+	// Policies Customer-managed IAM policy documents split to stay within AWS's 6,144-byte limit, where each `name` is a stable short suffix such as `core`, `write`, or `real-time-data` intended for `${roleName}-${name}` (empty on discovery calls).
+	//
+	//
+	// Examples: []
+	Policies []AwsIamPolicyDocument `json:"policies"`
+
+	// PolicyVersion Resolved immutable policy snapshot version (`YYYY-MM-DD`).
+	//
+	// Examples: 2026-12-01
+	PolicyVersion string `json:"policyVersion"`
+
+	// Preconditions Precondition evaluation summary for the target scope.
+	Preconditions RequirementsPreconditions `json:"preconditions"`
+
+	// ScopeKind Examples: aws_account
+	ScopeKind AwsRequirementsResponseScopeKind `json:"scopeKind"`
+
+	// TargetId Examples: null
+	TargetId nullable.Nullable[string] `json:"targetId,omitempty"`
+
+	// TrustPolicyDocument Canonical assume-role trust policy JSON string for the primary role when features are selected, otherwise `null`.
+	//
+	// Examples: null
+	TrustPolicyDocument nullable.Nullable[string] `json:"trustPolicyDocument"`
+
+	// Variant Examples: standalone
+	Variant nullable.Nullable[AwsRequirementsResponseVariant] `json:"variant,omitempty"`
+}
+
+// AwsRequirementsResponseScopeKind Examples: aws_account
+type AwsRequirementsResponseScopeKind string
+
+// AwsRequirementsResponseVariant Examples: standalone
+type AwsRequirementsResponseVariant string
+
 // AzureCloudConnectManagementGroup Registered Microsoft Azure management-group Cloud Connect resource. Each Azure tenant holds at most one management-group connection (`409 onboarding.connection_exists` on a second registration in the same tenant).
 type AzureCloudConnectManagementGroup struct {
 	// BaselineChecks Examples: {"checkTime":"2026-11-23T12:00:00Z","status":"passed"}
@@ -658,7 +1197,7 @@ type AzureCloudConnectManagementGroup struct {
 	// Examples: binding_azure_management_group_0123456789abcdef0123456789abcdef
 	BindingId *string `json:"bindingId,omitempty"`
 
-	// CatalogVersion Server catalog version recorded when this Azure connection was last created or patched (unchanged by `verify`, which records its own version under `featureVerification.catalogVersion`), or `null` for legacy records not yet mutated via v2.
+	// CatalogVersion Server catalog version recorded when this Azure connection was last created or committed by a `PATCH` (a `PATCH` that changes desired state or retries a failed follow-up; a `PATCH` with no effective changes leaves `catalogVersion`, `revision`, and `etag` unchanged, and `verify` records its own version under `featureVerification.catalogVersion`), or `null` for legacy records not yet mutated via v2.
 	//
 	// Examples: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
 	CatalogVersion nullable.Nullable[string] `json:"catalogVersion,omitempty"`
@@ -720,11 +1259,6 @@ type AzureCloudConnectManagementGroupRegisteredVia string
 
 // AzureCloudConnectManagementGroupCreate Request body to register a Microsoft Azure management group for Cloud Connect.
 type AzureCloudConnectManagementGroupCreate struct {
-	// CatalogVersion Optional catalog version from `resolveAzureCloudConnectRequirements` for an optimistic freshness check (`409 onboarding.catalog_version_stale` if stale). Whether supplied or omitted, the server persists the current active catalog version on the Azure connection; IaC providers should treat this as a write-only or computed precondition rather than a drift-tracked configured attribute.
-	//
-	// Examples: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
-	CatalogVersion nullable.Nullable[string] `json:"catalogVersion,omitempty"`
-
 	// FeatureIds Azure Cloud Connect feature IDs to enable (set semantics; duplicates return `400 validation_failed`, stored and returned sorted ascending). Valid IDs are dynamic per customer and scope; discover them by calling `resolveAzureCloudConnectRequirements` without `featureIds`.
 	//
 	// Examples: ["advisor"]
@@ -766,11 +1300,6 @@ type AzureCloudConnectManagementGroupListResponse struct {
 
 // AzureCloudConnectManagementGroupPatch JSON Merge Patch body to update desired features on an Azure Cloud Connect management-group connection.
 type AzureCloudConnectManagementGroupPatch struct {
-	// CatalogVersion Optional catalog version from `resolveAzureCloudConnectRequirements` for an optimistic freshness check (`409 onboarding.catalog_version_stale` if stale); the server always records its current active catalog version on commit.
-	//
-	// Examples: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
-	CatalogVersion nullable.Nullable[string] `json:"catalogVersion,omitempty"`
-
 	// FeatureIds Full replacement set of desired Azure feature IDs (duplicates return `400 validation_failed`; stored and returned sorted ascending). Discover valid IDs via `resolveAzureCloudConnectRequirements`.
 	//
 	// Examples: ["advisor","composer"]
@@ -847,6 +1376,77 @@ type AzureCloudConnectManagementGroupPreview struct {
 // Examples: api
 type AzureCloudConnectManagementGroupPreviewRegisteredVia string
 
+// AzureRequirementsRequest Request body to resolve Microsoft Azure management-group Cloud Connect requirements. `tenantId` and `managementGroupId` may be omitted to discover available catalog features before a tenant or management group is chosen.
+type AzureRequirementsRequest struct {
+	// FeatureIds Examples: ["advisor"]
+	FeatureIds *[]string `json:"featureIds,omitempty"`
+
+	// ManagementGroupId Examples: example-platform
+	ManagementGroupId *string `json:"managementGroupId,omitempty"`
+
+	// PolicyVersion Optional immutable policy snapshot version (`YYYY-MM-DD`). Omit to resolve against the latest published snapshot. Pin a specific version in Terraform modules to avoid unexpected IAM diffs when new permissions are added.
+	//
+	// Examples: 2026-12-01
+	PolicyVersion *string `json:"policyVersion,omitempty"`
+
+	// TenantId Examples: 11111111-1111-4111-8111-111111111111
+	TenantId *string `json:"tenantId,omitempty"`
+}
+
+// AzureRequirementsResponse Resolved Microsoft Azure management-group Cloud Connect requirements.
+type AzureRequirementsResponse struct {
+	// Artifacts Examples: []
+	Artifacts []RequirementsArtifact `json:"artifacts"`
+
+	// CatalogVersion Examples: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+	CatalogVersion string `json:"catalogVersion"`
+
+	// Features Examples: []
+	Features []RequirementsFeature `json:"features"`
+
+	// FollowUps Examples: []
+	FollowUps []RequirementsFollowUp `json:"followUps"`
+
+	// Identity Resolved identity details required to grant Cloud Connect access.
+	Identity RequirementsIdentity `json:"identity"`
+
+	// ManagementGroupId Requested Azure management group ID, or `null` when omitted during catalog discovery.
+	//
+	// Examples: example-platform
+	ManagementGroupId nullable.Nullable[string] `json:"managementGroupId,omitempty"`
+
+	// PolicyVersion Resolved immutable policy snapshot version (`YYYY-MM-DD`).
+	//
+	// Examples: 2026-12-01
+	PolicyVersion string `json:"policyVersion"`
+
+	// Preconditions Precondition evaluation summary for the target scope.
+	Preconditions RequirementsPreconditions `json:"preconditions"`
+
+	// Roles Deduplicated, canonically sorted union of required Azure built-in roles across selected features (empty on discovery calls).
+	//
+	// Examples: []
+	Roles []AzureRoleRequirement `json:"roles"`
+
+	// TenantId Requested Microsoft Entra tenant UUID, or `null` when omitted during catalog discovery.
+	//
+	// Examples: 11111111-1111-4111-8111-111111111111
+	TenantId nullable.Nullable[string] `json:"tenantId,omitempty"`
+}
+
+// AzureRoleRequirement Required Azure built-in role at the management group scope.
+type AzureRoleRequirement struct {
+	// Name Azure built-in role display name (for example `Reader`).
+	//
+	// Examples: Reader
+	Name string `json:"name"`
+
+	// RoleDefinitionId Azure built-in role definition UUID to assign at the management group scope.
+	//
+	// Examples: acdd72a7-3385-48ef-bd42-f606fba81ae7
+	RoleDefinitionId openapi_types.UUID `json:"roleDefinitionId"`
+}
+
 // BaselineChecks Latest background health check status.
 type BaselineChecks struct {
 	// CheckTime Examples: 2026-11-23T12:00:00Z
@@ -881,6 +1481,51 @@ type CloudCleanup struct {
 
 // CloudCleanupScope Examples: doit_only
 type CloudCleanupScope string
+
+// CloudFormationParameter API parameter fields use camelCase; callers formatting AWS CLI commands translate these to AWS-required PascalCase. Exactly one of parameterValue or usePreviousValue is populated; the latter preserves the deployed value.
+type CloudFormationParameter struct {
+	// ParameterKey Examples: Composer
+	ParameterKey string `json:"parameterKey"`
+
+	// ParameterValue Examples: false
+	ParameterValue *string `json:"parameterValue,omitempty"`
+
+	// UsePreviousValue Examples: true
+	UsePreviousValue *CloudFormationParameterUsePreviousValue `json:"usePreviousValue,omitempty"`
+}
+
+// CloudFormationParameterUsePreviousValue Examples: true
+type CloudFormationParameterUsePreviousValue bool
+
+// CloudFormationStackSetUpdate Alternative members-only organization update instructions. No AWS mutation is performed. Choose this or the parent-stack update, which updates management resources and members. The member template URL comes from the parent artifact's `files` list (`member.yml`); callers format the `aws cloudformation update-stack-set` CLI using PascalCase AWS parameter keys (`ParameterKey`, `ParameterValue`, `UsePreviousValue`) in `us-east-1` with `--permission-model SERVICE_MANAGED`.
+type CloudFormationStackSetUpdate struct {
+	// Parameters Full CloudFormation parameter list for updating the StackSet.
+	Parameters []CloudFormationParameter `json:"parameters"`
+
+	// StackSetName Name of the CloudFormation StackSet to update.
+	//
+	// Examples: DoiT-DCI-CloudConnect
+	StackSetName string `json:"stackSetName"`
+}
+
+// CloudFormationUpdate Data-only update instructions for an existing customer-owned stack in `us-east-1` using the canonical role, only when requirements are satisfied. Selected switches are enabled and deselected switches disabled; other parameters retain deployed values. Externally provisioned Expert Advice can be preserved (`preservedParameters`). The template URL comes from `artifact.templateUrl` (member) or `artifact.files` (`management.yml` for organization). Callers format their own AWS CLI (`CAPABILITY_NAMED_IAM`) or console links (console links cannot prefill parameters). No AWS mutation or customer-specific template upload occurs.
+type CloudFormationUpdate struct {
+	// Parameters Full CloudFormation parameter list for updating the stack.
+	Parameters []CloudFormationParameter `json:"parameters"`
+
+	// PreservedParameters Parameter keys preserved at their deployed values (for example externally provisioned `ExpertAdvice`).
+	//
+	// Examples: ["ExpertAdvice"]
+	PreservedParameters *[]string `json:"preservedParameters,omitempty"`
+
+	// StackName Name of the existing CloudFormation stack to update.
+	//
+	// Examples: test-stack
+	StackName string `json:"stackName"`
+
+	// StackSet Alternative members-only organization update instructions. No AWS mutation is performed. Choose this or the parent-stack update, which updates management resources and members. The member template URL comes from the parent artifact's `files` list (`member.yml`); callers format the `aws cloudformation update-stack-set` CLI using PascalCase AWS parameter keys (`ParameterKey`, `ParameterValue`, `UsePreviousValue`) in `us-east-1` with `--permission-model SERVICE_MANAGED`.
+	StackSet *CloudFormationStackSetUpdate `json:"stackSet,omitempty"`
+}
 
 // FeatureVerificationDetail Cached binding/feature result. Revision, catalog or registration-incarnation mismatches return not_checked without stale diagnostics; list and get do not run probes.
 type FeatureVerificationDetail struct {
@@ -971,6 +1616,29 @@ type OnboardingFinding struct {
 
 	// MissingPermissions Examples: ["iam:GetRole"]
 	MissingPermissions *[]string `json:"missingPermissions,omitempty"`
+}
+
+// PermissionFragment Additional permission prerequisite outside the primary target scope.
+type PermissionFragment struct {
+	// Permissions Cloud IAM permission strings required at the secondary scope.
+	//
+	// Examples: ["bigquery.jobs.create"]
+	Permissions []string `json:"permissions"`
+
+	// Phase Lifecycle phase when these permissions are required (for example `deployment` or `runtime`).
+	//
+	// Examples: runtime
+	Phase string `json:"phase"`
+
+	// Recipient Principal that receives these permissions (for example `service_account`).
+	//
+	// Examples: service_account
+	Recipient string `json:"recipient"`
+
+	// ScopeKind Secondary cloud scope kind where these additional permissions must be granted (for example `gcp_project`).
+	//
+	// Examples: gcp_project
+	ScopeKind string `json:"scopeKind"`
 }
 
 // PlannedFollowUp Follow-up step that a live mutation would execute.
@@ -1121,6 +1789,29 @@ type Registration struct {
 // RegistrationStatus Examples: registered
 type RegistrationStatus string
 
+// RegistrationHandoff Registration step to call after manual or shell artifact deployment.
+type RegistrationHandoff struct {
+	// ConnectionId Examples: microsoft-azure-11111111-1111-4111-8111-111111111111
+	ConnectionId *string `json:"connectionId,omitempty"`
+
+	// DescriptorFile Examples: doit-cloud-connect-descriptor.json
+	DescriptorFile *string `json:"descriptorFile,omitempty"`
+
+	// EndpointPath Examples: /onboarding/v2/cloud-connect/azure/management-groups
+	EndpointPath string `json:"endpointPath"`
+
+	// FormFields Optional additional registration form fields such as BigQuery location or dataset ID.
+	//
+	// Examples: {"location":"EU"}
+	FormFields *map[string]string `json:"formFields,omitempty"`
+
+	// Method Examples: api_register
+	Method RegistrationHandoffMethod `json:"method"`
+}
+
+// RegistrationHandoffMethod Examples: api_register
+type RegistrationHandoffMethod string
+
 // RequestID DoiT request identifier. Every DoiT API response carries this value in
 // the Request-Id header; on error responses the same value is the trailing
 // path segment of the Problem Details `instance` URI
@@ -1130,6 +1821,238 @@ type RegistrationStatus string
 //
 // Examples: req_01H5X8Z2AB3CDEFGHJKMNP0QRS
 type RequestID = string
+
+// RequiredInput Customer input required by a feature.
+type RequiredInput struct {
+	// AllowedValues Enumerated valid values when `type` is `enum`.
+	//
+	// Examples: ["us-east-1"]
+	AllowedValues *[]string `json:"allowedValues,omitempty"`
+
+	// Default Server default applied when the input is omitted or cleared.
+	//
+	// Examples: US
+	Default *string `json:"default,omitempty"`
+
+	// Description Human-readable explanation of the input.
+	//
+	// Examples: CloudTrail S3 bucket name.
+	Description *string `json:"description,omitempty"`
+
+	// Name Input parameter name required by this feature.
+	//
+	// Examples: bucketName
+	Name string `json:"name"`
+
+	// Required Whether this input must be supplied when selecting the feature.
+	//
+	// Examples: true
+	Required bool `json:"required"`
+
+	// Type Expected input value type (`string` or `enum`).
+	//
+	// Examples: string
+	Type RequiredInputType `json:"type"`
+}
+
+// RequiredInputType Expected input value type (`string` or `enum`).
+//
+// Examples: string
+type RequiredInputType string
+
+// RequirementsArtifact Reference deployment artifact for the resolved requirements.
+type RequirementsArtifact struct {
+	// ArtifactId Examples: azure-cli-management-group-setup
+	ArtifactId string            `json:"artifactId"`
+	Changes    *[]ArtifactChange `json:"changes,omitempty"`
+
+	// Entrypoint Examples: management.yml
+	Entrypoint *string              `json:"entrypoint,omitempty"`
+	Files      *[]ArtifactFile      `json:"files,omitempty"`
+	Findings   *[]OnboardingFinding `json:"findings,omitempty"`
+
+	// InlineContent Examples: #!/usr/bin/env bash
+	InlineContent *string `json:"inlineContent,omitempty"`
+
+	// Kind Examples: shell
+	Kind RequirementsArtifactKind `json:"kind"`
+
+	// Parameters Resolved artifact parameters keyed by parameter name.
+	Parameters *map[string]any `json:"parameters,omitempty"`
+
+	// Registration Examples: manual
+	Registration        RequirementsArtifactRegistration       `json:"registration"`
+	RegistrationHandoff nullable.Nullable[RegistrationHandoff] `json:"registrationHandoff,omitempty"`
+
+	// RequiredTools Examples: ["az"]
+	RequiredTools *[]string `json:"requiredTools,omitempty"`
+
+	// RequirementsSatisfied Examples: true
+	RequirementsSatisfied bool `json:"requirementsSatisfied"`
+
+	// Source Examples: registry.terraform.io/doitintl/cloudconnect/aws
+	Source *string `json:"source,omitempty"`
+
+	// TemplateUrl Examples: https://example.com/member.yml
+	TemplateUrl *string `json:"templateUrl,omitempty"`
+
+	// TrustStatements Cross-account trust statements required by the artifact when declared separately.
+	TrustStatements *[]RequirementsArtifactTrustStatementsItem `json:"trustStatements,omitempty"`
+
+	// Update Data-only update instructions for an existing customer-owned stack in `us-east-1` using the canonical role, only when requirements are satisfied. Selected switches are enabled and deselected switches disabled; other parameters retain deployed values. Externally provisioned Expert Advice can be preserved (`preservedParameters`). The template URL comes from `artifact.templateUrl` (member) or `artifact.files` (`management.yml` for organization). Callers format their own AWS CLI (`CAPABILITY_NAMED_IAM`) or console links (console links cannot prefill parameters). No AWS mutation or customer-specific template upload occurs.
+	Update *CloudFormationUpdate `json:"update,omitempty"`
+
+	// Version Examples: 1.0.0
+	Version *string `json:"version,omitempty"`
+}
+
+// RequirementsArtifactKind Examples: shell
+type RequirementsArtifactKind string
+
+// RequirementsArtifactRegistration Examples: manual
+type RequirementsArtifactRegistration string
+
+// RequirementsArtifactTrustStatementsItem defines model for RequirementsArtifactTrustStatementsItem.
+type RequirementsArtifactTrustStatementsItem struct {
+	// ExternalId Examples: customer-external-id
+	ExternalId *string `json:"externalId,omitempty"`
+
+	// Principal Examples: arn:aws:iam::111111111111:root
+	Principal string `json:"principal"`
+}
+
+// RequirementsFeature Feature evaluation, entitlement, and permission details for the target scope.
+type RequirementsFeature struct {
+	// AdditionalScopes Additional permission grants required on secondary scopes outside the primary target scope (for example GCP host-project permissions).
+	AdditionalScopes *[]PermissionFragment `json:"additionalScopes,omitempty"`
+
+	// Findings Feature-specific prerequisite or validation findings.
+	Findings *[]OnboardingFinding `json:"findings,omitempty"`
+
+	// HealthChecks Health-check kinds evaluated for this feature.
+	//
+	// Examples: ["feature_health_check"]
+	HealthChecks *[]string `json:"healthChecks,omitempty"`
+
+	// Id Feature identifier evaluated at this scope.
+	//
+	// Examples: advisor
+	Id string `json:"id"`
+
+	// ManagedPolicies Accepted cloud managed policies for this feature.
+	//
+	// Examples: ["arn:aws:iam::aws:policy/SecurityAudit"]
+	ManagedPolicies *[]string `json:"managedPolicies,omitempty"`
+
+	// Permissions Cloud IAM permissions required at the primary target scope for this feature (GCP IAM permission strings or AWS IAM action names).
+	//
+	// Examples: ["iam:GetRole"]
+	Permissions *[]string `json:"permissions,omitempty"`
+
+	// RequiredInputs Inputs that must be supplied before this feature's requirements are satisfied.
+	RequiredInputs *[]RequiredInput `json:"requiredInputs,omitempty"`
+
+	// RequirementsSatisfied Whether all prerequisites and required inputs for this feature are satisfied.
+	//
+	// Examples: true
+	RequirementsSatisfied bool `json:"requirementsSatisfied"`
+
+	// ResolvedInputs Resolved per-input values including catalog defaults.
+	//
+	// Examples: {"location":"US"}
+	ResolvedInputs *map[string]string `json:"resolvedInputs,omitempty"`
+
+	// Roles Azure built-in roles required at the management group scope for this feature.
+	Roles *[]AzureRoleRequirement `json:"roles,omitempty"`
+
+	// Status Availability and entitlement status of this feature for the customer and scope.
+	//
+	// Examples: available
+	Status RequirementsFeatureStatus `json:"status"`
+}
+
+// RequirementsFeatureStatus Availability and entitlement status of this feature for the customer and scope.
+//
+// Examples: available
+type RequirementsFeatureStatus string
+
+// RequirementsFollowUp Follow-up step expected after deployment.
+type RequirementsFollowUp struct {
+	// Executor Examples: doit_backend
+	Executor RequirementsFollowUpExecutor `json:"executor"`
+
+	// Kind Examples: enable_feature_consumers
+	Kind string `json:"kind"`
+
+	// RequiredFor Examples: ["real-time-data"]
+	RequiredFor []string `json:"requiredFor"`
+}
+
+// RequirementsFollowUpExecutor Examples: doit_backend
+type RequirementsFollowUpExecutor string
+
+// RequirementsIdentity Resolved identity details required to grant Cloud Connect access.
+type RequirementsIdentity struct {
+	// ApplicationId DoiT multi-tenant Microsoft Entra application UUID for Azure Cloud Connect.
+	//
+	// Examples: 22222222-2222-4222-8222-222222222222
+	ApplicationId *string `json:"applicationId,omitempty"`
+
+	// CustomerBinding Required Azure role assignment description marker (`doit-cloud-connect:<sha256>`).
+	//
+	// Examples: doit-cloud-connect:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+	CustomerBinding *string `json:"customerBinding,omitempty"`
+
+	// ExternalId Customer External ID for AWS IAM trust policy.
+	//
+	// Examples: example-external-id
+	ExternalId *string              `json:"externalId,omitempty"`
+	Findings   *[]OnboardingFinding `json:"findings,omitempty"`
+
+	// ImpersonationPrincipal Examples: serviceAccount:doit-connect@example-doit-project.iam.gserviceaccount.com
+	ImpersonationPrincipal *string `json:"impersonationPrincipal,omitempty"`
+
+	// ImpersonationRole Examples: roles/iam.serviceAccountTokenCreator
+	ImpersonationRole *string `json:"impersonationRole,omitempty"`
+
+	// Kind Examples: azure_service_principal
+	Kind *RequirementsIdentityKind `json:"kind,omitempty"`
+
+	// RoleName Examples: doitintl_dci_cloudconnect
+	RoleName *string `json:"roleName,omitempty"`
+
+	// ServiceAccountEmail Examples: doit-cmp@example-project.iam.gserviceaccount.com
+	ServiceAccountEmail *string `json:"serviceAccountEmail,omitempty"`
+
+	// ServiceAccountId Examples: doit-cmp
+	ServiceAccountId *string `json:"serviceAccountId,omitempty"`
+
+	// ServiceAccountProjectId Examples: example-project
+	ServiceAccountProjectId *string `json:"serviceAccountProjectId,omitempty"`
+
+	// Status Examples: resolved
+	Status RequirementsIdentityStatus `json:"status"`
+
+	// TrustedPrincipals Examples: ["arn:aws:iam::111111111111:root"]
+	TrustedPrincipals *[]string `json:"trustedPrincipals,omitempty"`
+}
+
+// RequirementsIdentityKind Examples: azure_service_principal
+type RequirementsIdentityKind string
+
+// RequirementsIdentityStatus Examples: resolved
+type RequirementsIdentityStatus string
+
+// RequirementsPreconditions Precondition evaluation summary for the target scope.
+type RequirementsPreconditions struct {
+	Findings []OnboardingFinding `json:"findings"`
+
+	// Status Examples: satisfied
+	Status RequirementsPreconditionsStatus `json:"status"`
+}
+
+// RequirementsPreconditionsStatus Examples: satisfied
+type RequirementsPreconditionsStatus string
 
 // StepError Sanitized error reported by a follow-up or verification step.
 type StepError struct {
@@ -1175,6 +2098,9 @@ type Filter = string
 
 // IdempotencyKeyRequired Examples: 01H5X8Z2AB3CDEFGHJKMNP0QRS
 type IdempotencyKeyRequired = string
+
+// IfCatalogVersion defines model for IfCatalogVersion.
+type IfCatalogVersion = string
 
 // IfMatchRequired Examples: "7b1c8ff2a3e5"
 type IfMatchRequired = string
@@ -1321,6 +2247,28 @@ type UnprocessableContent = ProblemDetails
 // Examples: {"code":"validation_failed","detail":"sortBy: field not sortable on this endpoint","details":[{"allowed":["create_time","update_time","name","status"],"field":"sortBy","issue":"value_not_in_enum"}],"docsUrl":"https://developer.doit.com/docs/errors/validation_failed","instance":"https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS","retryable":false,"status":400,"title":"The request body or parameters failed validation","type":"https://developer.doit.com/errors/validation_failed"}
 type UnsupportedMediaType = ProblemDetails
 
+// ResolveAwsBillingRequirementsParams defines parameters for ResolveAwsBillingRequirements.
+type ResolveAwsBillingRequirementsParams struct {
+	// DryRun When `true`, validate the full effect of the operation (auth, quota,
+	// business rules, downstream feasibility) and return the response body the
+	// real call would have produced — but persist nothing and dispatch no
+	// side-effects.
+	//
+	// A dry-run response ships `X-Dry-Run: true` in its headers.
+	DryRun *DryRun `form:"dryRun,omitempty" json:"dryRun,omitempty"`
+
+	// XTenantId Identifies which DoiT customer tenant a request applies to. Required when
+	// the caller's auth principal has access to multiple tenants (partners,
+	// resellers, DoiT-internal operators). Optional for single-customer
+	// principals — but harmless to include and matches the value the principal
+	// implicitly resolves to.
+	//
+	// Multi-tenant caller with header absent → `400 tenant_id_required`. Format
+	// is a stable, opaque customer identifier (the service documents its exact
+	// shape in the per-endpoint description).
+	XTenantId *XTenantIDOptional `json:"X-Tenant-Id,omitempty"`
+}
+
 // ListAwsCloudConnectAccountsParams defines parameters for ListAwsCloudConnectAccounts.
 type ListAwsCloudConnectAccountsParams struct {
 	// Filter Filter as `key:value` pairs, `|` between keys. Supported keys:
@@ -1392,6 +2340,9 @@ type CreateAwsCloudConnectAccountParams struct {
 	// body → `422 idempotency_key_reused`. Concurrent replay while the first is
 	// still processing → `409 idempotency_request_in_progress` (retryable).
 	IdempotencyKey IdempotencyKeyRequired `json:"Idempotency-Key"`
+
+	// IfCatalogVersion Catalog version returned by `resolveAwsCloudConnectRequirements`, `resolveGcpCloudConnectRequirements`, or `resolveAzureCloudConnectRequirements` (matching this resource), for an optimistic freshness check. When supplied and the active catalog has moved on, the server rejects the mutation with `409 onboarding.catalog_version_stale`. Included in the `Idempotency-Key` fingerprint; retrying with a refreshed value requires a new `Idempotency-Key`.
+	IfCatalogVersion *IfCatalogVersion `json:"If-Catalog-Version,omitempty"`
 }
 
 // DeleteAwsCloudConnectAccountParams defines parameters for DeleteAwsCloudConnectAccount.
@@ -1498,6 +2449,31 @@ type UpdateAwsCloudConnectAccountParams struct {
 	// body → `422 idempotency_key_reused`. Concurrent replay while the first is
 	// still processing → `409 idempotency_request_in_progress` (retryable).
 	IdempotencyKey IdempotencyKeyRequired `json:"Idempotency-Key"`
+
+	// IfCatalogVersion Catalog version returned by `resolveAwsCloudConnectRequirements`, `resolveGcpCloudConnectRequirements`, or `resolveAzureCloudConnectRequirements` (matching this resource), for an optimistic freshness check. When supplied and the active catalog has moved on, the server rejects the mutation with `409 onboarding.catalog_version_stale`. Included in the `Idempotency-Key` fingerprint; retrying with a refreshed value requires a new `Idempotency-Key`.
+	IfCatalogVersion *IfCatalogVersion `json:"If-Catalog-Version,omitempty"`
+}
+
+// ResolveAwsCloudConnectRequirementsParams defines parameters for ResolveAwsCloudConnectRequirements.
+type ResolveAwsCloudConnectRequirementsParams struct {
+	// DryRun When `true`, validate the full effect of the operation (auth, quota,
+	// business rules, downstream feasibility) and return the response body the
+	// real call would have produced — but persist nothing and dispatch no
+	// side-effects.
+	//
+	// A dry-run response ships `X-Dry-Run: true` in its headers.
+	DryRun *DryRun `form:"dryRun,omitempty" json:"dryRun,omitempty"`
+
+	// XTenantId Identifies which DoiT customer tenant a request applies to. Required when
+	// the caller's auth principal has access to multiple tenants (partners,
+	// resellers, DoiT-internal operators). Optional for single-customer
+	// principals — but harmless to include and matches the value the principal
+	// implicitly resolves to.
+	//
+	// Multi-tenant caller with header absent → `400 tenant_id_required`. Format
+	// is a stable, opaque customer identifier (the service documents its exact
+	// shape in the per-endpoint description).
+	XTenantId *XTenantIDOptional `json:"X-Tenant-Id,omitempty"`
 }
 
 // ListAzureCloudConnectManagementGroupsParams defines parameters for ListAzureCloudConnectManagementGroups.
@@ -1571,6 +2547,9 @@ type CreateAzureCloudConnectManagementGroupParams struct {
 	// body → `422 idempotency_key_reused`. Concurrent replay while the first is
 	// still processing → `409 idempotency_request_in_progress` (retryable).
 	IdempotencyKey IdempotencyKeyRequired `json:"Idempotency-Key"`
+
+	// IfCatalogVersion Catalog version returned by `resolveAwsCloudConnectRequirements`, `resolveGcpCloudConnectRequirements`, or `resolveAzureCloudConnectRequirements` (matching this resource), for an optimistic freshness check. When supplied and the active catalog has moved on, the server rejects the mutation with `409 onboarding.catalog_version_stale`. Included in the `Idempotency-Key` fingerprint; retrying with a refreshed value requires a new `Idempotency-Key`.
+	IfCatalogVersion *IfCatalogVersion `json:"If-Catalog-Version,omitempty"`
 }
 
 // DeleteAzureCloudConnectManagementGroupParams defines parameters for DeleteAzureCloudConnectManagementGroup.
@@ -1677,7 +2656,35 @@ type UpdateAzureCloudConnectManagementGroupParams struct {
 	// body → `422 idempotency_key_reused`. Concurrent replay while the first is
 	// still processing → `409 idempotency_request_in_progress` (retryable).
 	IdempotencyKey IdempotencyKeyRequired `json:"Idempotency-Key"`
+
+	// IfCatalogVersion Catalog version returned by `resolveAwsCloudConnectRequirements`, `resolveGcpCloudConnectRequirements`, or `resolveAzureCloudConnectRequirements` (matching this resource), for an optimistic freshness check. When supplied and the active catalog has moved on, the server rejects the mutation with `409 onboarding.catalog_version_stale`. Included in the `Idempotency-Key` fingerprint; retrying with a refreshed value requires a new `Idempotency-Key`.
+	IfCatalogVersion *IfCatalogVersion `json:"If-Catalog-Version,omitempty"`
 }
+
+// ResolveAzureCloudConnectRequirementsParams defines parameters for ResolveAzureCloudConnectRequirements.
+type ResolveAzureCloudConnectRequirementsParams struct {
+	// DryRun When `true`, validate the full effect of the operation (auth, quota,
+	// business rules, downstream feasibility) and return the response body the
+	// real call would have produced — but persist nothing and dispatch no
+	// side-effects.
+	//
+	// A dry-run response ships `X-Dry-Run: true` in its headers.
+	DryRun *DryRun `form:"dryRun,omitempty" json:"dryRun,omitempty"`
+
+	// XTenantId Identifies which DoiT customer tenant a request applies to. Required when
+	// the caller's auth principal has access to multiple tenants (partners,
+	// resellers, DoiT-internal operators). Optional for single-customer
+	// principals — but harmless to include and matches the value the principal
+	// implicitly resolves to.
+	//
+	// Multi-tenant caller with header absent → `400 tenant_id_required`. Format
+	// is a stable, opaque customer identifier (the service documents its exact
+	// shape in the per-endpoint description).
+	XTenantId *XTenantIDOptional `json:"X-Tenant-Id,omitempty"`
+}
+
+// ResolveAwsBillingRequirementsJSONRequestBody defines body for ResolveAwsBillingRequirements for application/json ContentType.
+type ResolveAwsBillingRequirementsJSONRequestBody = AwsBillingRequirementsRequest
 
 // CreateAwsCloudConnectAccountJSONRequestBody defines body for CreateAwsCloudConnectAccount for application/json ContentType.
 type CreateAwsCloudConnectAccountJSONRequestBody = AwsCloudConnectAccountCreate
@@ -1685,11 +2692,17 @@ type CreateAwsCloudConnectAccountJSONRequestBody = AwsCloudConnectAccountCreate
 // UpdateAwsCloudConnectAccountApplicationMergePatchPlusJSONRequestBody defines body for UpdateAwsCloudConnectAccount for application/merge-patch+json ContentType.
 type UpdateAwsCloudConnectAccountApplicationMergePatchPlusJSONRequestBody = AwsCloudConnectAccountPatch
 
+// ResolveAwsCloudConnectRequirementsJSONRequestBody defines body for ResolveAwsCloudConnectRequirements for application/json ContentType.
+type ResolveAwsCloudConnectRequirementsJSONRequestBody = AwsRequirementsRequest
+
 // CreateAzureCloudConnectManagementGroupJSONRequestBody defines body for CreateAzureCloudConnectManagementGroup for application/json ContentType.
 type CreateAzureCloudConnectManagementGroupJSONRequestBody = AzureCloudConnectManagementGroupCreate
 
 // UpdateAzureCloudConnectManagementGroupApplicationMergePatchPlusJSONRequestBody defines body for UpdateAzureCloudConnectManagementGroup for application/merge-patch+json ContentType.
 type UpdateAzureCloudConnectManagementGroupApplicationMergePatchPlusJSONRequestBody = AzureCloudConnectManagementGroupPatch
+
+// ResolveAzureCloudConnectRequirementsJSONRequestBody defines body for ResolveAzureCloudConnectRequirements for application/json ContentType.
+type ResolveAzureCloudConnectRequirementsJSONRequestBody = AzureRequirementsRequest
 
 // Getter for additional properties for ProblemDetails. Returns the specified
 // element and whether it was found
@@ -2020,6 +3033,44 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 // The interface specification for the client above.
 type ClientInterface interface {
 
+	// ResolveAwsBillingRequirementsWithBody Resolve AWS billing onboarding requirements
+	//
+	// Returns what DoiT needs in an AWS management (payer) account to
+	// onboard its billing without the CloudFormation stack, for example with
+	// Terraform: the IAM role to create (`roleName`), the external ID its
+	// trust policy requires (`externalId`), the trust policy document
+	// (`trustPolicyDocument`), the permission policies to attach to the role
+	// (`policies`), with their resources scoped to `accountId` and
+	// `s3Bucket`, and the steps to take in AWS (`prerequisites`). The role
+	// and policies are the ones the stack that `createAwsBillingAccount`
+	// returns would create. Once the role, policies and the export exist,
+	// create the account with `exportName` and `readyToActivate: true`. Read-only; `dryRun=true` returns the same
+	// response with `X-Dry-Run: true`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /onboarding/v2/billing/aws/requirements (the `ResolveAwsBillingRequirements` operationId).
+	ResolveAwsBillingRequirementsWithBody(ctx context.Context, params *ResolveAwsBillingRequirementsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ResolveAwsBillingRequirements Resolve AWS billing onboarding requirements
+	//
+	// Returns what DoiT needs in an AWS management (payer) account to
+	// onboard its billing without the CloudFormation stack, for example with
+	// Terraform: the IAM role to create (`roleName`), the external ID its
+	// trust policy requires (`externalId`), the trust policy document
+	// (`trustPolicyDocument`), the permission policies to attach to the role
+	// (`policies`), with their resources scoped to `accountId` and
+	// `s3Bucket`, and the steps to take in AWS (`prerequisites`). The role
+	// and policies are the ones the stack that `createAwsBillingAccount`
+	// returns would create. Once the role, policies and the export exist,
+	// create the account with `exportName` and `readyToActivate: true`. Read-only; `dryRun=true` returns the same
+	// response with `X-Dry-Run: true`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /onboarding/v2/billing/aws/requirements (the `ResolveAwsBillingRequirements` operationId).
+	ResolveAwsBillingRequirements(ctx context.Context, params *ResolveAwsBillingRequirementsParams, body ResolveAwsBillingRequirementsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListAwsCloudConnectAccounts List AWS Cloud Connect accounts
 	//
 	// Lists registered AWS Cloud Connect accounts for the authenticated customer. Supported `filter` keys: `accountId`, `featureIds` (for example `accountId:123456789012|featureIds:core`).
@@ -2100,6 +3151,28 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /onboarding/v2/cloud-connect/aws/accounts/{id} (the `UpdateAwsCloudConnectAccount` operationId).
 	UpdateAwsCloudConnectAccountWithApplicationMergePatchPlusJSONBody(ctx context.Context, id ResourceId, params *UpdateAwsCloudConnectAccountParams, body UpdateAwsCloudConnectAccountApplicationMergePatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ResolveAwsCloudConnectRequirementsWithBody Resolve AWS Cloud Connect requirements
+	//
+	// Resolves customer-specific AWS Cloud Connect prerequisites, trust
+	// configuration, per-feature permissions, required inputs, and deployment
+	// artifacts for an AWS account or AWS Organization root/OU. Read-only.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /onboarding/v2/cloud-connect/aws/requirements (the `ResolveAwsCloudConnectRequirements` operationId).
+	ResolveAwsCloudConnectRequirementsWithBody(ctx context.Context, params *ResolveAwsCloudConnectRequirementsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ResolveAwsCloudConnectRequirements Resolve AWS Cloud Connect requirements
+	//
+	// Resolves customer-specific AWS Cloud Connect prerequisites, trust
+	// configuration, per-feature permissions, required inputs, and deployment
+	// artifacts for an AWS account or AWS Organization root/OU. Read-only.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /onboarding/v2/cloud-connect/aws/requirements (the `ResolveAwsCloudConnectRequirements` operationId).
+	ResolveAwsCloudConnectRequirements(ctx context.Context, params *ResolveAwsCloudConnectRequirementsParams, body ResolveAwsCloudConnectRequirementsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListAzureCloudConnectManagementGroups List Azure Cloud Connect management-group connections
 	//
@@ -2193,6 +3266,86 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /onboarding/v2/cloud-connect/azure/management-groups/{id} (the `UpdateAzureCloudConnectManagementGroup` operationId).
 	UpdateAzureCloudConnectManagementGroupWithApplicationMergePatchPlusJSONBody(ctx context.Context, id ResourceId, params *UpdateAzureCloudConnectManagementGroupParams, body UpdateAzureCloudConnectManagementGroupApplicationMergePatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ResolveAzureCloudConnectRequirementsWithBody Resolve Azure Cloud Connect requirements
+	//
+	// Resolves DoiT's multi-tenant Entra application ID, required built-in
+	// management-group roles, customer binding description marker, and CLI
+	// setup artifact for a Microsoft Azure management group. Read-only.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /onboarding/v2/cloud-connect/azure/requirements (the `ResolveAzureCloudConnectRequirements` operationId).
+	ResolveAzureCloudConnectRequirementsWithBody(ctx context.Context, params *ResolveAzureCloudConnectRequirementsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ResolveAzureCloudConnectRequirements Resolve Azure Cloud Connect requirements
+	//
+	// Resolves DoiT's multi-tenant Entra application ID, required built-in
+	// management-group roles, customer binding description marker, and CLI
+	// setup artifact for a Microsoft Azure management group. Read-only.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /onboarding/v2/cloud-connect/azure/requirements (the `ResolveAzureCloudConnectRequirements` operationId).
+	ResolveAzureCloudConnectRequirements(ctx context.Context, params *ResolveAzureCloudConnectRequirementsParams, body ResolveAzureCloudConnectRequirementsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// ResolveAwsBillingRequirementsWithBody Resolve AWS billing onboarding requirements
+//
+// Returns what DoiT needs in an AWS management (payer) account to
+// onboard its billing without the CloudFormation stack, for example with
+// Terraform: the IAM role to create (`roleName`), the external ID its
+// trust policy requires (`externalId`), the trust policy document
+// (`trustPolicyDocument`), the permission policies to attach to the role
+// (`policies`), with their resources scoped to `accountId` and
+// `s3Bucket`, and the steps to take in AWS (`prerequisites`). The role
+// and policies are the ones the stack that `createAwsBillingAccount`
+// returns would create. Once the role, policies and the export exist,
+// create the account with `exportName` and `readyToActivate: true`. Read-only; `dryRun=true` returns the same
+// response with `X-Dry-Run: true`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /onboarding/v2/billing/aws/requirements (the `ResolveAwsBillingRequirements` operationId).
+func (c *Client) ResolveAwsBillingRequirementsWithBody(ctx context.Context, params *ResolveAwsBillingRequirementsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewResolveAwsBillingRequirementsRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ResolveAwsBillingRequirements Resolve AWS billing onboarding requirements
+//
+// Returns what DoiT needs in an AWS management (payer) account to
+// onboard its billing without the CloudFormation stack, for example with
+// Terraform: the IAM role to create (`roleName`), the external ID its
+// trust policy requires (`externalId`), the trust policy document
+// (`trustPolicyDocument`), the permission policies to attach to the role
+// (`policies`), with their resources scoped to `accountId` and
+// `s3Bucket`, and the steps to take in AWS (`prerequisites`). The role
+// and policies are the ones the stack that `createAwsBillingAccount`
+// returns would create. Once the role, policies and the export exist,
+// create the account with `exportName` and `readyToActivate: true`. Read-only; `dryRun=true` returns the same
+// response with `X-Dry-Run: true`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /onboarding/v2/billing/aws/requirements (the `ResolveAwsBillingRequirements` operationId).
+func (c *Client) ResolveAwsBillingRequirements(ctx context.Context, params *ResolveAwsBillingRequirementsParams, body ResolveAwsBillingRequirementsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewResolveAwsBillingRequirementsRequest(c.Server, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 // ListAwsCloudConnectAccounts List AWS Cloud Connect accounts
@@ -2336,6 +3489,48 @@ func (c *Client) UpdateAwsCloudConnectAccountWithBody(ctx context.Context, id Re
 // Corresponds with PATCH /onboarding/v2/cloud-connect/aws/accounts/{id} (the `UpdateAwsCloudConnectAccount` operationId).
 func (c *Client) UpdateAwsCloudConnectAccountWithApplicationMergePatchPlusJSONBody(ctx context.Context, id ResourceId, params *UpdateAwsCloudConnectAccountParams, body UpdateAwsCloudConnectAccountApplicationMergePatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateAwsCloudConnectAccountRequestWithApplicationMergePatchPlusJSONBody(c.Server, id, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ResolveAwsCloudConnectRequirementsWithBody Resolve AWS Cloud Connect requirements
+//
+// Resolves customer-specific AWS Cloud Connect prerequisites, trust
+// configuration, per-feature permissions, required inputs, and deployment
+// artifacts for an AWS account or AWS Organization root/OU. Read-only.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /onboarding/v2/cloud-connect/aws/requirements (the `ResolveAwsCloudConnectRequirements` operationId).
+func (c *Client) ResolveAwsCloudConnectRequirementsWithBody(ctx context.Context, params *ResolveAwsCloudConnectRequirementsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewResolveAwsCloudConnectRequirementsRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ResolveAwsCloudConnectRequirements Resolve AWS Cloud Connect requirements
+//
+// Resolves customer-specific AWS Cloud Connect prerequisites, trust
+// configuration, per-feature permissions, required inputs, and deployment
+// artifacts for an AWS account or AWS Organization root/OU. Read-only.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /onboarding/v2/cloud-connect/aws/requirements (the `ResolveAwsCloudConnectRequirements` operationId).
+func (c *Client) ResolveAwsCloudConnectRequirements(ctx context.Context, params *ResolveAwsCloudConnectRequirementsParams, body ResolveAwsCloudConnectRequirementsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewResolveAwsCloudConnectRequirementsRequest(c.Server, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -2507,6 +3702,130 @@ func (c *Client) UpdateAzureCloudConnectManagementGroupWithApplicationMergePatch
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// ResolveAzureCloudConnectRequirementsWithBody Resolve Azure Cloud Connect requirements
+//
+// Resolves DoiT's multi-tenant Entra application ID, required built-in
+// management-group roles, customer binding description marker, and CLI
+// setup artifact for a Microsoft Azure management group. Read-only.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /onboarding/v2/cloud-connect/azure/requirements (the `ResolveAzureCloudConnectRequirements` operationId).
+func (c *Client) ResolveAzureCloudConnectRequirementsWithBody(ctx context.Context, params *ResolveAzureCloudConnectRequirementsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewResolveAzureCloudConnectRequirementsRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ResolveAzureCloudConnectRequirements Resolve Azure Cloud Connect requirements
+//
+// Resolves DoiT's multi-tenant Entra application ID, required built-in
+// management-group roles, customer binding description marker, and CLI
+// setup artifact for a Microsoft Azure management group. Read-only.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /onboarding/v2/cloud-connect/azure/requirements (the `ResolveAzureCloudConnectRequirements` operationId).
+func (c *Client) ResolveAzureCloudConnectRequirements(ctx context.Context, params *ResolveAzureCloudConnectRequirementsParams, body ResolveAzureCloudConnectRequirementsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewResolveAzureCloudConnectRequirementsRequest(c.Server, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// NewResolveAwsBillingRequirementsRequest calls the generic ResolveAwsBillingRequirements builder with application/json body
+func NewResolveAwsBillingRequirementsRequest(server string, params *ResolveAwsBillingRequirementsParams, body ResolveAwsBillingRequirementsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewResolveAwsBillingRequirementsRequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewResolveAwsBillingRequirementsRequestWithBody constructs an http.Request for the ResolveAwsBillingRequirements method, with any body, and a specified content type
+func NewResolveAwsBillingRequirementsRequestWithBody(server string, params *ResolveAwsBillingRequirementsParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/onboarding/v2/billing/aws/requirements"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.DryRun != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "dryRun", *params.DryRun, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.XTenantId != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Tenant-Id", *params.XTenantId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("X-Tenant-Id", headerParam0)
+		}
+
+	}
+
+	return req, nil
 }
 
 // NewListAwsCloudConnectAccountsRequest constructs an http.Request for the ListAwsCloudConnectAccounts method
@@ -2687,6 +4006,17 @@ func NewCreateAwsCloudConnectAccountRequestWithBody(server string, params *Creat
 		}
 
 		req.Header.Set("Idempotency-Key", headerParam1)
+
+		if params.IfCatalogVersion != nil {
+			var headerParam2 string
+
+			headerParam2, err = runtime.StyleParamWithOptions("simple", false, "If-Catalog-Version", *params.IfCatalogVersion, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("If-Catalog-Version", headerParam2)
+		}
 
 	}
 
@@ -2946,6 +4276,99 @@ func NewUpdateAwsCloudConnectAccountRequestWithBody(server string, id ResourceId
 
 		req.Header.Set("Idempotency-Key", headerParam2)
 
+		if params.IfCatalogVersion != nil {
+			var headerParam3 string
+
+			headerParam3, err = runtime.StyleParamWithOptions("simple", false, "If-Catalog-Version", *params.IfCatalogVersion, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("If-Catalog-Version", headerParam3)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewResolveAwsCloudConnectRequirementsRequest calls the generic ResolveAwsCloudConnectRequirements builder with application/json body
+func NewResolveAwsCloudConnectRequirementsRequest(server string, params *ResolveAwsCloudConnectRequirementsParams, body ResolveAwsCloudConnectRequirementsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewResolveAwsCloudConnectRequirementsRequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewResolveAwsCloudConnectRequirementsRequestWithBody constructs an http.Request for the ResolveAwsCloudConnectRequirements method, with any body, and a specified content type
+func NewResolveAwsCloudConnectRequirementsRequestWithBody(server string, params *ResolveAwsCloudConnectRequirementsParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/onboarding/v2/cloud-connect/aws/requirements"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.DryRun != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "dryRun", *params.DryRun, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.XTenantId != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Tenant-Id", *params.XTenantId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("X-Tenant-Id", headerParam0)
+		}
+
 	}
 
 	return req, nil
@@ -3129,6 +4552,17 @@ func NewCreateAzureCloudConnectManagementGroupRequestWithBody(server string, par
 		}
 
 		req.Header.Set("Idempotency-Key", headerParam1)
+
+		if params.IfCatalogVersion != nil {
+			var headerParam2 string
+
+			headerParam2, err = runtime.StyleParamWithOptions("simple", false, "If-Catalog-Version", *params.IfCatalogVersion, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("If-Catalog-Version", headerParam2)
+		}
 
 	}
 
@@ -3388,6 +4822,99 @@ func NewUpdateAzureCloudConnectManagementGroupRequestWithBody(server string, id 
 
 		req.Header.Set("Idempotency-Key", headerParam2)
 
+		if params.IfCatalogVersion != nil {
+			var headerParam3 string
+
+			headerParam3, err = runtime.StyleParamWithOptions("simple", false, "If-Catalog-Version", *params.IfCatalogVersion, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("If-Catalog-Version", headerParam3)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewResolveAzureCloudConnectRequirementsRequest calls the generic ResolveAzureCloudConnectRequirements builder with application/json body
+func NewResolveAzureCloudConnectRequirementsRequest(server string, params *ResolveAzureCloudConnectRequirementsParams, body ResolveAzureCloudConnectRequirementsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewResolveAzureCloudConnectRequirementsRequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewResolveAzureCloudConnectRequirementsRequestWithBody constructs an http.Request for the ResolveAzureCloudConnectRequirements method, with any body, and a specified content type
+func NewResolveAzureCloudConnectRequirementsRequestWithBody(server string, params *ResolveAzureCloudConnectRequirementsParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/onboarding/v2/cloud-connect/azure/requirements"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.DryRun != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "dryRun", *params.DryRun, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.XTenantId != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Tenant-Id", *params.XTenantId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("X-Tenant-Id", headerParam0)
+		}
+
 	}
 
 	return req, nil
@@ -3436,6 +4963,44 @@ func WithBaseURL(baseURL string) ClientOption {
 
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
+
+	// ResolveAwsBillingRequirementsWithBodyWithResponse Resolve AWS billing onboarding requirements
+	//
+	// Returns what DoiT needs in an AWS management (payer) account to
+	// onboard its billing without the CloudFormation stack, for example with
+	// Terraform: the IAM role to create (`roleName`), the external ID its
+	// trust policy requires (`externalId`), the trust policy document
+	// (`trustPolicyDocument`), the permission policies to attach to the role
+	// (`policies`), with their resources scoped to `accountId` and
+	// `s3Bucket`, and the steps to take in AWS (`prerequisites`). The role
+	// and policies are the ones the stack that `createAwsBillingAccount`
+	// returns would create. Once the role, policies and the export exist,
+	// create the account with `exportName` and `readyToActivate: true`. Read-only; `dryRun=true` returns the same
+	// response with `X-Dry-Run: true`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /onboarding/v2/billing/aws/requirements (the `ResolveAwsBillingRequirements` operationId).
+	ResolveAwsBillingRequirementsWithBodyWithResponse(ctx context.Context, params *ResolveAwsBillingRequirementsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ResolveAwsBillingRequirementsResp, error)
+
+	// ResolveAwsBillingRequirementsWithResponse Resolve AWS billing onboarding requirements
+	//
+	// Returns what DoiT needs in an AWS management (payer) account to
+	// onboard its billing without the CloudFormation stack, for example with
+	// Terraform: the IAM role to create (`roleName`), the external ID its
+	// trust policy requires (`externalId`), the trust policy document
+	// (`trustPolicyDocument`), the permission policies to attach to the role
+	// (`policies`), with their resources scoped to `accountId` and
+	// `s3Bucket`, and the steps to take in AWS (`prerequisites`). The role
+	// and policies are the ones the stack that `createAwsBillingAccount`
+	// returns would create. Once the role, policies and the export exist,
+	// create the account with `exportName` and `readyToActivate: true`. Read-only; `dryRun=true` returns the same
+	// response with `X-Dry-Run: true`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /onboarding/v2/billing/aws/requirements (the `ResolveAwsBillingRequirements` operationId).
+	ResolveAwsBillingRequirementsWithResponse(ctx context.Context, params *ResolveAwsBillingRequirementsParams, body ResolveAwsBillingRequirementsJSONRequestBody, reqEditors ...RequestEditorFn) (*ResolveAwsBillingRequirementsResp, error)
 
 	// ListAwsCloudConnectAccountsWithResponse List AWS Cloud Connect accounts
 	//
@@ -3523,6 +5088,28 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PATCH /onboarding/v2/cloud-connect/aws/accounts/{id} (the `UpdateAwsCloudConnectAccount` operationId).
 	UpdateAwsCloudConnectAccountWithApplicationMergePatchPlusJSONBodyWithResponse(ctx context.Context, id ResourceId, params *UpdateAwsCloudConnectAccountParams, body UpdateAwsCloudConnectAccountApplicationMergePatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAwsCloudConnectAccountResp, error)
+
+	// ResolveAwsCloudConnectRequirementsWithBodyWithResponse Resolve AWS Cloud Connect requirements
+	//
+	// Resolves customer-specific AWS Cloud Connect prerequisites, trust
+	// configuration, per-feature permissions, required inputs, and deployment
+	// artifacts for an AWS account or AWS Organization root/OU. Read-only.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /onboarding/v2/cloud-connect/aws/requirements (the `ResolveAwsCloudConnectRequirements` operationId).
+	ResolveAwsCloudConnectRequirementsWithBodyWithResponse(ctx context.Context, params *ResolveAwsCloudConnectRequirementsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ResolveAwsCloudConnectRequirementsResp, error)
+
+	// ResolveAwsCloudConnectRequirementsWithResponse Resolve AWS Cloud Connect requirements
+	//
+	// Resolves customer-specific AWS Cloud Connect prerequisites, trust
+	// configuration, per-feature permissions, required inputs, and deployment
+	// artifacts for an AWS account or AWS Organization root/OU. Read-only.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /onboarding/v2/cloud-connect/aws/requirements (the `ResolveAwsCloudConnectRequirements` operationId).
+	ResolveAwsCloudConnectRequirementsWithResponse(ctx context.Context, params *ResolveAwsCloudConnectRequirementsParams, body ResolveAwsCloudConnectRequirementsJSONRequestBody, reqEditors ...RequestEditorFn) (*ResolveAwsCloudConnectRequirementsResp, error)
 
 	// ListAzureCloudConnectManagementGroupsWithResponse List Azure Cloud Connect management-group connections
 	//
@@ -3622,6 +5209,228 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PATCH /onboarding/v2/cloud-connect/azure/management-groups/{id} (the `UpdateAzureCloudConnectManagementGroup` operationId).
 	UpdateAzureCloudConnectManagementGroupWithApplicationMergePatchPlusJSONBodyWithResponse(ctx context.Context, id ResourceId, params *UpdateAzureCloudConnectManagementGroupParams, body UpdateAzureCloudConnectManagementGroupApplicationMergePatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAzureCloudConnectManagementGroupResp, error)
+
+	// ResolveAzureCloudConnectRequirementsWithBodyWithResponse Resolve Azure Cloud Connect requirements
+	//
+	// Resolves DoiT's multi-tenant Entra application ID, required built-in
+	// management-group roles, customer binding description marker, and CLI
+	// setup artifact for a Microsoft Azure management group. Read-only.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /onboarding/v2/cloud-connect/azure/requirements (the `ResolveAzureCloudConnectRequirements` operationId).
+	ResolveAzureCloudConnectRequirementsWithBodyWithResponse(ctx context.Context, params *ResolveAzureCloudConnectRequirementsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ResolveAzureCloudConnectRequirementsResp, error)
+
+	// ResolveAzureCloudConnectRequirementsWithResponse Resolve Azure Cloud Connect requirements
+	//
+	// Resolves DoiT's multi-tenant Entra application ID, required built-in
+	// management-group roles, customer binding description marker, and CLI
+	// setup artifact for a Microsoft Azure management group. Read-only.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /onboarding/v2/cloud-connect/azure/requirements (the `ResolveAzureCloudConnectRequirements` operationId).
+	ResolveAzureCloudConnectRequirementsWithResponse(ctx context.Context, params *ResolveAzureCloudConnectRequirementsParams, body ResolveAzureCloudConnectRequirementsJSONRequestBody, reqEditors ...RequestEditorFn) (*ResolveAzureCloudConnectRequirementsResp, error)
+}
+
+// ResolveAwsBillingRequirementsResp200Headers the declared response headers of an HTTP 200 response for ResolveAwsBillingRequirements
+type ResolveAwsBillingRequirementsResp200Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XDryRun             *bool
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ResolveAwsBillingRequirementsResp400Headers the declared response headers of an HTTP 400 response for ResolveAwsBillingRequirements
+type ResolveAwsBillingRequirementsResp400Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ResolveAwsBillingRequirementsResp401Headers the declared response headers of an HTTP 401 response for ResolveAwsBillingRequirements
+type ResolveAwsBillingRequirementsResp401Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	WWWAuthenticate     *string
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ResolveAwsBillingRequirementsResp403Headers the declared response headers of an HTTP 403 response for ResolveAwsBillingRequirements
+type ResolveAwsBillingRequirementsResp403Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ResolveAwsBillingRequirementsResp413Headers the declared response headers of an HTTP 413 response for ResolveAwsBillingRequirements
+type ResolveAwsBillingRequirementsResp413Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ResolveAwsBillingRequirementsResp415Headers the declared response headers of an HTTP 415 response for ResolveAwsBillingRequirements
+type ResolveAwsBillingRequirementsResp415Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ResolveAwsBillingRequirementsResp429Headers the declared response headers of an HTTP 429 response for ResolveAwsBillingRequirements
+type ResolveAwsBillingRequirementsResp429Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	RetryAfter          *int
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ResolveAwsBillingRequirementsResp500Headers the declared response headers of an HTTP 500 response for ResolveAwsBillingRequirements
+type ResolveAwsBillingRequirementsResp500Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ResolveAwsBillingRequirementsResp503Headers the declared response headers of an HTTP 503 response for ResolveAwsBillingRequirements
+type ResolveAwsBillingRequirementsResp503Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	RetryAfter          *int
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+type ResolveAwsBillingRequirementsResp struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AwsBillingRequirementsResponse
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthorized
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *RequestTooLarge
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *UnsupportedMediaType
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *RateLimited
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *InternalServerError
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *ServiceUnavailable
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *ResolveAwsBillingRequirementsResp200Headers
+	// Headers400 the parsed response headers for an HTTP 400 response
+	Headers400 *ResolveAwsBillingRequirementsResp400Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *ResolveAwsBillingRequirementsResp401Headers
+	// Headers403 the parsed response headers for an HTTP 403 response
+	Headers403 *ResolveAwsBillingRequirementsResp403Headers
+	// Headers413 the parsed response headers for an HTTP 413 response
+	Headers413 *ResolveAwsBillingRequirementsResp413Headers
+	// Headers415 the parsed response headers for an HTTP 415 response
+	Headers415 *ResolveAwsBillingRequirementsResp415Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *ResolveAwsBillingRequirementsResp429Headers
+	// Headers500 the parsed response headers for an HTTP 500 response
+	Headers500 *ResolveAwsBillingRequirementsResp500Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *ResolveAwsBillingRequirementsResp503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ResolveAwsBillingRequirementsResp) GetJSON200() *AwsBillingRequirementsResponse {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ResolveAwsBillingRequirementsResp) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ResolveAwsBillingRequirementsResp) GetApplicationproblemJSON401() *Unauthorized {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ResolveAwsBillingRequirementsResp) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r ResolveAwsBillingRequirementsResp) GetApplicationproblemJSON413() *RequestTooLarge {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r ResolveAwsBillingRequirementsResp) GetApplicationproblemJSON415() *UnsupportedMediaType {
+	return r.ApplicationproblemJSON415
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r ResolveAwsBillingRequirementsResp) GetApplicationproblemJSON429() *RateLimited {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r ResolveAwsBillingRequirementsResp) GetApplicationproblemJSON500() *InternalServerError {
+	return r.ApplicationproblemJSON500
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ResolveAwsBillingRequirementsResp) GetApplicationproblemJSON503() *ServiceUnavailable {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ResolveAwsBillingRequirementsResp) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ResolveAwsBillingRequirementsResp) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ResolveAwsBillingRequirementsResp) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ResolveAwsBillingRequirementsResp) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 // ListAwsCloudConnectAccountsResp200Headers the declared response headers of an HTTP 200 response for ListAwsCloudConnectAccounts
@@ -4776,6 +6585,242 @@ func (r UpdateAwsCloudConnectAccountResp) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateAwsCloudConnectAccountResp) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ResolveAwsCloudConnectRequirementsResp200Headers the declared response headers of an HTTP 200 response for ResolveAwsCloudConnectRequirements
+type ResolveAwsCloudConnectRequirementsResp200Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XDryRun             *bool
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ResolveAwsCloudConnectRequirementsResp400Headers the declared response headers of an HTTP 400 response for ResolveAwsCloudConnectRequirements
+type ResolveAwsCloudConnectRequirementsResp400Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ResolveAwsCloudConnectRequirementsResp401Headers the declared response headers of an HTTP 401 response for ResolveAwsCloudConnectRequirements
+type ResolveAwsCloudConnectRequirementsResp401Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	WWWAuthenticate     *string
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ResolveAwsCloudConnectRequirementsResp403Headers the declared response headers of an HTTP 403 response for ResolveAwsCloudConnectRequirements
+type ResolveAwsCloudConnectRequirementsResp403Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ResolveAwsCloudConnectRequirementsResp409Headers the declared response headers of an HTTP 409 response for ResolveAwsCloudConnectRequirements
+type ResolveAwsCloudConnectRequirementsResp409Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ResolveAwsCloudConnectRequirementsResp413Headers the declared response headers of an HTTP 413 response for ResolveAwsCloudConnectRequirements
+type ResolveAwsCloudConnectRequirementsResp413Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ResolveAwsCloudConnectRequirementsResp415Headers the declared response headers of an HTTP 415 response for ResolveAwsCloudConnectRequirements
+type ResolveAwsCloudConnectRequirementsResp415Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ResolveAwsCloudConnectRequirementsResp422Headers the declared response headers of an HTTP 422 response for ResolveAwsCloudConnectRequirements
+type ResolveAwsCloudConnectRequirementsResp422Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ResolveAwsCloudConnectRequirementsResp429Headers the declared response headers of an HTTP 429 response for ResolveAwsCloudConnectRequirements
+type ResolveAwsCloudConnectRequirementsResp429Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	RetryAfter          *int
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ResolveAwsCloudConnectRequirementsResp500Headers the declared response headers of an HTTP 500 response for ResolveAwsCloudConnectRequirements
+type ResolveAwsCloudConnectRequirementsResp500Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ResolveAwsCloudConnectRequirementsResp503Headers the declared response headers of an HTTP 503 response for ResolveAwsCloudConnectRequirements
+type ResolveAwsCloudConnectRequirementsResp503Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	RetryAfter          *int
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+type ResolveAwsCloudConnectRequirementsResp struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AwsRequirementsResponse
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthorized
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *RequestTooLarge
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *UnsupportedMediaType
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *UnprocessableContent
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *RateLimited
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *InternalServerError
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *ServiceUnavailable
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *ResolveAwsCloudConnectRequirementsResp200Headers
+	// Headers400 the parsed response headers for an HTTP 400 response
+	Headers400 *ResolveAwsCloudConnectRequirementsResp400Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *ResolveAwsCloudConnectRequirementsResp401Headers
+	// Headers403 the parsed response headers for an HTTP 403 response
+	Headers403 *ResolveAwsCloudConnectRequirementsResp403Headers
+	// Headers409 the parsed response headers for an HTTP 409 response
+	Headers409 *ResolveAwsCloudConnectRequirementsResp409Headers
+	// Headers413 the parsed response headers for an HTTP 413 response
+	Headers413 *ResolveAwsCloudConnectRequirementsResp413Headers
+	// Headers415 the parsed response headers for an HTTP 415 response
+	Headers415 *ResolveAwsCloudConnectRequirementsResp415Headers
+	// Headers422 the parsed response headers for an HTTP 422 response
+	Headers422 *ResolveAwsCloudConnectRequirementsResp422Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *ResolveAwsCloudConnectRequirementsResp429Headers
+	// Headers500 the parsed response headers for an HTTP 500 response
+	Headers500 *ResolveAwsCloudConnectRequirementsResp500Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *ResolveAwsCloudConnectRequirementsResp503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ResolveAwsCloudConnectRequirementsResp) GetJSON200() *AwsRequirementsResponse {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ResolveAwsCloudConnectRequirementsResp) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ResolveAwsCloudConnectRequirementsResp) GetApplicationproblemJSON401() *Unauthorized {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ResolveAwsCloudConnectRequirementsResp) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r ResolveAwsCloudConnectRequirementsResp) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r ResolveAwsCloudConnectRequirementsResp) GetApplicationproblemJSON413() *RequestTooLarge {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r ResolveAwsCloudConnectRequirementsResp) GetApplicationproblemJSON415() *UnsupportedMediaType {
+	return r.ApplicationproblemJSON415
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r ResolveAwsCloudConnectRequirementsResp) GetApplicationproblemJSON422() *UnprocessableContent {
+	return r.ApplicationproblemJSON422
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r ResolveAwsCloudConnectRequirementsResp) GetApplicationproblemJSON429() *RateLimited {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r ResolveAwsCloudConnectRequirementsResp) GetApplicationproblemJSON500() *InternalServerError {
+	return r.ApplicationproblemJSON500
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ResolveAwsCloudConnectRequirementsResp) GetApplicationproblemJSON503() *ServiceUnavailable {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ResolveAwsCloudConnectRequirementsResp) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ResolveAwsCloudConnectRequirementsResp) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ResolveAwsCloudConnectRequirementsResp) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ResolveAwsCloudConnectRequirementsResp) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -5940,6 +7985,292 @@ func (r UpdateAzureCloudConnectManagementGroupResp) ContentType() string {
 	return ""
 }
 
+// ResolveAzureCloudConnectRequirementsResp200Headers the declared response headers of an HTTP 200 response for ResolveAzureCloudConnectRequirements
+type ResolveAzureCloudConnectRequirementsResp200Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XDryRun             *bool
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ResolveAzureCloudConnectRequirementsResp400Headers the declared response headers of an HTTP 400 response for ResolveAzureCloudConnectRequirements
+type ResolveAzureCloudConnectRequirementsResp400Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ResolveAzureCloudConnectRequirementsResp401Headers the declared response headers of an HTTP 401 response for ResolveAzureCloudConnectRequirements
+type ResolveAzureCloudConnectRequirementsResp401Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	WWWAuthenticate     *string
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ResolveAzureCloudConnectRequirementsResp403Headers the declared response headers of an HTTP 403 response for ResolveAzureCloudConnectRequirements
+type ResolveAzureCloudConnectRequirementsResp403Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ResolveAzureCloudConnectRequirementsResp409Headers the declared response headers of an HTTP 409 response for ResolveAzureCloudConnectRequirements
+type ResolveAzureCloudConnectRequirementsResp409Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ResolveAzureCloudConnectRequirementsResp413Headers the declared response headers of an HTTP 413 response for ResolveAzureCloudConnectRequirements
+type ResolveAzureCloudConnectRequirementsResp413Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ResolveAzureCloudConnectRequirementsResp415Headers the declared response headers of an HTTP 415 response for ResolveAzureCloudConnectRequirements
+type ResolveAzureCloudConnectRequirementsResp415Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ResolveAzureCloudConnectRequirementsResp422Headers the declared response headers of an HTTP 422 response for ResolveAzureCloudConnectRequirements
+type ResolveAzureCloudConnectRequirementsResp422Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ResolveAzureCloudConnectRequirementsResp429Headers the declared response headers of an HTTP 429 response for ResolveAzureCloudConnectRequirements
+type ResolveAzureCloudConnectRequirementsResp429Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	RetryAfter          *int
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ResolveAzureCloudConnectRequirementsResp500Headers the declared response headers of an HTTP 500 response for ResolveAzureCloudConnectRequirements
+type ResolveAzureCloudConnectRequirementsResp500Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ResolveAzureCloudConnectRequirementsResp503Headers the declared response headers of an HTTP 503 response for ResolveAzureCloudConnectRequirements
+type ResolveAzureCloudConnectRequirementsResp503Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	RetryAfter          *int
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+type ResolveAzureCloudConnectRequirementsResp struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AzureRequirementsResponse
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthorized
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *RequestTooLarge
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *UnsupportedMediaType
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *UnprocessableContent
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *RateLimited
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *InternalServerError
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *ServiceUnavailable
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *ResolveAzureCloudConnectRequirementsResp200Headers
+	// Headers400 the parsed response headers for an HTTP 400 response
+	Headers400 *ResolveAzureCloudConnectRequirementsResp400Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *ResolveAzureCloudConnectRequirementsResp401Headers
+	// Headers403 the parsed response headers for an HTTP 403 response
+	Headers403 *ResolveAzureCloudConnectRequirementsResp403Headers
+	// Headers409 the parsed response headers for an HTTP 409 response
+	Headers409 *ResolveAzureCloudConnectRequirementsResp409Headers
+	// Headers413 the parsed response headers for an HTTP 413 response
+	Headers413 *ResolveAzureCloudConnectRequirementsResp413Headers
+	// Headers415 the parsed response headers for an HTTP 415 response
+	Headers415 *ResolveAzureCloudConnectRequirementsResp415Headers
+	// Headers422 the parsed response headers for an HTTP 422 response
+	Headers422 *ResolveAzureCloudConnectRequirementsResp422Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *ResolveAzureCloudConnectRequirementsResp429Headers
+	// Headers500 the parsed response headers for an HTTP 500 response
+	Headers500 *ResolveAzureCloudConnectRequirementsResp500Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *ResolveAzureCloudConnectRequirementsResp503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ResolveAzureCloudConnectRequirementsResp) GetJSON200() *AzureRequirementsResponse {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ResolveAzureCloudConnectRequirementsResp) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ResolveAzureCloudConnectRequirementsResp) GetApplicationproblemJSON401() *Unauthorized {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ResolveAzureCloudConnectRequirementsResp) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r ResolveAzureCloudConnectRequirementsResp) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r ResolveAzureCloudConnectRequirementsResp) GetApplicationproblemJSON413() *RequestTooLarge {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r ResolveAzureCloudConnectRequirementsResp) GetApplicationproblemJSON415() *UnsupportedMediaType {
+	return r.ApplicationproblemJSON415
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r ResolveAzureCloudConnectRequirementsResp) GetApplicationproblemJSON422() *UnprocessableContent {
+	return r.ApplicationproblemJSON422
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r ResolveAzureCloudConnectRequirementsResp) GetApplicationproblemJSON429() *RateLimited {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r ResolveAzureCloudConnectRequirementsResp) GetApplicationproblemJSON500() *InternalServerError {
+	return r.ApplicationproblemJSON500
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ResolveAzureCloudConnectRequirementsResp) GetApplicationproblemJSON503() *ServiceUnavailable {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ResolveAzureCloudConnectRequirementsResp) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ResolveAzureCloudConnectRequirementsResp) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ResolveAzureCloudConnectRequirementsResp) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ResolveAzureCloudConnectRequirementsResp) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ResolveAwsBillingRequirementsWithBodyWithResponse Resolve AWS billing onboarding requirements
+//
+// Returns what DoiT needs in an AWS management (payer) account to
+// onboard its billing without the CloudFormation stack, for example with
+// Terraform: the IAM role to create (`roleName`), the external ID its
+// trust policy requires (`externalId`), the trust policy document
+// (`trustPolicyDocument`), the permission policies to attach to the role
+// (`policies`), with their resources scoped to `accountId` and
+// `s3Bucket`, and the steps to take in AWS (`prerequisites`). The role
+// and policies are the ones the stack that `createAwsBillingAccount`
+// returns would create. Once the role, policies and the export exist,
+// create the account with `exportName` and `readyToActivate: true`. Read-only; `dryRun=true` returns the same
+// response with `X-Dry-Run: true`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /onboarding/v2/billing/aws/requirements (the `ResolveAwsBillingRequirements` operationId).
+func (c *ClientWithResponses) ResolveAwsBillingRequirementsWithBodyWithResponse(ctx context.Context, params *ResolveAwsBillingRequirementsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ResolveAwsBillingRequirementsResp, error) {
+	rsp, err := c.ResolveAwsBillingRequirementsWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseResolveAwsBillingRequirementsResp(rsp)
+}
+
+// ResolveAwsBillingRequirementsWithResponse Resolve AWS billing onboarding requirements
+//
+// Returns what DoiT needs in an AWS management (payer) account to
+// onboard its billing without the CloudFormation stack, for example with
+// Terraform: the IAM role to create (`roleName`), the external ID its
+// trust policy requires (`externalId`), the trust policy document
+// (`trustPolicyDocument`), the permission policies to attach to the role
+// (`policies`), with their resources scoped to `accountId` and
+// `s3Bucket`, and the steps to take in AWS (`prerequisites`). The role
+// and policies are the ones the stack that `createAwsBillingAccount`
+// returns would create. Once the role, policies and the export exist,
+// create the account with `exportName` and `readyToActivate: true`. Read-only; `dryRun=true` returns the same
+// response with `X-Dry-Run: true`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /onboarding/v2/billing/aws/requirements (the `ResolveAwsBillingRequirements` operationId).
+func (c *ClientWithResponses) ResolveAwsBillingRequirementsWithResponse(ctx context.Context, params *ResolveAwsBillingRequirementsParams, body ResolveAwsBillingRequirementsJSONRequestBody, reqEditors ...RequestEditorFn) (*ResolveAwsBillingRequirementsResp, error) {
+	rsp, err := c.ResolveAwsBillingRequirements(ctx, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseResolveAwsBillingRequirementsResp(rsp)
+}
+
 // ListAwsCloudConnectAccountsWithResponse List AWS Cloud Connect accounts
 //
 // Lists registered AWS Cloud Connect accounts for the authenticated customer. Supported `filter` keys: `accountId`, `featureIds` (for example `accountId:123456789012|featureIds:core`).
@@ -6067,6 +8398,40 @@ func (c *ClientWithResponses) UpdateAwsCloudConnectAccountWithApplicationMergePa
 		return nil, err
 	}
 	return ParseUpdateAwsCloudConnectAccountResp(rsp)
+}
+
+// ResolveAwsCloudConnectRequirementsWithBodyWithResponse Resolve AWS Cloud Connect requirements
+//
+// Resolves customer-specific AWS Cloud Connect prerequisites, trust
+// configuration, per-feature permissions, required inputs, and deployment
+// artifacts for an AWS account or AWS Organization root/OU. Read-only.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /onboarding/v2/cloud-connect/aws/requirements (the `ResolveAwsCloudConnectRequirements` operationId).
+func (c *ClientWithResponses) ResolveAwsCloudConnectRequirementsWithBodyWithResponse(ctx context.Context, params *ResolveAwsCloudConnectRequirementsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ResolveAwsCloudConnectRequirementsResp, error) {
+	rsp, err := c.ResolveAwsCloudConnectRequirementsWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseResolveAwsCloudConnectRequirementsResp(rsp)
+}
+
+// ResolveAwsCloudConnectRequirementsWithResponse Resolve AWS Cloud Connect requirements
+//
+// Resolves customer-specific AWS Cloud Connect prerequisites, trust
+// configuration, per-feature permissions, required inputs, and deployment
+// artifacts for an AWS account or AWS Organization root/OU. Read-only.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /onboarding/v2/cloud-connect/aws/requirements (the `ResolveAwsCloudConnectRequirements` operationId).
+func (c *ClientWithResponses) ResolveAwsCloudConnectRequirementsWithResponse(ctx context.Context, params *ResolveAwsCloudConnectRequirementsParams, body ResolveAwsCloudConnectRequirementsJSONRequestBody, reqEditors ...RequestEditorFn) (*ResolveAwsCloudConnectRequirementsResp, error) {
+	rsp, err := c.ResolveAwsCloudConnectRequirements(ctx, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseResolveAwsCloudConnectRequirementsResp(rsp)
 }
 
 // ListAzureCloudConnectManagementGroupsWithResponse List Azure Cloud Connect management-group connections
@@ -6208,6 +8573,495 @@ func (c *ClientWithResponses) UpdateAzureCloudConnectManagementGroupWithApplicat
 		return nil, err
 	}
 	return ParseUpdateAzureCloudConnectManagementGroupResp(rsp)
+}
+
+// ResolveAzureCloudConnectRequirementsWithBodyWithResponse Resolve Azure Cloud Connect requirements
+//
+// Resolves DoiT's multi-tenant Entra application ID, required built-in
+// management-group roles, customer binding description marker, and CLI
+// setup artifact for a Microsoft Azure management group. Read-only.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /onboarding/v2/cloud-connect/azure/requirements (the `ResolveAzureCloudConnectRequirements` operationId).
+func (c *ClientWithResponses) ResolveAzureCloudConnectRequirementsWithBodyWithResponse(ctx context.Context, params *ResolveAzureCloudConnectRequirementsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ResolveAzureCloudConnectRequirementsResp, error) {
+	rsp, err := c.ResolveAzureCloudConnectRequirementsWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseResolveAzureCloudConnectRequirementsResp(rsp)
+}
+
+// ResolveAzureCloudConnectRequirementsWithResponse Resolve Azure Cloud Connect requirements
+//
+// Resolves DoiT's multi-tenant Entra application ID, required built-in
+// management-group roles, customer binding description marker, and CLI
+// setup artifact for a Microsoft Azure management group. Read-only.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /onboarding/v2/cloud-connect/azure/requirements (the `ResolveAzureCloudConnectRequirements` operationId).
+func (c *ClientWithResponses) ResolveAzureCloudConnectRequirementsWithResponse(ctx context.Context, params *ResolveAzureCloudConnectRequirementsParams, body ResolveAzureCloudConnectRequirementsJSONRequestBody, reqEditors ...RequestEditorFn) (*ResolveAzureCloudConnectRequirementsResp, error) {
+	rsp, err := c.ResolveAzureCloudConnectRequirements(ctx, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseResolveAzureCloudConnectRequirementsResp(rsp)
+}
+
+// ParseResolveAwsBillingRequirementsResp parses an HTTP response from a ResolveAwsBillingRequirementsWithResponse call
+func ParseResolveAwsBillingRequirementsResp(rsp *http.Response) (*ResolveAwsBillingRequirementsResp, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ResolveAwsBillingRequirementsResp{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AwsBillingRequirementsResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest RequestTooLarge
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest UnsupportedMediaType
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimited
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers ResolveAwsBillingRequirementsResp200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-Dry-Run"); len(values) > 0 {
+			var value bool
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-Dry-Run", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XDryRun = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 400:
+		var headers ResolveAwsBillingRequirementsResp400Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers400 = &headers
+	case rsp.StatusCode == 401:
+		var headers ResolveAwsBillingRequirementsResp401Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 403:
+		var headers ResolveAwsBillingRequirementsResp403Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers403 = &headers
+	case rsp.StatusCode == 413:
+		var headers ResolveAwsBillingRequirementsResp413Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers413 = &headers
+	case rsp.StatusCode == 415:
+		var headers ResolveAwsBillingRequirementsResp415Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers415 = &headers
+	case rsp.StatusCode == 429:
+		var headers ResolveAwsBillingRequirementsResp429Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 500:
+		var headers ResolveAwsBillingRequirementsResp500Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers500 = &headers
+	case rsp.StatusCode == 503:
+		var headers ResolveAwsBillingRequirementsResp503Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
 }
 
 // ParseListAwsCloudConnectAccountsResp parses an HTTP response from a ListAwsCloudConnectAccountsWithResponse call
@@ -8907,6 +11761,551 @@ func ParseUpdateAwsCloudConnectAccountResp(rsp *http.Response) (*UpdateAwsCloudC
 	return response, nil
 }
 
+// ParseResolveAwsCloudConnectRequirementsResp parses an HTTP response from a ResolveAwsCloudConnectRequirementsWithResponse call
+func ParseResolveAwsCloudConnectRequirementsResp(rsp *http.Response) (*ResolveAwsCloudConnectRequirementsResp, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ResolveAwsCloudConnectRequirementsResp{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AwsRequirementsResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest RequestTooLarge
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest UnsupportedMediaType
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest UnprocessableContent
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimited
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers ResolveAwsCloudConnectRequirementsResp200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-Dry-Run"); len(values) > 0 {
+			var value bool
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-Dry-Run", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XDryRun = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 400:
+		var headers ResolveAwsCloudConnectRequirementsResp400Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers400 = &headers
+	case rsp.StatusCode == 401:
+		var headers ResolveAwsCloudConnectRequirementsResp401Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 403:
+		var headers ResolveAwsCloudConnectRequirementsResp403Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers403 = &headers
+	case rsp.StatusCode == 409:
+		var headers ResolveAwsCloudConnectRequirementsResp409Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers409 = &headers
+	case rsp.StatusCode == 413:
+		var headers ResolveAwsCloudConnectRequirementsResp413Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers413 = &headers
+	case rsp.StatusCode == 415:
+		var headers ResolveAwsCloudConnectRequirementsResp415Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers415 = &headers
+	case rsp.StatusCode == 422:
+		var headers ResolveAwsCloudConnectRequirementsResp422Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers422 = &headers
+	case rsp.StatusCode == 429:
+		var headers ResolveAwsCloudConnectRequirementsResp429Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 500:
+		var headers ResolveAwsCloudConnectRequirementsResp500Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers500 = &headers
+	case rsp.StatusCode == 503:
+		var headers ResolveAwsCloudConnectRequirementsResp503Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
 // ParseListAzureCloudConnectManagementGroupsResp parses an HTTP response from a ListAzureCloudConnectManagementGroupsWithResponse call
 func ParseListAzureCloudConnectManagementGroupsResp(rsp *http.Response) (*ListAzureCloudConnectManagementGroupsResp, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -11556,6 +14955,551 @@ func ParseUpdateAzureCloudConnectManagementGroupResp(rsp *http.Response) (*Updat
 		response.Headers500 = &headers
 	case rsp.StatusCode == 503:
 		var headers UpdateAzureCloudConnectManagementGroupResp503Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseResolveAzureCloudConnectRequirementsResp parses an HTTP response from a ResolveAzureCloudConnectRequirementsWithResponse call
+func ParseResolveAzureCloudConnectRequirementsResp(rsp *http.Response) (*ResolveAzureCloudConnectRequirementsResp, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ResolveAzureCloudConnectRequirementsResp{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AzureRequirementsResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest RequestTooLarge
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest UnsupportedMediaType
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest UnprocessableContent
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimited
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers ResolveAzureCloudConnectRequirementsResp200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-Dry-Run"); len(values) > 0 {
+			var value bool
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-Dry-Run", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XDryRun = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 400:
+		var headers ResolveAzureCloudConnectRequirementsResp400Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers400 = &headers
+	case rsp.StatusCode == 401:
+		var headers ResolveAzureCloudConnectRequirementsResp401Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 403:
+		var headers ResolveAzureCloudConnectRequirementsResp403Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers403 = &headers
+	case rsp.StatusCode == 409:
+		var headers ResolveAzureCloudConnectRequirementsResp409Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers409 = &headers
+	case rsp.StatusCode == 413:
+		var headers ResolveAzureCloudConnectRequirementsResp413Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers413 = &headers
+	case rsp.StatusCode == 415:
+		var headers ResolveAzureCloudConnectRequirementsResp415Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers415 = &headers
+	case rsp.StatusCode == 422:
+		var headers ResolveAzureCloudConnectRequirementsResp422Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers422 = &headers
+	case rsp.StatusCode == 429:
+		var headers ResolveAzureCloudConnectRequirementsResp429Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 500:
+		var headers ResolveAzureCloudConnectRequirementsResp500Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers500 = &headers
+	case rsp.StatusCode == 503:
+		var headers ResolveAzureCloudConnectRequirementsResp503Headers
 		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {

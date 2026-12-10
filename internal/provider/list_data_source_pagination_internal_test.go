@@ -51,13 +51,20 @@ var listDataSourceCases = map[string]listDataSourceCase{
 		newDataSource: NewAlertSlackChannelsDataSource, path: "/analytics/v1/alerts/slack-channels", itemsKey: "items", itemsAttr: "items", item: listItemWithID,
 		kind: listRowCountTotalUnlessPaged,
 	},
-	"alerts":           {newDataSource: NewAlertsDataSource, path: "/analytics/v1/alerts", itemsKey: "alerts", itemsAttr: "alerts", item: listItemWithID, kind: listRowCountPage},
-	"allocations":      {newDataSource: NewAllocationsDataSource, path: "/analytics/v1/allocations", itemsKey: "allocations", itemsAttr: "allocations", item: listItemWithID, kind: listRowCountPage},
-	"annotations":      {newDataSource: NewAnnotationsDataSource, path: "/analytics/v1/annotations", itemsKey: "annotations", itemsAttr: "annotations", item: listItemWithID, kind: listRowCountPage},
-	"anomalies":        {newDataSource: NewAnomaliesDataSource, path: "/anomalies/v1", itemsKey: "anomalies", itemsAttr: "anomalies", item: listItemWithID, kind: listRowCountPage, countRequired: true},
-	"assets":           {newDataSource: NewAssetsDataSource, path: "/billing/v1/assets", itemsKey: "assets", itemsAttr: "assets", item: listItemWithID, kind: listRowCountPage},
-	"budgets":          {newDataSource: NewBudgetsDataSource, path: "/analytics/v1/budgets", itemsKey: "budgets", itemsAttr: "budgets", item: listItemWithID, kind: listRowCountPage},
-	"cloud_incidents":  {newDataSource: NewCloudIncidentsDataSource, path: "/core/v1/cloudincidents", itemsKey: "incidents", itemsAttr: "incidents", item: listItemWithID, kind: listRowCountPage, singlePageOnly: true},
+	"alerts":          {newDataSource: NewAlertsDataSource, path: "/analytics/v1/alerts", itemsKey: "alerts", itemsAttr: "alerts", item: listItemWithID, kind: listRowCountPage},
+	"allocations":     {newDataSource: NewAllocationsDataSource, path: "/analytics/v1/allocations", itemsKey: "allocations", itemsAttr: "allocations", item: listItemWithID, kind: listRowCountPage},
+	"annotations":     {newDataSource: NewAnnotationsDataSource, path: "/analytics/v1/annotations", itemsKey: "annotations", itemsAttr: "annotations", item: listItemWithID, kind: listRowCountPage},
+	"anomalies":       {newDataSource: NewAnomaliesDataSource, path: "/anomalies/v1", itemsKey: "anomalies", itemsAttr: "anomalies", item: listItemWithID, kind: listRowCountPage, countRequired: true},
+	"assets":          {newDataSource: NewAssetsDataSource, path: "/billing/v1/assets", itemsKey: "assets", itemsAttr: "assets", item: listItemWithID, kind: listRowCountPage},
+	"budgets":         {newDataSource: NewBudgetsDataSource, path: "/analytics/v1/budgets", itemsKey: "budgets", itemsAttr: "budgets", item: listItemWithID, kind: listRowCountPage},
+	"cloud_incidents": {newDataSource: NewCloudIncidentsDataSource, path: "/core/v1/cloudincidents", itemsKey: "incidents", itemsAttr: "incidents", item: listItemWithID, kind: listRowCountPage, singlePageOnly: true},
+	"cloudconnect_v2_aws_accounts": {
+		newDataSource: NewCloudconnectV2AwsAccountsDataSource, path: "/onboarding/v2/cloud-connect/aws/accounts", itemsKey: "items", itemsAttr: "items",
+		item: func(i int) string {
+			return fmt.Sprintf(`{"id":"item-%d","accountId":"123456789012","roleArn":"arn:aws:iam::123456789012:role/doit","featureIds":["core"]}`, i)
+		},
+		kind: listRowCountTotal,
+	},
 	"commitments":      {newDataSource: NewCommitmentsDataSource, path: "/analytics/v1/commitment-manager", itemsKey: "commitments", itemsAttr: "commitments", item: listItemWithID, kind: listRowCountPage},
 	"composer_recipes": {newDataSource: NewComposerRecipesDataSource, path: "/insights/v2/recipes", itemsKey: "items", itemsAttr: "items", item: listItemWithNumericID, kind: listRowCountTotal, countRequired: true},
 	"composer_recipe_results": {
@@ -174,7 +181,7 @@ func readListDataSource(t *testing.T, c listDataSourceCase, server *listFakeServ
 	t.Helper()
 	ctx := t.Context()
 	httpClient := server.Client()
-	client, err := newClientWithHTTPClient(server.URL, "token", "", "test", "test", httpClient)
+	clients, err := newAPIClientsWithHTTPClient(server.URL, "token", "", "test", "test", httpClient)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,7 +191,7 @@ func readListDataSource(t *testing.T, c listDataSourceCase, server *listFakeServ
 		t.Fatal("data source does not implement Configure")
 	}
 	var configureResp datasource.ConfigureResponse
-	configurable.Configure(ctx, datasource.ConfigureRequest{ProviderData: &apiClients{v1: client}}, &configureResp)
+	configurable.Configure(ctx, datasource.ConfigureRequest{ProviderData: clients}, &configureResp)
 	if configureResp.Diagnostics.HasError() {
 		t.Fatal(configureResp.Diagnostics)
 	}

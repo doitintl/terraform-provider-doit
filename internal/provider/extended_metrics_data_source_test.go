@@ -196,7 +196,7 @@ data "doit_extended_metrics" "from_token" {
 					// ordered by label, then key, then data source, so the first
 					// item of the second read cannot repeat the first page's.
 					testCheckExtendedMetricsPageAdvanced(),
-					testCheckExtendedMetricsPaginationRowCounts(getExtendedMetricsProbe(t).apiTotal),
+					testCheckListPaginationRowCounts("data.doit_extended_metrics.first_page", "data.doit_extended_metrics.from_token", getExtendedMetricsProbe(t).apiTotal),
 				),
 			},
 		},
@@ -226,41 +226,6 @@ func testCheckExtendedMetricsPageAdvanced() resource.TestCheckFunc {
 			return fmt.Errorf("page_token did not advance: both reads start at %s", first)
 		}
 		return nil
-	}
-}
-
-// checkExtendedMetricsPaginationRowCounts compares the row_count and the number
-// of items of the first page and of the read from its page token. A total from
-// the API is the same for both reads; without one, row_count is the number of
-// items each read fetched.
-func checkExtendedMetricsPaginationRowCounts(firstRowCount, firstItems, tokenRowCount, tokenItems string, apiTotal bool) error {
-	if apiTotal {
-		if firstRowCount != tokenRowCount {
-			return fmt.Errorf("row_count of the first page = %q, of the read from the token = %q, want the same total", firstRowCount, tokenRowCount)
-		}
-		return nil
-	}
-	if firstRowCount != firstItems {
-		return fmt.Errorf("row_count of the first page = %q, want its %s items", firstRowCount, firstItems)
-	}
-	if tokenRowCount != tokenItems {
-		return fmt.Errorf("row_count of the read from the token = %q, want its %s items", tokenRowCount, tokenItems)
-	}
-	return nil
-}
-
-func testCheckExtendedMetricsPaginationRowCounts(apiTotal bool) resource.TestCheckFunc {
-	return func(s *terraform.State) error {
-		first, ok := s.RootModule().Resources["data.doit_extended_metrics.first_page"]
-		if !ok {
-			return fmt.Errorf("resource data.doit_extended_metrics.first_page not found")
-		}
-		token, ok := s.RootModule().Resources["data.doit_extended_metrics.from_token"]
-		if !ok {
-			return fmt.Errorf("resource data.doit_extended_metrics.from_token not found")
-		}
-		f, t := first.Primary.Attributes, token.Primary.Attributes
-		return checkExtendedMetricsPaginationRowCounts(f["row_count"], f["items.#"], t["row_count"], t["items.#"], apiTotal)
 	}
 }
 

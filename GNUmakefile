@@ -126,6 +126,53 @@ testacc-run:
 		--packages='./internal/provider/...' \
 		-- -timeout 120m -run '$(value TEST)'
 
+# Run the billing onboarding acceptance tests, which use the credentials of a
+# different DoiT tenant than `make testacc` and can run long.
+# Usage: make testacc-onboarding [CLOUD=aws|gcp|azure|all]   (default: all)
+# Tests are selected by name, TestAccBillingOnboarding<Aws|Gcp|Azure>...
+# (see onboarding_acc_test.go).
+#
+# Outside CI the credentials come from .envrc.onboarding, never from
+# .envrc.local or the shell: a DOIT_API_TOKEN inherited from either belongs to
+# the main CI tenant, which answers 403 on every billing route. Like
+# .envrc.local, it is also read from the main checkout when run in a worktree.
+# In CI (CI=true) the workflow passes the credentials as environment variables.
+# TF_ACC_SWEEP stays unset: the sweeper deletes allocations of TEST_USER on the
+# main tenant. --rerun-fails=1 because a rerun of a long test is expensive.
+CLOUD ?= all
+LOAD_ONBOARDING_ENV := \
+	if [ -n "$$main_git_dir" ] && [ "$$main_git_dir" != "$$repo_root/.git" ] && [ -f "$$main_git_dir/../.envrc.onboarding" ]; then \
+		. "$$main_git_dir/../.envrc.onboarding"; \
+	fi; \
+	if [ -f .envrc.onboarding ]; then \
+		. ./.envrc.onboarding; \
+	fi
+testacc-onboarding:
+	@case "$(CLOUD)" in \
+		aws) clouds='Aws' ;; \
+		gcp) clouds='Gcp' ;; \
+		azure) clouds='Azure' ;; \
+		all) clouds='Aws|Gcp|Azure' ;; \
+		*) echo "Error: CLOUD must be aws, gcp, azure or all (got '$(CLOUD)')"; exit 1 ;; \
+	esac; \
+	if [ -z "$$CI" ]; then \
+		$(LOAD_ACC_ENV); \
+		unset DOIT_API_TOKEN DOIT_HOST DOIT_CUSTOMER_CONTEXT; \
+		$(LOAD_ONBOARDING_ENV); \
+	fi; \
+	if [ -z "$$DOIT_API_TOKEN" ] || [ -z "$$DOIT_HOST" ]; then \
+		echo "Error: DOIT_API_TOKEN and DOIT_HOST of the onboarding tenant must be set; copy the .envrc.onboarding section of .envrc.example to .envrc.onboarding"; \
+		exit 1; \
+	fi; \
+	TF_ACC=1 TF_ACC_SWEEP= TEST_ONBOARDING=1 $(GOTESTSUM) \
+		--format standard-verbose \
+		--rerun-fails=1 \
+		--rerun-fails-max-failures=5 \
+		--rerun-fails-report=/tmp/testacc-onboarding-reruns.txt \
+		--packages='./internal/provider/...' \
+		--junitfile test-results-onboarding.xml \
+		-- -count=1 -timeout 120m -run "^TestAccBillingOnboarding($$clouds)"
+
 # Validate all examples against the provider schema
 validate-examples:
 	./scripts/validate_examples.sh
@@ -160,4 +207,4 @@ sync-spec-v2:
 	gh release download "$$TAG" --repo doiteng/api-specs -p external-api-v2.yaml -O OpenAPI/openapi_spec_v2.yml --clobber && \
 	echo "Synced OpenAPI/openapi_spec_v2.yml from doiteng/api-specs release $$TAG"
 
-.PHONY: fmt lint lint-build lint-tools test testacc testacc-run build install generate generate-v2 docs validate-docs validate-examples apply-pr sync-spec sync-spec-v2
+.PHONY: fmt lint lint-build lint-tools test testacc testacc-run testacc-onboarding build install generate generate-v2 docs validate-docs validate-examples apply-pr sync-spec sync-spec-v2

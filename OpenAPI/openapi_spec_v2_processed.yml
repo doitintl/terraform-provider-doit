@@ -15,15 +15,130 @@ x-cli-config:
 security:
   - bearerAuth: []
 tags:
+  - name: AWS Billing
+    description: Onboard an AWS management (payer) account's Data Export or Cost and Usage Report for DoiT billing.
   - name: AWS Cloud Connect
     description: Resolve prerequisites and manage AWS account Cloud Connect access.
   - name: Azure Billing
     description: Resolve prerequisites and manage Microsoft Azure billing export connections.
   - name: Azure Cloud Connect
     description: Resolve prerequisites and manage Microsoft Azure management-group Cloud Connect access.
+  - name: GCP Billing
+    description: Resolve prerequisites and manage Google Cloud billing account connections.
   - name: GCP Cloud Connect
     description: Resolve prerequisites and manage Google Cloud organization, project, and dataset Cloud Connect access.
 paths:
+  /onboarding/v2/cloud-connect/aws/requirements:
+    post:
+      operationId: resolveAwsCloudConnectRequirements
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [AWS Cloud Connect]
+      summary: Resolve AWS Cloud Connect requirements
+      description: |
+        Resolves customer-specific AWS Cloud Connect prerequisites, trust
+        configuration, per-feature permissions, required inputs, and deployment
+        artifacts for an AWS account or AWS Organization root/OU. Read-only.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/DryRun"
+      requestBody:
+        description: AWS scope and optional feature selection to evaluate.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AwsRequirementsRequest"
+            examples:
+              account:
+                summary: Single AWS account requirements
+                value:
+                  scopeKind: aws_account
+                  accountId: "123456789012"
+                  featureIds: [core, quotas]
+      responses:
+        "200":
+          description: Resolved AWS Cloud Connect requirements and deployment artifacts.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AwsRequirementsResponse"
+              examples:
+                account:
+                  summary: Resolved AWS account requirements
+                  value:
+                    catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                    policyVersion: "2026-12-01"
+                    scopeKind: aws_account
+                    accountId: "123456789012"
+                    managementAccountId: null
+                    targetId: null
+                    variant: standalone
+                    preconditions:
+                      status: satisfied
+                      findings: []
+                    identity:
+                      status: resolved
+                      kind: aws_iam_role
+                      roleName: doitintl_dci_cloudconnect
+                      externalId: example-external-id
+                    features:
+                      - id: core
+                        status: available
+                        requirementsSatisfied: true
+                    artifacts:
+                      - artifactId: aws-cloudformation-account
+                        kind: cloudformation
+                        registration: callback
+                        requirementsSatisfied: true
+                    followUps: []
+                    trustPolicyDocument: '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"AWS":"arn:aws:iam::068664126052:root"},"Action":"sts:AssumeRole","Condition":{"StringEquals":{"sts:ExternalId":"example-external-id"}}}]}'
+                    inlinePolicies:
+                      - name: PartnerAccess
+                        document: '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["iam:Get*","iam:List*"],"Resource":"*"}]}'
+                    managedPolicyArns:
+                      - arn:aws:iam::aws:policy/AWSBillingReadOnlyAccess
+                      - arn:aws:iam::aws:policy/AWSSavingsPlansReadOnlyAccess
+                      - arn:aws:iam::aws:policy/SecurityAudit
+                    policies:
+                      - name: core
+                        description: DoiT core read-only permissions.
+                        document: '{"Version":"2012-10-17","Statement":[{"Sid":"CorePolicy","Effect":"Allow","Action":["amplify:GetApp"],"Resource":"*"}]}'
+                    auxiliaryRoles: []
+                    oidcProviders: []
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /onboarding/v2/cloud-connect/aws/accounts:
     get:
       operationId: listAwsCloudConnectAccounts
@@ -120,6 +235,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/XTenantIDOptional"
         - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/IfCatalogVersion"
         - $ref: "#/components/parameters/DryRun"
       requestBody:
         description: AWS IAM role and feature selection to register.
@@ -332,6 +448,7 @@ paths:
         - $ref: "#/components/parameters/XTenantIDOptional"
         - $ref: "#/components/parameters/IfMatchRequired"
         - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/IfCatalogVersion"
         - $ref: "#/components/parameters/DryRun"
       requestBody:
         description: RFC 7396 JSON Merge Patch updating AWS features or feature inputs.
@@ -501,6 +618,101 @@ paths:
           $ref: "#/components/responses/InternalServerError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /onboarding/v2/cloud-connect/azure/requirements:
+    post:
+      operationId: resolveAzureCloudConnectRequirements
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [Azure Cloud Connect]
+      summary: Resolve Azure Cloud Connect requirements
+      description: |
+        Resolves DoiT's multi-tenant Entra application ID, required built-in
+        management-group roles, customer binding description marker, and CLI
+        setup artifact for a Microsoft Azure management group. Read-only.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/DryRun"
+      requestBody:
+        description: Azure tenant, management group, and optional feature selection to evaluate.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AzureRequirementsRequest"
+            examples:
+              managementGroup:
+                summary: Azure management-group requirements
+                value:
+                  tenantId: 11111111-1111-4111-8111-111111111111
+                  managementGroupId: mg-finops
+                  featureIds: [advisor]
+      responses:
+        "200":
+          description: Resolved Azure Cloud Connect requirements and setup artifact.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AzureRequirementsResponse"
+              examples:
+                managementGroup:
+                  summary: Resolved Azure management-group requirements
+                  value:
+                    catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                    policyVersion: "2026-12-01"
+                    tenantId: 11111111-1111-4111-8111-111111111111
+                    managementGroupId: mg-finops
+                    preconditions:
+                      status: satisfied
+                      findings: []
+                    identity:
+                      status: resolved
+                      kind: azure_service_principal
+                      applicationId: 00000000-0000-4000-8000-000000000001
+                      customerBinding: doit-cloud-connect-customer:example-token
+                    features:
+                      - id: advisor
+                        status: available
+                        requirementsSatisfied: true
+                    artifacts:
+                      - artifactId: azure-cli-setup
+                        kind: shell
+                        registration: manual
+                        requirementsSatisfied: true
+                    followUps: []
+                    roles: []
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /onboarding/v2/cloud-connect/azure/management-groups:
     get:
       operationId: listAzureCloudConnectManagementGroups
@@ -601,6 +813,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/XTenantIDOptional"
         - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/IfCatalogVersion"
         - $ref: "#/components/parameters/DryRun"
       requestBody:
         description: Azure tenant, management group, and feature selection to register.
@@ -808,6 +1021,7 @@ paths:
         - $ref: "#/components/parameters/XTenantIDOptional"
         - $ref: "#/components/parameters/IfMatchRequired"
         - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/IfCatalogVersion"
         - $ref: "#/components/parameters/DryRun"
       requestBody:
         description: RFC 7396 JSON Merge Patch updating enabled Azure features.
@@ -975,6 +1189,91 @@ paths:
           $ref: "#/components/responses/InternalServerError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /onboarding/v2/billing/aws/requirements:
+    post:
+      operationId: resolveAwsBillingRequirements
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [AWS Billing]
+      summary: Resolve AWS billing onboarding requirements
+      description: |
+        Returns what DoiT needs in an AWS management (payer) account to
+        onboard its billing without the CloudFormation stack, for example with
+        Terraform: the IAM role to create (`roleName`), the external ID its
+        trust policy requires (`externalId`), the trust policy document
+        (`trustPolicyDocument`), the permission policies to attach to the role
+        (`policies`), with their resources scoped to `accountId` and
+        `s3Bucket`, and the steps to take in AWS (`prerequisites`). The role
+        and policies are the ones the stack that `createAwsBillingAccount`
+        returns would create. Once the role, policies and the export exist,
+        create the account with `exportName` and `readyToActivate: true`. Read-only; `dryRun=true` returns the same
+        response with `X-Dry-Run: true`.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/DryRun"
+      requestBody:
+        description: The AWS management account and the bucket its export writes to.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AwsBillingRequirementsRequest"
+            examples:
+              account:
+                summary: Requirements for an account and its export bucket
+                value:
+                  accountId: "123456789012"
+                  s3Bucket: example-cur-bucket
+      responses:
+        "200":
+          description: Resolved AWS billing onboarding requirements.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AwsBillingRequirementsResponse"
+              examples:
+                requirements:
+                  summary: Role, trust policy and permissions for the account
+                  value:
+                    roleName: doitintl_cmp
+                    externalId: EXAMPLECUSTOMERID
+                    trustPolicyDocument: '{"Version":"2012-10-17","Statement":[{"Sid":"Management","Effect":"Allow","Principal":{"AWS":["arn:aws:iam::068664126052:role/doitintl_cmp_prod","arn:aws:iam::068664126052:role/cmp-aws-payer-prod"]},"Action":"sts:AssumeRole","Condition":{"StringEquals":{"sts:ExternalId":"EXAMPLECUSTOMERID"}}}]}'
+                    policies:
+                      - name: doitintl_cmp
+                        description: DoiT billing onboarding permissions, a customer managed policy attached to the role.
+                        document: '{"Version":"2012-10-17","Statement":[{"Sid":"Organization","Effect":"Allow","Action":["organizations:DescribeAccount","organizations:DescribeHandshake","organizations:DescribeOrganization","organizations:ListAccounts*","organizations:ListHandshakes*","organizations:ListParents","organizations:ListTagsForResource"],"Resource":"*"},{"Sid":"HealthKnownIssues","Effect":"Allow","Action":["health:EnableHealthServiceAccessForOrganization","health:DescribeEventsForOrganization","health:DescribeEvents"],"Resource":"*"},{"Sid":"Finops","Effect":"Allow","Action":["ec2:DescribeReservedInstances","savingsplans:DescribeSavingsPlans","ce:Get*","ce:List*","ce:Describe*","cur:DescribeReportDefinitions","bcm-data-exports:ListExports","bcm-data-exports:GetExport","ce:UpdateCostAllocationTagsStatus"],"Resource":"*"},{"Sid":"Onboarding","Effect":"Allow","Action":["iam:GetRole","iam:GetPolicy"],"Resource":["arn:aws:iam::123456789012:role/doitintl_cmp","arn:aws:iam::123456789012:policy/doitintl_cmp"]},{"Sid":"BillingBucket","Effect":"Allow","Action":["s3:ListBucket"],"Resource":"arn:aws:s3:::example-cur-bucket"},{"Sid":"BillingObject","Effect":"Allow","Action":["s3:GetObject"],"Resource":"arn:aws:s3:::example-cur-bucket/*"}]}'
+                    prerequisites:
+                      - Create the IAM role doitintl_cmp with trustPolicyDocument, and create and attach each of policies as a customer managed policy of the same name.
+                      - Create a Data Export (2.0) or legacy Cost and Usage Report (1.0) writing to s3Bucket, then create the account with exportName and readyToActivate set to true.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
 components:
   securitySchemes:
     bearerAuth:
@@ -991,6 +1290,129 @@ components:
       type: http
       scheme: bearer
   schemas:
+    ArtifactChange:
+      type: object
+      additionalProperties: false
+      required:
+        - action
+        - resource
+      description: Declarative customer-side cloud change for IaC reconciliation.
+      properties:
+        action:
+          type: string
+          examples:
+            - ensure_role_assignment
+        resource:
+          type: string
+          examples:
+            - /providers/Microsoft.Management/managementGroups/example-platform
+        role:
+          type: string
+          examples:
+            - acdd72a7-3385-48ef-bd42-f606fba81ae7
+        member:
+          type: string
+          examples:
+            - 22222222-2222-4222-8222-222222222222
+        values:
+          type: array
+          items:
+            type: string
+          examples:
+            - ['doit-cloud-connect:0123456789abcdef']
+    ArtifactFile:
+      type: object
+      additionalProperties: false
+      required:
+        - path
+        - url
+        - sha256
+      description: Published template or script file referenced by a deployment artifact.
+      properties:
+        path:
+          type: string
+          examples:
+            - member.yml
+        url:
+          type: string
+          format: uri
+          examples:
+            - https://example.com/member.yml
+        sha256:
+          type: string
+          examples:
+            - 3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+    AwsBillingRequirementsRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - accountId
+        - s3Bucket
+      description: The AWS management account and bucket to resolve the billing onboarding requirements for.
+      properties:
+        accountId:
+          type: string
+          pattern: "^[0-9]{12}$"
+          description: The 12-digit AWS management (payer) account ID; it scopes the permission policy's IAM resources.
+          x-doit-confidentiality: customer-data
+          examples:
+            - "123456789012"
+        s3Bucket:
+          description: >-
+            The S3 bucket the account's Data Export or Cost and Usage Report writes to; it scopes the permission policy's S3 resources. 3 to 63 lowercase letters, numbers, dots and hyphens, starting and ending with a letter or number, with no two dots in a row.
+          type: string
+          minLength: 3
+          maxLength: 63
+          pattern: "^[a-z0-9](?:\\.?[a-z0-9-])*\\.?[a-z0-9]$"
+          x-doit-confidentiality: customer-data
+          examples:
+            - example-cur-bucket
+    AwsBillingRequirementsResponse:
+      type: object
+      additionalProperties: false
+      readOnly: true
+      required:
+        - roleName
+        - externalId
+        - trustPolicyDocument
+        - policies
+        - prerequisites
+      description: The IAM role DoiT assumes in the AWS management account to onboard its billing, and its policies.
+      properties:
+        roleName:
+          type: string
+          description: The name of the IAM role to create.
+          examples:
+            - doitintl_cmp
+        externalId:
+          type: string
+          description: The external ID the role's trust policy requires, the DoiT customer ID.
+          x-doit-confidentiality: customer-data
+          examples:
+            - EXAMPLECUSTOMERID
+        trustPolicyDocument:
+          type: string
+          description: Compact canonical assume-role trust policy JSON string for the role.
+          x-doit-confidentiality: customer-data
+          examples:
+            - '{"Version":"2012-10-17","Statement":[{"Sid":"Management","Effect":"Allow","Principal":{"AWS":["arn:aws:iam::068664126052:role/doitintl_cmp_prod","arn:aws:iam::068664126052:role/cmp-aws-payer-prod"]},"Action":"sts:AssumeRole","Condition":{"StringEquals":{"sts:ExternalId":"EXAMPLECUSTOMERID"}}}]}'
+        policies:
+          type: array
+          description: >-
+            The permission policies to create as customer managed policies and attach to the role; each `name` is the exact policy name, not a suffix.
+          items:
+            $ref: "#/components/schemas/AwsIamPolicyDocument"
+          examples:
+            - - name: doitintl_cmp
+                description: DoiT billing onboarding permissions, a customer managed policy attached to the role.
+                document: '{"Version":"2012-10-17","Statement":[{"Sid":"BillingBucket","Effect":"Allow","Action":["s3:ListBucket"],"Resource":"arn:aws:s3:::example-cur-bucket"}]}'
+        prerequisites:
+          type: array
+          description: The steps to take in AWS before creating the account with `readyToActivate`.
+          items:
+            type: string
+          examples:
+            - - Create the IAM role doitintl_cmp with trustPolicyDocument, and create and attach each of policies as a customer managed policy of the same name.
     AwsCachedHealth:
       type: object
       additionalProperties: false
@@ -1117,8 +1539,9 @@ components:
           type:
             - string
             - "null"
+          readOnly: true
           description: >-
-            Server catalog version recorded when this AWS connection was last created or patched (unchanged by `verify`, which records its own version under `featureVerification.catalogVersion`), or `null` for legacy records not yet mutated via v2.
+            Server catalog version recorded when this AWS connection was last created or committed by a `PATCH` (a `PATCH` that changes desired state or retries a failed follow-up; a `PATCH` with no effective changes leaves `catalogVersion`, `revision`, and `etag` unchanged, and `verify` records its own version under `featureVerification.catalogVersion`), or `null` for legacy records not yet mutated via v2.
           examples:
             - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
         registeredVia:
@@ -1233,14 +1656,6 @@ components:
             Optional typed per-feature inputs (required for `real-time-data`). Supplying inputs for a feature not present in `featureIds` is rejected with `422 validation_failed`.
           examples:
             - null
-        catalogVersion:
-          type:
-            - string
-            - "null"
-          description: >-
-            Optional catalog version from `resolveAwsCloudConnectRequirements` for an optimistic freshness check (`409 onboarding.catalog_version_stale` if stale). Whether supplied or omitted, the server persists the current active catalog version on the AWS connection; IaC providers should treat this as a write-only or computed precondition rather than a drift-tracked configured attribute.
-          examples:
-            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
     AwsCloudConnectAccountListResponse:
       description: Paginated list of AWS Cloud Connect accounts.
       type: object
@@ -1297,14 +1712,6 @@ components:
           description: Typed per-feature inputs merged into existing AWS inputs (set a property or `featureInputs` to `null` to clear; inputs for deselected features are dropped).
           examples:
             - null
-        catalogVersion:
-          type:
-            - string
-            - "null"
-          description: >-
-            Optional catalog version from `resolveAwsCloudConnectRequirements` for an optimistic freshness check (`409 onboarding.catalog_version_stale` if stale); the server always records its current active catalog version on commit.
-          examples:
-            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
     AwsCloudConnectAccountPreview:
       type: object
       additionalProperties: false
@@ -1396,6 +1803,7 @@ components:
           type:
             - string
             - "null"
+          readOnly: true
           description: Active server catalog version that would be recorded on commit.
           examples:
             - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
@@ -1461,6 +1869,129 @@ components:
           examples:
             - bucketName: example-cloudtrail-bucket
               bucketRegion: us-east-1
+    AwsIamAuxiliaryRole:
+      type: object
+      additionalProperties: false
+      required:
+        - key
+        - roleName
+        - trustPolicyDocument
+        - managedPolicyArns
+        - inlinePolicies
+      description: Feature-specific auxiliary AWS IAM role required alongside the primary CrossAccountRole.
+      properties:
+        key:
+          type: string
+          description: Stable identifier for Terraform auxiliary role indexing.
+          examples:
+            - spot-scaling-asg-opt
+        roleName:
+          type: string
+          description: AWS IAM role name.
+          examples:
+            - doitintl-asg-opt
+        description:
+          type: string
+          description: Optional IAM role description.
+          examples:
+            - DoiT role to send asg events
+        maxSessionDuration:
+          type: string
+          description: Maximum session duration as an ISO 8601 duration when non-default; convert to seconds for AWS IAM.
+          examples:
+            - PT6H
+        trustPolicyDocument:
+          type: string
+          description: Compact canonical assume-role trust policy JSON string.
+          x-doit-confidentiality: customer-data
+          examples:
+            - '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"events.amazonaws.com"},"Action":"sts:AssumeRole"}]}'
+        managedPolicyArns:
+          type: array
+          items:
+            type: string
+          description: AWS-managed policy ARNs to attach to this auxiliary role.
+          examples:
+            - []
+        inlinePolicies:
+          type: array
+          items:
+            $ref: "#/components/schemas/AwsIamPolicyDocument"
+          description: Inline IAM policies to attach to this auxiliary role.
+          examples:
+            - []
+        tags:
+          type: object
+          additionalProperties:
+            type: string
+          description: Resource tags to apply to the auxiliary role.
+          examples:
+            - doit:support: "true"
+    AwsIamOidcProvider:
+      type: object
+      additionalProperties: false
+      required:
+        - key
+        - url
+        - clientIdList
+        - thumbprintList
+      description: AWS IAM OIDC identity provider required by a selected feature.
+      properties:
+        key:
+          type: string
+          description: Stable identifier for Terraform OIDC provider indexing.
+          examples:
+            - support-cre
+        url:
+          type: string
+          description: OIDC issuer URL.
+          examples:
+            - https://support.cre.doit-intl.com
+        clientIdList:
+          type: array
+          items:
+            type: string
+          description: Allowed OIDC client IDs (audiences).
+          x-doit-confidentiality: customer-data
+          examples:
+            - ["123456789012"]
+        thumbprintList:
+          type: array
+          items:
+            type: string
+          description: OIDC root CA certificate thumbprints.
+          examples:
+            - ["15c2b40aa2f322798666a6b332aaa03a6773019b"]
+        tags:
+          type: object
+          additionalProperties:
+            type: string
+          description: Resource tags to apply to the OIDC provider.
+          examples:
+            - doit:support: "true"
+    AwsIamPolicyDocument:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - document
+      description: Canonical, compact AWS IAM policy JSON document ready to attach to a role.
+      properties:
+        name:
+          type: string
+          description: Policy name suffix or inline policy name.
+          examples:
+            - core
+        description:
+          type: string
+          description: Human-readable policy description.
+          examples:
+            - DoiT core read-only permissions.
+        document:
+          type: string
+          description: Compact canonical IAM policy JSON string.
+          examples:
+            - '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["iam:Get*","iam:List*"],"Resource":"*"}]}'
     AwsRealTimeDataInputs:
       type: object
       additionalProperties: false
@@ -1482,6 +2013,226 @@ components:
           description: AWS region of the CloudTrail S3 bucket.
           examples:
             - us-east-1
+    AwsRequirementsRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - scopeKind
+      description: |
+        Request body to resolve AWS Cloud Connect requirements. Set `accountId`
+        when `scopeKind` is `aws_account` (or omit for catalog discovery or
+        new-account creation before the account ID is known), or
+        `managementAccountId` and `targetId` when `scopeKind` is
+        `aws_organization` (`targetId` may be omitted when updating an existing
+        organization stack, and identifiers may be omitted for catalog discovery).
+      properties:
+        scopeKind:
+          type: string
+          enum:
+            - aws_account
+            - aws_organization
+          examples:
+            - aws_account
+        accountId:
+          type: string
+          pattern: "^[0-9]{12}$"
+          description: 12-digit AWS account ID when `scopeKind` is `aws_account`.
+          x-doit-confidentiality: customer-data
+          examples:
+            - "123456789012"
+        managementAccountId:
+          type: string
+          pattern: "^[0-9]{12}$"
+          description: 12-digit AWS Organizations management account ID when `scopeKind` is `aws_organization`.
+          x-doit-confidentiality: customer-data
+          examples:
+            - "123456789012"
+        targetId:
+          type: string
+          pattern: "^(r-[0-9a-z]{4,32}|ou-[0-9a-z]{4,32}-[a-z0-9]{8,32})$"
+          description: AWS Organizations root ID (`r-...`) or OU ID (`ou-...`) when `scopeKind` is `aws_organization`.
+          x-doit-confidentiality: customer-data
+          examples:
+            - ou-ab12-cdef3456
+        featureIds:
+          type: array
+          format: set
+          uniqueItems: true
+          items:
+            type: string
+          description: Optional feature IDs to evaluate; omit to discover all catalog features.
+          examples:
+            - [core, quotas]
+        featureInputs:
+          $ref: "#/components/schemas/AwsFeatureInputs"
+        discoveryInputs:
+          description: Optional customer environment hints for AWS organization discovery.
+          allOf:
+            - $ref: '#/components/schemas/AwsRequirementsRequestDiscoveryInputs'
+        policyVersion:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          description: >-
+            Optional immutable policy snapshot version (`YYYY-MM-DD`). Omit to resolve against the latest published snapshot. Pin a specific version in Terraform modules to avoid unexpected IAM diffs when new permissions are added.
+          examples:
+            - "2026-12-01"
+    AwsRequirementsRequestDiscoveryInputs:
+      type: object
+      additionalProperties: false
+      description: Optional customer environment hints for AWS organization discovery.
+      properties:
+        managementAccountId:
+          type: string
+          pattern: "^[0-9]{12}$"
+          x-doit-confidentiality: customer-data
+          examples:
+            - "123456789012"
+    AwsRequirementsResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - catalogVersion
+        - policyVersion
+        - scopeKind
+        - preconditions
+        - identity
+        - features
+        - artifacts
+        - followUps
+        - trustPolicyDocument
+        - inlinePolicies
+        - managedPolicyArns
+        - policies
+        - auxiliaryRoles
+        - oidcProviders
+      description: Resolved AWS Cloud Connect requirements.
+      properties:
+        catalogVersion:
+          type: string
+          examples:
+            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+        policyVersion:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          description: Resolved immutable policy snapshot version (`YYYY-MM-DD`).
+          examples:
+            - "2026-12-01"
+        scopeKind:
+          type: string
+          enum:
+            - aws_account
+            - aws_organization
+          examples:
+            - aws_account
+        accountId:
+          type:
+            - string
+            - "null"
+          x-doit-confidentiality: customer-data
+          examples:
+            - "123456789012"
+        managementAccountId:
+          type:
+            - string
+            - "null"
+          x-doit-confidentiality: customer-data
+          examples:
+            - null
+        targetId:
+          type:
+            - string
+            - "null"
+          x-doit-confidentiality: customer-data
+          examples:
+            - null
+        variant:
+          type:
+            - string
+            - "null"
+          enum:
+            - standalone
+            - organization_member
+            - management_account
+            - null
+          examples:
+            - standalone
+        payerAccountId:
+          type:
+            - string
+            - "null"
+          pattern: "^[0-9]{12}$"
+          description: Associated AWS payer account ID when known, otherwise `null`.
+          x-doit-confidentiality: customer-data
+          examples:
+            - "123456789012"
+        preconditions:
+          $ref: "#/components/schemas/RequirementsPreconditions"
+        identity:
+          $ref: "#/components/schemas/RequirementsIdentity"
+        features:
+          type: array
+          items:
+            $ref: "#/components/schemas/RequirementsFeature"
+          examples:
+            - []
+        artifacts:
+          type: array
+          items:
+            $ref: "#/components/schemas/RequirementsArtifact"
+          examples:
+            - []
+        followUps:
+          type: array
+          items:
+            $ref: "#/components/schemas/RequirementsFollowUp"
+          examples:
+            - []
+        trustPolicyDocument:
+          type:
+            - string
+            - "null"
+          description: Canonical assume-role trust policy JSON string for the primary role when features are selected, otherwise `null`.
+          x-doit-confidentiality: customer-data
+          examples:
+            - null
+        inlinePolicies:
+          type: array
+          items:
+            $ref: "#/components/schemas/AwsIamPolicyDocument"
+          description: Inline IAM policies for the primary role, where each `name` is the literal AWS inline policy name such as `PartnerAccess` (empty on discovery calls).
+          examples:
+            - []
+        managedPolicyArns:
+          type: array
+          items:
+            type: string
+          description: AWS-managed policy ARNs to attach to the primary role (empty on discovery calls).
+          examples:
+            - []
+        policies:
+          type: array
+          items:
+            $ref: "#/components/schemas/AwsIamPolicyDocument"
+          description: >
+            Customer-managed IAM policy documents split to stay within AWS's 6,144-byte limit, where each `name` is a stable short suffix such as `core`, `write`, or `real-time-data` intended for `${roleName}-${name}` (empty on discovery calls).
+
+          x-doit-confidentiality: customer-data
+          examples:
+            - []
+        auxiliaryRoles:
+          type: array
+          items:
+            $ref: "#/components/schemas/AwsIamAuxiliaryRole"
+          description: Feature-specific auxiliary IAM roles required alongside the primary role (empty on discovery calls).
+          examples:
+            - []
+        oidcProviders:
+          type: array
+          items:
+            $ref: "#/components/schemas/AwsIamOidcProvider"
+          description: AWS IAM OIDC providers required by selected features (empty on discovery calls).
+          examples:
+            - []
     AzureCloudConnectManagementGroup:
       type: object
       additionalProperties: false
@@ -1555,8 +2306,9 @@ components:
           type:
             - string
             - "null"
+          readOnly: true
           description: >-
-            Server catalog version recorded when this Azure connection was last created or patched (unchanged by `verify`, which records its own version under `featureVerification.catalogVersion`), or `null` for legacy records not yet mutated via v2.
+            Server catalog version recorded when this Azure connection was last created or committed by a `PATCH` (a `PATCH` that changes desired state or retries a failed follow-up; a `PATCH` with no effective changes leaves `catalogVersion`, `revision`, and `etag` unchanged, and `verify` records its own version under `featureVerification.catalogVersion`), or `null` for legacy records not yet mutated via v2.
           examples:
             - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
         registeredVia:
@@ -1639,14 +2391,6 @@ components:
             Azure Cloud Connect feature IDs to enable (set semantics; duplicates return `400 validation_failed`, stored and returned sorted ascending). Valid IDs are dynamic per customer and scope; discover them by calling `resolveAzureCloudConnectRequirements` without `featureIds`.
           examples:
             - [advisor]
-        catalogVersion:
-          type:
-            - string
-            - "null"
-          description: >-
-            Optional catalog version from `resolveAzureCloudConnectRequirements` for an optimistic freshness check (`409 onboarding.catalog_version_stale` if stale). Whether supplied or omitted, the server persists the current active catalog version on the Azure connection; IaC providers should treat this as a write-only or computed precondition rather than a drift-tracked configured attribute.
-          examples:
-            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
     AzureCloudConnectManagementGroupListResponse:
       description: Paginated list of Azure Cloud Connect management-group connections.
       type: object
@@ -1696,14 +2440,6 @@ components:
             Full replacement set of desired Azure feature IDs (duplicates return `400 validation_failed`; stored and returned sorted ascending). Discover valid IDs via `resolveAzureCloudConnectRequirements`.
           examples:
             - [advisor, composer]
-        catalogVersion:
-          type:
-            - string
-            - "null"
-          description: >-
-            Optional catalog version from `resolveAzureCloudConnectRequirements` for an optimistic freshness check (`409 onboarding.catalog_version_stale` if stale); the server always records its current active catalog version on commit.
-          examples:
-            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
     AzureCloudConnectManagementGroupPreview:
       type: object
       additionalProperties: false
@@ -1779,6 +2515,7 @@ components:
           type:
             - string
             - "null"
+          readOnly: true
           description: Active server catalog version that would be recorded on commit.
           examples:
             - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
@@ -1827,6 +2564,127 @@ components:
             $ref: "#/components/schemas/FollowUp"
           examples:
             - []
+    AzureRequirementsRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        Request body to resolve Microsoft Azure management-group Cloud Connect requirements. `tenantId` and `managementGroupId` may be omitted to discover available catalog features before a tenant or management group is chosen.
+      properties:
+        tenantId:
+          type: string
+          pattern: "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+          x-doit-confidentiality: customer-data
+          examples:
+            - 11111111-1111-4111-8111-111111111111
+        managementGroupId:
+          type: string
+          pattern: "^[A-Za-z0-9._()-]{1,90}$"
+          x-doit-confidentiality: customer-data
+          examples:
+            - example-platform
+        featureIds:
+          type: array
+          format: set
+          uniqueItems: true
+          items:
+            type: string
+          examples:
+            - [advisor]
+        policyVersion:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          description: >-
+            Optional immutable policy snapshot version (`YYYY-MM-DD`). Omit to resolve against the latest published snapshot. Pin a specific version in Terraform modules to avoid unexpected IAM diffs when new permissions are added.
+          examples:
+            - "2026-12-01"
+    AzureRequirementsResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - catalogVersion
+        - policyVersion
+        - preconditions
+        - identity
+        - features
+        - artifacts
+        - followUps
+        - roles
+      description: Resolved Microsoft Azure management-group Cloud Connect requirements.
+      properties:
+        catalogVersion:
+          type: string
+          examples:
+            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+        policyVersion:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          description: Resolved immutable policy snapshot version (`YYYY-MM-DD`).
+          examples:
+            - "2026-12-01"
+        tenantId:
+          type:
+            - string
+            - "null"
+          description: Requested Microsoft Entra tenant UUID, or `null` when omitted during catalog discovery.
+          x-doit-confidentiality: customer-data
+          examples:
+            - 11111111-1111-4111-8111-111111111111
+        managementGroupId:
+          type:
+            - string
+            - "null"
+          description: Requested Azure management group ID, or `null` when omitted during catalog discovery.
+          x-doit-confidentiality: customer-data
+          examples:
+            - example-platform
+        preconditions:
+          $ref: "#/components/schemas/RequirementsPreconditions"
+        identity:
+          $ref: "#/components/schemas/RequirementsIdentity"
+        features:
+          type: array
+          items:
+            $ref: "#/components/schemas/RequirementsFeature"
+          examples:
+            - []
+        artifacts:
+          type: array
+          items:
+            $ref: "#/components/schemas/RequirementsArtifact"
+          examples:
+            - []
+        followUps:
+          type: array
+          items:
+            $ref: "#/components/schemas/RequirementsFollowUp"
+          examples:
+            - []
+        roles:
+          type: array
+          items:
+            $ref: "#/components/schemas/AzureRoleRequirement"
+          description: Deduplicated, canonically sorted union of required Azure built-in roles across selected features (empty on discovery calls).
+          examples:
+            - []
+    AzureRoleRequirement:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - roleDefinitionId
+      description: Required Azure built-in role at the management group scope.
+      properties:
+        name:
+          type: string
+          description: Azure built-in role display name (for example `Reader`).
+          examples:
+            - Reader
+        roleDefinitionId:
+          type: string
+          format: uuid
+          description: Azure built-in role definition UUID to assign at the management group scope.
+          examples:
+            - acdd72a7-3385-48ef-bd42-f606fba81ae7
     BaselineChecks:
       type: object
       additionalProperties: false
@@ -1888,6 +2746,77 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CleanupResource"
+    CloudFormationParameter:
+      type: object
+      additionalProperties: false
+      required:
+        - parameterKey
+      description: >-
+        API parameter fields use camelCase; callers formatting AWS CLI commands translate these to AWS-required PascalCase. Exactly one of parameterValue or usePreviousValue is populated; the latter preserves the deployed value.
+      properties:
+        parameterKey:
+          type: string
+          examples:
+            - Composer
+        parameterValue:
+          type: string
+          x-doit-confidentiality: customer-data
+          examples:
+            - "false"
+        usePreviousValue:
+          type: boolean
+          const: true
+          examples:
+            - true
+    CloudFormationStackSetUpdate:
+      type: object
+      additionalProperties: false
+      required:
+        - stackSetName
+        - parameters
+      description: >-
+        Alternative members-only organization update instructions. No AWS mutation is performed. Choose this or the parent-stack update, which updates management resources and members. The member template URL comes from the parent artifact's `files` list (`member.yml`); callers format the `aws cloudformation update-stack-set` CLI using PascalCase AWS parameter keys (`ParameterKey`, `ParameterValue`, `UsePreviousValue`) in `us-east-1` with `--permission-model SERVICE_MANAGED`.
+      properties:
+        stackSetName:
+          type: string
+          description: Name of the CloudFormation StackSet to update.
+          x-doit-confidentiality: customer-data
+          examples:
+            - DoiT-DCI-CloudConnect
+        parameters:
+          type: array
+          description: Full CloudFormation parameter list for updating the StackSet.
+          items:
+            $ref: '#/components/schemas/CloudFormationParameter'
+    CloudFormationUpdate:
+      type: object
+      additionalProperties: false
+      required:
+        - stackName
+        - parameters
+      description: >-
+        Data-only update instructions for an existing customer-owned stack in `us-east-1` using the canonical role, only when requirements are satisfied. Selected switches are enabled and deselected switches disabled; other parameters retain deployed values. Externally provisioned Expert Advice can be preserved (`preservedParameters`). The template URL comes from `artifact.templateUrl` (member) or `artifact.files` (`management.yml` for organization). Callers format their own AWS CLI (`CAPABILITY_NAMED_IAM`) or console links (console links cannot prefill parameters). No AWS mutation or customer-specific template upload occurs.
+      properties:
+        stackName:
+          type: string
+          description: Name of the existing CloudFormation stack to update.
+          x-doit-confidentiality: customer-data
+          examples:
+            - test-stack
+        parameters:
+          type: array
+          description: Full CloudFormation parameter list for updating the stack.
+          items:
+            $ref: '#/components/schemas/CloudFormationParameter'
+        preservedParameters:
+          type: array
+          description: Parameter keys preserved at their deployed values (for example externally provisioned `ExpertAdvice`).
+          items:
+            type: string
+          examples:
+            - - ExpertAdvice
+        stackSet:
+          $ref: '#/components/schemas/CloudFormationStackSetUpdate'
     FeatureVerificationDetail:
       type: object
       additionalProperties: false
@@ -2056,6 +2985,38 @@ components:
             type: string
           examples:
             - [bucketName, bucketRegion]
+    PermissionFragment:
+      type: object
+      additionalProperties: false
+      required:
+        - scopeKind
+        - permissions
+        - recipient
+        - phase
+      description: Additional permission prerequisite outside the primary target scope.
+      properties:
+        scopeKind:
+          type: string
+          description: Secondary cloud scope kind where these additional permissions must be granted (for example `gcp_project`).
+          examples:
+            - gcp_project
+        permissions:
+          type: array
+          items:
+            type: string
+          description: Cloud IAM permission strings required at the secondary scope.
+          examples:
+            - [bigquery.jobs.create]
+        recipient:
+          type: string
+          description: Principal that receives these permissions (for example `service_account`).
+          examples:
+            - service_account
+        phase:
+          type: string
+          description: Lifecycle phase when these permissions are required (for example `deployment` or `runtime`).
+          examples:
+            - runtime
     PlannedFollowUp:
       type: object
       additionalProperties: false
@@ -2269,6 +3230,40 @@ components:
           format: date-time
           examples:
             - "2026-11-23T12:00:00Z"
+    RegistrationHandoff:
+      type: object
+      additionalProperties: false
+      required:
+        - method
+        - endpointPath
+      description: Registration step to call after manual or shell artifact deployment.
+      properties:
+        method:
+          type: string
+          enum:
+            - api_register
+            - api_update
+          examples:
+            - api_register
+        endpointPath:
+          type: string
+          examples:
+            - /onboarding/v2/cloud-connect/azure/management-groups
+        connectionId:
+          type: string
+          examples:
+            - microsoft-azure-11111111-1111-4111-8111-111111111111
+        descriptorFile:
+          type: string
+          examples:
+            - doit-cloud-connect-descriptor.json
+        formFields:
+          type: object
+          additionalProperties:
+            type: string
+          description: Optional additional registration form fields such as BigQuery location or dataset ID.
+          examples:
+            - location: EU
     RequestID:
       description: |
         DoiT request identifier. Every DoiT API response carries this value in
@@ -2283,6 +3278,353 @@ components:
       maxLength: 30
       examples:
         - req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+    RequiredInput:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - type
+        - required
+      description: Customer input required by a feature.
+      properties:
+        name:
+          type: string
+          description: Input parameter name required by this feature.
+          examples:
+            - bucketName
+        type:
+          type: string
+          enum:
+            - string
+            - enum
+          description: Expected input value type (`string` or `enum`).
+          examples:
+            - string
+        required:
+          type: boolean
+          description: Whether this input must be supplied when selecting the feature.
+          examples:
+            - true
+        description:
+          type: string
+          description: Human-readable explanation of the input.
+          examples:
+            - CloudTrail S3 bucket name.
+        allowedValues:
+          type: array
+          items:
+            type: string
+          description: Enumerated valid values when `type` is `enum`.
+          examples:
+            - [us-east-1]
+        default:
+          type: string
+          description: Server default applied when the input is omitted or cleared.
+          examples:
+            - US
+    RequirementsArtifact:
+      type: object
+      additionalProperties: false
+      required:
+        - artifactId
+        - kind
+        - registration
+        - requirementsSatisfied
+      description: Reference deployment artifact for the resolved requirements.
+      properties:
+        artifactId:
+          type: string
+          examples:
+            - azure-cli-management-group-setup
+        kind:
+          type: string
+          enum:
+            - cloudformation
+            - terraform
+            - shell
+          examples:
+            - shell
+        source:
+          type: string
+          examples:
+            - registry.terraform.io/doitintl/cloudconnect/aws
+        registration:
+          type: string
+          enum:
+            - provider
+            - callback
+            - manual
+          examples:
+            - manual
+        requirementsSatisfied:
+          type: boolean
+          examples:
+            - true
+        version:
+          type: string
+          examples:
+            - 1.0.0
+        entrypoint:
+          type: string
+          examples:
+            - management.yml
+        templateUrl:
+          type: string
+          format: uri
+          examples:
+            - https://example.com/member.yml
+        inlineContent:
+          type: string
+          examples:
+            - '#!/usr/bin/env bash'
+        requiredTools:
+          type: array
+          items:
+            type: string
+          examples:
+            - - az
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/ArtifactFile'
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/ArtifactChange'
+        parameters:
+          type: object
+          additionalProperties: true
+          description: Resolved artifact parameters keyed by parameter name.
+        trustStatements:
+          type: array
+          items:
+            $ref: '#/components/schemas/RequirementsArtifactTrustStatementsItem'
+          description: Cross-account trust statements required by the artifact when declared separately.
+        registrationHandoff:
+          oneOf:
+            - $ref: '#/components/schemas/RegistrationHandoff'
+            - type: "null"
+        findings:
+          type: array
+          items:
+            $ref: '#/components/schemas/OnboardingFinding'
+        update:
+          $ref: '#/components/schemas/CloudFormationUpdate'
+    RequirementsArtifactTrustStatementsItem:
+      type: object
+      additionalProperties: false
+      required:
+        - principal
+      properties:
+        principal:
+          type: string
+          examples:
+            - arn:aws:iam::111111111111:root
+        externalId:
+          type: string
+          x-doit-confidentiality: customer-data
+          examples:
+            - customer-external-id
+    RequirementsFeature:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - status
+        - requirementsSatisfied
+      description: Feature evaluation, entitlement, and permission details for the target scope.
+      properties:
+        id:
+          type: string
+          description: Feature identifier evaluated at this scope.
+          examples:
+            - advisor
+        status:
+          type: string
+          enum:
+            - available
+            - not_entitled
+            - inputs_required
+          description: Availability and entitlement status of this feature for the customer and scope.
+          examples:
+            - available
+        requirementsSatisfied:
+          type: boolean
+          description: Whether all prerequisites and required inputs for this feature are satisfied.
+          examples:
+            - true
+        requiredInputs:
+          type: array
+          items:
+            $ref: "#/components/schemas/RequiredInput"
+          description: Inputs that must be supplied before this feature's requirements are satisfied.
+        resolvedInputs:
+          type: object
+          additionalProperties:
+            type: string
+          description: Resolved per-input values including catalog defaults.
+          examples:
+            - location: US
+        permissions:
+          type: array
+          items:
+            type: string
+          description: Cloud IAM permissions required at the primary target scope for this feature (GCP IAM permission strings or AWS IAM action names).
+          examples:
+            - ['iam:GetRole']
+        managedPolicies:
+          type: array
+          items:
+            type: string
+          description: Accepted cloud managed policies for this feature.
+          examples:
+            - ['arn:aws:iam::aws:policy/SecurityAudit']
+        roles:
+          type: array
+          items:
+            $ref: "#/components/schemas/AzureRoleRequirement"
+          description: Azure built-in roles required at the management group scope for this feature.
+        healthChecks:
+          type: array
+          items:
+            type: string
+          description: Health-check kinds evaluated for this feature.
+          examples:
+            - [feature_health_check]
+        additionalScopes:
+          type: array
+          items:
+            $ref: "#/components/schemas/PermissionFragment"
+          description: Additional permission grants required on secondary scopes outside the primary target scope (for example GCP host-project permissions).
+        findings:
+          type: array
+          items:
+            $ref: "#/components/schemas/OnboardingFinding"
+          description: Feature-specific prerequisite or validation findings.
+    RequirementsFollowUp:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - executor
+        - requiredFor
+      description: Follow-up step expected after deployment.
+      properties:
+        kind:
+          type: string
+          examples:
+            - enable_feature_consumers
+        executor:
+          type: string
+          enum:
+            - doit_backend
+            - customer_controller
+          examples:
+            - doit_backend
+        requiredFor:
+          type: array
+          items:
+            type: string
+          examples:
+            - [real-time-data]
+    RequirementsIdentity:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+      description: Resolved identity details required to grant Cloud Connect access.
+      properties:
+        status:
+          type: string
+          enum:
+            - resolved
+            - unresolved
+            - error
+          examples:
+            - resolved
+        kind:
+          type: string
+          enum:
+            - aws_iam_role
+            - gcp_service_account
+            - azure_service_principal
+          examples:
+            - azure_service_principal
+        roleName:
+          type: string
+          x-doit-confidentiality: customer-data
+          examples:
+            - doitintl_dci_cloudconnect
+        externalId:
+          type: string
+          description: Customer External ID for AWS IAM trust policy.
+          x-doit-confidentiality: customer-data
+          examples:
+            - example-external-id
+        trustedPrincipals:
+          type: array
+          items:
+            type: string
+          examples:
+            - ['arn:aws:iam::111111111111:root']
+        applicationId:
+          type: string
+          description: DoiT multi-tenant Microsoft Entra application UUID for Azure Cloud Connect.
+          examples:
+            - 22222222-2222-4222-8222-222222222222
+        customerBinding:
+          type: string
+          description: Required Azure role assignment description marker (`doit-cloud-connect:<sha256>`).
+          x-doit-confidentiality: customer-data
+          examples:
+            - doit-cloud-connect:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+        serviceAccountEmail:
+          x-doit-pii: true
+          type: string
+          x-doit-confidentiality: customer-data
+          examples:
+            - doit-cmp@example-project.iam.gserviceaccount.com
+        serviceAccountProjectId:
+          type: string
+          x-doit-confidentiality: customer-data
+          examples:
+            - example-project
+        serviceAccountId:
+          type: string
+          x-doit-confidentiality: customer-data
+          examples:
+            - doit-cmp
+        impersonationPrincipal:
+          type: string
+          examples:
+            - serviceAccount:doit-connect@example-doit-project.iam.gserviceaccount.com
+        impersonationRole:
+          type: string
+          examples:
+            - roles/iam.serviceAccountTokenCreator
+        findings:
+          type: array
+          items:
+            $ref: "#/components/schemas/OnboardingFinding"
+    RequirementsPreconditions:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+        - findings
+      description: Precondition evaluation summary for the target scope.
+      properties:
+        status:
+          type: string
+          enum:
+            - satisfied
+            - blocked
+          examples:
+            - satisfied
+        findings:
+          type: array
+          items:
+            $ref: "#/components/schemas/OnboardingFinding"
     StepError:
       type: object
       additionalProperties: false
@@ -2364,6 +3706,85 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            validationFailed:
+              summary: A parameter has an invalid value
+              value:
+                type: https://developer.doit.com/errors/validation_failed
+                title: The request body or parameters failed validation
+                status: 400
+                detail: 'sortBy: field not sortable on this endpoint'
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: validation_failed
+                retryable: false
+                details:
+                  - issue: value_not_in_enum
+                    field: sortBy
+                    allowed:
+                      - create_time
+                      - update_time
+                      - name
+                      - status
+                docsUrl: https://developer.doit.com/docs/errors/validation_failed
+            filterKeyNotSupported:
+              summary: Filter on a field the endpoint cannot filter on
+              value:
+                type: https://developer.doit.com/errors/filter_key_not_supported
+                title: The filter expression references a field this endpoint cannot filter on
+                status: 400
+                detail: 'filter: ''color'' is not a supported filter key on this endpoint'
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: filter_key_not_supported
+                retryable: false
+                details:
+                  - issue: filter_key_not_supported
+                    field: filter
+                    key: color
+                docsUrl: https://developer.doit.com/docs/errors/filter_key_not_supported
+            tenantIdRequired:
+              summary: Caller has access to several tenants and sent no X-Tenant-Id
+              value:
+                type: https://developer.doit.com/errors/tenant_id_required
+                title: The caller has multi-tenant access; X-Tenant-Id header is required
+                status: 400
+                detail: The X-Tenant-Id header is required because this credential can access more than one tenant
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: tenant_id_required
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/tenant_id_required
+            idempotencyKeyRequired:
+              summary: Mutating request without an Idempotency-Key
+              value:
+                type: https://developer.doit.com/errors/idempotency_key_required
+                title: This mutating operation requires an Idempotency-Key header
+                status: 400
+                detail: The Idempotency-Key header is required on this operation
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: idempotency_key_required
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/idempotency_key_required
+            paginationTokenInvalid:
+              summary: pageToken cannot be decoded
+              value:
+                type: https://developer.doit.com/errors/pagination_token_invalid
+                title: The pageToken cannot be decoded, has the wrong shape, or its sort was changed
+                status: 400
+                detail: pageToken is not a valid pagination token
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: pagination_token_invalid
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/pagination_token_invalid
+            paginationTokenExpired:
+              summary: pageToken is past its validity window
+              value:
+                type: https://developer.doit.com/errors/pagination_token_expired
+                title: The pageToken is past its server-side validity window; restart pagination
+                status: 400
+                detail: pageToken has expired; restart pagination without a pageToken
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: pagination_token_expired
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/pagination_token_expired
     Unauthorized:
       description: |
         `401 Unauthorized`. Authentication credentials are missing or invalid.
@@ -2386,6 +3807,18 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            unauthorized:
+              summary: Credentials missing or invalid
+              value:
+                type: https://developer.doit.com/errors/unauthorized
+                title: Authentication credentials are missing or invalid
+                status: 401
+                detail: The Authorization header is missing or the token is not valid
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: unauthorized
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/unauthorized
     Forbidden:
       description: |
         `403 Forbidden`. Caller is authenticated but not permitted to perform this
@@ -2405,6 +3838,18 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            forbidden:
+              summary: Caller not permitted to perform the action
+              value:
+                type: https://developer.doit.com/errors/forbidden
+                title: The caller is authenticated but not permitted to perform the action
+                status: 403
+                detail: You do not have permission to perform this action on this resource
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: forbidden
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/forbidden
     RateLimited:
       description: |
         `429 Too Many Requests`. The caller exceeded the request rate for this
@@ -2438,6 +3883,29 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            rateLimited:
+              summary: Requests arriving too fast
+              value:
+                type: https://developer.doit.com/errors/rate_limited
+                title: Requests are arriving faster than the caller's rate limit permits
+                status: 429
+                detail: Rate limit reached; retry after the number of seconds in the Retry-After header
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: rate_limited
+                retryable: true
+                docsUrl: https://developer.doit.com/docs/errors/rate_limited
+            quotaExceeded:
+              summary: Plan quota used up
+              value:
+                type: https://developer.doit.com/errors/quota_exceeded
+                title: The caller has exhausted the quota for this operation
+                status: 429
+                detail: The monthly request quota for this plan is used up; it resets at the start of the next month or you can upgrade the plan
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: quota_exceeded
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/quota_exceeded
     InternalServerError:
       description: |
         `500 Internal Server Error`. Unexpected server-side error; the request
@@ -2461,6 +3929,18 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            internalError:
+              summary: Unexpected server error
+              value:
+                type: https://developer.doit.com/errors/internal_error
+                title: The server encountered an unexpected error
+                status: 500
+                detail: An unexpected error occurred; include the request ID if you contact support
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: internal_error
+                retryable: true
+                docsUrl: https://developer.doit.com/docs/errors/internal_error
     ServiceUnavailable:
       description: |
         `503 Service Unavailable`. The service is temporarily unable to handle
@@ -2487,6 +3967,18 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            serviceUnavailable:
+              summary: Service temporarily unavailable
+              value:
+                type: https://developer.doit.com/errors/service_unavailable
+                title: The service is temporarily unavailable; retry with backoff
+                status: 503
+                detail: The service is temporarily unavailable; retry after the number of seconds in the Retry-After header
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: service_unavailable
+                retryable: true
+                docsUrl: https://developer.doit.com/docs/errors/service_unavailable
     UnsupportedMediaType:
       description: |
         `415 Unsupported Media Type`. Request `Content-Type` is not one this
@@ -2510,6 +4002,18 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            unsupportedMediaType:
+              summary: Content-Type not supported by the operation
+              value:
+                type: https://developer.doit.com/errors/unsupported_media_type
+                title: The request Content-Type is not supported by this operation
+                status: 415
+                detail: The request Content-Type is not one this operation accepts; see the operation's request body media types
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: unsupported_media_type
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/unsupported_media_type
     UnprocessableContent:
       description: |
         `422 Unprocessable Content`. Request body is well-formed but semantically
@@ -2539,6 +4043,33 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            validationFailed:
+              summary: Body is well-formed but violates a rule
+              value:
+                type: https://developer.doit.com/errors/validation_failed
+                title: The request body or parameters failed validation
+                status: 422
+                detail: endTime must be after startTime
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: validation_failed
+                retryable: false
+                details:
+                  - issue: must_be_after
+                    field: /endTime
+                    otherField: /startTime
+                docsUrl: https://developer.doit.com/docs/errors/validation_failed
+            idempotencyKeyReused:
+              summary: Idempotency-Key reused with a different body
+              value:
+                type: https://developer.doit.com/errors/idempotency_key_reused
+                title: The Idempotency-Key was previously used with a different request body
+                status: 422
+                detail: This Idempotency-Key was already used with a different request body; send a new key
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: idempotency_key_reused
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/idempotency_key_reused
     NotFound:
       description: |
         `404 Not Found`. Resource does not exist or is not visible to the caller —
@@ -2559,6 +4090,18 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            notFound:
+              summary: Resource does not exist or is not visible
+              value:
+                type: https://developer.doit.com/errors/not_found
+                title: The requested resource does not exist or is not visible to the caller
+                status: 404
+                detail: The requested resource does not exist
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: not_found
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/not_found
     Conflict:
       description: |
         `409 Conflict`. The request conflicts with current server state.
@@ -2588,6 +4131,45 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            conflict:
+              summary: Generic conflict
+              value:
+                type: https://developer.doit.com/errors/conflict
+                title: The request conflicts with the current state of the resource
+                status: 409
+                detail: A resource with this name already exists
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: conflict
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/conflict
+            deleteBlockedByDependencies:
+              summary: Resource still has dependents
+              value:
+                type: https://developer.doit.com/errors/delete_blocked_by_dependencies
+                title: The resource has dependents that must be removed first
+                status: 409
+                detail: The resource cannot be deleted while other resources depend on it
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: delete_blocked_by_dependencies
+                retryable: false
+                details:
+                  - issue: dependent_resource
+                    field: id
+                    dependents:
+                      - 01H5X8Z2AB3CDEFGHJKMNPQRST
+                docsUrl: https://developer.doit.com/docs/errors/delete_blocked_by_dependencies
+            idempotencyRequestInProgress:
+              summary: Earlier request with this Idempotency-Key still running
+              value:
+                type: https://developer.doit.com/errors/idempotency_request_in_progress
+                title: A prior request with this Idempotency-Key is still processing
+                status: 409
+                detail: A request with this Idempotency-Key is still being processed; retry after a short delay
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: idempotency_request_in_progress
+                retryable: true
+                docsUrl: https://developer.doit.com/docs/errors/idempotency_request_in_progress
     PreconditionFailed:
       description: |
         `412 Precondition Failed`. The `If-Match` ETag does not match the current
@@ -2611,6 +4193,18 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            preconditionFailed:
+              summary: If-Match ETag does not match
+              value:
+                type: https://developer.doit.com/errors/precondition_failed
+                title: The If-Match ETag does not match the current resource ETag
+                status: 412
+                detail: The If-Match ETag does not match the current ETag of the resource; fetch the resource again and retry
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: precondition_failed
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/precondition_failed
     PreconditionRequired:
       description: |
         `428 Precondition Required`. A mutation to a Terraform-ready resource was
@@ -2634,6 +4228,18 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            preconditionRequired:
+              summary: If-Match header missing
+              value:
+                type: https://developer.doit.com/errors/precondition_required
+                title: This mutating operation requires an If-Match header
+                status: 428
+                detail: The If-Match header is required on this operation
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: precondition_required
+                retryable: false
+                docsUrl: https://developer.doit.com/docs/errors/precondition_required
     RequestTooLarge:
       description: Request payload exceeds the 256 KiB limit.
       headers:
@@ -2774,6 +4380,18 @@ components:
         type: string
         examples:
           - "status:active,pending|owner:alice"
+    IfCatalogVersion:
+      name: If-Catalog-Version
+      in: header
+      required: false
+      description: >-
+        Catalog version returned by `resolveAwsCloudConnectRequirements`, `resolveGcpCloudConnectRequirements`, or `resolveAzureCloudConnectRequirements` (matching this resource), for an optimistic freshness check. When supplied and the active catalog has moved on, the server rejects the mutation with `409 onboarding.catalog_version_stale`. Included in the `Idempotency-Key` fingerprint; retrying with a refreshed value requires a new `Idempotency-Key`.
+      schema:
+        type: string
+        minLength: 1
+      examples:
+        default:
+          value: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
     ResourceId:
       name: id
       in: path

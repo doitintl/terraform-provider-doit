@@ -2,11 +2,6 @@
 # that are served by the v2 spec but have no entry in resources.yml or
 # datasources.yml. Same format as OpenAPI/extra_paths.yml.
 paths:
-  # cloudconnect_v2_aws_account.go looks up the id of an existing connection
-  # (filter accountId) when a create answers 409 onboarding.connection_exists:
-  # the id embeds the IAM role id, so it cannot be derived from the account id.
-  - path: /onboarding/v2/cloud-connect/aws/accounts
-    method: GET
   # cloudconnect_v2_azure_management_group.go looks up the existing connection
   # of the tenant (filter tenantId) when a create answers 409
   # onboarding.connection_exists without the id of the existing connection.

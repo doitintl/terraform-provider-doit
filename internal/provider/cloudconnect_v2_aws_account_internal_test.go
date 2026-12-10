@@ -237,8 +237,8 @@ func TestCloudconnectV2AwsAccountSchema_CreateOnlyAttributesRequireReplace(t *te
 	}
 }
 
-// catalog_version is read-only (CMP-57943): the API does not store the
-// catalogVersion a request sends.
+// catalog_version is read-only: the spec marks it readOnly, and no request
+// body carries it.
 // role_id and registration can change without a new revision (an IAM role
 // stack updated at the same ARN), so they are volatile, not stable: no
 // UseStateForUnknown, and ModifyPlan marks them unknown on updates.

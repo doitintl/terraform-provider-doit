@@ -103,22 +103,6 @@ func (r *cloudconnectV2AwsAccountResource) Schema(ctx context.Context, _ resourc
 	// update_role.go setAccountPreservingAPIMetadata, permissions.go and
 	// cloudconnect.WriteHealth.)
 
-	// catalog_version is read-only. The spec accepts catalogVersion in create
-	// and PATCH requests, but there it is a freshness check (409
-	// onboarding.catalog_version_stale when the active catalog has moved on),
-	// not a value the API stores: a PATCH that changes only catalogVersion is
-	// a no-op and the response keeps the version of the last real change
-	// (probed 2026-12-09). As a configurable attribute it would plan the same
-	// update on every run. CMP-57943 asks to make the response field
-	// read-only and move the check to a request header; the generator then
-	// produces this Computed attribute by itself, and the check could come
-	// back as a separate attribute.
-	if attr, ok := s.Attributes["catalog_version"].(schema.StringAttribute); ok {
-		attr.Optional = false
-		attr.Computed = true
-		s.Attributes["catalog_version"] = attr
-	}
-
 	// feature_inputs and feature_inputs.real_time_data (Category A): omitting
 	// the block removes the stored inputs (the update sends null). Their
 	// leaves are Required, so without the modifier the framework would plan

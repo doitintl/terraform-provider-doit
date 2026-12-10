@@ -70,10 +70,9 @@ func (r *cloudconnectV2AzureManagementGroupResource) Schema(ctx context.Context,
 		"The setup script that the requirements API returns (`POST /onboarding/v2/cloud-connect/azure/requirements`) creates them. " +
 		"Azure can take a few minutes to make a new role assignment visible; until then the create fails."
 
-	// Create-only in the API (PATCH accepts only feature_ids and the
-	// catalog_version freshness check). The API stores both ids in lower case,
-	// so a change in case only names the same connection and updates in place
-	// (Update writes nothing to the API then).
+	// Create-only in the API (PATCH accepts only feature_ids). The API stores
+	// both ids in lower case, so a change in case only names the same
+	// connection and updates in place (Update writes nothing to the API then).
 	for _, name := range []string{"tenant_id", "management_group_id"} {
 		if attr, ok := s.Attributes[name].(schema.StringAttribute); ok {
 			attr.PlanModifiers = append(attr.PlanModifiers, requiresReplaceUnlessCaseOnly())
@@ -101,19 +100,6 @@ func (r *cloudconnectV2AzureManagementGroupResource) Schema(ctx context.Context,
 	// unknown on every update. registration is volatile although it looks
 	// stable: the backend's permission checks rewrite the registration time
 	// without a new revision, as for AWS accounts.
-
-	// catalog_version is read-only. The spec accepts catalogVersion in create
-	// and PATCH requests, but there it is a freshness check (409
-	// onboarding.catalog_version_stale when the active catalog has moved on),
-	// not a value the API stores, so as a configurable attribute it would plan
-	// the same update on every run. CMP-57943 asks to make the response field
-	// read-only and move the check to a request header; the generator then
-	// produces this Computed attribute by itself.
-	if attr, ok := s.Attributes["catalog_version"].(schema.StringAttribute); ok {
-		attr.Optional = false
-		attr.Computed = true
-		s.Attributes["catalog_version"] = attr
-	}
 
 	// Where the spec's text describes the API, say what the attribute does in
 	// Terraform.
