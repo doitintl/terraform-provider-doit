@@ -33,7 +33,9 @@ import (
 // request had no effect.
 //
 // The wait between attempts is the response's Retry-After when usable, else
-// problemRetryInterval.
+// problemRetryInterval. Retry-After is capped at maxRetryAfter (as for every
+// retry, see parseRetryAfter): a longer one makes the next attempt come early,
+// and the refusal it gets carries the remaining delay.
 //
 // When ctx ends after a refusal, during the wait or by cutting off the next
 // attempt, the result wraps ctx.Err() together with the last response: the

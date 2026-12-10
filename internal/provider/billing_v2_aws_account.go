@@ -149,7 +149,11 @@ func mapBillingV2AwsStack(ctx context.Context, apiStack *modelsv2.AwsBillingStac
 	if apiStack == nil {
 		return resource_billing_v2_aws_account.NewStackValueNull(), diags
 	}
-	parameters, d := types.MapValueFrom(ctx, types.StringType, apiStack.Parameters)
+	stackParameters := apiStack.Parameters
+	if stackParameters == nil {
+		stackParameters = map[string]string{}
+	}
+	parameters, d := types.MapValueFrom(ctx, types.StringType, stackParameters)
 	diags.Append(d...)
 	if d.HasError() {
 		return resource_billing_v2_aws_account.NewStackValueNull(), diags

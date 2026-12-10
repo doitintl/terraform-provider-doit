@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -25,6 +26,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
+	"github.com/oapi-codegen/nullable"
 )
 
 const (
@@ -124,6 +126,47 @@ func testBillingAwsCreatePlan(ctx context.Context) billingV2AwsAccountResourceMo
 	m.Exports = resource_billing_v2_aws_account.NewExportsValueUnknown()
 	m.Stack = resource_billing_v2_aws_account.NewStackValueUnknown()
 	m.Errors = types.ListUnknown(testBillingAwsErrorType(ctx))
+	return m
+}
+
+// testBillingAwsTimeouts is a timeouts block that sets create.
+func testBillingAwsTimeouts(create string) timeouts.Value {
+	return timeouts.Value{Object: types.ObjectValueMust(
+		map[string]attr.Type{"create": types.StringType, "read": types.StringType, "update": types.StringType, "delete": types.StringType},
+		map[string]attr.Value{"create": types.StringValue(create), "read": types.StringNull(), "update": types.StringNull(), "delete": types.StringNull()})}
+}
+
+// testBillingAwsStackAccountJSON is an active account onboarded with the
+// stack in the DoiT console (readyToActivate false), as an import reads it.
+func testBillingAwsStackAccountJSON() string {
+	return strings.Replace(testBillingAwsActiveJSON(`"b1.s"`, false), `"readyToActivate": true`, `"readyToActivate": false`, 1)
+}
+
+// testBillingAwsInputsConfig is the configuration that sets the inputs of
+// stored (account_id, s3bucket, export_name, export_version,
+// ready_to_activate) and nothing else.
+func testBillingAwsInputsConfig(ctx context.Context, stored billingV2AwsAccountResourceModel) billingV2AwsAccountResourceModel {
+	m := testBillingAwsModel(ctx)
+	m.AccountId = stored.AccountId
+	m.S3bucket = stored.S3bucket
+	m.ExportName = stored.ExportName
+	m.ExportVersion = stored.ExportVersion
+	m.ReadyToActivate = stored.ReadyToActivate
+	return m
+}
+
+// testBillingAwsUpdatePlan is the plan of an update of stored that changes
+// something (timeouts): the framework plans every Computed attribute without
+// a plan modifier unknown, and keeps id and activation (UseStateForUnknown).
+func testBillingAwsUpdatePlan(ctx context.Context, stored billingV2AwsAccountResourceModel) billingV2AwsAccountResourceModel {
+	m := stored
+	for _, s := range []*types.String{&m.ActivateTime, &m.Etag, &m.Next, &m.State} {
+		*s = types.StringUnknown()
+	}
+	m.Exports = resource_billing_v2_aws_account.NewExportsValueUnknown()
+	m.Stack = resource_billing_v2_aws_account.NewStackValueUnknown()
+	m.Errors = types.ListUnknown(testBillingAwsErrorType(ctx))
+	m.Timeouts = testBillingAwsTimeouts("10m")
 	return m
 }
 
@@ -399,6 +442,13 @@ func TestMapBillingV2AwsAccountToModel(t *testing.T) {
 		}
 	})
 
+	t.Run("stack without parameters maps to an empty map", func(t *testing.T) {
+		m := testBillingAwsMapped(t, strings.Replace(testBillingAwsActiveJSON(`"b1.a"`, true), `"parameters": {}`, `"parameters": null`, 1))
+		if p := m.Stack.Parameters; p.IsNull() || p.IsUnknown() || len(p.Elements()) != 0 {
+			t.Errorf("stack.parameters = %v, want an empty map", p)
+		}
+	})
+
 	// activation is only in the create response: a read keeps the stored
 	// value.
 	t.Run("read without activation keeps the stored one", func(t *testing.T) {
@@ -466,7 +516,7 @@ func TestBillingV2AwsAccountModifyPlan(t *testing.T) {
 		{"create, export omitted", false, types.BoolValue(true), types.StringNull(), []string{"export_name"}},
 		{"create, export unknown (a reference)", false, types.BoolValue(true), types.StringUnknown(), nil},
 		{"create, both wrong", false, types.BoolNull(), types.StringNull(), []string{"ready_to_activate", "export_name"}},
-		// An imported console account: ready_to_activate false, no export.
+		// An imported stack account: ready_to_activate false, export omitted.
 		{"update, ready false, export omitted", true, types.BoolNull(), types.StringNull(), nil},
 	}
 	for _, tt := range rows {
@@ -487,14 +537,16 @@ func TestBillingV2AwsAccountModifyPlan(t *testing.T) {
 
 			state := testBillingAwsEmptyState(t)
 			if tt.update {
-				stored := testBillingAwsMapped(t, testBillingAwsPendingJSON)
+				// An imported stack account whose configuration omits
+				// ready_to_activate and the export, and changes timeouts.
+				stored := testBillingAwsMapped(t, testBillingAwsStackAccountJSON())
 				state = testBillingAwsState(t, stored)
-				planned = stored
-				planned.Timeouts = timeouts.Value{Object: types.ObjectValueMust(
-					map[string]attr.Type{"create": types.StringType, "read": types.StringType, "update": types.StringType, "delete": types.StringType},
-					map[string]attr.Value{"create": types.StringValue("10m"), "read": types.StringNull(), "update": types.StringNull(), "delete": types.StringNull()})}
+				planned = testBillingAwsUpdatePlan(ctx, stored)
+				planned.ExportName = types.StringUnknown()    // Optional+Computed, omitted
+				planned.ExportVersion = types.StringUnknown() // Optional+Computed, omitted
 				config = testBillingAwsModel(ctx)
 				config.AccountId = stored.AccountId
+				config.S3bucket = stored.S3bucket
 				config.Timeouts = planned.Timeouts
 			}
 
@@ -757,6 +809,7 @@ func TestBillingV2AwsAccountDelete(t *testing.T) {
 		{"gone at the delete", []string{`"b1.now"`}, []answer{notFound}, []string{`"b1.now"`}, nil, nil},
 		{"stale ETag is retried once with the current one", []string{`"b1.now"`, `"b1.newer"`}, []answer{stale, done},
 			[]string{`"b1.now"`, `"b1.newer"`}, nil, nil},
+		{"stale ETag, then gone at the re-read", []string{`"b1.now"`, ""}, []answer{stale}, []string{`"b1.now"`}, nil, nil},
 		{"stale twice is an error", []string{`"b1.now"`, `"b1.newer"`}, []answer{stale, stale},
 			[]string{`"b1.now"`, `"b1.newer"`}, []string{"Error: Error Deleting AWS Billing Account"}, []string{"status: 412"}},
 		{"blocked by Cloud Connect connections", []string{`"b1.now"`}, []answer{blocked}, []string{`"b1.now"`},
@@ -871,103 +924,174 @@ func TestBillingV2AwsAccountRead(t *testing.T) {
 }
 
 // Update runs only for a change of timeouts: it refreshes the computed
-// attributes with a GET and writes nothing.
+// attributes with a GET and writes nothing. The configuration omits the
+// export, which plans unknown on such an update; the API's value resolves it.
 func TestBillingV2AwsAccountUpdate(t *testing.T) {
 	ctx := t.Context()
-	rec := &testCCV2Server{}
-	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		rec.record(r)
-		writeCCV2Response(w, http.StatusOK, "application/json", testBillingAwsActiveJSON(`"b1.newer"`, false))
-	}))
-	r := newTestBillingAwsResource(t, server)
-
 	stored := testBillingAwsMapped(t, testBillingAwsActiveJSON(`"b1.a"`, true))
-	planned := stored
-	planned.Etag = types.StringUnknown()
-	planned.State = types.StringUnknown()
-	planned.Next = types.StringUnknown()
-	planned.ActivateTime = types.StringUnknown()
-	planned.Stack = resource_billing_v2_aws_account.NewStackValueUnknown()
-	planned.Exports = resource_billing_v2_aws_account.NewExportsValueUnknown()
-	planned.Errors = types.ListUnknown(testBillingAwsErrorType(ctx))
+	planned := testBillingAwsUpdatePlan(ctx, stored)
+	planned.ExportName = types.StringUnknown()
+	planned.ExportVersion = types.StringUnknown()
 
-	resp := &resource.UpdateResponse{State: testBillingAwsState(t, stored)}
-	r.Update(ctx, resource.UpdateRequest{Plan: testBillingAwsPlan(t, planned), State: testBillingAwsState(t, stored)}, resp)
-	if len(resp.Diagnostics) != 0 {
-		t.Fatalf("diagnostics: %v", resp.Diagnostics)
-	}
-	if requests := rec.all(); len(requests) != 1 || requests[0].method != http.MethodGet {
-		t.Errorf("requests = %+v, want one GET", requests)
-	}
-	var state billingV2AwsAccountResourceModel
-	resp.Diagnostics.Append(resp.State.Get(ctx, &state)...)
-	want := testBillingAwsMapped(t, testBillingAwsActiveJSON(`"b1.newer"`, false))
-	want.Activation = stored.Activation // from the create, kept by UseStateForUnknown
-	if got, w := testBillingAwsStateJSON(t, state), testBillingAwsStateJSON(t, want); got != w {
-		t.Errorf("state =\n%s\nwant\n%s", got, w)
-	}
+	t.Run("refreshes from a GET", func(t *testing.T) {
+		rec := &testCCV2Server{}
+		server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			rec.record(r)
+			writeCCV2Response(w, http.StatusOK, "application/json", testBillingAwsActiveJSON(`"b1.newer"`, false))
+		}))
+		r := newTestBillingAwsResource(t, server)
+
+		resp := &resource.UpdateResponse{State: testBillingAwsState(t, stored)}
+		r.Update(ctx, resource.UpdateRequest{Plan: testBillingAwsPlan(t, planned), State: testBillingAwsState(t, stored)}, resp)
+		if len(resp.Diagnostics) != 0 {
+			t.Fatalf("diagnostics: %v", resp.Diagnostics)
+		}
+		if requests := rec.all(); len(requests) != 1 || requests[0].method != http.MethodGet ||
+			requests[0].path != "/onboarding/v2/billing/aws/accounts/"+testBillingAwsAccountID {
+			t.Errorf("requests = %+v, want one GET of the account", requests)
+		}
+		var state billingV2AwsAccountResourceModel
+		resp.Diagnostics.Append(resp.State.Get(ctx, &state)...)
+		want := testBillingAwsMapped(t, testBillingAwsActiveJSON(`"b1.newer"`, false))
+		want.Activation = stored.Activation // from the create, kept by UseStateForUnknown
+		want.Timeouts = planned.Timeouts
+		if got, w := testBillingAwsStateJSON(t, state), testBillingAwsStateJSON(t, want); got != w {
+			t.Errorf("state =\n%s\nwant\n%s", got, w)
+		}
+	})
+
+	t.Run("account gone", func(t *testing.T) {
+		server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			writeCCV2Response(w, http.StatusNotFound, "application/problem+json", `{"title":"not found","status":404,"code":"not_found"}`)
+		}))
+		r := newTestBillingAwsResource(t, server)
+
+		resp := &resource.UpdateResponse{State: testBillingAwsState(t, stored)}
+		r.Update(ctx, resource.UpdateRequest{Plan: testBillingAwsPlan(t, planned), State: testBillingAwsState(t, stored)}, resp)
+		if got := summaries(resp.Diagnostics); !slices.Equal(got, []string{"Error: AWS Billing Account Not Found"}) {
+			t.Errorf("diagnostics = %v", got)
+		}
+	})
 }
 
 // TestBillingV2AwsAccountSchema_ReplaceDecisions runs the schema's plan
-// modifiers of the inputs with the values Terraform hands them: a configured
+// modifiers of the inputs with the request Terraform hands them: a configured
 // change replaces the account (the API cannot change it in place), while an
 // omitted export, which plans unknown when anything else changes (a change of
-// timeouts), keeps it.
+// timeouts), keeps it. Config, plan and state of each row are built from one
+// stored account, with the row's values in the attribute under test.
 func TestBillingV2AwsAccountSchema_ReplaceDecisions(t *testing.T) {
 	ctx := t.Context()
 	s := testBillingAwsSchema(t)
-	stored := testBillingAwsState(t, testBillingAwsMapped(t, testBillingAwsActiveJSON(`"b1.a"`, true)))
-	plan := testBillingAwsPlan(t, testBillingAwsCreatePlan(ctx)) // any non-null plan: an update
 
-	known, unknown, null := types.StringValue, types.StringUnknown(), types.StringNull()
-	for _, tt := range []struct {
+	str := func(v string) attr.Value { return types.StringValue(v) }
+	strNull, strUnknown := attr.Value(types.StringNull()), attr.Value(types.StringUnknown())
+	set := func(m *billingV2AwsAccountResourceModel, name string, v attr.Value) {
+		switch name {
+		case "account_id":
+			m.AccountId = v.(types.String)
+		case "s3bucket":
+			m.S3bucket = v.(types.String)
+		case "export_name":
+			m.ExportName = v.(types.String)
+		case "export_version":
+			m.ExportVersion = v.(types.String)
+		case "ready_to_activate":
+			m.ReadyToActivate = v.(types.Bool)
+		default:
+			t.Fatalf("unknown attribute %s", name)
+		}
+	}
+
+	type row struct {
 		name                   string
 		attr                   string
 		create                 bool
-		config, planned, prior types.String
+		otherChange            bool // timeouts change too: the volatile attributes plan unknown
+		config, planned, prior attr.Value
 		want                   bool
-	}{
-		{"export_name changed", "export_name", false, known("b"), known("b"), known("a"), true},
-		{"export_name unchanged", "export_name", false, known("a"), known("a"), known("a"), false},
-		{"export_name omitted, another attribute changed", "export_name", false, null, unknown, known("a"), false},
-		{"export_name omitted, nothing else changed", "export_name", false, null, known("a"), known("a"), false},
-		{"export_name from an unknown reference", "export_name", false, unknown, unknown, known("a"), true},
-		{"export_name on create", "export_name", true, known("a"), known("a"), null, false},
-		{"export_version changed", "export_version", false, known("1.0"), known("1.0"), known("2.0"), true},
-		{"export_version omitted, another attribute changed", "export_version", false, null, unknown, known("2.0"), false},
-		{"export_version set to the stored default", "export_version", false, known("2.0"), known("2.0"), known("2.0"), false},
-		{"s3bucket changed", "s3bucket", false, known("b"), known("b"), known("a"), true},
-		{"s3bucket set where the API recorded none", "s3bucket", false, known("b"), known("b"), null, true},
-		{"s3bucket unchanged", "s3bucket", false, known("a"), known("a"), known("a"), false},
-		{"account_id changed", "account_id", false, known("210987654321"), known("210987654321"), known(testBillingAwsAccountID), true},
-	} {
+	}
+	rows := []row{
+		{"export_name changed", "export_name", false, false, str("b"), str("b"), str("a"), true},
+		{"export_name unchanged", "export_name", false, false, str("a"), str("a"), str("a"), false},
+		{"export_name omitted, timeouts changed", "export_name", false, true, strNull, strUnknown, str("a"), false},
+		{"export_name omitted, nothing else changed", "export_name", false, false, strNull, str("a"), str("a"), false},
+		{"export_name from an unknown reference", "export_name", false, false, strUnknown, strUnknown, str("a"), true},
+		{"export_name on create", "export_name", true, false, str("a"), str("a"), strNull, false},
+		{"export_version changed", "export_version", false, false, str("1.0"), str("1.0"), str("2.0"), true},
+		{"export_version omitted, timeouts changed", "export_version", false, true, strNull, strUnknown, str("2.0"), false},
+		{"export_version set to the stored default", "export_version", false, false, str("2.0"), str("2.0"), str("2.0"), false},
+		{"s3bucket changed", "s3bucket", false, false, str("b"), str("b"), str("a"), true},
+		{"s3bucket set where the API recorded none", "s3bucket", false, false, str("b"), str("b"), strNull, true},
+		{"s3bucket unchanged, timeouts changed", "s3bucket", false, true, str("a"), str("a"), str("a"), false},
+		{"account_id changed", "account_id", false, false, str("210987654321"), str("210987654321"), str(testBillingAwsAccountID), true},
+		{"ready_to_activate set on an imported stack account", "ready_to_activate", false, false,
+			types.BoolValue(true), types.BoolValue(true), types.BoolValue(false), true},
+		{"ready_to_activate omitted on an imported stack account (default false)", "ready_to_activate", false, true,
+			types.BoolNull(), types.BoolValue(false), types.BoolValue(false), false},
+		{"ready_to_activate unchanged", "ready_to_activate", false, false,
+			types.BoolValue(true), types.BoolValue(true), types.BoolValue(true), false},
+	}
+	for _, tt := range rows {
 		t.Run(tt.name, func(t *testing.T) {
-			attr, ok := s.Attributes[tt.attr].(schema.StringAttribute)
-			if !ok {
+			var config, planned billingV2AwsAccountResourceModel
+			state := testBillingAwsEmptyState(t)
+			if tt.create {
+				config, planned = testBillingAwsConfig(ctx), testBillingAwsCreatePlan(ctx)
+			} else {
+				stored := testBillingAwsMapped(t, testBillingAwsActiveJSON(`"b1.a"`, true))
+				set(&stored, tt.attr, tt.prior)
+				state = testBillingAwsState(t, stored)
+				config = testBillingAwsInputsConfig(ctx, stored)
+				planned = stored
+				if tt.otherChange || !tt.planned.Equal(tt.prior) {
+					planned = testBillingAwsUpdatePlan(ctx, stored)
+					if !tt.otherChange {
+						planned.Timeouts = stored.Timeouts
+					}
+				}
+				if tt.otherChange {
+					config.Timeouts = planned.Timeouts
+				}
+			}
+			set(&config, tt.attr, tt.config)
+			set(&planned, tt.attr, tt.planned)
+
+			plan := testBillingAwsPlan(t, planned)
+			cfg := tfsdk.Config{Schema: s, Raw: testBillingAwsRaw(t, config)}
+			var got bool
+			switch a := s.Attributes[tt.attr].(type) {
+			case schema.StringAttribute:
+				req := planmodifier.StringRequest{
+					Path: path.Root(tt.attr), Config: cfg, Plan: plan, State: state,
+					ConfigValue: tt.config.(types.String), PlanValue: tt.planned.(types.String), StateValue: tt.prior.(types.String),
+				}
+				resp := &planmodifier.StringResponse{PlanValue: req.PlanValue}
+				for _, m := range a.PlanModifiers {
+					m.PlanModifyString(ctx, req, resp)
+				}
+				if resp.Diagnostics.HasError() {
+					t.Fatalf("diagnostics: %v", resp.Diagnostics)
+				}
+				got = resp.RequiresReplace
+			case schema.BoolAttribute:
+				req := planmodifier.BoolRequest{
+					Path: path.Root(tt.attr), Config: cfg, Plan: plan, State: state,
+					ConfigValue: tt.config.(types.Bool), PlanValue: tt.planned.(types.Bool), StateValue: tt.prior.(types.Bool),
+				}
+				resp := &planmodifier.BoolResponse{PlanValue: req.PlanValue}
+				for _, m := range a.PlanModifiers {
+					m.PlanModifyBool(ctx, req, resp)
+				}
+				if resp.Diagnostics.HasError() {
+					t.Fatalf("diagnostics: %v", resp.Diagnostics)
+				}
+				got = resp.RequiresReplace
+			default:
 				t.Fatalf("%s is %T", tt.attr, s.Attributes[tt.attr])
 			}
-			state := stored
-			if tt.create {
-				state = testBillingAwsEmptyState(t)
-			}
-			req := planmodifier.StringRequest{
-				Path:        path.Root(tt.attr),
-				ConfigValue: tt.config,
-				PlanValue:   tt.planned,
-				StateValue:  tt.prior,
-				Config:      tfsdk.Config{Schema: s, Raw: plan.Raw},
-				Plan:        plan,
-				State:       state,
-			}
-			resp := &planmodifier.StringResponse{PlanValue: req.PlanValue}
-			for _, m := range attr.PlanModifiers {
-				m.PlanModifyString(ctx, req, resp)
-			}
-			if resp.Diagnostics.HasError() {
-				t.Fatalf("diagnostics: %v", resp.Diagnostics)
-			}
-			if resp.RequiresReplace != tt.want {
-				t.Errorf("RequiresReplace = %v, want %v", resp.RequiresReplace, tt.want)
+			if got != tt.want {
+				t.Errorf("RequiresReplace = %v, want %v", got, tt.want)
 			}
 		})
 	}
@@ -1000,5 +1124,57 @@ func TestBillingV2AwsAccountCreate_AssetDiscoveryFailedWarns(t *testing.T) {
 	}
 	if state.Activation.AssetDiscovery.ValueString() != "failed" {
 		t.Errorf("activation.asset_discovery = %v", state.Activation.AssetDiscovery)
+	}
+}
+
+func TestAddBillingV2AwsCreateWarnings(t *testing.T) {
+	state := func(v modelsv2.AwsBillingAccountState) *modelsv2.AwsBillingAccountState { return &v }
+	next := func(v modelsv2.AwsBillingAccountNext) nullable.Nullable[modelsv2.AwsBillingAccountNext] {
+		return nullable.NewNullableWithValue(v)
+	}
+	activation := func(v string) *modelsv2.AwsBillingActivation {
+		return &modelsv2.AwsBillingActivation{AssetDiscovery: v}
+	}
+	const notActive = "DoiT created the billing onboarding of AWS account " + testBillingAwsAccountID + ", but billing is not active (%s). " +
+		"See errors in state, or the account in the DoiT console."
+
+	for _, tt := range []struct {
+		name    string
+		account modelsv2.AwsBillingAccount
+		want    []string // summary: detail
+	}{
+		{"active, discovery requested", modelsv2.AwsBillingAccount{State: state("active"), Activation: activation("requested")}, nil},
+		{"active, discovery of a future value", modelsv2.AwsBillingAccount{State: state("active"), Activation: activation("deferred")}, nil},
+		{"active, no activation", modelsv2.AwsBillingAccount{State: state("active")}, nil},
+		{"active, discovery failed", modelsv2.AwsBillingAccount{State: state("active"), Activation: activation("failed")},
+			[]string{"AWS Member Account Discovery Failed: Billing of AWS account " + testBillingAwsAccountID + " is active, but DoiT " +
+				"could not start the discovery of the organization's member accounts as DoiT assets. They appear with DoiT's next scheduled " +
+				"discovery. Resources that need those assets, such as Cloud Connect connections of the member accounts, may fail until then."}},
+		{"not active, with a next step", modelsv2.AwsBillingAccount{State: state("activation_failed"), Next: next("fix_export")},
+			[]string{"AWS Billing Not Active: " + fmt.Sprintf(notActive, "state activation_failed, next step fix_export")}},
+		{"not active, next null", modelsv2.AwsBillingAccount{State: state("exports_found"), Next: nullable.NewNullNullable[modelsv2.AwsBillingAccountNext]()},
+			[]string{"AWS Billing Not Active: " + fmt.Sprintf(notActive, "state exports_found")}},
+		{"no state", modelsv2.AwsBillingAccount{},
+			[]string{"AWS Billing Not Active: " + fmt.Sprintf(notActive, "state unknown")}},
+		// Discovery is only reported for an active account: it would
+		// contradict the not-active warning.
+		{"not active, discovery failed", modelsv2.AwsBillingAccount{State: state("no_exports"), Activation: activation("failed")},
+			[]string{"AWS Billing Not Active: " + fmt.Sprintf(notActive, "state no_exports")}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.account.AccountId = testBillingAwsAccountID
+			var diags diag.Diagnostics
+			addBillingV2AwsCreateWarnings(&diags, &tt.account)
+			var got []string
+			for _, d := range diags {
+				if d.Severity() != diag.SeverityWarning {
+					t.Errorf("%s is not a warning", d.Summary())
+				}
+				got = append(got, d.Summary()+": "+d.Detail())
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("warnings =\n%q\nwant\n%q", got, tt.want)
+			}
+		})
 	}
 }
