@@ -4,6 +4,373 @@
 	},
 	"resources": [
 		{
+			"name": "billing_v2_aws_account",
+			"schema": {
+				"attributes": [
+					{
+						"name": "account_id",
+						"string": {
+							"computed_optional_required": "required",
+							"description": "The 12-digit AWS management (payer) account ID. Immutable; another account is another resource.",
+							"validators": [
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "regexp"
+											},
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+											}
+										],
+										"schema_definition": "stringvalidator.RegexMatches(regexp.MustCompile(\"^[0-9]{12}$\"), \"\")"
+									}
+								}
+							]
+						}
+					},
+					{
+						"name": "export_name",
+						"string": {
+							"computed_optional_required": "computed_optional",
+							"description": "The Data Export or legacy Cost and Usage Report to activate billing with once discovery finds it, by its name in AWS. Billing then activates without another call.",
+							"validators": [
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+											}
+										],
+										"schema_definition": "stringvalidator.UTF8LengthBetween(1, 256)"
+									}
+								},
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "regexp"
+											},
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+											}
+										],
+										"schema_definition": "stringvalidator.RegexMatches(regexp.MustCompile(\"^[0-9A-Za-z!\\\\-_.*'()]+$\"), \"\")"
+									}
+								}
+							]
+						}
+					},
+					{
+						"name": "export_version",
+						"string": {
+							"computed_optional_required": "computed_optional",
+							"description": "`2.0` for a Data Export, `1.0` for a legacy Cost and Usage Report. Requires `exportName`; `2.0` when `exportName` is set without it.",
+							"validators": [
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "regexp"
+											},
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+											}
+										],
+										"schema_definition": "stringvalidator.RegexMatches(regexp.MustCompile(\"^[12]\\\\.0$\"), \"\")"
+									}
+								}
+							]
+						}
+					},
+					{
+						"name": "ready_to_activate",
+						"bool": {
+							"computed_optional_required": "computed_optional",
+							"default": {
+								"static": false
+							},
+							"description": "`true` when the `doitintl_cmp` role (see `resolveAwsBillingRequirements`) and the export named by `exportName` already exist in the account, so no CloudFormation stack is deployed: DoiT discovers the exports once and activates billing with `exportName` within the request. Requires `exportName`. Set on create only and stored on the account, which returns it; `PATCH` doesn't change it, and a create with the other value for an account already onboarding returns `409 conflict` (`details[].issue: delete_required`, or `billing_active` once billing is active); delete the account to change it."
+						}
+					},
+					{
+						"name": "s3bucket",
+						"string": {
+							"computed_optional_required": "required",
+							"description": "The S3 bucket the account's Data Export or Cost and Usage Report writes to: 3 to 63 lowercase letters, numbers, dots and hyphens, starting and ending with a letter or number, with no two dots in a row.",
+							"validators": [
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+											}
+										],
+										"schema_definition": "stringvalidator.UTF8LengthBetween(3, 63)"
+									}
+								},
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "regexp"
+											},
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+											}
+										],
+										"schema_definition": "stringvalidator.RegexMatches(regexp.MustCompile(\"^[a-z0-9](?:\\\\.?[a-z0-9-])*\\\\.?[a-z0-9]$\"), \"\")"
+									}
+								}
+							]
+						}
+					},
+					{
+						"name": "activate_time",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "When billing was activated; absent until then."
+						}
+					},
+					{
+						"name": "activation",
+						"single_nested": {
+							"computed_optional_required": "computed",
+							"attributes": [
+								{
+									"name": "asset_discovery",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "Whether discovery of the organization's member accounts as DoiT assets was `requested`, or `failed`. `failed` doesn't undo the activation; the assets appear with the next scheduled discovery. The list is open; handle values you don't recognise."
+									}
+								}
+							],
+							"description": "What DoiT triggered after it activated billing."
+						}
+					},
+					{
+						"name": "errors",
+						"list_nested": {
+							"computed_optional_required": "computed",
+							"nested_object": {
+								"attributes": [
+									{
+										"name": "message",
+										"string": {
+											"computed_optional_required": "computed"
+										}
+									},
+									{
+										"name": "step",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "The onboarding step that recorded the error: `init_onboarding`, `export_discovery`, `export_refresh` or `activation`. The list is open; handle values you don't recognise."
+										}
+									},
+									{
+										"name": "type",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "The error type, for example `role_not_assumable`, `incorrect_cur_file`, `export_not_found`, `account_already_connected`, `linked_account` or `general`."
+										}
+									},
+									{
+										"name": "update_time",
+										"string": {
+											"computed_optional_required": "computed"
+										}
+									}
+								]
+							},
+							"description": "The errors the onboarding steps recorded, by step."
+						}
+					},
+					{
+						"name": "etag",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Strong ETag of the account's onboarding state; it changes only when the account does."
+						}
+					},
+					{
+						"name": "exports",
+						"single_nested": {
+							"computed_optional_required": "computed",
+							"attributes": [
+								{
+									"name": "items",
+									"list_nested": {
+										"computed_optional_required": "computed",
+										"nested_object": {
+											"attributes": [
+												{
+													"name": "bucket",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "format",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "granularity",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "id",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "Stable identifier of the export across discoveries."
+													}
+												},
+												{
+													"name": "name",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "The export's name in AWS."
+													}
+												},
+												{
+													"name": "path_prefix",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "selected",
+													"bool": {
+														"computed_optional_required": "computed",
+														"description": "True for the export billing is active with."
+													}
+												},
+												{
+													"name": "validation_errors",
+													"list": {
+														"computed_optional_required": "computed",
+														"element_type": {
+															"string": {}
+														},
+														"description": "Why the export doesn't meet DoiT's requirements; empty when it does."
+													}
+												},
+												{
+													"name": "version",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												}
+											]
+										}
+									}
+								},
+								{
+									"name": "state",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								}
+							],
+							"description": "The exports the last discovery found in the account's bucket; absent before the first discovery."
+						}
+					},
+					{
+						"name": "id",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Resource identifier, the 12-digit AWS management account ID."
+						}
+					},
+					{
+						"name": "next",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "The next step, `null` once active. `deploy_stack`, `fix_export` and `fix_account` are fixed in AWS; `delete` starts again with another account. `discover` and `activate` are taken by DoiT on its own when `exportName` is set: poll the account until it is active. Without `exportName`, the onboarding is completed in the DoiT Console."
+						}
+					},
+					{
+						"name": "stack",
+						"single_nested": {
+							"computed_optional_required": "computed",
+							"attributes": [
+								{
+									"name": "parameters",
+									"map": {
+										"computed_optional_required": "computed",
+										"element_type": {
+											"string": {}
+										},
+										"description": "The stack's parameters: `CustomerId` (also the role's external ID) and `S3Bucket`."
+									}
+								},
+								{
+									"name": "quick_create_url",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "AWS Console link that opens the stack with its parameters filled in; absent without a bucket."
+									}
+								},
+								{
+									"name": "region",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								},
+								{
+									"name": "role_name",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "The IAM role the stack creates for DoiT."
+									}
+								},
+								{
+									"name": "stack_name",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								},
+								{
+									"name": "state",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "`pending` until DoiT can reach the stack's role, `connected` once it can, `failed` when it can't, `timed_out` when a pending stack has waited 10 minutes, and `skipped` when the account was created with `readyToActivate`, its role created without the stack (see `resolveAwsBillingRequirements`)."
+									}
+								},
+								{
+									"name": "template_url",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "The CloudFormation template to deploy."
+									}
+								},
+								{
+									"name": "update_time",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "When the account's onboarding was last updated, by any step."
+									}
+								}
+							],
+							"description": "The CloudFormation stack to deploy in the AWS management account, and its state. For an account created with `readyToActivate`, no stack is deployed: `state` is `skipped`, `updateTime` is set, `quickCreateUrl` is absent, and `templateUrl`, `stackName`, `region`, `roleName` and `parameters` are empty."
+						}
+					},
+					{
+						"name": "state",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Where the onboarding is: waiting for the stack, the stack's role unreachable, exports found, found but not meeting the requirements, none found yet, activation failed (the reason in `errors`), or billing active."
+						}
+					}
+				],
+				"description": "Onboard an AWS management (payer) account's Data Export or Cost and Usage Report for DoiT billing.",
+				"markdown_description": "Onboard an AWS management (payer) account's Data Export or Cost and Usage Report for DoiT billing."
+			}
+		},
+		{
 			"name": "billing_v2_gcp_account",
 			"schema": {
 				"attributes": [

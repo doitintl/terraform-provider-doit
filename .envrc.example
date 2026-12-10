@@ -65,6 +65,9 @@ export TEST_CUSTOMER_ID="your-customer-id"
 # export DOIT_HOST="https://api.doit.com"
 # export TEST_AWS_BILLING_ACCOUNT_ID="your-aws-management-account-id"
 # export TEST_AWS_BILLING_S3_BUCKET="your-export-bucket-name"
+# Data Export (2.0) writing to TEST_AWS_BILLING_S3_BUCKET, for doit_billing_v2_aws_account.
+# The account also needs the doitintl_cmp role and policy of doit_billing_v2_aws_requirements.
+# export TEST_AWS_BILLING_EXPORT_NAME="your-data-export-name"
 # export TEST_GCP_BILLING_ACCOUNT_ID="your-billing-account-id"  # used by these tests only: a connection the test finds is disconnected first; the roles from doit_billing_v2_gcp_requirements are granted. The test waits until DoiT has activated the connection, up to about 40 minutes
 # export TEST_GCP_BILLING_EXPORT_PROJECT="your-billing-export-project-id"
 # export TEST_GCP_BILLING_EXPORT_DATASET="your-billing-export-dataset"
