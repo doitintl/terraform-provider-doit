@@ -13,25 +13,20 @@ import (
 
 const testBillingV2AwsRequirementsAddr = "data.doit_billing_v2_aws_requirements.this"
 
-// TestAccBillingV2AwsRequirements resolves the requirements for the billing
-// test account. Every AWS billing route answers 403
+// TestAccBillingOnboardingAwsRequirements resolves the requirements for the
+// billing test account. Every AWS billing route answers 403
 // onboarding.billing_customer_type_unsupported for customers of a reseller
-// (MTS), so the test needs credentials of a direct-customer tenant and skips
-// unless TEST_AWS_BILLING_ACCOUNT_ID and TEST_AWS_BILLING_S3_BUCKET are set.
+// (MTS), so the test runs with the credentials of a direct-customer tenant, in
+// the onboarding acceptance workflow (see testAccOnboardingPreCheck).
 // The endpoint only reads, so it runs in parallel. It asserts the shape of the
 // result, not the policy contents, which DoiT may change.
-func TestAccBillingV2AwsRequirements(t *testing.T) {
+func TestAccBillingOnboardingAwsRequirements(t *testing.T) {
 	accountID := os.Getenv("TEST_AWS_BILLING_ACCOUNT_ID")
 	bucket := os.Getenv("TEST_AWS_BILLING_S3_BUCKET")
 	resource.ParallelTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
-		PreCheck: func() {
-			testAccPreCheckFunc(t)()
-			if accountID == "" || bucket == "" {
-				t.Skip("TEST_AWS_BILLING_ACCOUNT_ID and TEST_AWS_BILLING_S3_BUCKET must be set (direct-customer tenant only)")
-			}
-		},
-		TerraformVersionChecks: testAccTFVersionChecks,
+		PreCheck:                 testAccOnboardingPreCheck(t, "Aws", "TEST_AWS_BILLING_ACCOUNT_ID", "TEST_AWS_BILLING_S3_BUCKET"),
+		TerraformVersionChecks:   testAccTFVersionChecks,
 		Steps: []resource.TestStep{
 			{
 				Config: fmt.Sprintf(`

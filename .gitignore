@@ -40,6 +40,7 @@ website/vendor
 *.winfile eol=crlf
 .direnv/
 .envrc.local
+.envrc.onboarding
 custom-gcl
 
 # Compiled provider binary (build artifact)
@@ -47,6 +48,7 @@ custom-gcl
 
 # gotestsum JUnit report output
 test-results.xml
+test-results-onboarding.xml
 
 # Claude Code machine-local settings.
 # The .claude/skills -> ../.agents/skills symlink IS tracked; see .agents/skills/README.md
