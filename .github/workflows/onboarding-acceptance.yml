@@ -58,17 +58,18 @@ jobs:
           persist-credentials: false
 
       # Only pull requests and pushes are filtered by path. A cloud's filter is
-      # the shared code plus the files whose name has "billing" and the cloud in
-      # it, in the provider directory and in the generated packages.
+      # the files whose name has "billing" and the cloud in it, in the provider
+      # directory and in the generated packages, plus what all clouds share.
+      # Code that nearly every change touches (provider.go, client.go,
+      # models/v2) is left out on purpose: it would start a long run for almost
+      # every pull request. The weekly run covers a regression there.
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         if: github.event_name == 'pull_request' || github.event_name == 'push'
         with:
           filters: |
             shared: &shared
-              - 'internal/provider/models/v2/**'
-              - 'internal/provider/client.go'
-              - 'internal/provider/onboarding*'
+              - 'internal/provider/onboarding_acc_test.go'
               - '.github/workflows/onboarding-acceptance.yml'
             aws:
               - *shared
@@ -107,6 +108,24 @@ jobs:
           echo "clouds=$clouds" >> "$GITHUB_OUTPUT"
           echo "Clouds to test: $clouds"
 
+      # GitHub passes no secrets to a pull request from a fork, and the tests
+      # cannot run without them. Stop here, in seconds: the test job would first
+      # wait for its concurrency group behind any running job, and, as the
+      # newest waiting job, cancel an older one waiting there. A maintainer can
+      # run the tests for the fork's branch, once they have read its code (the
+      # tests get the token): push it to this repository and open a pull request
+      # from there.
+      - name: Check that secrets are available
+        if: github.event_name == 'pull_request' && steps.clouds.outputs.clouds != '[]'
+        env:
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          CLOUDS: ${{ steps.clouds.outputs.clouds }}
+        run: |
+          if [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; then
+            echo "::error title=Onboarding acceptance tests cannot run::This pull request is from a fork ($HEAD_REPO), and GitHub passes no secrets to those, so the tests of $CLOUDS cannot reach the API. A maintainer has to run them: push the branch to $GITHUB_REPOSITORY and open a pull request from there."
+            exit 1
+          fi
+
   test:
     name: Onboarding Acceptance Tests (${{ matrix.cloud }})
     runs-on: ubuntu-latest
@@ -131,8 +150,8 @@ jobs:
     # prints the goroutine dump. This catches hangs outside go test.
     timeout-minutes: 135
     steps:
-      # GitHub passes neither secrets nor environments to workflows run for a
-      # pull request from a fork. Fail at once with the reason.
+      # Pull requests from forks never get here (see "Check that secrets are
+      # available"). This catches an environment that lacks the credentials.
       - name: Check acceptance test credentials
         env:
           DOIT_API_TOKEN: ${{ secrets.DOIT_API_TOKEN }}
