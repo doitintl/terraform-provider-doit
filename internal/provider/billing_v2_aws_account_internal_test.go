@@ -972,3 +972,33 @@ func TestBillingV2AwsAccountSchema_ReplaceDecisions(t *testing.T) {
 		})
 	}
 }
+
+// A create that activated billing but could not start the discovery of the
+// member accounts saves the account and warns; "requested" does not warn
+// (TestBillingV2AwsAccountCreate).
+func TestBillingV2AwsAccountCreate_AssetDiscoveryFailedWarns(t *testing.T) {
+	ctx := t.Context()
+	body := strings.Replace(testBillingAwsActiveJSON(`"b1.a"`, true), `"assetDiscovery": "requested"`, `"assetDiscovery": "failed"`, 1)
+	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writeCCV2Response(w, http.StatusCreated, "application/json", body)
+	}))
+	r := newTestBillingAwsResource(t, server)
+
+	resp := &resource.CreateResponse{State: testBillingAwsEmptyState(t)}
+	r.Create(ctx, resource.CreateRequest{Plan: testBillingAwsPlan(t, testBillingAwsCreatePlan(ctx))}, resp)
+
+	if got := summaries(resp.Diagnostics); !slices.Equal(got, []string{"Warning: AWS Member Account Discovery Failed"}) {
+		t.Fatalf("diagnostics = %v, want one discovery warning", got)
+	}
+	if detail := resp.Diagnostics[0].Detail(); !strings.Contains(detail, testBillingAwsAccountID+" is active") {
+		t.Errorf("detail = %q", detail)
+	}
+	var state billingV2AwsAccountResourceModel
+	resp.Diagnostics.Append(resp.State.Get(ctx, &state)...)
+	if got, want := testBillingAwsStateJSON(t, state), testBillingAwsStateJSON(t, testBillingAwsMapped(t, body)); got != want {
+		t.Errorf("state =\n%s\nwant\n%s", got, want)
+	}
+	if state.Activation.AssetDiscovery.ValueString() != "failed" {
+		t.Errorf("activation.asset_discovery = %v", state.Activation.AssetDiscovery)
+	}
+}

@@ -75,7 +75,7 @@ func (r *billingV2AwsAccountResource) Schema(ctx context.Context, _ resource.Sch
 		"and its billing connection.** The API refuses it while Cloud Connect connections use those assets. " +
 		"Consider `lifecycle { prevent_destroy = true }`. The IAM role, its policy and the export stay in AWS.\n\n" +
 		"-> A role created moments before the create may not be assumable yet: DoiT then tries it once more after 30 seconds. " +
-		"Keep the provider's `request_timeout` at 60 seconds or more, or that retry is cut off. " +
+		"The provider's `request_timeout` (more than 120 seconds, 150 by default) leaves room for that retry. " +
 		"A create that fails saves nothing in state; DoiT keeps the account with the error recorded, and the next apply " +
 		"discovers and activates again."
 
@@ -259,6 +259,13 @@ func (r *billingV2AwsAccountResource) Create(ctx context.Context, req resource.C
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 
+	// The list of values is open; only the documented failure is reported.
+	if a := createResp.JSON201.Activation; a != nil && a.AssetDiscovery == billingV2AwsAssetDiscoveryFailed {
+		resp.Diagnostics.AddWarning("AWS Member Account Discovery Failed",
+			fmt.Sprintf("Billing of AWS account %s is active, but DoiT could not start the discovery of the organization's "+
+				"member accounts as DoiT assets. They appear with DoiT's next scheduled discovery. Resources that need those assets, "+
+				"such as Cloud Connect connections of the member accounts, may fail until then.", apiReq.AccountId))
+	}
 	if s := createResp.JSON201.State; s == nil || *s != modelsv2.AwsBillingAccountStateActive {
 		resp.Diagnostics.AddWarning("AWS Billing Not Active",
 			fmt.Sprintf("DoiT created the billing onboarding of AWS account %s, but billing is not active (state %s, next step %s). "+

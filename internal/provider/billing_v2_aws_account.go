@@ -43,6 +43,12 @@ const (
 	problemCodeDeleteBlockedByDep = "delete_blocked_by_dependencies"
 )
 
+// billingV2AwsAssetDiscoveryFailed is activation.assetDiscovery of a create
+// that activated billing but could not start the discovery of the member
+// accounts as DoiT assets. It does not undo the activation; the next
+// scheduled discovery finds them.
+const billingV2AwsAssetDiscoveryFailed = "failed"
+
 // populateState fetches the account and maps it into state. On 404 it sets
 // state.Id to null, so Read removes the resource.
 func (r *billingV2AwsAccountResource) populateState(ctx context.Context, state *billingV2AwsAccountResourceModel) diag.Diagnostics {
