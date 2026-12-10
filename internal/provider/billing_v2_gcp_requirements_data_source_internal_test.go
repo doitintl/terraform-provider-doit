@@ -5,129 +5,189 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_billing_v2_gcp_requirements"
-	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
+	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
+	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
-	"github.com/hashicorp/terraform-plugin-go/tftypes"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
-// readBillingV2GcpRequirementsTestConfig reads the data source. Its only input
-// is timeouts.
-func readBillingV2GcpRequirementsTestConfig(t *testing.T, d *billingV2GcpRequirementsDataSource, unknownTimeouts bool) (billingV2GcpRequirementsDataSourceModel, *datasource.ReadResponse) {
+// The JSON-form helpers (testCCV2ReqConfig, testCCV2ReqJSON,
+// assertCCV2ReqEqualJSON, newTestCCV2ReqServerAt, testCCV2ReqReadWith) are
+// shared with cloudconnect_v2_aws_requirements_internal_test.go.
+
+const testBillingV2GcpReqPath = "/onboarding/v2/billing/gcp/requirements"
+
+const testBillingV2GcpReqResponse = `{
+  "serviceAccountEmail": "doit-billing@example-project.iam.gserviceaccount.com",
+  "grants": [
+    {"role": "roles/billing.viewer", "target": "billing_account"},
+    {"role": "roles/bigquery.dataViewer", "target": "export_dataset"}
+  ],
+  "prerequisites": ["Enable the detailed usage cost export."]
+}`
+
+func testBillingV2GcpReqSchema(t *testing.T) schema.Schema {
 	t.Helper()
-	ctx := t.Context()
-
-	schemaResp := &datasource.SchemaResponse{}
-	d.Schema(ctx, datasource.SchemaRequest{}, schemaResp)
-	if schemaResp.Diagnostics.HasError() {
-		t.Fatalf("schema diagnostics: %v", schemaResp.Diagnostics)
-	}
-
-	attrTypes := map[string]tftypes.Type{}
-	values := map[string]tftypes.Value{}
-	for name, a := range schemaResp.Schema.Attributes {
-		tfType := a.GetType().TerraformType(ctx)
-		attrTypes[name] = tfType
-		values[name] = tftypes.NewValue(tfType, nil)
-	}
-	if unknownTimeouts {
-		values["timeouts"] = tftypes.NewValue(attrTypes["timeouts"], tftypes.UnknownValue)
-	}
-
-	resp := &datasource.ReadResponse{State: tfsdk.State{Schema: schemaResp.Schema}}
-	d.Read(ctx, datasource.ReadRequest{Config: tfsdk.Config{
-		Schema: schemaResp.Schema,
-		Raw:    tftypes.NewValue(tftypes.Object{AttributeTypes: attrTypes}, values),
-	}}, resp)
-
-	var data billingV2GcpRequirementsDataSourceModel
-	if !resp.Diagnostics.HasError() {
-		if diags := resp.State.Get(ctx, &data); diags.HasError() {
-			t.Fatalf("state: %v", diags)
-		}
-	}
-	return data, resp
+	return testCCV2ReqSchemaOf(t, NewBillingV2GcpRequirementsDataSource)
 }
 
-func TestBillingV2GcpRequirementsDataSource_Read(t *testing.T) {
-	server, _ := newOnboardingTestServer(t, map[string][]func(http.ResponseWriter){
-		http.MethodPost: {jsonResponse(http.StatusOK, `{"serviceAccountEmail":"doit-billing@example-project.iam.gserviceaccount.com",`+
-			`"grants":[{"role":"roles/billing.viewer","target":"billing_account"},{"role":"roles/bigquery.dataViewer","target":"export_dataset"}],`+
-			`"prerequisites":["Enable the detailed usage cost export."]}`)},
-	})
-	d := &billingV2GcpRequirementsDataSource{client: newTestV2Client(t, server)}
+func newTestBillingV2GcpReqServer(t *testing.T, status int, contentType, body string) *testCCV2ReqServer {
+	t.Helper()
+	return newTestCCV2ReqServerAt(t, testBillingV2GcpReqPath, status, contentType, body)
+}
 
-	data, resp := readBillingV2GcpRequirementsTestConfig(t, d, false)
+func testBillingV2GcpReqRead(t *testing.T, server *testCCV2ReqServer, config tfsdk.Config) datasource.ReadResponse {
+	t.Helper()
+	return testCCV2ReqReadWith(t, NewBillingV2GcpRequirementsDataSource, server.Server, config)
+}
+
+func TestBillingV2GcpRequirementsRead_RequestAndMapping(t *testing.T) {
+	s := testBillingV2GcpReqSchema(t)
+	server := newTestBillingV2GcpReqServer(t, http.StatusOK, "application/json", testBillingV2GcpReqResponse)
+	resp := testBillingV2GcpReqRead(t, server, testCCV2ReqConfig(t, s, nil))
 	if resp.Diagnostics.HasError() {
-		t.Fatalf("unexpected diagnostics: %v", resp.Diagnostics)
+		t.Fatal(resp.Diagnostics)
+	}
+	if got := server.calls.Load(); got != 1 {
+		t.Fatalf("requests = %d, want 1", got)
+	}
+	// The operation has no request body; the server checks method, path, the
+	// absence of a query and of an Idempotency-Key.
+	if body := <-server.bodies; len(body) != 0 {
+		t.Errorf("request body = %q, want none", body)
 	}
 
-	if got := data.ServiceAccountEmail.ValueString(); got != "doit-billing@example-project.iam.gserviceaccount.com" {
-		t.Errorf("service_account_email = %q", got)
-	}
-	var grants []datasource_billing_v2_gcp_requirements.GrantsValue
-	if diags := data.Grants.ElementsAs(t.Context(), &grants, false); diags.HasError() {
-		t.Fatalf("grants: %v", diags)
-	}
-	var got []string
-	for _, grant := range grants {
-		got = append(got, grant.Role.ValueString()+" on "+grant.Target.ValueString())
-	}
-	if want := "roles/billing.viewer on billing_account, roles/bigquery.dataViewer on export_dataset"; strings.Join(got, ", ") != want {
-		t.Errorf("grants = %v, want %s", got, want)
-	}
-	if got := len(data.Prerequisites.Elements()); got != 1 {
-		t.Errorf("prerequisites = %d elements, want 1", got)
-	}
-}
-
-func TestBillingV2GcpRequirementsDataSource_UnknownConfig(t *testing.T) {
-	server, recorder := newOnboardingTestServer(t, nil)
-	d := &billingV2GcpRequirementsDataSource{client: newTestV2Client(t, server)}
-
-	data, resp := readBillingV2GcpRequirementsTestConfig(t, d, true)
-	if resp.Diagnostics.HasError() {
-		t.Fatalf("unexpected diagnostics: %v", resp.Diagnostics)
-	}
-
-	if !data.ServiceAccountEmail.IsUnknown() || !data.Grants.IsUnknown() || !data.Prerequisites.IsUnknown() {
-		t.Errorf("results are not all unknown: %+v", data)
-	}
-	if got := len(recorder.requestKeys(http.MethodPost)); got != 0 {
-		t.Errorf("requests = %d, want 0 while the configuration is not fully known", got)
-	}
-}
-
-func TestBillingV2GcpRequirementsDataSource_ReportsARefusal(t *testing.T) {
-	server, _ := newOnboardingTestServer(t, map[string][]func(http.ResponseWriter){
-		http.MethodPost: {problemResponse(http.StatusForbidden, "forbidden", false)},
+	assertCCV2ReqEqualJSON(t, "state", testCCV2ReqJSON(t, resp.State.Raw), map[string]any{
+		"timeouts":              nil,
+		"service_account_email": "doit-billing@example-project.iam.gserviceaccount.com",
+		"grants": []any{
+			map[string]any{"role": "roles/billing.viewer", "target": "billing_account"},
+			map[string]any{"role": "roles/bigquery.dataViewer", "target": "export_dataset"},
+		},
+		"prerequisites": []any{"Enable the detailed usage cost export."},
 	})
-	d := &billingV2GcpRequirementsDataSource{client: newTestV2Client(t, server)}
+}
 
-	_, resp := readBillingV2GcpRequirementsTestConfig(t, d, false)
-
-	errs := resp.Diagnostics.Errors()
-	if len(errs) != 1 || errs[0].Summary() != "Error Reading GCP Billing Requirements" {
-		t.Fatalf("errors = %v, want one read error", errs)
+// Lists the API sends empty, leaves out or sends as null are empty in state,
+// never null, so that a module can iterate them.
+func TestBillingV2GcpRequirementsRead_NoGrantsOrPrerequisites(t *testing.T) {
+	s := testBillingV2GcpReqSchema(t)
+	for name, body := range map[string]string{
+		"empty":   `{"serviceAccountEmail": "doit-billing@example-project.iam.gserviceaccount.com", "grants": [], "prerequisites": []}`,
+		"missing": `{"serviceAccountEmail": "doit-billing@example-project.iam.gserviceaccount.com"}`,
+		"null":    `{"serviceAccountEmail": "doit-billing@example-project.iam.gserviceaccount.com", "grants": null, "prerequisites": null}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			server := newTestBillingV2GcpReqServer(t, http.StatusOK, "application/json", body)
+			resp := testBillingV2GcpReqRead(t, server, testCCV2ReqConfig(t, s, nil))
+			if resp.Diagnostics.HasError() {
+				t.Fatal(resp.Diagnostics)
+			}
+			assertCCV2ReqEqualJSON(t, "state", testCCV2ReqJSON(t, resp.State.Raw), map[string]any{
+				"timeouts":              nil,
+				"service_account_email": "doit-billing@example-project.iam.gserviceaccount.com",
+				"grants":                []any{},
+				"prerequisites":         []any{},
+			})
+		})
 	}
 }
 
-// Lists the API leaves out read as empty, never null, so that a module can
-// iterate them.
-func TestMapBillingV2GcpRequirementsToModel_NoGrantsOrPrerequisites(t *testing.T) {
-	var data billingV2GcpRequirementsDataSourceModel
-	diags := mapBillingV2GcpRequirementsToModel(t.Context(), &modelsv2.GcpBillingRequirementsResponse{
-		ServiceAccountEmail: "doit-billing@example-project.iam.gserviceaccount.com",
-	}, &data)
-	if diags.HasError() {
-		t.Fatalf("diagnostics: %v", diags)
+func TestBillingV2GcpRequirementsRead_Errors(t *testing.T) {
+	s := testBillingV2GcpReqSchema(t)
+	for _, tc := range []struct {
+		name        string
+		status      int
+		contentType string
+		body        string
+		want        []string
+	}{
+		{
+			name:        "reader mismatch",
+			status:      http.StatusConflict,
+			contentType: "application/problem+json",
+			body: `{"type":"https://developer.doit.com/errors/onboarding.billing_reader_mismatch",` +
+				`"title":"DoiT's record of the customer's billing service account is inconsistent; contact DoiT support","status":409,` +
+				`"detail":"The customer has more than one billing service account on record.",` +
+				`"instance":"https://api.doit.com/requests/req_1","code":"onboarding.billing_reader_mismatch","retryable":false}`,
+			want: []string{
+				"Could not resolve GCP billing requirements: DoiT's record of the customer's billing service account is inconsistent; contact DoiT support (HTTP 409, onboarding.billing_reader_mismatch).",
+				"The customer has more than one billing service account on record.",
+				"Request ID: req_1",
+			},
+		},
+		{
+			name:        "forbidden",
+			status:      http.StatusForbidden,
+			contentType: "application/problem+json",
+			body: `{"type":"https://developer.doit.com/errors/forbidden","title":"Forbidden","status":403,` +
+				`"detail":"The token lacks the required permission.",` +
+				`"instance":"https://api.doit.com/requests/req_2","code":"forbidden","retryable":false}`,
+			want: []string{
+				"(HTTP 403, forbidden)",
+				"The token lacks the required permission.",
+				"Request ID: req_2",
+			},
+		},
+		{
+			name:        "success without JSON",
+			status:      http.StatusOK,
+			contentType: "text/plain",
+			body:        "unexpected",
+			want:        []string{"status: 200, body: unexpected"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := newTestBillingV2GcpReqServer(t, tc.status, tc.contentType, tc.body)
+			resp := testBillingV2GcpReqRead(t, server, testCCV2ReqConfig(t, s, nil))
+			if got := resp.Diagnostics.ErrorsCount(); got != 1 {
+				t.Fatalf("errors = %d, want 1: %v", got, resp.Diagnostics)
+			}
+			if got := resp.Diagnostics.Errors()[0].Summary(); got != "Error Reading GCP Billing Requirements" {
+				t.Errorf("summary = %q", got)
+			}
+			detail := resp.Diagnostics.Errors()[0].Detail()
+			for _, want := range tc.want {
+				if !strings.Contains(detail, want) {
+					t.Errorf("detail %q does not contain %q", detail, want)
+				}
+			}
+			if !resp.State.Raw.IsNull() {
+				t.Fatal("a failed read must not write state")
+			}
+		})
 	}
+}
 
-	if data.Grants.IsNull() || len(data.Grants.Elements()) != 0 {
-		t.Errorf("grants = %v, want an empty list", data.Grants)
+// timeouts is the only input, so an unknown timeout is the only way the
+// configuration can be not fully known: no request, every result unknown,
+// timeouts as configured.
+func TestBillingV2GcpRequirementsRead_UnknownConfig(t *testing.T) {
+	s := testBillingV2GcpReqSchema(t)
+	server := newTestBillingV2GcpReqServer(t, http.StatusOK, "application/json", testBillingV2GcpReqResponse)
+	unknownTimeouts := timeouts.Value{Object: types.ObjectValueMust(
+		map[string]attr.Type{"read": types.StringType},
+		map[string]attr.Value{"read": types.StringUnknown()})}
+	resp := testBillingV2GcpReqRead(t, server, testCCV2ReqConfig(t, s, map[string]attr.Value{"timeouts": unknownTimeouts}))
+	if resp.Diagnostics.HasError() {
+		t.Fatal(resp.Diagnostics)
 	}
-	if data.Prerequisites.IsNull() || len(data.Prerequisites.Elements()) != 0 {
-		t.Errorf("prerequisites = %v, want an empty list", data.Prerequisites)
+	if got := server.calls.Load(); got != 0 {
+		t.Fatalf("requests = %d, want 0", got)
+	}
+	assertCCV2ReqEqualJSON(t, "state", testCCV2ReqJSON(t, resp.State.Raw), map[string]any{
+		"timeouts":              map[string]any{"read": testCCV2ReqUnknown},
+		"service_account_email": testCCV2ReqUnknown,
+		"grants":                testCCV2ReqUnknown,
+		"prerequisites":         testCCV2ReqUnknown,
+	})
+}
+
+func TestBillingV2GcpRequirementsSchema_GrantsDescription(t *testing.T) {
+	got := testBillingV2GcpReqSchema(t).Attributes["grants"].GetMarkdownDescription()
+	if !strings.Contains(got, "`service_account_email`") || strings.Contains(got, "serviceAccountEmail") {
+		t.Errorf("grants description = %q, want it to name service_account_email", got)
 	}
 }

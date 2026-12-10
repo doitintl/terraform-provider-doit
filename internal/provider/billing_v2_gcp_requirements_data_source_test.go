@@ -1,6 +1,7 @@
 package provider_test
 
 import (
+	"regexp"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -23,11 +24,14 @@ func TestAccOnboardingGcpBillingRequirements(t *testing.T) {
 				Config: `data "doit_billing_v2_gcp_requirements" "this" {}`,
 				ConfigStateChecks: []statecheck.StateCheck{
 					statecheck.ExpectKnownValue("data.doit_billing_v2_gcp_requirements.this", tfjsonpath.New("service_account_email"),
-						knownvalue.NotNull()),
+						knownvalue.StringRegexp(regexp.MustCompile(`^[^@\s]+@[^@\s]+\.iam\.gserviceaccount\.com$`))),
+					// The roles are DoiT's to change; where each is granted is documented.
 					statecheck.ExpectKnownValue("data.doit_billing_v2_gcp_requirements.this", tfjsonpath.New("grants"),
-						knownvalue.ListSizeExact(2)),
-					statecheck.ExpectKnownValue("data.doit_billing_v2_gcp_requirements.this", tfjsonpath.New("prerequisites"),
-						knownvalue.NotNull()),
+						knownvalue.ListExact([]knownvalue.Check{
+							knownvalue.ObjectPartial(map[string]knownvalue.Check{"target": knownvalue.StringExact("billing_account")}),
+							knownvalue.ObjectPartial(map[string]knownvalue.Check{"target": knownvalue.StringExact("export_dataset")}),
+						})),
+					statecheck.ExpectKnownValue("data.doit_billing_v2_gcp_requirements.this", tfjsonpath.New("prerequisites"), nonEmptyList{}),
 				},
 			},
 		},

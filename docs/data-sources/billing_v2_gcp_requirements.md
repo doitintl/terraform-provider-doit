@@ -34,7 +34,7 @@ output "doit_service_account" {
 
 ### Read-Only
 
-- `grants` (Attributes List) IAM roles to grant to `serviceAccountEmail` before connecting, always in this order. (see [below for nested schema](#nestedatt--grants))
+- `grants` (Attributes List) IAM roles to grant to `service_account_email` before connecting, always in this order. (see [below for nested schema](#nestedatt--grants))
 - `prerequisites` (List of String) Setup steps Google offers no API for, to complete before connecting.
 - `service_account_email` (String) DoiT service account that reads the billing account and its export.
 
