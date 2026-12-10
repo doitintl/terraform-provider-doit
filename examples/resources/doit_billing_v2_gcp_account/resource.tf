@@ -18,8 +18,8 @@ resource "google_billing_account_iam_member" "doit" {
 # An access entry, not google_bigquery_dataset_iam_member: the IAM resources
 # remove authorized views from the dataset. Leave this resource out when the
 # dataset already grants the service account, as it does after billing was
-# connected in the DoiT console: Google refuses a second entry and cannot
-# import the existing one.
+# connected in the DoiT console: the google provider refuses a second entry
+# and cannot import the existing one.
 resource "google_bigquery_dataset_access" "doit" {
   for_each = toset([for grant in data.doit_billing_v2_gcp_requirements.this.grants : grant.role if grant.target == "export_dataset"])
 

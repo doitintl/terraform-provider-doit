@@ -7,10 +7,7 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_billing_v2_gcp_requirements"
 	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
-	"github.com/hashicorp/terraform-plugin-framework/diag"
-	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
 var _ datasource.DataSource = (*billingV2GcpRequirementsDataSource)(nil)
@@ -51,6 +48,11 @@ func (d *billingV2GcpRequirementsDataSource) Schema(ctx context.Context, _ datas
 		"The first read for a customer reserves its DoiT service account; later reads return the same account."
 	s.MarkdownDescription = s.Description
 
+	// The spec names the API's field.
+	setDataSourceAttributeDescriptions(s.Attributes, map[string]string{
+		"grants": "IAM roles to grant to `service_account_email` before connecting, always in this order.",
+	})
+
 	s.Attributes["timeouts"] = timeouts.Attributes(ctx)
 
 	rejectNullDataSourceCollectionElements(s.Attributes)
@@ -75,9 +77,7 @@ func (d *billingV2GcpRequirementsDataSource) Read(ctx context.Context, req datas
 
 	// The only input is timeouts; an unknown one defers the read.
 	if !req.Config.Raw.IsFullyKnown() {
-		data.ServiceAccountEmail = types.StringUnknown()
-		data.Grants = types.ListUnknown(datasource_billing_v2_gcp_requirements.GrantsValue{}.Type(ctx))
-		data.Prerequisites = types.ListUnknown(types.StringType)
+		setBillingV2GcpRequirementsUnknown(ctx, &data)
 		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 		return
 	}
@@ -105,37 +105,4 @@ func (d *billingV2GcpRequirementsDataSource) Read(ctx context.Context, req datas
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
-}
-
-// mapBillingV2GcpRequirementsToModel maps the requirements response. Lists are
-// empty, never null, when the API returns none.
-func mapBillingV2GcpRequirementsToModel(ctx context.Context, resp *modelsv2.GcpBillingRequirementsResponse, data *billingV2GcpRequirementsDataSourceModel) diag.Diagnostics {
-	var diags diag.Diagnostics
-
-	data.ServiceAccountEmail = types.StringValue(string(resp.ServiceAccountEmail))
-
-	grants := make([]datasource_billing_v2_gcp_requirements.GrantsValue, 0, len(resp.Grants))
-	for _, grant := range resp.Grants {
-		value, d := datasource_billing_v2_gcp_requirements.NewGrantsValue(
-			datasource_billing_v2_gcp_requirements.GrantsValue{}.AttributeTypes(ctx),
-			map[string]attr.Value{
-				"role":   types.StringValue(grant.Role),
-				"target": types.StringValue(string(grant.Target)),
-			},
-		)
-		diags.Append(d...)
-		grants = append(grants, value)
-	}
-	if diags.HasError() {
-		return diags
-	}
-
-	var d diag.Diagnostics
-	data.Grants, d = types.ListValueFrom(ctx, datasource_billing_v2_gcp_requirements.GrantsValue{}.Type(ctx), grants)
-	diags.Append(d...)
-
-	data.Prerequisites, d = mapStringList(ctx, &resp.Prerequisites)
-	diags.Append(d...)
-
-	return diags
 }

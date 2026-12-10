@@ -120,15 +120,11 @@ func (d *billingV2GcpAccountDataSource) Read(ctx context.Context, req datasource
 		return
 	}
 
-	account := apiResp.JSON200
-	data.BillingAccountId = types.StringValue(account.BillingAccountId)
-	data.ExportProjectId = types.StringPointerValue(account.ExportProjectId)
-	data.ExportDatasetId = types.StringPointerValue(account.ExportDatasetId)
-	data.FailureReason = types.StringPointerValue(account.FailureReason)
-	data.Status = types.StringNull()
-	if account.Status != nil {
-		data.Status = types.StringValue(string(*account.Status))
-	}
+	// The data source's generated model has the resource's attributes, so the
+	// resource's mapper fills it.
+	var mapped billingV2GcpAccountResourceModel
+	mapBillingV2GcpAccountToModel(apiResp.JSON200, &mapped)
+	data.BillingV2GcpAccountModel = datasource_billing_v2_gcp_account.BillingV2GcpAccountModel(mapped.BillingV2GcpAccountModel)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
