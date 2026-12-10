@@ -43,22 +43,22 @@ export TEST_CUSTOMER_ID="your-customer-id"
 # export TEST_GCP_DATASET_ID="your_dataset"  # optional: a BigQuery dataset in TEST_GCP_PROJECT_ID, or other-project.your_dataset
 # export TEST_GCP_DATASET_SERVICE_ACCOUNT_EMAIL="your-dataset-sa@your-gcp-project-id.iam.gserviceaccount.com"  # in TEST_GCP_PROJECT_ID, may be the same service account; holds the ps4commitments-cud-export permissions on the dataset and its project
 # export TEST_GCP_DATASET_SERVICE_ACCOUNT_UNIQUE_ID="your-dataset-service-account-unique-id"
-# Azure tenant and management groups for doit_cloudconnect_v2_azure_management_group.
-# The tenant must not be connected to another DoiT customer; DoiT's application
-# needs Reader at both groups, assigned with your customer binding as description.
+# Azure tenant and management group for the read-only doit_cloudconnect_v2_azure_requirements
+# data source tests. doit_cloudconnect_v2_azure_management_group is tested with the
+# onboarding tenant instead (see below).
 # export TEST_AZURE_TENANT_ID="11111111-1111-4111-8111-111111111111"
 # export TEST_AZURE_MANAGEMENT_GROUP_ID="your-management-group-id"
-# export TEST_AZURE_MANAGEMENT_GROUP_ID_2="your-second-management-group-id"
 
 # DoiT employees only - uncomment the following line:
 # export DOIT_CUSTOMER_CONTEXT="$TEST_CUSTOMER_ID"
 
-# Billing onboarding acceptance tests (`make testacc-onboarding [CLOUD=aws|gcp|azure|all]`)
+# Onboarding acceptance tests (`make testacc-onboarding [CLOUD=aws|gcp|azure|all]`)
 # use a different DoiT tenant than the variables above: a direct customer, because
 # customers of a reseller (MTS) get 403 on every billing route. Put these in a separate
 # file, .envrc.onboarding (gitignored; like .envrc.local it is also read from the main
 # checkout in a worktree). `make testacc-onboarding` ignores DOIT_API_TOKEN and DOIT_HOST
-# from .envrc.local and your shell, and never runs the sweeper.
+# from .envrc.local and your shell, clears their TEST_AWS_*, TEST_AZURE_* and TEST_GCP_*
+# variables (set them again here), and never runs the sweeper.
 # In CI they come from the "billing-onboarding" GitHub environment, where the token and
 # host are named ONBOARDING_API_TOKEN and ONBOARDING_HOST.
 # export DOIT_API_TOKEN="your-onboarding-tenant-api-token"
@@ -71,3 +71,11 @@ export TEST_CUSTOMER_ID="your-customer-id"
 # export TEST_GCP_BILLING_ACCOUNT_ID="your-billing-account-id"  # used by these tests only: a connection the test finds is disconnected first; the roles from doit_billing_v2_gcp_requirements are granted. The test waits until DoiT has activated the connection, up to about 40 minutes
 # export TEST_GCP_BILLING_EXPORT_PROJECT="your-billing-export-project-id"
 # export TEST_GCP_BILLING_EXPORT_DATASET="your-billing-export-dataset"
+# Azure tenant with two empty management groups for doit_cloudconnect_v2_azure_management_group:
+# DoiT's application has the roles of the features you test at both (Reader for advisor and
+# composer), each assigned with the customer binding of this tenant as description. In CI the
+# environment holds them as ONBOARDING_AZURE_TENANT_ID, ONBOARDING_AZURE_MANAGEMENT_GROUP_ID
+# and ONBOARDING_AZURE_MANAGEMENT_GROUP_ID_2.
+# export TEST_AZURE_TENANT_ID="your-azure-tenant-id"
+# export TEST_AZURE_MANAGEMENT_GROUP_ID="your-first-management-group-id"
+# export TEST_AZURE_MANAGEMENT_GROUP_ID_2="your-second-management-group-id"

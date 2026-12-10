@@ -40,6 +40,10 @@ type apiProblem struct {
 type apiProblemDetail struct {
 	Issue string `json:"issue"`
 	Field string `json:"field"`
+	// FeatureID names the Cloud Connect feature the entry is about
+	// (feature_not_entitled). Message explains the issue in words.
+	FeatureID string `json:"featureId"`
+	Message   string `json:"message"`
 	// Step is the onboarding step that failed (AWS billing
 	// onboarding.billing_activation_failed).
 	Step string `json:"step"`
@@ -135,7 +139,12 @@ func (p *apiProblem) RequestID() string {
 //
 //	- exportDatasetId: table_missing
 //
-//	Request ID: req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+// An entry shows its field, or else its feature ID, before the issue, and its
+// message in parentheses after it:
+//
+//   - cloud-diagrams: feature_not_entitled (Feature is not included in the customer's plan)
+//
+//     Request ID: req_01H5X8Z2AB3CDEFGHJKMNP0QRS
 //
 // Any other error is appended as it is: "<action>: <err>".
 func apiErrorDetail(action string, err error) string {
@@ -161,8 +170,13 @@ func apiErrorDetail(action string, err error) string {
 				fmt.Fprintf(&b, "\n- account %s: %s", d.AccountID, d.Issue)
 			case d.Field != "":
 				fmt.Fprintf(&b, "\n- %s: %s", d.Field, d.Issue)
+			case d.FeatureID != "":
+				fmt.Fprintf(&b, "\n- %s: %s", d.FeatureID, d.Issue)
 			default:
 				fmt.Fprintf(&b, "\n- %s", d.Issue)
+			}
+			if d.Message != "" {
+				fmt.Fprintf(&b, " (%s)", d.Message)
 			}
 			if d.Step != "" {
 				fmt.Fprintf(&b, " (step %s)", d.Step)

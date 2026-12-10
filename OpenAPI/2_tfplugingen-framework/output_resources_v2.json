@@ -898,6 +898,316 @@
 			}
 		},
 		{
+			"name": "cloudconnect_v2_azure_management_group",
+			"schema": {
+				"attributes": [
+					{
+						"name": "feature_ids",
+						"set": {
+							"computed_optional_required": "required",
+							"element_type": {
+								"string": {}
+							},
+							"description": "Azure Cloud Connect feature IDs to enable (set semantics; duplicates return `400 validation_failed`, stored and returned sorted ascending). Valid IDs are dynamic per customer and scope; discover them by calling `resolveAzureCloudConnectRequirements` without `featureIds`.",
+							"validators": [
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
+											}
+										],
+										"schema_definition": "setvalidator.SizeAtLeast(1)"
+									}
+								}
+							]
+						}
+					},
+					{
+						"name": "management_group_id",
+						"string": {
+							"computed_optional_required": "required",
+							"description": "Bare Azure management group ID (not a display name or full ARM resource path). Immutable after creation; normalized to lowercase on storage and returned lowercase in responses and dry-run previews.",
+							"validators": [
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "regexp"
+											},
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+											}
+										],
+										"schema_definition": "stringvalidator.RegexMatches(regexp.MustCompile(\"^[A-Za-z0-9._()-]{1,90}$\"), \"\")"
+									}
+								}
+							]
+						}
+					},
+					{
+						"name": "tenant_id",
+						"string": {
+							"computed_optional_required": "required",
+							"description": "Microsoft Entra tenant UUID. Immutable after creation; normalized to lowercase on storage and returned lowercase in responses and dry-run previews.",
+							"validators": [
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "regexp"
+											},
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+											}
+										],
+										"schema_definition": "stringvalidator.RegexMatches(regexp.MustCompile(\"^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$\"), \"\")"
+									}
+								}
+							]
+						}
+					},
+					{
+						"name": "baseline_checks",
+						"single_nested": {
+							"computed_optional_required": "computed",
+							"attributes": [
+								{
+									"name": "check_time",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								},
+								{
+									"name": "status",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								}
+							],
+							"description": "Latest background health check status."
+						}
+					},
+					{
+						"name": "binding_id",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Read-only deterministic Azure scope binding key used to correlate entries in `followUps`, `plannedFollowUps`, and verification `checks` back to this management group."
+						}
+					},
+					{
+						"name": "catalog_version",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Server catalog version recorded when this Azure connection was last created or committed by a `PATCH` (a `PATCH` that changes desired state or retries a failed follow-up; a `PATCH` with no effective changes leaves `catalogVersion`, `revision`, and `etag` unchanged, and `verify` records its own version under `featureVerification.catalogVersion`), or `null` for legacy records not yet mutated via v2."
+						}
+					},
+					{
+						"name": "client_user_agent",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Bounded User-Agent of the client that last mutated the record."
+						}
+					},
+					{
+						"name": "etag",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Strong ETag matching the `ETag` response header for this Azure management group. Derived solely from configuration `revision` and document incarnation; background health checks, `verify` runs, and follow-up transitions do not change `etag`."
+						}
+					},
+					{
+						"name": "feature_verification",
+						"single_nested": {
+							"computed_optional_required": "computed",
+							"attributes": [
+								{
+									"name": "catalog_version",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								},
+								{
+									"name": "checked_revision",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								},
+								{
+									"name": "checks",
+									"list_nested": {
+										"computed_optional_required": "computed",
+										"nested_object": {
+											"attributes": [
+												{
+													"name": "binding_id",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "error_code",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "feature_id",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "missing_permissions",
+													"list": {
+														"computed_optional_required": "computed",
+														"element_type": {
+															"string": {}
+														}
+													}
+												},
+												{
+													"name": "observation_time",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "status",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												}
+											]
+										},
+										"description": "One cached entry per selected binding and feature, rather than individual live probe kinds."
+									}
+								},
+								{
+									"name": "observation_time",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								},
+								{
+									"name": "status",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								}
+							],
+							"description": "Summary of the last synchronous verification check recorded on the connection."
+						}
+					},
+					{
+						"name": "follow_ups",
+						"list_nested": {
+							"computed_optional_required": "computed",
+							"nested_object": {
+								"attributes": [
+									{
+										"name": "binding_id",
+										"string": {
+											"computed_optional_required": "computed"
+										}
+									},
+									{
+										"name": "feature_id",
+										"string": {
+											"computed_optional_required": "computed"
+										}
+									},
+									{
+										"name": "kind",
+										"string": {
+											"computed_optional_required": "computed"
+										}
+									},
+									{
+										"name": "last_error",
+										"single_nested": {
+											"computed_optional_required": "computed",
+											"attributes": [
+												{
+													"name": "code",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "message",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "operation",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												}
+											],
+											"description": "Sanitized error reported by a follow-up or verification step."
+										}
+									},
+									{
+										"name": "status",
+										"string": {
+											"computed_optional_required": "computed"
+										}
+									}
+								]
+							}
+						}
+					},
+					{
+						"name": "id",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Opaque server-assigned Azure connection identifier. Do not construct client-side; pass the returned `id` to subsequent calls."
+						}
+					},
+					{
+						"name": "registered_via",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Writer that created the current record."
+						}
+					},
+					{
+						"name": "registration",
+						"single_nested": {
+							"computed_optional_required": "computed",
+							"attributes": [
+								{
+									"name": "registration_time",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								},
+								{
+									"name": "status",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								}
+							],
+							"description": "Registration status of the connection record."
+						}
+					},
+					{
+						"name": "revision",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Opaque configuration revision."
+						}
+					}
+				],
+				"description": "Resolve prerequisites and manage Microsoft Azure management-group Cloud Connect access.",
+				"markdown_description": "Resolve prerequisites and manage Microsoft Azure management-group Cloud Connect access."
+			}
+		},
+		{
 			"name": "cloudconnect_v2_gcp_connection",
 			"schema": {
 				"attributes": [

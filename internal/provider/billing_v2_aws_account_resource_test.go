@@ -52,11 +52,11 @@ func testAccCheckBillingV2AwsAccountDestroyed(_ *terraform.State) error {
 	return nil
 }
 
-// TestAccBillingOnboardingAwsAccount onboards the test account with
+// TestAccOnboardingAwsBillingAccount onboards the test account with
 // ready_to_activate, which activates billing within the create, then imports
 // it and destroys it. Destroying deletes the account's DoiT assets on the
 // onboarding tenant, so the test is sequential: the tests share one account.
-func TestAccBillingOnboardingAwsAccount(t *testing.T) {
+func TestAccOnboardingAwsBillingAccount(t *testing.T) {
 	accountID := os.Getenv("TEST_AWS_BILLING_ACCOUNT_ID")
 	active := testAccBillingV2AwsAccountConfig(`  ready_to_activate = true`)
 
