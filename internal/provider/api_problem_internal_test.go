@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -434,6 +435,33 @@ func TestRetryOnProblemCodesRegardlessOfFlag(t *testing.T) {
 			})
 		})
 	}
+
+	// A Retry-After above maxRetryAfter is waited for maxRetryAfter (the cap
+	// parseRetryAfter applies to every retry): the attempt comes early, is
+	// refused again with the remaining delay, and the next one succeeds at the
+	// server's time.
+	t.Run("Retry-After above the cap", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), retryTripwire)
+			defer cancel()
+			start := time.Now()
+			var waits []time.Duration
+			err := retryOnProblemCodesRegardlessOfFlag(ctx, codes, func(string) error {
+				waits = append(waits, time.Since(start))
+				if remaining := 120*time.Second - time.Since(start); remaining > 0 {
+					return problemRefusal("onboarding.billing_account_busy", new(false),
+						http.Header{"Retry-After": {strconv.Itoa(int(remaining.Seconds()))}})
+				}
+				return nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := []time.Duration{0, maxRetryAfter, 120 * time.Second}; !slices.Equal(waits, want) {
+				t.Errorf("attempts at %v, want %v", waits, want)
+			}
+		})
+	})
 
 	t.Run("deadline during the wait reports the refusal", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {

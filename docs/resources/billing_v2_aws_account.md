@@ -180,7 +180,9 @@ resource "aws_s3_bucket" "billing" {
   bucket = local.bucket
 }
 
-# Lets AWS Data Exports write to the bucket.
+# Lets AWS Data Exports write to the bucket. The source ARNs name us-east-1
+# whatever the bucket's region: Cost and Usage Reports and Data Exports run
+# there.
 resource "aws_s3_bucket_policy" "billing" {
   bucket = aws_s3_bucket.billing.id
   policy = jsonencode({
@@ -225,7 +227,7 @@ resource "aws_bcmdataexports_export" "billing" {
       s3_destination {
         s3_bucket = aws_s3_bucket.billing.id
         s3_prefix = "doit"
-        s3_region = "us-east-1"
+        s3_region = aws_s3_bucket.billing.bucket_region
         s3_output_configurations {
           output_type = "CUSTOM"
           format      = "PARQUET"
@@ -278,7 +280,7 @@ resource "doit_billing_v2_aws_account" "this" {
 - `activate_time` (String) When billing was activated; absent until then.
 - `activation` (Attributes) What DoiT triggered after it activated billing, from the create. Unset after an import. (see [below for nested schema](#nestedatt--activation))
 - `errors` (Attributes List) The errors the onboarding steps recorded, by step. (see [below for nested schema](#nestedatt--errors))
-- `etag` (String) Current ETag of the account's onboarding. The provider sends it when it deletes the account.
+- `etag` (String) Current ETag of the account's onboarding, as of the last read. Background steps change it, so a delete reads the current one and sends that.
 - `exports` (Attributes) The exports the last discovery found in the account's bucket; absent before the first discovery. (see [below for nested schema](#nestedatt--exports))
 - `id` (String) The 12-digit AWS management account ID, the import ID.
 - `next` (String) The next onboarding step, unset once billing is active. For an account created with this resource, billing is active after the create.
@@ -350,7 +352,7 @@ Read-Only:
 - `region` (String)
 - `role_name` (String) The IAM role the stack creates for DoiT.
 - `stack_name` (String)
-- `state` (String) `pending` until DoiT can reach the stack's role, `connected` once it can, `failed` when it can't, `timed_out` when a pending stack has waited 10 minutes, and `skipped` when the account was created with `readyToActivate`, its role created without the stack (see `resolveAwsBillingRequirements`).
+- `state` (String) `pending` until DoiT can reach the stack's role, `connected` once it can, `failed` when it can't, `timed_out` when a pending stack has waited 10 minutes, and `skipped` when the account was created with `ready_to_activate`, its role created without the stack (see `doit_billing_v2_aws_requirements`).
 - `template_url` (String) The CloudFormation template to deploy.
 - `update_time` (String) When the account's onboarding was last updated, by any step.
 

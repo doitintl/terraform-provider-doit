@@ -38,7 +38,10 @@ resource "doit_billing_v2_aws_account" "this" {
 // onboarding is gone after the test.
 func testAccCheckBillingV2AwsAccountDestroyed(_ *terraform.State) error {
 	accountID := os.Getenv("TEST_AWS_BILLING_ACCOUNT_ID")
-	exists, err := provider.BillingV2AwsAccountExistsForTest(context.Background(),
+	// The retry client has no elapsed-time limit of its own: bound the read.
+	ctx, cancel := context.WithTimeout(context.Background(), provider.DefaultReadTimeout)
+	defer cancel()
+	exists, err := provider.BillingV2AwsAccountExistsForTest(ctx,
 		os.Getenv("DOIT_HOST"), os.Getenv("DOIT_API_TOKEN"), os.Getenv("DOIT_CUSTOMER_CONTEXT"), accountID)
 	if err != nil {
 		return err

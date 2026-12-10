@@ -16,9 +16,11 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -903,5 +905,70 @@ func TestBillingV2AwsAccountUpdate(t *testing.T) {
 	want.Activation = stored.Activation // from the create, kept by UseStateForUnknown
 	if got, w := testBillingAwsStateJSON(t, state), testBillingAwsStateJSON(t, want); got != w {
 		t.Errorf("state =\n%s\nwant\n%s", got, w)
+	}
+}
+
+// TestBillingV2AwsAccountSchema_ReplaceDecisions runs the schema's plan
+// modifiers of the inputs with the values Terraform hands them: a configured
+// change replaces the account (the API cannot change it in place), while an
+// omitted export, which plans unknown when anything else changes (a change of
+// timeouts), keeps it.
+func TestBillingV2AwsAccountSchema_ReplaceDecisions(t *testing.T) {
+	ctx := t.Context()
+	s := testBillingAwsSchema(t)
+	stored := testBillingAwsState(t, testBillingAwsMapped(t, testBillingAwsActiveJSON(`"b1.a"`, true)))
+	plan := testBillingAwsPlan(t, testBillingAwsCreatePlan(ctx)) // any non-null plan: an update
+
+	known, unknown, null := types.StringValue, types.StringUnknown(), types.StringNull()
+	for _, tt := range []struct {
+		name                   string
+		attr                   string
+		create                 bool
+		config, planned, prior types.String
+		want                   bool
+	}{
+		{"export_name changed", "export_name", false, known("b"), known("b"), known("a"), true},
+		{"export_name unchanged", "export_name", false, known("a"), known("a"), known("a"), false},
+		{"export_name omitted, another attribute changed", "export_name", false, null, unknown, known("a"), false},
+		{"export_name omitted, nothing else changed", "export_name", false, null, known("a"), known("a"), false},
+		{"export_name from an unknown reference", "export_name", false, unknown, unknown, known("a"), true},
+		{"export_name on create", "export_name", true, known("a"), known("a"), null, false},
+		{"export_version changed", "export_version", false, known("1.0"), known("1.0"), known("2.0"), true},
+		{"export_version omitted, another attribute changed", "export_version", false, null, unknown, known("2.0"), false},
+		{"export_version set to the stored default", "export_version", false, known("2.0"), known("2.0"), known("2.0"), false},
+		{"s3bucket changed", "s3bucket", false, known("b"), known("b"), known("a"), true},
+		{"s3bucket set where the API recorded none", "s3bucket", false, known("b"), known("b"), null, true},
+		{"s3bucket unchanged", "s3bucket", false, known("a"), known("a"), known("a"), false},
+		{"account_id changed", "account_id", false, known("210987654321"), known("210987654321"), known(testBillingAwsAccountID), true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			attr, ok := s.Attributes[tt.attr].(schema.StringAttribute)
+			if !ok {
+				t.Fatalf("%s is %T", tt.attr, s.Attributes[tt.attr])
+			}
+			state := stored
+			if tt.create {
+				state = testBillingAwsEmptyState(t)
+			}
+			req := planmodifier.StringRequest{
+				Path:        path.Root(tt.attr),
+				ConfigValue: tt.config,
+				PlanValue:   tt.planned,
+				StateValue:  tt.prior,
+				Config:      tfsdk.Config{Schema: s, Raw: plan.Raw},
+				Plan:        plan,
+				State:       state,
+			}
+			resp := &planmodifier.StringResponse{PlanValue: req.PlanValue}
+			for _, m := range attr.PlanModifiers {
+				m.PlanModifyString(ctx, req, resp)
+			}
+			if resp.Diagnostics.HasError() {
+				t.Fatalf("diagnostics: %v", resp.Diagnostics)
+			}
+			if resp.RequiresReplace != tt.want {
+				t.Errorf("RequiresReplace = %v, want %v", resp.RequiresReplace, tt.want)
+			}
+		})
 	}
 }

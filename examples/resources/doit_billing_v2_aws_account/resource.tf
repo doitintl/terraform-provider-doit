@@ -156,7 +156,9 @@ resource "aws_s3_bucket" "billing" {
   bucket = local.bucket
 }
 
-# Lets AWS Data Exports write to the bucket.
+# Lets AWS Data Exports write to the bucket. The source ARNs name us-east-1
+# whatever the bucket's region: Cost and Usage Reports and Data Exports run
+# there.
 resource "aws_s3_bucket_policy" "billing" {
   bucket = aws_s3_bucket.billing.id
   policy = jsonencode({
@@ -201,7 +203,7 @@ resource "aws_bcmdataexports_export" "billing" {
       s3_destination {
         s3_bucket = aws_s3_bucket.billing.id
         s3_prefix = "doit"
-        s3_region = "us-east-1"
+        s3_region = aws_s3_bucket.billing.bucket_region
         s3_output_configurations {
           output_type = "CUSTOM"
           format      = "PARQUET"

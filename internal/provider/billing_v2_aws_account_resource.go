@@ -140,10 +140,20 @@ func (r *billingV2AwsAccountResource) Schema(ctx context.Context, _ resource.Sch
 		"stack": "The CloudFormation stack of the stack onboarding, and its state. For an account created with `ready_to_activate`, " +
 			"no stack is deployed: `state` is `skipped`, `update_time` is set, `quick_create_url` is unset, and `template_url`, " +
 			"`stack_name`, `region`, `role_name` and `parameters` are empty.",
-		"etag": "Current ETag of the account's onboarding. The provider sends it when it deletes the account.",
+		"etag": "Current ETag of the account's onboarding, as of the last read. Background steps change it, " +
+			"so a delete reads the current one and sends that.",
 		"next": "The next onboarding step, unset once billing is active. For an account created with this resource, billing " +
 			"is active after the create.",
 	})
+
+	if stack, ok := s.Attributes["stack"].(schema.SingleNestedAttribute); ok {
+		setAttributeDescriptions(stack.Attributes, map[string]string{
+			"state": "`pending` until DoiT can reach the stack's role, `connected` once it can, `failed` when it can't, " +
+				"`timed_out` when a pending stack has waited 10 minutes, and `skipped` when the account was created with " +
+				"`ready_to_activate`, its role created without the stack (see `doit_billing_v2_aws_requirements`).",
+		})
+		s.Attributes["stack"] = stack
+	}
 
 	s.Attributes["timeouts"] = timeouts.Attributes(ctx, timeouts.Opts{
 		Create: true,
@@ -159,6 +169,16 @@ func (r *billingV2AwsAccountResource) Schema(ctx context.Context, _ resource.Sch
 // runs on create only: an imported account onboarded with the stack or in the
 // DoiT console has ready_to_activate false (and possibly no export), and its
 // configuration must plan without changes.
+//
+// Terraform plans the new object of a replacement as a create too (without
+// prior state), so a change that replaces such an imported account fails here
+// until the configuration sets ready_to_activate = true and export_name, before
+// anything is deleted. That is also why an imported console account without a
+// recorded bucket (s3bucket is Required) has no configuration that plans
+// without changes: setting a bucket plans a replacement, refused here unless it
+// creates the account with ready_to_activate. Such an account never activated
+// billing, so it has no DoiT assets yet. Checked against a fake API on
+// 2026-12-10.
 func (r *billingV2AwsAccountResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	if !req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
 		return // update or destroy
