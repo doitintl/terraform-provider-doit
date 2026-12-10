@@ -353,9 +353,11 @@ func billingV2AwsCreateHint(err error, accountID string) string {
 		}
 		return hint
 	case problem.Code == problemCodeConflict && (issues[problemIssueBillingActive] || issues[problemIssueDeleteRequired]):
-		return "\n\nThe account is onboarded already, with other settings. To manage it, import it and make the configuration match it:\n\n" +
+		return "\n\nThe account is onboarded already, with other settings. Nothing was saved in Terraform state; import it first:\n\n" +
 			"  terraform import <resource address> " + accountID + "\n\n" +
-			"To onboard it with these settings instead, delete it first (destroying the resource deletes it in DoiT)."
+			"The next plan then shows how the account differs from the configuration. To keep it as it is, make the configuration match it. " +
+			"A different s3bucket, export or ready_to_activate replaces it: Terraform deletes the account's onboarding in DoiT, " +
+			"which removes the DoiT assets of the payer and its member accounts and its billing connection, and onboards it again."
 	case problem.Code == problemCodeBillingAccountAlreadyConnected:
 		return "\n\nThe AWS account is connected to another DoiT customer. It has to be disconnected there first."
 	case problem.Code == problemCodeBillingCustomerTypeUnsupported:

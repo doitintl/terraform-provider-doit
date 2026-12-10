@@ -6,7 +6,7 @@ description: |-
   Onboards an AWS management (payer) account for DoiT billing (onboarding API v2). DoiT assumes the doitintl_cmp IAM role, discovers the account's exports and activates billing with export_name, all within the create. Create the role, its policy and the export first, with the documents of the doit_billing_v2_aws_requirements data source.
   After activation the account cannot be changed: every change of account_id, s3bucket, export_name, export_version or ready_to_activate replaces it.
   ~> Destroying this resource deletes the account's onboarding, the DoiT assets of the payer and its member accounts, and its billing connection. The API refuses it while Cloud Connect connections use those assets. Consider lifecycle { prevent_destroy = true }. The IAM role, its policy and the export stay in AWS.
-  -> A role created moments before the create may not be assumable yet: DoiT then tries it once more after 30 seconds. The provider's request_timeout (more than 120 seconds, 150 by default) leaves room for that retry. A create that fails saves nothing in state; DoiT keeps the account with the error recorded, and the next apply discovers and activates again.
+  -> A role created moments before the create may not be assumable yet: DoiT then tries it once more after 30 seconds. The provider's request_timeout (more than 120 seconds, 150 by default) leaves room for that retry. A create that fails saves nothing in state, and the next apply creates the account again. When DoiT could not activate billing (422 onboarding.billing_activation_failed), it keeps the account with the error recorded, and the next apply discovers the exports and activates again. When the create failed otherwise, for example with a timeout, after DoiT activated billing, the next apply gets the active account back.
 ---
 
 # doit_billing_v2_aws_account (Resource)
@@ -17,7 +17,7 @@ After activation the account cannot be changed: every change of `account_id`, `s
 
 ~> **Destroying this resource deletes the account's onboarding, the DoiT assets of the payer and its member accounts, and its billing connection.** The API refuses it while Cloud Connect connections use those assets. Consider `lifecycle { prevent_destroy = true }`. The IAM role, its policy and the export stay in AWS.
 
--> A role created moments before the create may not be assumable yet: DoiT then tries it once more after 30 seconds. The provider's `request_timeout` (more than 120 seconds, 150 by default) leaves room for that retry. A create that fails saves nothing in state; DoiT keeps the account with the error recorded, and the next apply discovers and activates again.
+-> A role created moments before the create may not be assumable yet: DoiT then tries it once more after 30 seconds. The provider's `request_timeout` (more than 120 seconds, 150 by default) leaves room for that retry. A create that fails saves nothing in state, and the next apply creates the account again. When DoiT could not activate billing (`422 onboarding.billing_activation_failed`), it keeps the account with the error recorded, and the next apply discovers the exports and activates again. When the create failed otherwise, for example with a timeout, after DoiT activated billing, the next apply gets the active account back.
 
 ## Example Usage
 

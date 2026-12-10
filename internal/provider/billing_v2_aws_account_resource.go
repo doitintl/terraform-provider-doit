@@ -76,8 +76,10 @@ func (r *billingV2AwsAccountResource) Schema(ctx context.Context, _ resource.Sch
 		"Consider `lifecycle { prevent_destroy = true }`. The IAM role, its policy and the export stay in AWS.\n\n" +
 		"-> A role created moments before the create may not be assumable yet: DoiT then tries it once more after 30 seconds. " +
 		"The provider's `request_timeout` (more than 120 seconds, 150 by default) leaves room for that retry. " +
-		"A create that fails saves nothing in state; DoiT keeps the account with the error recorded, and the next apply " +
-		"discovers and activates again."
+		"A create that fails saves nothing in state, and the next apply creates the account again. When DoiT could not activate " +
+		"billing (`422 onboarding.billing_activation_failed`), it keeps the account with the error recorded, and the next apply " +
+		"discovers the exports and activates again. When the create failed otherwise, for example with a timeout, after DoiT " +
+		"activated billing, the next apply gets the active account back."
 
 	// The API cannot change an account created with readyToActivate (PATCH
 	// answers 409 use_create), and after activation every change is delete
