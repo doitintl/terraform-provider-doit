@@ -555,8 +555,7 @@ func gcpConnectionModelPlan(t *testing.T, m cloudconnectV2GcpConnectionResourceM
 
 func gcpConnectionModelState(t *testing.T, m cloudconnectV2GcpConnectionResourceModel) tfsdk.State {
 	t.Helper()
-	p := gcpConnectionModelPlan(t, m)
-	return tfsdk.State{Schema: p.Schema, Raw: p.Raw}
+	return tfsdk.State(gcpConnectionModelPlan(t, m))
 }
 
 // The rule reads the planned values, so lifecycle.ignore_changes on feature_ids
