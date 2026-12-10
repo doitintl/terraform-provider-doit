@@ -44,3 +44,18 @@ resources:
     delete:
       path: /onboarding/v2/billing/aws/accounts/{id}
       method: DELETE
+  # PATCH (merge-patch) moves the storage location or directoryPrefix in place
+  # and re-discovers the exports.
+  billing_v2_azure_subscription:
+    create:
+      path: /onboarding/v2/billing/azure/subscriptions
+      method: POST
+    read:
+      path: /onboarding/v2/billing/azure/subscriptions/{id}
+      method: GET
+    update:
+      path: /onboarding/v2/billing/azure/subscriptions/{id}
+      method: PATCH
+    delete:
+      path: /onboarding/v2/billing/azure/subscriptions/{id}
+      method: DELETE

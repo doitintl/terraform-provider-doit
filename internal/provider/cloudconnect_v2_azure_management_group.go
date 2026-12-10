@@ -134,7 +134,9 @@ func cloudconnectV2AzureManagementGroupAttrTypes(ctx context.Context) map[string
 }
 
 // keepSpellingIfEqualFold returns prior when it is known and equals apiValue
-// apart from case, and apiValue otherwise.
+// apart from case, and apiValue otherwise. Used for the Azure ids and names
+// that the API compares without case (Cloud Connect management groups, billing
+// subscriptions).
 func keepSpellingIfEqualFold(prior types.String, apiValue string) types.String {
 	if !prior.IsNull() && !prior.IsUnknown() && strings.EqualFold(prior.ValueString(), apiValue) {
 		return prior
