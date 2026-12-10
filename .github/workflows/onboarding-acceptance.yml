@@ -1,16 +1,20 @@
 name: Onboarding Acceptance Tests
 
-# Acceptance tests of the billing onboarding resources and data sources
-# (TestAccBillingOnboarding<Aws|Gcp|Azure>...). They run apart from the main
-# suite in tests.yml because they
+# Acceptance tests of the onboarding resources and data sources
+# (TestAccOnboarding<Aws|Gcp|Azure><Billing|Cloudconnect>...). They run apart
+# from the main suite in tests.yml because they
 #   - use the credentials of a different DoiT tenant, a direct customer: every
 #     billing route answers 403 to the customers of a reseller, which the main
-#     suite's tenant is. The credentials live in the "billing-onboarding"
+#     suite's tenant is, and the Azure test tenant's role assignments carry this
+#     customer's binding. The credentials live in the "billing-onboarding"
 #     environment as ONBOARDING_API_TOKEN (secret) and ONBOARDING_HOST
 #     (variable), and are passed to the tests as DOIT_API_TOKEN and DOIT_HOST.
-#     They have their own names because a secret that an environment does not
-#     define resolves to the repository's of the same name, here the main
-#     suite's tenant, and the tests would run against the wrong one, and
+#     They have their own names because a secret or variable that an
+#     environment does not define resolves to the repository's of the same
+#     name, here the main suite's, and the tests would run against the wrong
+#     one. The same goes for every other variable the repository also defines
+#     (TEST_AZURE_*, for the main suite's data source tests): the environment
+#     holds it as ONBOARDING_<name> and the Run step maps it, and
 #   - can run long: connecting a billing account starts a real import.
 #
 # When they run:
@@ -22,7 +26,7 @@ name: Onboarding Acceptance Tests
 #     (a workflow can only be dispatched once it is on the default branch).
 # Locally: make testacc-onboarding CLOUD=aws|gcp|azure|all
 #
-# A cloud's tests are named TestAccBillingOnboarding<Cloud>..., call
+# A cloud's tests are named TestAccOnboarding<Cloud>..., call
 # testAccOnboardingPreCheck, and are configured by variables of the
 # environment, which this workflow passes in the "Run" step below.
 
@@ -60,32 +64,44 @@ jobs:
         with:
           persist-credentials: false
 
-      # Only pull requests and pushes are filtered by path. A cloud's filter is
-      # the files whose name has "billing" and the cloud in it, in the provider
-      # directory and in the generated packages, plus what all clouds share.
-      # Code that nearly every change touches (provider.go, client.go,
-      # models/v2) is left out on purpose: it would start a long run for almost
-      # every pull request. The weekly run covers a regression there.
+      # Only pull requests and pushes are filtered by path, by file name (the
+      # rule is in onboarding_acc_test.go): the files of an onboarding resource
+      # or data source are named <product>_v2_<cloud>_..., in the provider
+      # directory and in the generated packages, with <product> billing or
+      # cloudconnect; <product>_v2.go is code shared by the products' clouds;
+      # the shared test code starts with onboarding_. A new onboarding product
+      # adds its name to the patterns of each cloud. Code that nearly every
+      # change touches (provider.go, client.go, models/v2, api_problem.go) is
+      # left out on purpose: it would start a long run for almost every pull
+      # request. The weekly run covers a regression there.
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         if: github.event_name == 'pull_request' || github.event_name == 'push'
         with:
           filters: |
             shared: &shared
-              - 'internal/provider/onboarding_acc_test.go'
+              - 'internal/provider/onboarding_*'
+              - 'internal/provider/billing_v2.go'
+              - 'internal/provider/cloudconnect_v2.go'
               - '.github/workflows/onboarding-acceptance.yml'
             aws:
               - *shared
-              - 'internal/provider/*billing*aws*'
-              - 'internal/provider/*billing*aws*/**'
+              - 'internal/provider/*billing_v2_aws*'
+              - 'internal/provider/*billing_v2_aws*/**'
+              - 'internal/provider/*cloudconnect_v2_aws*'
+              - 'internal/provider/*cloudconnect_v2_aws*/**'
             gcp:
               - *shared
-              - 'internal/provider/*billing*gcp*'
-              - 'internal/provider/*billing*gcp*/**'
+              - 'internal/provider/*billing_v2_gcp*'
+              - 'internal/provider/*billing_v2_gcp*/**'
+              - 'internal/provider/*cloudconnect_v2_gcp*'
+              - 'internal/provider/*cloudconnect_v2_gcp*/**'
             azure:
               - *shared
-              - 'internal/provider/*billing*azure*'
-              - 'internal/provider/*billing*azure*/**'
+              - 'internal/provider/*billing_v2_azure*'
+              - 'internal/provider/*billing_v2_azure*/**'
+              - 'internal/provider/*cloudconnect_v2_azure*'
+              - 'internal/provider/*cloudconnect_v2_azure*/**'
 
       - name: Select clouds
         id: clouds
@@ -194,6 +210,12 @@ jobs:
           TEST_AWS_BILLING_ACCOUNT_ID: ${{ vars.TEST_AWS_BILLING_ACCOUNT_ID }}
           TEST_AWS_BILLING_S3_BUCKET: ${{ vars.TEST_AWS_BILLING_S3_BUCKET }}
           TEST_AWS_BILLING_EXPORT_NAME: ${{ vars.TEST_AWS_BILLING_EXPORT_NAME }}
+          # Azure. Named ONBOARDING_ in the environment: the repository defines
+          # TEST_AZURE_* too, and an environment without the variable would fall
+          # back to it.
+          TEST_AZURE_TENANT_ID: ${{ vars.ONBOARDING_AZURE_TENANT_ID }}
+          TEST_AZURE_MANAGEMENT_GROUP_ID: ${{ vars.ONBOARDING_AZURE_MANAGEMENT_GROUP_ID }}
+          TEST_AZURE_MANAGEMENT_GROUP_ID_2: ${{ vars.ONBOARDING_AZURE_MANAGEMENT_GROUP_ID_2 }}
           # A cloud that gets tests adds its variables here.
         run: make testacc-onboarding CLOUD="$CLOUD"
 

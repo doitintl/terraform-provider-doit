@@ -385,6 +385,7 @@ func (p *doitProvider) Resources(ctx context.Context) []func() resource.Resource
 		NewUserResource,
 		NewCloudconnectAwsAccountResource,
 		NewCloudconnectV2AwsAccountResource,
+		NewCloudconnectV2AzureManagementGroupResource,
 		NewBillingV2AwsAccountResource,
 		NewCustomThemeResource,
 		NewActiveThemeResource,
