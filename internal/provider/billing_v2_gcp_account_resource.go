@@ -84,6 +84,7 @@ func (r *billingV2GcpAccountResource) Schema(ctx context.Context, _ resource.Sch
 	s.Attributes["timeouts"] = timeouts.Attributes(ctx, timeouts.Opts{
 		Create: true,
 		Read:   true,
+		Update: true,
 		Delete: true,
 	})
 
