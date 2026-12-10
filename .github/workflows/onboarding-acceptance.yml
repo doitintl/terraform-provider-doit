@@ -6,8 +6,11 @@ name: Onboarding Acceptance Tests
 #   - use the credentials of a different DoiT tenant, a direct customer: every
 #     billing route answers 403 to the customers of a reseller, which the main
 #     suite's tenant is. The credentials live in the "billing-onboarding"
-#     environment, where DOIT_API_TOKEN and DOIT_HOST replace the repository's
-#     for this workflow only, and
+#     environment as ONBOARDING_API_TOKEN (secret) and ONBOARDING_HOST
+#     (variable), and are passed to the tests as DOIT_API_TOKEN and DOIT_HOST.
+#     They have their own names because a secret that an environment does not
+#     define resolves to the repository's of the same name, here the main
+#     suite's tenant, and the tests would run against the wrong one, and
 #   - can run long: connecting a billing account starts a real import.
 #
 # When they run:
@@ -154,12 +157,12 @@ jobs:
       # available"). This catches an environment that lacks the credentials.
       - name: Check acceptance test credentials
         env:
-          DOIT_API_TOKEN: ${{ secrets.DOIT_API_TOKEN }}
-          DOIT_HOST: ${{ vars.DOIT_HOST }}
+          DOIT_API_TOKEN: ${{ secrets.ONBOARDING_API_TOKEN }}
+          DOIT_HOST: ${{ vars.ONBOARDING_HOST }}
         run: |
           missing=()
-          [ -n "$DOIT_API_TOKEN" ] || missing+=("DOIT_API_TOKEN (secret)")
-          [ -n "$DOIT_HOST" ] || missing+=("DOIT_HOST (variable)")
+          [ -n "$DOIT_API_TOKEN" ] || missing+=("ONBOARDING_API_TOKEN (secret)")
+          [ -n "$DOIT_HOST" ] || missing+=("ONBOARDING_HOST (variable)")
           if [ ${#missing[@]} -gt 0 ]; then
             echo "::error title=Acceptance test credentials missing::Not set in the billing-onboarding environment: ${missing[*]}. GitHub does not pass secrets or variables to pull requests from forks."
             exit 1
@@ -185,8 +188,8 @@ jobs:
       - name: Run Onboarding Acceptance Tests
         env:
           CLOUD: ${{ matrix.cloud }}
-          DOIT_API_TOKEN: ${{ secrets.DOIT_API_TOKEN }}
-          DOIT_HOST: ${{ vars.DOIT_HOST }}
+          DOIT_API_TOKEN: ${{ secrets.ONBOARDING_API_TOKEN }}
+          DOIT_HOST: ${{ vars.ONBOARDING_HOST }}
           # AWS
           TEST_AWS_BILLING_ACCOUNT_ID: ${{ vars.TEST_AWS_BILLING_ACCOUNT_ID }}
           TEST_AWS_BILLING_S3_BUCKET: ${{ vars.TEST_AWS_BILLING_S3_BUCKET }}

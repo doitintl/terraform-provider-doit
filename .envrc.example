@@ -50,7 +50,8 @@ export TEST_CUSTOMER_ID="your-customer-id"
 # file, .envrc.onboarding (gitignored; like .envrc.local it is also read from the main
 # checkout in a worktree). `make testacc-onboarding` ignores DOIT_API_TOKEN and DOIT_HOST
 # from .envrc.local and your shell, and never runs the sweeper.
-# In CI they come from the "billing-onboarding" GitHub environment.
+# In CI they come from the "billing-onboarding" GitHub environment, where the token and
+# host are named ONBOARDING_API_TOKEN and ONBOARDING_HOST.
 # export DOIT_API_TOKEN="your-onboarding-tenant-api-token"
 # export DOIT_HOST="https://api.doit.com"
 # export TEST_AWS_BILLING_ACCOUNT_ID="your-aws-management-account-id"

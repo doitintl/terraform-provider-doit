@@ -22,23 +22,25 @@ const onboardingTestPrefix = "TestAccBillingOnboarding"
 // TEST_USER, TEST_ATTRIBUTION, TEST_PROJECT and TEST_CUSTOMER_ID it requires
 // describe the main CI tenant.
 //
+//   - Fails if the test is not named TestAccBillingOnboarding<Cloud>..., since
+//     a test with another name would never run in the onboarding workflow. This
+//     comes first, so the main suite, which would otherwise skip the test,
+//     reports it too.
 //   - Skips unless TEST_ONBOARDING is set, which `make testacc-onboarding` and
 //     the workflow do. `make testacc` thus never runs these tests, even with
 //     the variables below in the environment, where the CI tenant's token
 //     would answer 403.
-//   - Fails if the test is not named TestAccBillingOnboarding<Cloud>..., since
-//     a test with another name would never run in the onboarding workflow.
 //   - Fails without DOIT_API_TOKEN or DOIT_HOST.
 //   - Skips when one of vars is unset, so a developer who has set up only one
 //     cloud can run the default CLOUD=all. In CI (CI=true) it fails instead,
 //     so a missing variable cannot turn into a green run that tested nothing.
 func testAccOnboardingPreCheck(t *testing.T, cloud string, vars ...string) func() {
 	return func() {
-		if os.Getenv("TEST_ONBOARDING") == "" {
-			t.Skip("billing onboarding acceptance tests run with `make testacc-onboarding` or the Onboarding Acceptance Tests workflow")
-		}
 		if prefix := onboardingTestPrefix + cloud; !strings.HasPrefix(t.Name(), prefix) {
 			t.Fatalf("test %q must be named %s... to run in the onboarding workflow", t.Name(), prefix)
+		}
+		if os.Getenv("TEST_ONBOARDING") == "" {
+			t.Skip("billing onboarding acceptance tests run with `make testacc-onboarding` or the Onboarding Acceptance Tests workflow")
 		}
 		for _, v := range []string{"DOIT_API_TOKEN", "DOIT_HOST"} {
 			if os.Getenv(v) == "" {
