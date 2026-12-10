@@ -13,22 +13,36 @@ import (
 // selected by name, so that `make testacc-onboarding CLOUD=...` and the
 // "Onboarding Acceptance Tests" workflow find them:
 //
-//	TestAccBillingOnboarding<Cloud><Name>      billing onboarding
-//	TestAccCloudconnectOnboarding<Cloud><Name> Cloud Connect resources that need this tenant
+//	TestAccOnboarding<Cloud><Product><Name>
 //
-// with <Cloud> one of Aws, Gcp, Azure, and each calls testAccOnboardingPreCheck
-// as its PreCheck.
-var onboardingTestPrefixes = []string{"TestAccBillingOnboarding", "TestAccCloudconnectOnboarding"}
+// with <Cloud> one of Aws, Gcp, Azure and <Product> Billing or Cloudconnect,
+// for example TestAccOnboardingAzureCloudconnectManagementGroup_Basic. Each
+// test calls testAccOnboardingPreCheck as its PreCheck.
+//
+// The workflow also decides from file names which cloud's tests a change
+// affects (see its path filter). The onboarding products are billing and
+// cloudconnect, and everything of theirs is named for it:
+//
+//   - <product>_v2_<cloud>_...: the hand-written files of a resource or data
+//     source (billing_v2_aws_account.go) and, because the generator names them
+//     after it, its generated packages (resource_billing_v2_aws_account/),
+//   - <product>_v2.go: code shared by the clouds of a product, and
+//   - onboarding_...: shared test code.
+//
+// "v2" alone says nothing: other v2 APIs are not onboarding and run in the
+// main suite. Name new onboarding files accordingly, and the filter needs no
+// edit; only a new product adds its name to the filter's patterns.
+const onboardingTestPrefix = "TestAccOnboarding"
 
 // testAccOnboardingPreCheck is the PreCheck of an onboarding acceptance test
 // for cloud (Aws, Gcp or Azure). It does not use testAccPreCheckFunc: the
 // TEST_USER, TEST_ATTRIBUTION, TEST_PROJECT and TEST_CUSTOMER_ID it requires
 // describe the main CI tenant.
 //
-//   - Fails if the test is not named with one of the prefixes above followed
-//     by <Cloud>, since a test with another name would never run in the
-//     onboarding workflow. This comes first, so the main suite, which would
-//     otherwise skip the test, reports it too.
+//   - Fails if the test is not named TestAccOnboarding<Cloud>..., since a test
+//     with another name would never run in the onboarding workflow. This
+//     comes first, so the main suite, which would otherwise skip the test,
+//     reports it too.
 //   - Skips unless TEST_ONBOARDING is set, which `make testacc-onboarding` and
 //     the workflow do. `make testacc` thus never runs these tests, even with
 //     the variables below in the environment, where the CI tenant's token
@@ -39,12 +53,8 @@ var onboardingTestPrefixes = []string{"TestAccBillingOnboarding", "TestAccCloudc
 //     so a missing variable cannot turn into a green run that tested nothing.
 func testAccOnboardingPreCheck(t *testing.T, cloud string, vars ...string) func() {
 	return func() {
-		named := false
-		for _, prefix := range onboardingTestPrefixes {
-			named = named || strings.HasPrefix(t.Name(), prefix+cloud)
-		}
-		if !named {
-			t.Fatalf("test %q must be named <%s>%s... to run in the onboarding workflow", t.Name(), strings.Join(onboardingTestPrefixes, "|"), cloud)
+		if prefix := onboardingTestPrefix + cloud; !strings.HasPrefix(t.Name(), prefix) {
+			t.Fatalf("test %q must be named %s... to run in the onboarding workflow", t.Name(), prefix)
 		}
 		if os.Getenv("TEST_ONBOARDING") == "" {
 			t.Skip("onboarding acceptance tests run with `make testacc-onboarding` or the Onboarding Acceptance Tests workflow")

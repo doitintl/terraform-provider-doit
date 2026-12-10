@@ -13,14 +13,14 @@ import (
 
 const testBillingV2AwsRequirementsAddr = "data.doit_billing_v2_aws_requirements.this"
 
-// TestAccBillingOnboardingAwsRequirements resolves the requirements for the
+// TestAccOnboardingAwsBillingRequirements resolves the requirements for the
 // billing test account. Every AWS billing route answers 403
 // onboarding.billing_customer_type_unsupported for customers of a reseller
 // (MTS), so the test runs with the credentials of a direct-customer tenant, in
 // the onboarding acceptance workflow (see testAccOnboardingPreCheck).
 // The endpoint only reads, so it runs in parallel. It asserts the shape of the
 // result, not the policy contents, which DoiT may change.
-func TestAccBillingOnboardingAwsRequirements(t *testing.T) {
+func TestAccOnboardingAwsBillingRequirements(t *testing.T) {
 	accountID := os.Getenv("TEST_AWS_BILLING_ACCOUNT_ID")
 	bucket := os.Getenv("TEST_AWS_BILLING_S3_BUCKET")
 	resource.ParallelTest(t, resource.TestCase{

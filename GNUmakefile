@@ -126,17 +126,19 @@ testacc-run:
 		--packages='./internal/provider/...' \
 		-- -timeout 120m -run '$(value TEST)'
 
-# Run the onboarding acceptance tests (billing, and the Cloud Connect resources
-# that need this tenant), which use the credentials of a different DoiT tenant
-# than `make testacc` and can run long.
+# Run the onboarding acceptance tests, which use the credentials of a different
+# DoiT tenant than `make testacc` and can run long.
 # Usage: make testacc-onboarding [CLOUD=aws|gcp|azure|all]   (default: all)
-# Tests are selected by name, TestAcc(Billing|Cloudconnect)Onboarding<Aws|Gcp|Azure>...
+# Tests are selected by name, TestAccOnboarding<Aws|Gcp|Azure>...
 # (see onboarding_acc_test.go).
 #
 # Outside CI the credentials come from .envrc.onboarding, never from
 # .envrc.local or the shell: a DOIT_API_TOKEN inherited from either belongs to
-# the main CI tenant, which answers 403 on every billing route. Like
-# .envrc.local, it is also read from the main checkout when run in a worktree.
+# the main CI tenant, which answers 403 on every billing route. The same goes for
+# the TEST_AWS_*, TEST_AZURE_* and TEST_GCP_* fixtures of the main suite: they
+# are cleared, so that a variable missing from .envrc.onboarding skips the test
+# instead of running it against the main suite's fixture. Like .envrc.local, the
+# file is also read from the main checkout when run in a worktree.
 # In CI (CI=true) the workflow passes the credentials as environment variables.
 # TF_ACC_SWEEP stays unset: the sweeper deletes allocations of TEST_USER on the
 # main tenant. --rerun-fails=1 because a rerun of a long test is expensive.
@@ -159,6 +161,7 @@ testacc-onboarding:
 	if [ -z "$$CI" ]; then \
 		$(LOAD_ACC_ENV); \
 		unset DOIT_API_TOKEN DOIT_HOST DOIT_CUSTOMER_CONTEXT; \
+		for v in $$(env | grep -oE '^TEST_(AWS|AZURE|GCP)_[A-Za-z0-9_]*'); do unset "$$v"; done; \
 		$(LOAD_ONBOARDING_ENV); \
 	fi; \
 	if [ -z "$$DOIT_API_TOKEN" ] || [ -z "$$DOIT_HOST" ]; then \
@@ -172,7 +175,7 @@ testacc-onboarding:
 		--rerun-fails-report=/tmp/testacc-onboarding-reruns.txt \
 		--packages='./internal/provider/...' \
 		--junitfile test-results-onboarding.xml \
-		-- -count=1 -timeout 120m -run "^TestAcc(Billing|Cloudconnect)Onboarding($$clouds)"
+		-- -count=1 -timeout 120m -run "^TestAccOnboarding($$clouds)"
 
 # Validate all examples against the provider schema
 validate-examples:

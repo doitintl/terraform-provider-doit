@@ -298,7 +298,11 @@ func (r *cloudconnectV2AzureManagementGroupResource) Update(ctx context.Context,
 	// unchanged, the update changes only what the API does not store: the
 	// case of the ids (requiresReplaceUnlessCaseOnly) or the timeouts. Nothing
 	// is written; the volatile attributes, which the plan holds as unknown,
-	// come from a read.
+	// come from a read. A read whose etag differs from the stored one found a
+	// connection that changed since the last refresh: saving the planned
+	// feature_ids next to its etag would record a state the API never had, and
+	// the next update would send that etag as If-Match and overwrite the
+	// change unseen. Report it as a stale PATCH does.
 	if plan.FeatureIds.Equal(state.FeatureIds) {
 		apiResp, found, getDiags := r.get(ctx, id, "Error Updating Cloud Connect Azure Management Group")
 		resp.Diagnostics.Append(getDiags...)
@@ -308,6 +312,12 @@ func (r *cloudconnectV2AzureManagementGroupResource) Update(ctx context.Context,
 		if !found {
 			resp.Diagnostics.AddError("Cloud Connect Azure Management Group Not Found",
 				fmt.Sprintf("Azure management group connection %s no longer exists. Run terraform plan or apply again to create it.", id))
+			return
+		}
+		if apiResp.Etag != nil && !state.Etag.IsNull() && *apiResp.Etag != state.Etag.ValueString() {
+			resp.Diagnostics.AddError("Cloud Connect Azure Management Group Changed Outside Terraform",
+				fmt.Sprintf("Azure management group connection %s changed since Terraform last read it, so the update was not applied. "+
+					"Run terraform plan or apply again: the refresh shows the current values.", id))
 			return
 		}
 		resp.Diagnostics.Append(overlayCloudconnectV2AzureManagementGroupComputedFields(ctx, apiResp, &plan)...)

@@ -39,9 +39,9 @@ resource "doit_cloudconnect_v2_azure_management_group" "this" {
 `, tenantID, managementGroupID, features)
 }
 
-// TestAccCloudconnectOnboardingAzureManagementGroup_Basic creates a connection,
+// TestAccOnboardingAzureCloudconnectManagementGroup_Basic creates a connection,
 // changes its features, and imports it.
-func TestAccCloudconnectOnboardingAzureManagementGroup_Basic(t *testing.T) {
+func TestAccOnboardingAzureCloudconnectManagementGroup_Basic(t *testing.T) {
 	tenantID := strings.ToLower(os.Getenv("TEST_AZURE_TENANT_ID"))
 	groupID := strings.ToLower(os.Getenv("TEST_AZURE_MANAGEMENT_GROUP_ID"))
 	advisor := testAccCloudconnectV2AzureManagementGroupConfig(tenantID, groupID, `["advisor"]`)
@@ -107,11 +107,11 @@ func TestAccCloudconnectOnboardingAzureManagementGroup_Basic(t *testing.T) {
 	})
 }
 
-// TestAccCloudconnectOnboardingAzureManagementGroup_MixedCase: the API stores the ids
+// TestAccOnboardingAzureCloudconnectManagementGroup_MixedCase: the API stores the ids
 // in lower case. A configuration that spells them in upper or mixed case keeps
 // its spelling, plans no change after a refresh, and a change in case only
 // updates in place instead of replacing the connection.
-func TestAccCloudconnectOnboardingAzureManagementGroup_MixedCase(t *testing.T) {
+func TestAccOnboardingAzureCloudconnectManagementGroup_MixedCase(t *testing.T) {
 	tenantID := strings.ToUpper(os.Getenv("TEST_AZURE_TENANT_ID"))
 	groupID := strings.ToUpper(os.Getenv("TEST_AZURE_MANAGEMENT_GROUP_ID"))
 	upper := testAccCloudconnectV2AzureManagementGroupConfig(tenantID, groupID, `["advisor"]`)
@@ -148,10 +148,10 @@ func TestAccCloudconnectOnboardingAzureManagementGroup_MixedCase(t *testing.T) {
 	})
 }
 
-// TestAccCloudconnectOnboardingAzureManagementGroup_Replace changes the management
+// TestAccOnboardingAzureCloudconnectManagementGroup_Replace changes the management
 // group within the tenant. The tenant can have one connection, so the
 // replacement must delete the old connection before it creates the new one.
-func TestAccCloudconnectOnboardingAzureManagementGroup_Replace(t *testing.T) {
+func TestAccOnboardingAzureCloudconnectManagementGroup_Replace(t *testing.T) {
 	tenantID := strings.ToLower(os.Getenv("TEST_AZURE_TENANT_ID"))
 	first := testAccCloudconnectV2AzureManagementGroupConfig(tenantID,
 		strings.ToLower(os.Getenv("TEST_AZURE_MANAGEMENT_GROUP_ID")), `["advisor"]`)

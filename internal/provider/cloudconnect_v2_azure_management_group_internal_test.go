@@ -739,3 +739,39 @@ func TestCloudconnectV2AzureManagementGroupRead(t *testing.T) {
 		})
 	}
 }
+
+// TestCloudconnectV2AzureManagementGroupUpdate_NoWriteExternalChange: an update
+// that writes nothing (a change in case only) reads the connection. When the
+// connection changed since the last refresh, its etag differs from the stored
+// one. The update must report that, as a PATCH does with a 412, instead of
+// saving the planned feature_ids next to the new etag.
+func TestCloudconnectV2AzureManagementGroupUpdate_NoWriteExternalChange(t *testing.T) {
+	ctx := t.Context()
+	rec := &testCCV2Server{}
+	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rec.record(r)
+		// Someone added composer after the last refresh.
+		writeCCV2Response(w, http.StatusOK, "application/json", testCCV2AzureJSON(`"2.a"`, `["advisor","composer"]`, "[]"))
+	}))
+	r := newTestCCV2AzureResource(t, server)
+
+	stored := testCCV2AzureStoredModel(t, `"1.a"`, `["advisor"]`, testCCV2AzureTenantID, testCCV2AzureGroupID)
+	plan := stored
+	plan.ManagementGroupId = types.StringValue("Example-Platform") // case only
+	plan.Etag = types.StringUnknown()
+	plan.Revision = types.StringUnknown()
+	plan.FollowUps = types.ListUnknown(testCCV2AzureFollowUpType(ctx))
+
+	resp := &resource.UpdateResponse{State: testCCV2AzureState(t, stored)}
+	r.Update(ctx, resource.UpdateRequest{
+		Plan:  testCCV2AzurePlan(t, plan),
+		State: testCCV2AzureState(t, stored),
+	}, resp)
+
+	if got := strings.Join(summaries(resp.Diagnostics), "|"); got != "Error: Cloud Connect Azure Management Group Changed Outside Terraform" {
+		t.Errorf("diagnostics = %q, want the changed-outside-Terraform error", got)
+	}
+	if requests := rec.all(); len(requests) != 1 || requests[0].method != http.MethodGet {
+		t.Errorf("requests = %+v, want one GET and no PATCH", requests)
+	}
+}
