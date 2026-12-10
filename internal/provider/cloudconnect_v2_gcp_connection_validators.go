@@ -19,7 +19,8 @@ const gcpBigQueryFinOpsFeatureID = "bigquery-finops"
 // the inputs of a feature that is not enabled, so the plan would never converge.
 //
 // It reads the plan, not the configuration: with lifecycle.ignore_changes on
-// feature_ids the request sends the stored features, not the configured ones.
+// feature_ids or feature_inputs the request sends the stored value, not the
+// configured one.
 // It is skipped when the plan does not write (a destroy, or a plan without
 // changes). The trade-off is that terraform validate does not report this rule.
 func validateCloudconnectV2GcpBigQueryFinOpsPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
@@ -72,7 +73,7 @@ func checkCloudconnectV2GcpBigQueryFinOps(featureIDs types.Set, inputs resource_
 		path.Root("feature_inputs").AtName("bigquery_finops"),
 		"BigQuery FinOps Inputs Without the Feature",
 		`feature_inputs.bigquery_finops can only be set when feature_ids contains "bigquery-finops". Add the feature, or remove the inputs. `+
-			`With lifecycle.ignore_changes on feature_ids, the stored features count.`,
+			`With lifecycle.ignore_changes on feature_ids or feature_inputs, the stored value counts.`,
 	)
 	return diags
 }

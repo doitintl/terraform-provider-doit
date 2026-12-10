@@ -321,13 +321,11 @@ func (r *cloudconnectV2GcpConnectionResource) Update(ctx context.Context, req re
 
 	id := state.Id.ValueString()
 
-	// feature_ids and feature_inputs are all the PATCH can change. When both
-	// are unchanged (a timeouts-only update), nothing is written: a write
-	// makes the API run a failed follow-up step again. The volatile
-	// attributes, which the plan holds as unknown, come from a read. A read
-	// whose etag differs from the stored one found a connection that changed
-	// since the last refresh; it is reported as a stale PATCH is.
-	if plan.FeatureIds.Equal(state.FeatureIds) && (plan.FeatureInputs.IsUnknown() || plan.FeatureInputs.Equal(state.FeatureInputs)) {
+	// Nothing the PATCH can change changed (a timeouts-only update), so
+	// nothing is written: a write makes the API run a failed follow-up step
+	// again. A read whose etag differs from the stored one is reported as a
+	// stale PATCH is.
+	if plan.FeatureIds.Equal(state.FeatureIds) && plan.FeatureInputs.Equal(state.FeatureInputs) {
 		apiResp, found, getDiags := r.get(ctx, id, "Error Updating GCP Cloud Connect Connection")
 		resp.Diagnostics.Append(getDiags...)
 		if resp.Diagnostics.HasError() {

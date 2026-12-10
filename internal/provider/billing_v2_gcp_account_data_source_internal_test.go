@@ -90,6 +90,22 @@ func TestBillingV2GcpAccountDataSource_FailedWithoutExport(t *testing.T) {
 	}
 }
 
+// The spec does not require id in the response; the configured id stays.
+func TestBillingV2GcpAccountDataSource_ResponseWithoutID(t *testing.T) {
+	server, _ := newOnboardingTestServer(t, map[string][]func(http.ResponseWriter){
+		http.MethodGet: {jsonResponse(http.StatusOK, `{"billingAccountId":"012345-6789AB-CDEF01","status":"active"}`)},
+	})
+	d := &billingV2GcpAccountDataSource{client: newTestV2Client(t, server)}
+
+	data, resp := readBillingV2GcpAccountTestConfig(t, d, testBillingAccountID)
+	if resp.Diagnostics.HasError() {
+		t.Fatalf("unexpected diagnostics: %v", resp.Diagnostics)
+	}
+	if data.Id.ValueString() != testBillingAccountID {
+		t.Errorf("id = %v, want the configured %s", data.Id, testBillingAccountID)
+	}
+}
+
 func TestBillingV2GcpAccountDataSource_UnknownConfig(t *testing.T) {
 	server, recorder := newOnboardingTestServer(t, nil)
 	d := &billingV2GcpAccountDataSource{client: newTestV2Client(t, server)}

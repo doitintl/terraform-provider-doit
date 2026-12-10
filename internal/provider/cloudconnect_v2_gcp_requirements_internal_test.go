@@ -19,8 +19,8 @@ import (
 
 const testCCV2GcpReqPath = "/onboarding/v2/cloud-connect/gcp/requirements"
 
-// testCCV2GcpReqDiscoveryResponse is a discovery response: a scope kind
-// without ids, as `{"scopeKind": "gcp_project"}` returns it.
+// testCCV2GcpReqDiscoveryResponse has the shape of a discovery response (a
+// scope kind without ids), without features.
 const testCCV2GcpReqDiscoveryResponse = `{
   "catalogVersion": "sha256-abc",
   "policyVersion": "2026-12-01",

@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -471,14 +473,8 @@ func TestCheckCloudconnectV2GcpBigQueryFinOps(t *testing.T) {
 		resource_cloudconnect_v2_gcp_connection.FeatureInputsValue{}.AttributeTypes(ctx),
 		map[string]attr.Value{"bigquery_finops": resource_cloudconnect_v2_gcp_connection.NewBigqueryFinopsValueNull()},
 	)
-	// bigquery_finops = {}: the location is not configured, so it plans unknown.
-	finopsEmpty := resource_cloudconnect_v2_gcp_connection.NewFeatureInputsValueMust(
-		resource_cloudconnect_v2_gcp_connection.FeatureInputsValue{}.AttributeTypes(ctx),
-		map[string]attr.Value{"bigquery_finops": resource_cloudconnect_v2_gcp_connection.NewBigqueryFinopsValueMust(
-			resource_cloudconnect_v2_gcp_connection.BigqueryFinopsValue{}.AttributeTypes(ctx),
-			map[string]attr.Value{"location": types.StringUnknown()},
-		)},
-	)
+	// bigquery_finops = {}: the location is not configured, so it plans its default.
+	finopsEmpty := gcpFeatureInputsValue(t, gcpBigQueryFinOpsDefaultLocation)
 	ids := func(values ...attr.Value) types.Set { return types.SetValueMust(types.StringType, values) }
 	core := types.StringValue("core")
 	finops := types.StringValue(gcpBigQueryFinOpsFeatureID)
@@ -566,6 +562,8 @@ func TestValidateCloudconnectV2GcpBigQueryFinOpsPlan(t *testing.T) {
 	eu := gcpFeatureInputsValue(t, "EU")
 	coreOnly := gcpConnectionStoredModel(t, testGcpConnectionCoreOnlyJSON)
 	withFinOps := gcpConnectionStoredModel(t, testGcpConnectionJSON)
+	inputsWithoutFeature := coreOnly
+	inputsWithoutFeature.FeatureInputs = eu
 
 	createPlan := func(featureIDs []string, inputs attr.Value) *tfsdk.Plan {
 		p := gcpConnectionTestPlan(t, featureIDs, inputs)
@@ -598,7 +596,12 @@ func TestValidateCloudconnectV2GcpBigQueryFinOpsPlan(t *testing.T) {
 		{"update removes the feature and keeps the inputs", &withFinOps, updatePlan(withFinOps, func(m *cloudconnectV2GcpConnectionResourceModel) {
 			m.FeatureIds = types.SetValueMust(types.StringType, []attr.Value{types.StringValue("core")})
 		}), testGcpFinOpsWithout},
-		{"destroy", &withFinOps, nil, ""},
+		// A state the rule would refuse is left alone while nothing is sent.
+		{"no change, inputs stored without the feature", &inputsWithoutFeature, updatePlan(inputsWithoutFeature, func(*cloudconnectV2GcpConnectionResourceModel) {}), ""},
+		{"destroy, inputs stored without the feature", &inputsWithoutFeature, nil, ""},
+		{"another change, inputs stored without the feature", &inputsWithoutFeature, updatePlan(inputsWithoutFeature, func(m *cloudconnectV2GcpConnectionResourceModel) {
+			m.Timeouts = gcpConnectionTestTimeouts(types.StringValue("30m"))
+		}), testGcpFinOpsWithout},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -612,7 +615,7 @@ func TestValidateCloudconnectV2GcpBigQueryFinOpsPlan(t *testing.T) {
 			}
 			req := resource.ModifyPlanRequest{State: state, Plan: plan}
 			resp := &resource.ModifyPlanResponse{Plan: req.Plan}
-			validateCloudconnectV2GcpBigQueryFinOpsPlan(ctx, req, resp)
+			(&cloudconnectV2GcpConnectionResource{}).ModifyPlan(ctx, req, resp)
 			assertCCV2Diagnostic(t, resp.Diagnostics, tt.want, path.Root("feature_inputs").AtName("bigquery_finops"))
 		})
 	}
@@ -883,6 +886,60 @@ func TestCloudconnectV2GcpConnectionUpdate_TimeoutsOnly(t *testing.T) {
 				!saved.FeatureIds.Equal(stored.FeatureIds) || !saved.FeatureInputs.Equal(stored.FeatureInputs) {
 				t.Errorf("state timeouts=%v etag=%v revision=%v feature_ids=%v feature_inputs=%v, want the planned timeouts, the stored features and the volatile values resolved",
 					saved.Timeouts, saved.Etag, saved.Revision, saved.FeatureIds, saved.FeatureInputs)
+			}
+		})
+	}
+}
+
+// A change of feature_inputs alone is written.
+func TestCloudconnectV2GcpConnectionUpdate_FeatureInputsOnly(t *testing.T) {
+	tests := []struct {
+		name     string
+		inputs   resource_cloudconnect_v2_gcp_connection.FeatureInputsValue
+		wantBody string
+	}{
+		{"another location", gcpFeatureInputsValue(t, "US"), `{"featureIds":["bigquery-finops","core"],"featureInputs":{"bigqueryFinops":{"location":"US"}}}`},
+		{"inputs removed", resource_cloudconnect_v2_gcp_connection.NewFeatureInputsValueNull(), `{"featureIds":["bigquery-finops","core"],"featureInputs":null}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := &testCCV2Server{}
+			server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				rec.record(r)
+				writeCCV2Response(w, http.StatusOK, "application/json", testGcpConnectionJSON)
+			}))
+			r := &cloudconnectV2GcpConnectionResource{client: newTestV2Client(t, server)}
+
+			stored := gcpConnectionStoredModel(t, testGcpConnectionJSON)
+			plan := stored
+			plan.FeatureInputs = tt.inputs
+			plan.Etag = types.StringUnknown()
+
+			resp := &resource.UpdateResponse{State: gcpConnectionModelState(t, stored)}
+			r.Update(t.Context(), resource.UpdateRequest{
+				Plan:  gcpConnectionModelPlan(t, plan),
+				State: gcpConnectionModelState(t, stored),
+			}, resp)
+
+			if resp.Diagnostics.HasError() {
+				t.Fatalf("diagnostics = %v", summaries(resp.Diagnostics))
+			}
+			requests := rec.all()
+			if len(requests) != 1 || requests[0].method != http.MethodPatch {
+				t.Fatalf("requests = %+v, want one PATCH", requests)
+			}
+			var got, want map[string]any
+			if err := json.Unmarshal([]byte(requests[0].body), &got); err != nil {
+				t.Fatalf("body %q: %v", requests[0].body, err)
+			}
+			if err := json.Unmarshal([]byte(tt.wantBody), &want); err != nil {
+				t.Fatal(err)
+			}
+			if ids, ok := got["featureIds"].([]any); ok {
+				slices.SortFunc(ids, func(a, b any) int { return strings.Compare(a.(string), b.(string)) })
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("body = %s, want %s", requests[0].body, tt.wantBody)
 			}
 		})
 	}

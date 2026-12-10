@@ -125,6 +125,8 @@ func (d *billingV2GcpAccountDataSource) Read(ctx context.Context, req datasource
 	var mapped billingV2GcpAccountResourceModel
 	mapBillingV2GcpAccountToModel(apiResp.JSON200, &mapped)
 	data.BillingV2GcpAccountModel = datasource_billing_v2_gcp_account.BillingV2GcpAccountModel(mapped.BillingV2GcpAccountModel)
+	// id is the input: the response may leave it out.
+	data.Id = types.StringValue(id)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
