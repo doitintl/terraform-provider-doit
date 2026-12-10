@@ -18,3 +18,16 @@ resources:
     delete:
       path: /onboarding/v2/cloud-connect/aws/accounts/{id}
       method: DELETE
+  # Create-once: an account created with readyToActivate cannot be patched
+  # (409 use_create), and after activation every change is delete and
+  # recreate, so the resource has no update operation.
+  billing_v2_aws_account:
+    create:
+      path: /onboarding/v2/billing/aws/accounts
+      method: POST
+    read:
+      path: /onboarding/v2/billing/aws/accounts/{id}
+      method: GET
+    delete:
+      path: /onboarding/v2/billing/aws/accounts/{id}
+      method: DELETE

@@ -76,3 +76,23 @@ func probeCloudconnectV2AwsAccounts(ctx context.Context, client *modelsv2.Client
 	}
 	return len(listResp.JSON200.Items), false, nil
 }
+
+// BillingV2AwsAccountExistsForTest reports whether the AWS billing account
+// accountID is onboarding or active for the tenant of apiToken.
+func BillingV2AwsAccountExistsForTest(ctx context.Context, host, apiToken, customerContext, accountID string) (bool, error) {
+	clients, err := newAPIClients(host, apiToken, customerContext, "test", "dev", DefaultRequestTimeout)
+	if err != nil {
+		return false, err
+	}
+	getResp, err := clients.v2.GetAwsBillingAccountWithResponse(ctx, accountID, &modelsv2.GetAwsBillingAccountParams{})
+	if err != nil {
+		return false, err
+	}
+	switch getResp.StatusCode() {
+	case 200:
+		return true, nil
+	case 404:
+		return false, nil
+	}
+	return false, fmt.Errorf("reading AWS billing account %s: status %d, body: %s", accountID, getResp.StatusCode(), string(getResp.Body))
+}
