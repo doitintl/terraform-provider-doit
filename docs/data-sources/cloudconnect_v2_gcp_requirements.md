@@ -4,11 +4,14 @@ page_title: "doit_cloudconnect_v2_gcp_requirements Data Source - terraform-provi
 subcategory: ""
 description: |-
   Resolves what to set up in Google Cloud before registering a doit_cloudconnect_v2_gcp_connection: the service account DoiT impersonates, the IAM permissions of each feature, setup artifacts and the current feature catalog version. The read changes nothing.
+  ~> Pin policy_version in configurations that build IAM resources from this data source. Without it the latest policy snapshot is used, and a new snapshot that adds permissions changes the custom role on the next plan.
 ---
 
 # doit_cloudconnect_v2_gcp_requirements (Data Source)
 
 Resolves what to set up in Google Cloud before registering a `doit_cloudconnect_v2_gcp_connection`: the service account DoiT impersonates, the IAM permissions of each feature, setup artifacts and the current feature catalog version. The read changes nothing.
+
+~> Pin `policy_version` in configurations that build IAM resources from this data source. Without it the latest policy snapshot is used, and a new snapshot that adds permissions changes the custom role on the next plan.
 
 ## Example Usage
 
@@ -59,22 +62,22 @@ output "organization_feature_permissions" {
 
 ### Optional
 
-- `dataset_id` (String) BigQuery dataset ID, when `scope_kind` is `gcp_dataset`.
+- `dataset_id` (String) BigQuery dataset ID, when `scope_kind` is `gcp_dataset`. Omit it to discover the catalog.
 - `feature_ids` (Set of String) Features to evaluate. Omit it to list every feature available for the scope.
 - `feature_inputs` (Attributes) Inputs of features that need them. (see [below for nested schema](#nestedatt--feature_inputs))
 - `identity_inputs` (Attributes) Where to place the service account DoiT impersonates. (see [below for nested schema](#nestedatt--identity_inputs))
-- `organization_id` (String) Numeric Google Cloud organization ID, when `scope_kind` is `gcp_organization`.
-- `policy_version` (String) Policy snapshot version (`YYYY-MM-DD`) to resolve against. Omit it to use the latest one. Pin it in a module so that permissions DoiT adds later do not change the plan unexpectedly. Reads back as the version used.
-- `project_id` (String) Google Cloud project ID, when `scope_kind` is `gcp_project` or `gcp_dataset`.
+- `organization_id` (String) Numeric Google Cloud organization ID, when `scope_kind` is `gcp_organization`. Omit it to discover the catalog.
+- `policy_version` (String) Policy snapshot version (`YYYY-MM-DD`) to resolve the permissions against. When omitted, the latest snapshot is used and this attribute shows its version. Pin it in configurations that build IAM resources from this data source, so that a new snapshot does not change the permissions. An unknown version fails with the list of supported versions.
+- `project_id` (String) Google Cloud project ID, when `scope_kind` is `gcp_project` or `gcp_dataset`. Omit it to discover the catalog.
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))
 
 ### Read-Only
 
 - `additional_scopes` (Attributes List) Deduplicated union of secondary-scope permission prerequisites across selected features (empty on discovery calls). (see [below for nested schema](#nestedatt--additional_scopes))
-- `artifacts` (Attributes List) (see [below for nested schema](#nestedatt--artifacts))
-- `catalog_version` (String)
-- `features` (Attributes List) (see [below for nested schema](#nestedatt--features))
-- `follow_ups` (Attributes List) (see [below for nested schema](#nestedatt--follow_ups))
+- `artifacts` (Attributes List) Reference setup artifacts for the resolved requirements: a gcloud script (`kind = "shell"`) that creates the service account, the custom role and the IAM bindings. `requirements_satisfied` is false while no features are selected or the service account cannot be placed. (see [below for nested schema](#nestedatt--artifacts))
+- `catalog_version` (String) Version of the Cloud Connect feature catalog the requirements were resolved against.
+- `features` (Attributes List) Evaluation of each selected feature, or of every feature available for the scope when `feature_ids` is omitted: its `status`, the inputs it needs and the IAM permissions it uses. (see [below for nested schema](#nestedatt--features))
+- `follow_ups` (Attributes List) Steps DoiT or the customer runs after the connection is registered, such as the log sink of `bigquery-finops`. (see [below for nested schema](#nestedatt--follow_ups))
 - `identity` (Attributes) Resolved identity details required to grant Cloud Connect access. (see [below for nested schema](#nestedatt--identity))
 - `permissions` (List of String) Deduplicated, canonically sorted union of required GCP IAM permissions across selected features (empty on discovery calls).
 - `preconditions` (Attributes) Precondition evaluation summary for the target scope. (see [below for nested schema](#nestedatt--preconditions))

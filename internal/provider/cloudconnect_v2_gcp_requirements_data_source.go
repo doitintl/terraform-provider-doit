@@ -7,11 +7,9 @@ import (
 	ds "github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_gcp_requirements"
 	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
-	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
-	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 )
@@ -76,31 +74,18 @@ func (d *cloudconnectV2GcpRequirementsDataSource) Schema(ctx context.Context, _ 
 		Required:            true,
 		Description:         "Google Cloud resource to connect: `gcp_organization`, `gcp_project` or `gcp_dataset`.",
 		MarkdownDescription: "Google Cloud resource to connect: `gcp_organization`, `gcp_project` or `gcp_dataset`.",
-		Validators: []validator.String{
-			stringvalidator.OneOf("gcp_organization", "gcp_project", "gcp_dataset"),
-		},
 	}
-	s.Attributes["organization_id"] = schema.StringAttribute{
-		Optional:            true,
-		Description:         "Numeric Google Cloud organization ID, when `scope_kind` is `gcp_organization`.",
-		MarkdownDescription: "Numeric Google Cloud organization ID, when `scope_kind` is `gcp_organization`.",
-	}
-	s.Attributes["project_id"] = schema.StringAttribute{
-		Optional:            true,
-		Description:         "Google Cloud project ID, when `scope_kind` is `gcp_project` or `gcp_dataset`.",
-		MarkdownDescription: "Google Cloud project ID, when `scope_kind` is `gcp_project` or `gcp_dataset`.",
-	}
-	s.Attributes["dataset_id"] = schema.StringAttribute{
-		Optional:            true,
-		Description:         "BigQuery dataset ID, when `scope_kind` is `gcp_dataset`.",
-		MarkdownDescription: "BigQuery dataset ID, when `scope_kind` is `gcp_dataset`.",
-	}
-	s.Attributes["policy_version"] = schema.StringAttribute{
-		Optional:            true,
-		Computed:            true,
-		Description:         "Policy snapshot version (`YYYY-MM-DD`) to resolve against. Omit it to use the latest one. Pin it in a module so that permissions DoiT adds later do not change the plan unexpectedly. Reads back as the version used.",
-		MarkdownDescription: "Policy snapshot version (`YYYY-MM-DD`) to resolve against. Omit it to use the latest one. Pin it in a module so that permissions DoiT adds later do not change the plan unexpectedly. Reads back as the version used.",
-	}
+	s.Attributes["organization_id"] = cloudconnectV2RequirementsEchoedInput(
+		"Numeric Google Cloud organization ID, when `scope_kind` is `gcp_organization`. Omit it to discover the catalog.")
+	s.Attributes["project_id"] = cloudconnectV2RequirementsEchoedInput(
+		"Google Cloud project ID, when `scope_kind` is `gcp_project` or `gcp_dataset`. Omit it to discover the catalog.")
+	s.Attributes["dataset_id"] = cloudconnectV2RequirementsEchoedInput(
+		"BigQuery dataset ID, when `scope_kind` is `gcp_dataset`. Omit it to discover the catalog.")
+	s.Attributes["policy_version"] = cloudconnectV2RequirementsEchoedInput(
+		"Policy snapshot version (`YYYY-MM-DD`) to resolve the permissions against. " +
+			"When omitted, the latest snapshot is used and this attribute shows its version. " +
+			"Pin it in configurations that build IAM resources from this data source, so that a new snapshot does not change the permissions. " +
+			"An unknown version fails with the list of supported versions.")
 	s.Attributes["feature_ids"] = schema.SetAttribute{
 		ElementType:         types.StringType,
 		Optional:            true,
@@ -164,10 +149,23 @@ func (d *cloudconnectV2GcpRequirementsDataSource) Schema(ctx context.Context, _ 
 		identity.Attributes[name] = a
 	}
 
-	s.Description = "Resolves what to set up in Google Cloud before registering a `doit_cloudconnect_v2_gcp_connection`: " +
+	setDataSourceAttributeDescriptions(s.Attributes, map[string]string{
+		"catalog_version": "Version of the Cloud Connect feature catalog the requirements were resolved against.",
+		"features": "Evaluation of each selected feature, or of every feature available for the scope when `feature_ids` is omitted: " +
+			"its `status`, the inputs it needs and the IAM permissions it uses.",
+		"artifacts": "Reference setup artifacts for the resolved requirements: a gcloud script (`kind = \"shell\"`) that creates the service account, the custom role and the IAM bindings. " +
+			"`requirements_satisfied` is false while no features are selected or the service account cannot be placed.",
+		"follow_ups": "Steps DoiT or the customer runs after the connection is registered, such as the log sink of `bigquery-finops`.",
+	})
+
+	s.Description = "Resolves what to set up in Google Cloud before registering a doit_cloudconnect_v2_gcp_connection: " +
 		"the service account DoiT impersonates, the IAM permissions of each feature, setup artifacts and the current feature catalog version. " +
 		"The read changes nothing."
-	s.MarkdownDescription = s.Description
+	s.MarkdownDescription = "Resolves what to set up in Google Cloud before registering a `doit_cloudconnect_v2_gcp_connection`: " +
+		"the service account DoiT impersonates, the IAM permissions of each feature, setup artifacts and the current feature catalog version. " +
+		"The read changes nothing.\n\n" +
+		"~> Pin `policy_version` in configurations that build IAM resources from this data source. " +
+		"Without it the latest policy snapshot is used, and a new snapshot that adds permissions changes the custom role on the next plan."
 
 	s.Attributes["timeouts"] = timeouts.Attributes(ctx)
 
@@ -191,19 +189,10 @@ func (d *cloudconnectV2GcpRequirementsDataSource) Read(ctx context.Context, req 
 	ctx, cancel := context.WithTimeout(ctx, readTimeout)
 	defer cancel()
 
-	// The results are not yet known; the inputs stay as configured.
+	// A configuration that is not fully known (a feature_ids element or a
+	// project ID from another resource) cannot be sent yet.
 	if !req.Config.Raw.IsFullyKnown() {
-		data.CatalogVersion = types.StringUnknown()
-		if data.PolicyVersion.IsNull() {
-			data.PolicyVersion = types.StringUnknown()
-		}
-		data.Permissions = types.ListUnknown(types.StringType)
-		data.AdditionalScopes = types.ListUnknown(ds.AdditionalScopesValue{}.Type(ctx))
-		data.Preconditions = ds.NewPreconditionsValueUnknown()
-		data.Identity = ds.NewIdentityValueUnknown()
-		data.Features = types.ListUnknown(ds.FeaturesValue{}.Type(ctx))
-		data.Artifacts = types.ListUnknown(ds.ArtifactsValue{}.Type(ctx))
-		data.FollowUps = types.ListUnknown(ds.FollowUpsValue{}.Type(ctx))
+		setCloudconnectV2GcpRequirementsUnknown(ctx, &data)
 		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 		return
 	}

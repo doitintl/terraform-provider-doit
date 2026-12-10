@@ -3,11 +3,14 @@ locals {
   role_id    = "doit_cmp_role"
 }
 
-# What DoiT needs on the project for the selected features
+# What DoiT needs on the project for the selected features. Pin policy_version
+# so that a new policy snapshot does not change the custom role on the next
+# plan.
 data "doit_cloudconnect_v2_gcp_requirements" "project" {
-  scope_kind  = "gcp_project"
-  project_id  = local.project_id
-  feature_ids = ["core"]
+  scope_kind     = "gcp_project"
+  project_id     = local.project_id
+  feature_ids    = ["core"]
+  policy_version = "2026-12-01"
 }
 
 locals {
