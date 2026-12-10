@@ -345,10 +345,10 @@ func TestBillingV2AzureSubscriptionToCreateRequest(t *testing.T) {
 	}
 }
 
-// TestBillingV2AzureSubscriptionToPatchRequest: the PATCH sends the fields
+// TestBillingV2AzureSubscriptionToUpdateRequest: the PATCH sends the fields
 // the plan changes and nothing else. The API keeps the stored spelling of a
 // resource group that changes only in case, so that is not sent.
-func TestBillingV2AzureSubscriptionToPatchRequest(t *testing.T) {
+func TestBillingV2AzureSubscriptionToUpdateRequest(t *testing.T) {
 	type change func(m *billingV2AzureSubscriptionResourceModel)
 	tests := []struct {
 		name        string
@@ -392,7 +392,7 @@ func TestBillingV2AzureSubscriptionToPatchRequest(t *testing.T) {
 			state := testBillingAzureStoredModel(t, testBillingAzureDefaultJSON(`"a"`))
 			plan := testBillingAzureStoredModel(t, testBillingAzureDefaultJSON(`"a"`))
 			tt.change(&plan)
-			req, changed := toPatchRequest(&plan, &state)
+			req, changed := plan.toUpdateRequest(&state)
 			b, err := json.Marshal(req)
 			if err != nil {
 				t.Fatal(err)
@@ -559,8 +559,9 @@ func TestBillingV2AzureCreateHint(t *testing.T) {
 		"  terraform import <resource address> " + testBillingAzureSubscriptionID + "\n\n" +
 		"The next apply then moves it to the storage location of the configuration."
 	exportHint := "\n\nDoiT reads the manifests that a Cost Management export writes when it runs, and a new export runs on its schedule. " +
-		"Run the ActualCost export once (Run now in the Azure portal, or az costmanagement export execute), wait until its " +
-		"manifest is in the container under the directory prefix, and apply again."
+		"Run the ActualCost export once (Run now in the Azure portal, or az rest --method post --url " +
+		"\"https://management.azure.com/subscriptions/<subscription id>/providers/Microsoft.CostManagement/exports/<export name>/run?api-version=2023-08-01\"), " +
+		"wait until its manifest is in the container under the directory prefix, and apply again."
 	propagationHint := "\n\nAzure can take several minutes to make a new Lighthouse delegation, tag, container or role assignment visible to DoiT, " +
 		"and the provider retried until the timeout. Apply again, or raise the timeout in the resource's timeouts block."
 	for _, tt := range []struct {

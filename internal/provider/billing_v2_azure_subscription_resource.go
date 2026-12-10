@@ -246,7 +246,7 @@ func (r *billingV2AzureSubscriptionResource) Update(ctx context.Context, req res
 
 	id := state.Id.ValueString()
 
-	apiReq, changed := toPatchRequest(&plan, &state)
+	apiReq, changed := plan.toUpdateRequest(&state)
 	if !changed {
 		// The update changes only what the API does not store: the case of
 		// the subscription id or resource group, or the timeouts. Nothing is

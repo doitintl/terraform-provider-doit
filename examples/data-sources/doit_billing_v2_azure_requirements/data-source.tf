@@ -35,7 +35,9 @@ resource "azurerm_storage_container" "billing_export" {
   storage_account_id = azurerm_storage_account.billing_export.id
 }
 
-# Delete exported files after the recommended retention.
+# Delete exported files after the recommended retention. A prefix matches the
+# start of blob names, so the trailing "/" keeps folders that only start with
+# the same name (such as exportfiles2) out of the rule.
 resource "azurerm_storage_management_policy" "billing_export" {
   storage_account_id = azurerm_storage_account.billing_export.id
 
@@ -44,7 +46,7 @@ resource "azurerm_storage_management_policy" "billing_export" {
     enabled = true
     filters {
       blob_types   = ["blockBlob"]
-      prefix_match = ["${local.requirements.defaults.container}/${local.requirements.defaults.directory_prefix}"]
+      prefix_match = ["${local.requirements.defaults.container}/${local.requirements.defaults.directory_prefix}/"]
     }
     actions {
       base_blob {
@@ -76,6 +78,10 @@ resource "azurerm_lighthouse_assignment" "doit" {
   lighthouse_definition_id = azurerm_lighthouse_definition.doit.id
 }
 
+# The export's schedule starts the day after it is created; time_static keeps
+# that date fixed on later plans.
+resource "time_static" "export_start" {}
+
 # The required daily export into the container and folder. azurerm has no
 # arguments for the compression mode and the overwrite behavior: check them
 # against local.requirements.export_settings in the Azure portal.
@@ -83,8 +89,8 @@ resource "azurerm_subscription_cost_management_export" "actual_cost" {
   name                         = "doit-billing-actual-cost"
   subscription_id              = data.azurerm_subscription.current.id
   recurrence_type              = local.requirements.export_settings.recurrence
-  recurrence_period_start_date = "2027-01-01T00:00:00Z"
-  recurrence_period_end_date   = "2037-01-01T00:00:00Z"
+  recurrence_period_start_date = timeadd(time_static.export_start.rfc3339, "24h")
+  recurrence_period_end_date   = timeadd(time_static.export_start.rfc3339, "87600h")
   file_format                  = local.requirements.export_settings.file_format
 
   export_data_storage_location {

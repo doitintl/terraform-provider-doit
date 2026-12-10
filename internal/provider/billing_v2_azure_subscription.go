@@ -157,12 +157,12 @@ func (plan *billingV2AzureSubscriptionResourceModel) toCreateRequest() modelsv2.
 	}
 }
 
-// toPatchRequest builds the merge-patch body from the fields that the plan
-// changes. changed is false when there is nothing to send: the API compares
+// toUpdateRequest builds the merge-patch body from the fields that the plan
+// changes compared with state. changed is false when there is nothing to send: the API compares
 // resource groups without case and keeps the stored spelling, so a resource
 // group that differs only in case is not sent (the stored connection does not
 // change), and nor is the subscription id, which the PATCH cannot change.
-func toPatchRequest(plan, state *billingV2AzureSubscriptionResourceModel) (req modelsv2.AzureBillingSubscriptionPatch, changed bool) {
+func (plan *billingV2AzureSubscriptionResourceModel) toUpdateRequest(state *billingV2AzureSubscriptionResourceModel) (req modelsv2.AzureBillingSubscriptionPatch, changed bool) {
 	differs := func(planned, stored types.String, equal func(a, b string) bool) bool {
 		return !planned.IsNull() && !planned.IsUnknown() && (stored.IsNull() || stored.IsUnknown() ||
 			!equal(planned.ValueString(), stored.ValueString()))
@@ -227,8 +227,9 @@ func billingV2AzureDiscoveryHint(err error) string {
 	switch {
 	case problem.Code == problemCodeAzureManifestNotFound || problem.Code == problemCodeAzureActualCostExportMissing:
 		return "\n\nDoiT reads the manifests that a Cost Management export writes when it runs, and a new export runs on its schedule. " +
-			"Run the ActualCost export once (Run now in the Azure portal, or az costmanagement export execute), wait until its " +
-			"manifest is in the container under the directory prefix, and apply again."
+			"Run the ActualCost export once (Run now in the Azure portal, or az rest --method post --url " +
+			"\"https://management.azure.com/subscriptions/<subscription id>/providers/Microsoft.CostManagement/exports/<export name>/run?api-version=2023-08-01\"), " +
+			"wait until its manifest is in the container under the directory prefix, and apply again."
 	case (errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled)) &&
 		slices.Contains(billingV2AzurePropagationCodes, problem.Code):
 		return "\n\nAzure can take several minutes to make a new Lighthouse delegation, tag, container or role assignment visible to DoiT, " +
