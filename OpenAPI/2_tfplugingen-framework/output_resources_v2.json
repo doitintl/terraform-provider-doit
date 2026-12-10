@@ -4,7 +4,7 @@
 	},
 	"resources": [
 		{
-			"name": "billing_gcp_account",
+			"name": "billing_v2_gcp_account",
 			"schema": {
 				"attributes": [
 					{

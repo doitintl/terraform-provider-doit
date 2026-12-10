@@ -5,16 +5,16 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_billing_gcp_requirements"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_billing_v2_gcp_requirements"
 	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
-// readBillingGcpRequirementsTestConfig reads the data source. Its only input
+// readBillingV2GcpRequirementsTestConfig reads the data source. Its only input
 // is timeouts.
-func readBillingGcpRequirementsTestConfig(t *testing.T, d *billingGcpRequirementsDataSource, unknownTimeouts bool) (billingGcpRequirementsDataSourceModel, *datasource.ReadResponse) {
+func readBillingV2GcpRequirementsTestConfig(t *testing.T, d *billingV2GcpRequirementsDataSource, unknownTimeouts bool) (billingV2GcpRequirementsDataSourceModel, *datasource.ReadResponse) {
 	t.Helper()
 	ctx := t.Context()
 
@@ -41,7 +41,7 @@ func readBillingGcpRequirementsTestConfig(t *testing.T, d *billingGcpRequirement
 		Raw:    tftypes.NewValue(tftypes.Object{AttributeTypes: attrTypes}, values),
 	}}, resp)
 
-	var data billingGcpRequirementsDataSourceModel
+	var data billingV2GcpRequirementsDataSourceModel
 	if !resp.Diagnostics.HasError() {
 		if diags := resp.State.Get(ctx, &data); diags.HasError() {
 			t.Fatalf("state: %v", diags)
@@ -50,15 +50,15 @@ func readBillingGcpRequirementsTestConfig(t *testing.T, d *billingGcpRequirement
 	return data, resp
 }
 
-func TestBillingGcpRequirementsDataSource_Read(t *testing.T) {
+func TestBillingV2GcpRequirementsDataSource_Read(t *testing.T) {
 	server, _ := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
 		http.MethodPost: {jsonResponse(http.StatusOK, `{"serviceAccountEmail":"doit-billing@example-project.iam.gserviceaccount.com",`+
 			`"grants":[{"role":"roles/billing.viewer","target":"billing_account"},{"role":"roles/bigquery.dataViewer","target":"export_dataset"}],`+
 			`"prerequisites":["Enable the detailed usage cost export."]}`)},
 	})
-	d := &billingGcpRequirementsDataSource{client: newTestV2Client(t, server)}
+	d := &billingV2GcpRequirementsDataSource{client: newTestV2Client(t, server)}
 
-	data, resp := readBillingGcpRequirementsTestConfig(t, d, false)
+	data, resp := readBillingV2GcpRequirementsTestConfig(t, d, false)
 	if resp.Diagnostics.HasError() {
 		t.Fatalf("unexpected diagnostics: %v", resp.Diagnostics)
 	}
@@ -66,7 +66,7 @@ func TestBillingGcpRequirementsDataSource_Read(t *testing.T) {
 	if got := data.ServiceAccountEmail.ValueString(); got != "doit-billing@example-project.iam.gserviceaccount.com" {
 		t.Errorf("service_account_email = %q", got)
 	}
-	var grants []datasource_billing_gcp_requirements.GrantsValue
+	var grants []datasource_billing_v2_gcp_requirements.GrantsValue
 	if diags := data.Grants.ElementsAs(t.Context(), &grants, false); diags.HasError() {
 		t.Fatalf("grants: %v", diags)
 	}
@@ -82,11 +82,11 @@ func TestBillingGcpRequirementsDataSource_Read(t *testing.T) {
 	}
 }
 
-func TestBillingGcpRequirementsDataSource_UnknownConfig(t *testing.T) {
+func TestBillingV2GcpRequirementsDataSource_UnknownConfig(t *testing.T) {
 	server, recorder := newBillingTestServer(t, nil)
-	d := &billingGcpRequirementsDataSource{client: newTestV2Client(t, server)}
+	d := &billingV2GcpRequirementsDataSource{client: newTestV2Client(t, server)}
 
-	data, resp := readBillingGcpRequirementsTestConfig(t, d, true)
+	data, resp := readBillingV2GcpRequirementsTestConfig(t, d, true)
 	if resp.Diagnostics.HasError() {
 		t.Fatalf("unexpected diagnostics: %v", resp.Diagnostics)
 	}
@@ -99,13 +99,13 @@ func TestBillingGcpRequirementsDataSource_UnknownConfig(t *testing.T) {
 	}
 }
 
-func TestBillingGcpRequirementsDataSource_ReportsARefusal(t *testing.T) {
+func TestBillingV2GcpRequirementsDataSource_ReportsARefusal(t *testing.T) {
 	server, _ := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
 		http.MethodPost: {problemResponse(http.StatusForbidden, "forbidden", false)},
 	})
-	d := &billingGcpRequirementsDataSource{client: newTestV2Client(t, server)}
+	d := &billingV2GcpRequirementsDataSource{client: newTestV2Client(t, server)}
 
-	_, resp := readBillingGcpRequirementsTestConfig(t, d, false)
+	_, resp := readBillingV2GcpRequirementsTestConfig(t, d, false)
 
 	errs := resp.Diagnostics.Errors()
 	if len(errs) != 1 || errs[0].Summary() != "Error Reading GCP Billing Requirements" {
@@ -115,9 +115,9 @@ func TestBillingGcpRequirementsDataSource_ReportsARefusal(t *testing.T) {
 
 // Lists the API leaves out read as empty, never null, so that a module can
 // iterate them.
-func TestMapBillingGcpRequirementsToModel_NoGrantsOrPrerequisites(t *testing.T) {
-	var data billingGcpRequirementsDataSourceModel
-	diags := mapBillingGcpRequirementsToModel(t.Context(), &modelsv2.GcpBillingRequirementsResponse{
+func TestMapBillingV2GcpRequirementsToModel_NoGrantsOrPrerequisites(t *testing.T) {
+	var data billingV2GcpRequirementsDataSourceModel
+	diags := mapBillingV2GcpRequirementsToModel(t.Context(), &modelsv2.GcpBillingRequirementsResponse{
 		ServiceAccountEmail: "doit-billing@example-project.iam.gserviceaccount.com",
 	}, &data)
 	if diags.HasError() {

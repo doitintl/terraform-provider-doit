@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_billing_gcp_requirements"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_billing_v2_gcp_requirements"
 	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -13,28 +13,28 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
-var _ datasource.DataSource = (*billingGcpRequirementsDataSource)(nil)
-var _ datasource.DataSourceWithConfigure = (*billingGcpRequirementsDataSource)(nil)
+var _ datasource.DataSource = (*billingV2GcpRequirementsDataSource)(nil)
+var _ datasource.DataSourceWithConfigure = (*billingV2GcpRequirementsDataSource)(nil)
 
-// NewBillingGcpRequirementsDataSource creates a new GCP billing requirements data source instance.
-func NewBillingGcpRequirementsDataSource() datasource.DataSource {
-	return &billingGcpRequirementsDataSource{}
+// NewBillingV2GcpRequirementsDataSource creates a new GCP billing requirements data source instance.
+func NewBillingV2GcpRequirementsDataSource() datasource.DataSource {
+	return &billingV2GcpRequirementsDataSource{}
 }
 
-type billingGcpRequirementsDataSource struct {
+type billingV2GcpRequirementsDataSource struct {
 	client *modelsv2.ClientWithResponses
 }
 
-type billingGcpRequirementsDataSourceModel struct {
-	datasource_billing_gcp_requirements.BillingGcpRequirementsModel
+type billingV2GcpRequirementsDataSourceModel struct {
+	datasource_billing_v2_gcp_requirements.BillingV2GcpRequirementsModel
 	Timeouts timeouts.Value `tfsdk:"timeouts"`
 }
 
-func (d *billingGcpRequirementsDataSource) Metadata(_ context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
-	resp.TypeName = req.ProviderTypeName + "_billing_gcp_requirements"
+func (d *billingV2GcpRequirementsDataSource) Metadata(_ context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
+	resp.TypeName = req.ProviderTypeName + "_billing_v2_gcp_requirements"
 }
 
-func (d *billingGcpRequirementsDataSource) Configure(_ context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
+func (d *billingV2GcpRequirementsDataSource) Configure(_ context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
 	clients, diags := dataSourceClients(req.ProviderData)
 	resp.Diagnostics.Append(diags...)
 	if clients == nil {
@@ -43,10 +43,10 @@ func (d *billingGcpRequirementsDataSource) Configure(_ context.Context, req data
 	d.client = clients.v2
 }
 
-func (d *billingGcpRequirementsDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
-	s := datasource_billing_gcp_requirements.BillingGcpRequirementsDataSourceSchema(ctx)
+func (d *billingV2GcpRequirementsDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
+	s := datasource_billing_v2_gcp_requirements.BillingV2GcpRequirementsDataSourceSchema(ctx)
 
-	s.Description = "Returns what to set up before connecting a Google Cloud billing account with `doit_billing_gcp_account`: " +
+	s.Description = "Returns what to set up before connecting a Google Cloud billing account with `doit_billing_v2_gcp_account`: " +
 		"the DoiT service account, the IAM roles to grant it and where, and the steps Google offers no API for. " +
 		"The first read for a customer reserves its DoiT service account; later reads return the same account."
 	s.MarkdownDescription = s.Description
@@ -57,8 +57,8 @@ func (d *billingGcpRequirementsDataSource) Schema(ctx context.Context, _ datasou
 	resp.Schema = s
 }
 
-func (d *billingGcpRequirementsDataSource) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {
-	var data billingGcpRequirementsDataSourceModel
+func (d *billingV2GcpRequirementsDataSource) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {
+	var data billingV2GcpRequirementsDataSourceModel
 
 	resp.Diagnostics.Append(req.Config.Get(ctx, &data)...)
 	if resp.Diagnostics.HasError() {
@@ -76,7 +76,7 @@ func (d *billingGcpRequirementsDataSource) Read(ctx context.Context, req datasou
 	// The only input is timeouts; an unknown one defers the read.
 	if !req.Config.Raw.IsFullyKnown() {
 		data.ServiceAccountEmail = types.StringUnknown()
-		data.Grants = types.ListUnknown(datasource_billing_gcp_requirements.GrantsValue{}.Type(ctx))
+		data.Grants = types.ListUnknown(datasource_billing_v2_gcp_requirements.GrantsValue{}.Type(ctx))
 		data.Prerequisites = types.ListUnknown(types.StringType)
 		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 		return
@@ -99,7 +99,7 @@ func (d *billingGcpRequirementsDataSource) Read(ctx context.Context, req datasou
 		return
 	}
 
-	resp.Diagnostics.Append(mapBillingGcpRequirementsToModel(ctx, apiResp.JSON200, &data)...)
+	resp.Diagnostics.Append(mapBillingV2GcpRequirementsToModel(ctx, apiResp.JSON200, &data)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -107,17 +107,17 @@ func (d *billingGcpRequirementsDataSource) Read(ctx context.Context, req datasou
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
-// mapBillingGcpRequirementsToModel maps the requirements response. Lists are
+// mapBillingV2GcpRequirementsToModel maps the requirements response. Lists are
 // empty, never null, when the API returns none.
-func mapBillingGcpRequirementsToModel(ctx context.Context, resp *modelsv2.GcpBillingRequirementsResponse, data *billingGcpRequirementsDataSourceModel) diag.Diagnostics {
+func mapBillingV2GcpRequirementsToModel(ctx context.Context, resp *modelsv2.GcpBillingRequirementsResponse, data *billingV2GcpRequirementsDataSourceModel) diag.Diagnostics {
 	var diags diag.Diagnostics
 
 	data.ServiceAccountEmail = types.StringValue(string(resp.ServiceAccountEmail))
 
-	grants := make([]datasource_billing_gcp_requirements.GrantsValue, 0, len(resp.Grants))
+	grants := make([]datasource_billing_v2_gcp_requirements.GrantsValue, 0, len(resp.Grants))
 	for _, grant := range resp.Grants {
-		value, d := datasource_billing_gcp_requirements.NewGrantsValue(
-			datasource_billing_gcp_requirements.GrantsValue{}.AttributeTypes(ctx),
+		value, d := datasource_billing_v2_gcp_requirements.NewGrantsValue(
+			datasource_billing_v2_gcp_requirements.GrantsValue{}.AttributeTypes(ctx),
 			map[string]attr.Value{
 				"role":   types.StringValue(grant.Role),
 				"target": types.StringValue(string(grant.Target)),
@@ -131,7 +131,7 @@ func mapBillingGcpRequirementsToModel(ctx context.Context, resp *modelsv2.GcpBil
 	}
 
 	var d diag.Diagnostics
-	data.Grants, d = types.ListValueFrom(ctx, datasource_billing_gcp_requirements.GrantsValue{}.Type(ctx), grants)
+	data.Grants, d = types.ListValueFrom(ctx, datasource_billing_v2_gcp_requirements.GrantsValue{}.Type(ctx), grants)
 	diags.Append(d...)
 
 	data.Prerequisites, d = mapStringList(ctx, &resp.Prerequisites)

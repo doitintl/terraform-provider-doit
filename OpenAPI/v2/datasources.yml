@@ -38,14 +38,14 @@ data_sources:
     schema:
       ignores:
         - dryRun
-  billing_gcp_requirements:
+  billing_v2_gcp_requirements:
     read:
       path: /onboarding/v2/billing/gcp/requirements
       method: POST
     schema:
       ignores:
         - dryRun
-  billing_gcp_account:
+  billing_v2_gcp_account:
     read:
       path: /onboarding/v2/billing/gcp/accounts/{id}
       method: GET

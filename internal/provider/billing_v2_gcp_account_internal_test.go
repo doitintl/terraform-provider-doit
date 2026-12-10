@@ -77,7 +77,7 @@ func problemResponse(status int, code string, retryable bool) func(http.Response
 // billingTestPlan plans a create with a 100s create timeout. The timeout is not
 // a multiple of problemRetryInterval, so the deadline and a retry timer never
 // come due at the same virtual instant.
-func billingTestPlan(t *testing.T, r *billingGcpAccountResource) tfsdk.Plan {
+func billingTestPlan(t *testing.T, r *billingV2GcpAccountResource) tfsdk.Plan {
 	t.Helper()
 	ctx := t.Context()
 	schemaResp := &resource.SchemaResponse{}
@@ -103,14 +103,14 @@ func billingTestPlan(t *testing.T, r *billingGcpAccountResource) tfsdk.Plan {
 	})}
 }
 
-func createBillingTestAccount(t *testing.T, server *httptest.Server) (billingGcpAccountResourceModel, diag.Diagnostics) {
+func createBillingTestAccount(t *testing.T, server *httptest.Server) (billingV2GcpAccountResourceModel, diag.Diagnostics) {
 	t.Helper()
-	r := &billingGcpAccountResource{client: newTestV2Client(t, server)}
+	r := &billingV2GcpAccountResource{client: newTestV2Client(t, server)}
 	plan := billingTestPlan(t, r)
 	resp := &resource.CreateResponse{State: tfsdk.State{Schema: plan.Schema, Raw: tftypes.NewValue(plan.Raw.Type(), nil)}}
 	r.Create(t.Context(), resource.CreateRequest{Plan: plan}, resp)
 
-	var state billingGcpAccountResourceModel
+	var state billingV2GcpAccountResourceModel
 	if !resp.Diagnostics.HasError() {
 		resp.Diagnostics.Append(resp.State.Get(t.Context(), &state)...)
 	}
@@ -119,7 +119,7 @@ func createBillingTestAccount(t *testing.T, server *httptest.Server) (billingGcp
 
 func deleteBillingTestAccount(t *testing.T, server *httptest.Server) diag.Diagnostics {
 	t.Helper()
-	r := &billingGcpAccountResource{client: newTestV2Client(t, server)}
+	r := &billingV2GcpAccountResource{client: newTestV2Client(t, server)}
 	schemaResp := &resource.SchemaResponse{}
 	r.Schema(t.Context(), resource.SchemaRequest{}, schemaResp)
 	state := tfsdk.State{Schema: schemaResp.Schema, Raw: onboardingTestRaw(t, schemaResp.Schema, map[string]tftypes.Value{
@@ -150,7 +150,7 @@ func assertDistinctKeys(t *testing.T, keys []string, want int) {
 	}
 }
 
-func TestBillingGcpAccountCreate_RetriesAccessNotPropagated(t *testing.T) {
+func TestBillingV2GcpAccountCreate_RetriesAccessNotPropagated(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		server, recorder := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
 			http.MethodPost: {
@@ -183,7 +183,7 @@ func TestBillingGcpAccountCreate_RetriesAccessNotPropagated(t *testing.T) {
 	})
 }
 
-func TestBillingGcpAccountCreate_DoesNotRetryOtherErrors(t *testing.T) {
+func TestBillingV2GcpAccountCreate_DoesNotRetryOtherErrors(t *testing.T) {
 	tests := []struct {
 		name      string
 		status    int
@@ -223,7 +223,7 @@ func TestBillingGcpAccountCreate_DoesNotRetryOtherErrors(t *testing.T) {
 	}
 }
 
-func TestBillingGcpAccountCreate_StopsAtCreateTimeout(t *testing.T) {
+func TestBillingV2GcpAccountCreate_StopsAtCreateTimeout(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		server, recorder := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
 			http.MethodPost: {problemResponse(http.StatusUnprocessableEntity, billingExportNotReadyCode, true)},
@@ -249,7 +249,7 @@ func TestBillingGcpAccountCreate_StopsAtCreateTimeout(t *testing.T) {
 	})
 }
 
-func TestBillingGcpAccountDelete(t *testing.T) {
+func TestBillingV2GcpAccountDelete(t *testing.T) {
 	tests := []struct {
 		name         string
 		responses    []func(http.ResponseWriter)
@@ -324,14 +324,14 @@ func TestBillingGcpAccountDelete(t *testing.T) {
 	}
 }
 
-func TestMapBillingGcpAccountToModel_FailedWithoutExport(t *testing.T) {
+func TestMapBillingV2GcpAccountToModel_FailedWithoutExport(t *testing.T) {
 	resp := `{"id":"012345-6789AB-CDEF01","billingAccountId":"012345-6789AB-CDEF01","status":"failed","failureReason":"connect again"}`
 	server, _ := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
 		http.MethodGet: {jsonResponse(http.StatusOK, resp)},
 	})
-	r := &billingGcpAccountResource{client: newTestV2Client(t, server)}
+	r := &billingV2GcpAccountResource{client: newTestV2Client(t, server)}
 
-	var state billingGcpAccountResourceModel
+	var state billingV2GcpAccountResourceModel
 	state.Id = types.StringValue(testBillingAccountID)
 	diags := r.populateState(t.Context(), &state)
 
@@ -348,7 +348,7 @@ func TestMapBillingGcpAccountToModel_FailedWithoutExport(t *testing.T) {
 
 // A failed connection plans no change, so Read warns about it; a connection in
 // any other state reads without a warning.
-func TestBillingGcpAccountRead_WarnsWhileFailed(t *testing.T) {
+func TestBillingV2GcpAccountRead_WarnsWhileFailed(t *testing.T) {
 	tests := []struct {
 		name        string
 		response    string
@@ -369,7 +369,7 @@ func TestBillingGcpAccountRead_WarnsWhileFailed(t *testing.T) {
 			server, _ := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
 				http.MethodGet: {jsonResponse(http.StatusOK, tt.response)},
 			})
-			r := &billingGcpAccountResource{client: newTestV2Client(t, server)}
+			r := &billingV2GcpAccountResource{client: newTestV2Client(t, server)}
 			schemaResp := &resource.SchemaResponse{}
 			r.Schema(t.Context(), resource.SchemaRequest{}, schemaResp)
 			state := tfsdk.State{Schema: schemaResp.Schema, Raw: onboardingTestRaw(t, schemaResp.Schema, map[string]tftypes.Value{

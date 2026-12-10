@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
-	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_billing_gcp_account"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_billing_v2_gcp_account"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -19,14 +19,14 @@ const (
 	billingConnectionActivatingCode = "onboarding.billing_connection_activating"
 )
 
-type billingGcpAccountResourceModel struct {
-	resource_billing_gcp_account.BillingGcpAccountModel
+type billingV2GcpAccountResourceModel struct {
+	resource_billing_v2_gcp_account.BillingV2GcpAccountModel
 	Timeouts timeouts.Value `tfsdk:"timeouts"`
 }
 
 // populateState fetches the billing account connection and maps it into state.
 // On 404, state.Id is set to null so that Read removes the resource.
-func (r *billingGcpAccountResource) populateState(ctx context.Context, state *billingGcpAccountResourceModel) diag.Diagnostics {
+func (r *billingV2GcpAccountResource) populateState(ctx context.Context, state *billingV2GcpAccountResourceModel) diag.Diagnostics {
 	id := state.Id.ValueString()
 
 	getResp, err := r.client.GetGcpBillingAccountWithResponse(ctx, id, &modelsv2.GetGcpBillingAccountParams{})
@@ -47,14 +47,14 @@ func (r *billingGcpAccountResource) populateState(ctx context.Context, state *bi
 		}
 	}
 
-	mapBillingGcpAccountToModel(getResp.JSON200, state)
+	mapBillingV2GcpAccountToModel(getResp.JSON200, state)
 	return nil
 }
 
-// mapBillingGcpAccountToModel maps the API response to the Terraform model. The
+// mapBillingV2GcpAccountToModel maps the API response to the Terraform model. The
 // export fields are absent only on a failed connection whose export is no longer
 // known; they then read as null and the configured values plan a replacement.
-func mapBillingGcpAccountToModel(resp *modelsv2.GcpBillingAccount, state *billingGcpAccountResourceModel) {
+func mapBillingV2GcpAccountToModel(resp *modelsv2.GcpBillingAccount, state *billingV2GcpAccountResourceModel) {
 	state.Id = types.StringPointerValue(resp.Id)
 	state.BillingAccountId = types.StringValue(resp.BillingAccountId)
 	state.ExportProjectId = types.StringPointerValue(resp.ExportProjectId)
@@ -66,11 +66,11 @@ func mapBillingGcpAccountToModel(resp *modelsv2.GcpBillingAccount, state *billin
 	}
 }
 
-// overlayBillingGcpAccountComputedFields keeps the planned values and takes the
+// overlayBillingV2GcpAccountComputedFields keeps the planned values and takes the
 // Computed-only fields from the API response.
-func overlayBillingGcpAccountComputedFields(resp *modelsv2.GcpBillingAccount, plan *billingGcpAccountResourceModel) {
+func overlayBillingV2GcpAccountComputedFields(resp *modelsv2.GcpBillingAccount, plan *billingV2GcpAccountResourceModel) {
 	resolved := *plan
-	mapBillingGcpAccountToModel(resp, &resolved)
+	mapBillingV2GcpAccountToModel(resp, &resolved)
 
 	plan.Id = resolved.Id
 	plan.Status = resolved.Status
@@ -78,7 +78,7 @@ func overlayBillingGcpAccountComputedFields(resp *modelsv2.GcpBillingAccount, pl
 }
 
 // toCreateRequest converts the plan to a connect request.
-func (plan *billingGcpAccountResourceModel) toCreateRequest() modelsv2.CreateGcpBillingAccountJSONRequestBody {
+func (plan *billingV2GcpAccountResourceModel) toCreateRequest() modelsv2.CreateGcpBillingAccountJSONRequestBody {
 	return modelsv2.CreateGcpBillingAccountJSONRequestBody{
 		BillingAccountId: plan.BillingAccountId.ValueString(),
 		ExportProjectId:  plan.ExportProjectId.ValueString(),

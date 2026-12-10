@@ -5,14 +5,14 @@ locals {
 }
 
 # The DoiT service account that reads the billing data, and the roles it needs
-data "doit_billing_gcp_requirements" "this" {}
+data "doit_billing_v2_gcp_requirements" "this" {}
 
 resource "google_billing_account_iam_member" "doit" {
-  for_each = toset([for grant in data.doit_billing_gcp_requirements.this.grants : grant.role if grant.target == "billing_account"])
+  for_each = toset([for grant in data.doit_billing_v2_gcp_requirements.this.grants : grant.role if grant.target == "billing_account"])
 
   billing_account_id = local.billing_account_id
   role               = each.value
-  member             = "serviceAccount:${data.doit_billing_gcp_requirements.this.service_account_email}"
+  member             = "serviceAccount:${data.doit_billing_v2_gcp_requirements.this.service_account_email}"
 }
 
 # An access entry, not google_bigquery_dataset_iam_member: the IAM resources
@@ -21,18 +21,18 @@ resource "google_billing_account_iam_member" "doit" {
 # connected in the DoiT console: Google refuses a second entry and cannot
 # import the existing one.
 resource "google_bigquery_dataset_access" "doit" {
-  for_each = toset([for grant in data.doit_billing_gcp_requirements.this.grants : grant.role if grant.target == "export_dataset"])
+  for_each = toset([for grant in data.doit_billing_v2_gcp_requirements.this.grants : grant.role if grant.target == "export_dataset"])
 
   project       = local.export_project_id
   dataset_id    = local.export_dataset_id
   role          = each.value
-  user_by_email = data.doit_billing_gcp_requirements.this.service_account_email
+  user_by_email = data.doit_billing_v2_gcp_requirements.this.service_account_email
 }
 
 # Connect the billing account. The detailed usage cost export must already be
 # enabled. The provider retries while the access granted above propagates,
 # which can take longer than the default timeout.
-resource "doit_billing_gcp_account" "this" {
+resource "doit_billing_v2_gcp_account" "this" {
   billing_account_id = local.billing_account_id
   export_project_id  = local.export_project_id
   export_dataset_id  = local.export_dataset_id

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/doitintl/terraform-provider-doit/internal/provider"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
@@ -17,10 +18,9 @@ const testAccGcpConnection = "doit_cloudconnect_v2_gcp_connection.this"
 
 // testAccCloudconnectV2GcpConnection_preCheck skips tests when the GCP Cloud
 // Connect variables are not set. The service account must hold the roles that
-// doit_cloudconnect_v2_gcp_requirements returns on the project, and must not be
-// registered in another connection. One service account holds one connection:
-// the same service account can serve the project, organization and dataset
-// tests, because they run one after another.
+// doit_cloudconnect_v2_gcp_requirements returns on the project. One service
+// account holds one connection: the same service account can serve the
+// project, organization and dataset tests, because they run one after another.
 func testAccCloudconnectV2GcpConnection_preCheck(t *testing.T) {
 	t.Helper()
 	testAccPreCheckFunc(t)()
@@ -28,6 +28,21 @@ func testAccCloudconnectV2GcpConnection_preCheck(t *testing.T) {
 		if os.Getenv(name) == "" {
 			t.Skip(name + " not set")
 		}
+	}
+	testAccCloudconnectV2GcpDisconnectLeftover(t, "TEST_GCP_PROJECT_SERVICE_ACCOUNT_UNIQUE_ID")
+}
+
+// testAccCloudconnectV2GcpDisconnectLeftover disconnects the connection that
+// the test's service account still holds, from an aborted run or registered
+// another way, so that the test can create its own. Google Cloud is not
+// changed.
+func testAccCloudconnectV2GcpDisconnectLeftover(t *testing.T, uniqueIDVar string) {
+	t.Helper()
+	id := "google-cloud-" + os.Getenv(uniqueIDVar)
+	err := provider.DisconnectCloudconnectV2GcpConnectionForTest(t.Context(), os.Getenv("DOIT_HOST"), os.Getenv("DOIT_API_TOKEN"),
+		os.Getenv("DOIT_CUSTOMER_CONTEXT"), id)
+	if err != nil {
+		t.Fatalf("disconnecting the leftover test connection %s: %v", id, err)
 	}
 }
 
@@ -161,6 +176,7 @@ func TestAccCloudconnectV2GcpConnection_FeatureInputs(t *testing.T) {
 					t.Skip(name + " not set")
 				}
 			}
+			testAccCloudconnectV2GcpDisconnectLeftover(t, "TEST_GCP_ORG_SERVICE_ACCOUNT_UNIQUE_ID")
 		},
 		TerraformVersionChecks: testAccTFVersionChecks,
 		Steps: []resource.TestStep{
@@ -257,6 +273,7 @@ func TestAccCloudconnectV2GcpConnection_Dataset(t *testing.T) {
 					t.Skip(name + " not set")
 				}
 			}
+			testAccCloudconnectV2GcpDisconnectLeftover(t, "TEST_GCP_DATASET_SERVICE_ACCOUNT_UNIQUE_ID")
 		},
 		TerraformVersionChecks: testAccTFVersionChecks,
 		Steps: []resource.TestStep{

@@ -1,7 +1,7 @@
 {
 	"datasources": [
 		{
-			"name": "billing_gcp_account",
+			"name": "billing_v2_gcp_account",
 			"schema": {
 				"attributes": [
 					{
@@ -52,7 +52,7 @@
 			}
 		},
 		{
-			"name": "billing_gcp_requirements",
+			"name": "billing_v2_gcp_requirements",
 			"schema": {
 				"attributes": [
 					{

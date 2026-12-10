@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_billing_gcp_account"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_billing_v2_gcp_account"
 	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
@@ -12,28 +12,28 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
-var _ datasource.DataSource = (*billingGcpAccountDataSource)(nil)
-var _ datasource.DataSourceWithConfigure = (*billingGcpAccountDataSource)(nil)
+var _ datasource.DataSource = (*billingV2GcpAccountDataSource)(nil)
+var _ datasource.DataSourceWithConfigure = (*billingV2GcpAccountDataSource)(nil)
 
-// NewBillingGcpAccountDataSource creates a new GCP billing account connection data source instance.
-func NewBillingGcpAccountDataSource() datasource.DataSource {
-	return &billingGcpAccountDataSource{}
+// NewBillingV2GcpAccountDataSource creates a new GCP billing account connection data source instance.
+func NewBillingV2GcpAccountDataSource() datasource.DataSource {
+	return &billingV2GcpAccountDataSource{}
 }
 
-type billingGcpAccountDataSource struct {
+type billingV2GcpAccountDataSource struct {
 	client *modelsv2.ClientWithResponses
 }
 
-type billingGcpAccountDataSourceModel struct {
-	datasource_billing_gcp_account.BillingGcpAccountModel
+type billingV2GcpAccountDataSourceModel struct {
+	datasource_billing_v2_gcp_account.BillingV2GcpAccountModel
 	Timeouts timeouts.Value `tfsdk:"timeouts"`
 }
 
-func (d *billingGcpAccountDataSource) Metadata(_ context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
-	resp.TypeName = req.ProviderTypeName + "_billing_gcp_account"
+func (d *billingV2GcpAccountDataSource) Metadata(_ context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
+	resp.TypeName = req.ProviderTypeName + "_billing_v2_gcp_account"
 }
 
-func (d *billingGcpAccountDataSource) Configure(_ context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
+func (d *billingV2GcpAccountDataSource) Configure(_ context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
 	clients, diags := dataSourceClients(req.ProviderData)
 	resp.Diagnostics.Append(diags...)
 	if clients == nil {
@@ -42,8 +42,8 @@ func (d *billingGcpAccountDataSource) Configure(_ context.Context, req datasourc
 	d.client = clients.v2
 }
 
-func (d *billingGcpAccountDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
-	s := datasource_billing_gcp_account.BillingGcpAccountDataSourceSchema(ctx)
+func (d *billingV2GcpAccountDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
+	s := datasource_billing_v2_gcp_account.BillingV2GcpAccountDataSourceSchema(ctx)
 
 	if attr, ok := s.Attributes["id"].(schema.StringAttribute); ok {
 		attr.Description = "The Google Cloud billing account ID of the connection to read."
@@ -57,7 +57,7 @@ func (d *billingGcpAccountDataSource) Schema(ctx context.Context, _ datasource.S
 		s.Attributes["status"] = attr
 	}
 
-	s.Description = "Reads the connection of a Google Cloud billing account to DoiT, made with `doit_billing_gcp_account` or in the DoiT console. " +
+	s.Description = "Reads the connection of a Google Cloud billing account to DoiT, made with `doit_billing_v2_gcp_account` or in the DoiT console. " +
 		"DoiT activates a connection in the background, which takes up to about 40 minutes; use `status` and `failure_reason` to check how far it is, for example in a `check` block. " +
 		"The read fails when the billing account is not connected."
 	s.MarkdownDescription = s.Description
@@ -67,8 +67,8 @@ func (d *billingGcpAccountDataSource) Schema(ctx context.Context, _ datasource.S
 	resp.Schema = s
 }
 
-func (d *billingGcpAccountDataSource) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {
-	var data billingGcpAccountDataSourceModel
+func (d *billingV2GcpAccountDataSource) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {
+	var data billingV2GcpAccountDataSourceModel
 
 	resp.Diagnostics.Append(req.Config.Get(ctx, &data)...)
 	if resp.Diagnostics.HasError() {

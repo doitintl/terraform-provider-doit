@@ -31,7 +31,7 @@ resources:
     delete:
       path: /onboarding/v2/cloud-connect/gcp/connections/{id}
       method: DELETE
-  billing_gcp_account:
+  billing_v2_gcp_account:
     create:
       path: /onboarding/v2/billing/gcp/accounts
       method: POST

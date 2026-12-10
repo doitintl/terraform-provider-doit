@@ -10,9 +10,9 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
-// readBillingGcpAccountTestConfig reads the data source for id, or for an
+// readBillingV2GcpAccountTestConfig reads the data source for id, or for an
 // unknown id when id is empty.
-func readBillingGcpAccountTestConfig(t *testing.T, d *billingGcpAccountDataSource, id string) (billingGcpAccountDataSourceModel, *datasource.ReadResponse) {
+func readBillingV2GcpAccountTestConfig(t *testing.T, d *billingV2GcpAccountDataSource, id string) (billingV2GcpAccountDataSourceModel, *datasource.ReadResponse) {
 	t.Helper()
 	ctx := t.Context()
 
@@ -40,7 +40,7 @@ func readBillingGcpAccountTestConfig(t *testing.T, d *billingGcpAccountDataSourc
 		Raw:    tftypes.NewValue(tftypes.Object{AttributeTypes: attrTypes}, values),
 	}}, resp)
 
-	var data billingGcpAccountDataSourceModel
+	var data billingV2GcpAccountDataSourceModel
 	if !resp.Diagnostics.HasError() {
 		if diags := resp.State.Get(ctx, &data); diags.HasError() {
 			t.Fatalf("state: %v", diags)
@@ -49,13 +49,13 @@ func readBillingGcpAccountTestConfig(t *testing.T, d *billingGcpAccountDataSourc
 	return data, resp
 }
 
-func TestBillingGcpAccountDataSource_Read(t *testing.T) {
+func TestBillingV2GcpAccountDataSource_Read(t *testing.T) {
 	server, _ := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
 		http.MethodGet: {jsonResponse(http.StatusOK, testBillingAccountJSON)},
 	})
-	d := &billingGcpAccountDataSource{client: newTestV2Client(t, server)}
+	d := &billingV2GcpAccountDataSource{client: newTestV2Client(t, server)}
 
-	data, resp := readBillingGcpAccountTestConfig(t, d, testBillingAccountID)
+	data, resp := readBillingV2GcpAccountTestConfig(t, d, testBillingAccountID)
 	if resp.Diagnostics.HasError() {
 		t.Fatalf("unexpected diagnostics: %v", resp.Diagnostics)
 	}
@@ -71,13 +71,13 @@ func TestBillingGcpAccountDataSource_Read(t *testing.T) {
 
 // A failed connection whose export is no longer known reads with the reason
 // and without the export.
-func TestBillingGcpAccountDataSource_FailedWithoutExport(t *testing.T) {
+func TestBillingV2GcpAccountDataSource_FailedWithoutExport(t *testing.T) {
 	server, _ := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
 		http.MethodGet: {jsonResponse(http.StatusOK, `{"id":"012345-6789AB-CDEF01","billingAccountId":"012345-6789AB-CDEF01","status":"failed","failureReason":"connect again"}`)},
 	})
-	d := &billingGcpAccountDataSource{client: newTestV2Client(t, server)}
+	d := &billingV2GcpAccountDataSource{client: newTestV2Client(t, server)}
 
-	data, resp := readBillingGcpAccountTestConfig(t, d, testBillingAccountID)
+	data, resp := readBillingV2GcpAccountTestConfig(t, d, testBillingAccountID)
 	if resp.Diagnostics.HasError() {
 		t.Fatalf("unexpected diagnostics: %v", resp.Diagnostics)
 	}
@@ -90,11 +90,11 @@ func TestBillingGcpAccountDataSource_FailedWithoutExport(t *testing.T) {
 	}
 }
 
-func TestBillingGcpAccountDataSource_UnknownConfig(t *testing.T) {
+func TestBillingV2GcpAccountDataSource_UnknownConfig(t *testing.T) {
 	server, recorder := newBillingTestServer(t, nil)
-	d := &billingGcpAccountDataSource{client: newTestV2Client(t, server)}
+	d := &billingV2GcpAccountDataSource{client: newTestV2Client(t, server)}
 
-	data, resp := readBillingGcpAccountTestConfig(t, d, "")
+	data, resp := readBillingV2GcpAccountTestConfig(t, d, "")
 	if resp.Diagnostics.HasError() {
 		t.Fatalf("unexpected diagnostics: %v", resp.Diagnostics)
 	}
@@ -108,13 +108,13 @@ func TestBillingGcpAccountDataSource_UnknownConfig(t *testing.T) {
 	}
 }
 
-func TestBillingGcpAccountDataSource_NotConnected(t *testing.T) {
+func TestBillingV2GcpAccountDataSource_NotConnected(t *testing.T) {
 	server, _ := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
 		http.MethodGet: {problemResponse(http.StatusNotFound, "not_found", false)},
 	})
-	d := &billingGcpAccountDataSource{client: newTestV2Client(t, server)}
+	d := &billingV2GcpAccountDataSource{client: newTestV2Client(t, server)}
 
-	_, resp := readBillingGcpAccountTestConfig(t, d, testBillingAccountID)
+	_, resp := readBillingV2GcpAccountTestConfig(t, d, testBillingAccountID)
 
 	errs := resp.Diagnostics.Errors()
 	if len(errs) != 1 || errs[0].Summary() != "GCP Billing Account Not Found" {
@@ -125,13 +125,13 @@ func TestBillingGcpAccountDataSource_NotConnected(t *testing.T) {
 	}
 }
 
-func TestBillingGcpAccountDataSource_ReportsARefusal(t *testing.T) {
+func TestBillingV2GcpAccountDataSource_ReportsARefusal(t *testing.T) {
 	server, _ := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
 		http.MethodGet: {problemResponse(http.StatusForbidden, "forbidden", false)},
 	})
-	d := &billingGcpAccountDataSource{client: newTestV2Client(t, server)}
+	d := &billingV2GcpAccountDataSource{client: newTestV2Client(t, server)}
 
-	_, resp := readBillingGcpAccountTestConfig(t, d, testBillingAccountID)
+	_, resp := readBillingV2GcpAccountTestConfig(t, d, testBillingAccountID)
 
 	errs := resp.Diagnostics.Errors()
 	if len(errs) != 1 || errs[0].Summary() != "Error Reading GCP Billing Account" {

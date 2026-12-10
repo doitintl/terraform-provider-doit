@@ -22,17 +22,17 @@ import (
 // How long DoiT takes at most to activate a connection (about 40 minutes),
 // with a margin, and how often the test asks.
 const (
-	testAccBillingGcpAccountActivationTimeout = 45 * time.Minute
-	testAccBillingGcpAccountPollInterval      = 30 * time.Second
+	testAccBillingV2GcpAccountActivationTimeout = 45 * time.Minute
+	testAccBillingV2GcpAccountPollInterval      = 30 * time.Second
 )
 
-// testAccBillingGcpAccount_preCheck skips the test when the GCP billing account
+// testAccBillingV2GcpAccount_preCheck skips the test when the GCP billing account
 // variables are not set. The DoiT service account from
-// doit_billing_gcp_requirements must hold the required roles on the billing
+// doit_billing_v2_gcp_requirements must hold the required roles on the billing
 // account and on the export dataset. TEST_GCP_BILLING_CONNECT is an explicit
 // opt-in: the test starts a real billing import and waits until it is active,
 // which takes up to about 40 minutes.
-func testAccBillingGcpAccount_preCheck(t *testing.T) {
+func testAccBillingV2GcpAccount_preCheck(t *testing.T) {
 	t.Helper()
 	testAccPreCheckFunc(t)()
 	for _, name := range []string{"TEST_GCP_BILLING_CONNECT", "TEST_GCP_BILLING_ACCOUNT_ID", "TEST_GCP_BILLING_EXPORT_PROJECT", "TEST_GCP_BILLING_EXPORT_DATASET"} {
@@ -42,15 +42,15 @@ func testAccBillingGcpAccount_preCheck(t *testing.T) {
 	}
 }
 
-// testAccBillingGcpAccountWaitUntilSettled waits while the connection of the
+// testAccBillingV2GcpAccountWaitUntilSettled waits while the connection of the
 // test billing account is pending, and returns its status: active, failed, or
 // "" when the billing account is not connected. A pending connection cannot be
 // disconnected.
-func testAccBillingGcpAccountWaitUntilSettled(t *testing.T) string {
+func testAccBillingV2GcpAccountWaitUntilSettled(t *testing.T) string {
 	t.Helper()
-	deadline := time.Now().Add(testAccBillingGcpAccountActivationTimeout)
+	deadline := time.Now().Add(testAccBillingV2GcpAccountActivationTimeout)
 	for {
-		status, err := provider.BillingGcpAccountStatusForTest(t.Context(), os.Getenv("DOIT_HOST"), os.Getenv("DOIT_API_TOKEN"),
+		status, err := provider.BillingV2GcpAccountStatusForTest(t.Context(), os.Getenv("DOIT_HOST"), os.Getenv("DOIT_API_TOKEN"),
 			os.Getenv("DOIT_CUSTOMER_CONTEXT"), os.Getenv("TEST_GCP_BILLING_ACCOUNT_ID"))
 		if err != nil {
 			t.Fatalf("reading the test billing account connection: %v", err)
@@ -59,37 +59,37 @@ func testAccBillingGcpAccountWaitUntilSettled(t *testing.T) string {
 			return status
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("the test billing account connection is still pending after %s", testAccBillingGcpAccountActivationTimeout)
+			t.Fatalf("the test billing account connection is still pending after %s", testAccBillingV2GcpAccountActivationTimeout)
 		}
-		time.Sleep(testAccBillingGcpAccountPollInterval)
+		time.Sleep(testAccBillingV2GcpAccountPollInterval)
 	}
 }
 
-// testAccBillingGcpAccountDisconnectLeftover disconnects a connection that an
+// testAccBillingV2GcpAccountDisconnectLeftover disconnects a connection that an
 // aborted run left behind, so the test starts from a billing account that is
 // not connected.
-func testAccBillingGcpAccountDisconnectLeftover(t *testing.T) {
+func testAccBillingV2GcpAccountDisconnectLeftover(t *testing.T) {
 	t.Helper()
-	if testAccBillingGcpAccountWaitUntilSettled(t) == "" {
+	if testAccBillingV2GcpAccountWaitUntilSettled(t) == "" {
 		return
 	}
-	err := provider.DisconnectBillingGcpAccountForTest(t.Context(), os.Getenv("DOIT_HOST"), os.Getenv("DOIT_API_TOKEN"),
+	err := provider.DisconnectBillingV2GcpAccountForTest(t.Context(), os.Getenv("DOIT_HOST"), os.Getenv("DOIT_API_TOKEN"),
 		os.Getenv("DOIT_CUSTOMER_CONTEXT"), os.Getenv("TEST_GCP_BILLING_ACCOUNT_ID"))
 	if err != nil {
 		t.Fatalf("disconnecting the leftover test billing account connection: %v", err)
 	}
 }
 
-func testAccBillingGcpAccountConfig(exportDatasetID string) string {
+func testAccBillingV2GcpAccountConfig(exportDatasetID string) string {
 	return fmt.Sprintf(`
-resource "doit_billing_gcp_account" "this" {
+resource "doit_billing_v2_gcp_account" "this" {
   billing_account_id = %q
   export_project_id  = %q
   export_dataset_id  = %q
 }
 
-data "doit_billing_gcp_account" "this" {
-  id = doit_billing_gcp_account.this.id
+data "doit_billing_v2_gcp_account" "this" {
+  id = doit_billing_v2_gcp_account.this.id
 }
 `, os.Getenv("TEST_GCP_BILLING_ACCOUNT_ID"), os.Getenv("TEST_GCP_BILLING_EXPORT_PROJECT"), exportDatasetID)
 }
@@ -97,14 +97,14 @@ data "doit_billing_gcp_account" "this" {
 // One test for the whole lifecycle: a connection can only be disconnected once
 // DoiT has activated it, so every create costs up to about 40 minutes before
 // its destroy.
-func TestAccBillingGcpAccount_Lifecycle(t *testing.T) {
-	config := func() string { return testAccBillingGcpAccountConfig(os.Getenv("TEST_GCP_BILLING_EXPORT_DATASET")) }
+func TestAccBillingOnboardingGcpAccount_Lifecycle(t *testing.T) {
+	config := func() string { return testAccBillingV2GcpAccountConfig(os.Getenv("TEST_GCP_BILLING_EXPORT_DATASET")) }
 
 	resource.Test(t, resource.TestCase{ //nolint:paralleltest // sequential: one connection per billing account across all tenants
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck: func() {
-			testAccBillingGcpAccount_preCheck(t)
-			testAccBillingGcpAccountDisconnectLeftover(t)
+			testAccBillingV2GcpAccount_preCheck(t)
+			testAccBillingV2GcpAccountDisconnectLeftover(t)
 		},
 		TerraformVersionChecks: testAccTFVersionChecks,
 		Steps: []resource.TestStep{
@@ -112,26 +112,26 @@ func TestAccBillingGcpAccount_Lifecycle(t *testing.T) {
 				Config: config(),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
-						plancheck.ExpectResourceAction("doit_billing_gcp_account.this", plancheck.ResourceActionCreate),
+						plancheck.ExpectResourceAction("doit_billing_v2_gcp_account.this", plancheck.ResourceActionCreate),
 					},
 				},
 				ConfigStateChecks: []statecheck.StateCheck{
-					statecheck.ExpectKnownValue("doit_billing_gcp_account.this", tfjsonpath.New("id"),
+					statecheck.ExpectKnownValue("doit_billing_v2_gcp_account.this", tfjsonpath.New("id"),
 						knownvalue.StringExact(os.Getenv("TEST_GCP_BILLING_ACCOUNT_ID"))),
-					statecheck.ExpectKnownValue("doit_billing_gcp_account.this", tfjsonpath.New("billing_account_id"),
+					statecheck.ExpectKnownValue("doit_billing_v2_gcp_account.this", tfjsonpath.New("billing_account_id"),
 						knownvalue.StringExact(os.Getenv("TEST_GCP_BILLING_ACCOUNT_ID"))),
-					statecheck.ExpectKnownValue("doit_billing_gcp_account.this", tfjsonpath.New("export_project_id"),
+					statecheck.ExpectKnownValue("doit_billing_v2_gcp_account.this", tfjsonpath.New("export_project_id"),
 						knownvalue.StringExact(os.Getenv("TEST_GCP_BILLING_EXPORT_PROJECT"))),
-					statecheck.ExpectKnownValue("doit_billing_gcp_account.this", tfjsonpath.New("export_dataset_id"),
+					statecheck.ExpectKnownValue("doit_billing_v2_gcp_account.this", tfjsonpath.New("export_dataset_id"),
 						knownvalue.StringExact(os.Getenv("TEST_GCP_BILLING_EXPORT_DATASET"))),
-					statecheck.ExpectKnownValue("doit_billing_gcp_account.this", tfjsonpath.New("status"),
+					statecheck.ExpectKnownValue("doit_billing_v2_gcp_account.this", tfjsonpath.New("status"),
 						knownvalue.NotNull()),
-					statecheck.ExpectKnownValue("data.doit_billing_gcp_account.this", tfjsonpath.New("export_dataset_id"),
+					statecheck.ExpectKnownValue("data.doit_billing_v2_gcp_account.this", tfjsonpath.New("export_dataset_id"),
 						knownvalue.StringExact(os.Getenv("TEST_GCP_BILLING_EXPORT_DATASET"))),
 				},
 			},
 			{
-				ResourceName:      "doit_billing_gcp_account.this",
+				ResourceName:      "doit_billing_v2_gcp_account.this",
 				ImportState:       true,
 				ImportStateVerify: true,
 				// Activation runs in the background, so the status can move on
@@ -141,7 +141,7 @@ func TestAccBillingGcpAccount_Lifecycle(t *testing.T) {
 			// Configuration generated for the import (an import block with
 			// -generate-config-out) is valid and plans no change.
 			{
-				ResourceName:    "doit_billing_gcp_account.this",
+				ResourceName:    "doit_billing_v2_gcp_account.this",
 				ImportState:     true,
 				ImportStateKind: resource.ImportBlockWithID,
 				GenerateConfig:  true,
@@ -149,15 +149,15 @@ func TestAccBillingGcpAccount_Lifecycle(t *testing.T) {
 			// DoiT activates the connection, and nothing is planned for it.
 			// The destroy after this step needs the connection to be settled.
 			{
-				PreConfig: func() { testAccBillingGcpAccountWaitUntilSettled(t) },
+				PreConfig: func() { testAccBillingV2GcpAccountWaitUntilSettled(t) },
 				Config:    config(),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
 				},
 				ConfigStateChecks: []statecheck.StateCheck{
-					statecheck.ExpectKnownValue("doit_billing_gcp_account.this", tfjsonpath.New("status"),
+					statecheck.ExpectKnownValue("doit_billing_v2_gcp_account.this", tfjsonpath.New("status"),
 						knownvalue.StringExact("active")),
-					statecheck.ExpectKnownValue("data.doit_billing_gcp_account.this", tfjsonpath.New("status"),
+					statecheck.ExpectKnownValue("data.doit_billing_v2_gcp_account.this", tfjsonpath.New("status"),
 						knownvalue.StringExact("active")),
 				},
 			},
@@ -165,15 +165,15 @@ func TestAccBillingGcpAccount_Lifecycle(t *testing.T) {
 	})
 }
 
-// fakeBillingGcpAPI is the GCP billing onboarding API for one billing account:
+// fakeBillingV2GcpAPI is the GCP billing onboarding API for one billing account:
 // connect answers pending, every later read answers active, as after DoiT's
 // background activation.
-type fakeBillingGcpAPI struct {
+type fakeBillingV2GcpAPI struct {
 	mu      sync.Mutex
 	account map[string]string
 }
 
-func (f *fakeBillingGcpAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (f *fakeBillingV2GcpAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
@@ -209,7 +209,7 @@ func (f *fakeBillingGcpAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (f *fakeBillingGcpAPI) connected() bool {
+func (f *fakeBillingV2GcpAPI) connected() bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.account != nil
@@ -218,9 +218,9 @@ func (f *fakeBillingGcpAPI) connected() bool {
 // The lifecycle against a fake API, so the plan shapes run without a tenant:
 // create, activation in the background, replacement when the export changes,
 // and destroy.
-func TestBillingGcpAccount_Unit_Lifecycle(t *testing.T) {
+func TestBillingV2GcpAccount_Unit_Lifecycle(t *testing.T) {
 	t.Parallel()
-	api := &fakeBillingGcpAPI{}
+	api := &fakeBillingV2GcpAPI{}
 	// A real listener: the provider under test builds its own HTTP client from
 	// the configured host, so it cannot use a test server's in-memory client.
 	server := httptest.NewServer(api) //nolint:testserver // see above
@@ -233,14 +233,14 @@ provider "doit" {
   api_token = "test-token"
 }
 
-resource "doit_billing_gcp_account" "this" {
+resource "doit_billing_v2_gcp_account" "this" {
   billing_account_id = "012345-6789AB-CDEF01"
   export_project_id  = "example-project"
   export_dataset_id  = %q
 }
 
-data "doit_billing_gcp_account" "this" {
-  id = doit_billing_gcp_account.this.id
+data "doit_billing_v2_gcp_account" "this" {
+  id = doit_billing_v2_gcp_account.this.id
 }
 `, server.URL, exportDatasetID)
 	}
@@ -251,11 +251,11 @@ data "doit_billing_gcp_account" "this" {
 			{
 				Config: config("billing_export"),
 				ConfigStateChecks: []statecheck.StateCheck{
-					statecheck.ExpectKnownValue("doit_billing_gcp_account.this", tfjsonpath.New("id"),
+					statecheck.ExpectKnownValue("doit_billing_v2_gcp_account.this", tfjsonpath.New("id"),
 						knownvalue.StringExact("012345-6789AB-CDEF01")),
-					statecheck.ExpectKnownValue("doit_billing_gcp_account.this", tfjsonpath.New("status"),
+					statecheck.ExpectKnownValue("doit_billing_v2_gcp_account.this", tfjsonpath.New("status"),
 						knownvalue.StringExact("pending")),
-					statecheck.ExpectKnownValue("data.doit_billing_gcp_account.this", tfjsonpath.New("status"),
+					statecheck.ExpectKnownValue("data.doit_billing_v2_gcp_account.this", tfjsonpath.New("status"),
 						knownvalue.StringExact("active")),
 				},
 			},
@@ -265,7 +265,7 @@ data "doit_billing_gcp_account" "this" {
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
 				},
 				ConfigStateChecks: []statecheck.StateCheck{
-					statecheck.ExpectKnownValue("doit_billing_gcp_account.this", tfjsonpath.New("status"),
+					statecheck.ExpectKnownValue("doit_billing_v2_gcp_account.this", tfjsonpath.New("status"),
 						knownvalue.StringExact("active")),
 				},
 			},
@@ -273,11 +273,11 @@ data "doit_billing_gcp_account" "this" {
 				Config: config("billing_export_2"),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
-						plancheck.ExpectResourceAction("doit_billing_gcp_account.this", plancheck.ResourceActionReplace),
+						plancheck.ExpectResourceAction("doit_billing_v2_gcp_account.this", plancheck.ResourceActionReplace),
 					},
 				},
 				ConfigStateChecks: []statecheck.StateCheck{
-					statecheck.ExpectKnownValue("data.doit_billing_gcp_account.this", tfjsonpath.New("export_dataset_id"),
+					statecheck.ExpectKnownValue("data.doit_billing_v2_gcp_account.this", tfjsonpath.New("export_dataset_id"),
 						knownvalue.StringExact("billing_export_2")),
 				},
 			},
