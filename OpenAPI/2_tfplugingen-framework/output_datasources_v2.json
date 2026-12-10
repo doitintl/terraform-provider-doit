@@ -1,6 +1,585 @@
 {
 	"datasources": [
 		{
+			"name": "billing_v2_aws_account",
+			"schema": {
+				"attributes": [
+					{
+						"name": "id",
+						"string": {
+							"computed_optional_required": "required",
+							"description": "The 12-digit AWS management (payer) account ID."
+						}
+					},
+					{
+						"name": "account_id",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "The AWS management (payer) account ID."
+						}
+					},
+					{
+						"name": "activate_time",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "When billing was activated; absent until then."
+						}
+					},
+					{
+						"name": "errors",
+						"list_nested": {
+							"computed_optional_required": "computed",
+							"nested_object": {
+								"attributes": [
+									{
+										"name": "message",
+										"string": {
+											"computed_optional_required": "computed"
+										}
+									},
+									{
+										"name": "step",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "The onboarding step that recorded the error: `init_onboarding`, `export_discovery`, `export_refresh` or `activation`. The list is open; handle values you don't recognise."
+										}
+									},
+									{
+										"name": "type",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "The error type, for example `role_not_assumable`, `incorrect_cur_file`, `export_not_found`, `account_already_connected`, `linked_account` or `general`."
+										}
+									},
+									{
+										"name": "update_time",
+										"string": {
+											"computed_optional_required": "computed"
+										}
+									}
+								]
+							},
+							"description": "The errors the onboarding steps recorded, by step."
+						}
+					},
+					{
+						"name": "etag",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Strong ETag of the account's onboarding state; it changes only when the account does."
+						}
+					},
+					{
+						"name": "export_name",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "The export billing is active with once active; before that the export to activate once discovered; `null` when neither."
+						}
+					},
+					{
+						"name": "export_version",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "The version of `exportName`, `null` with it."
+						}
+					},
+					{
+						"name": "exports",
+						"single_nested": {
+							"computed_optional_required": "computed",
+							"attributes": [
+								{
+									"name": "items",
+									"list_nested": {
+										"computed_optional_required": "computed",
+										"nested_object": {
+											"attributes": [
+												{
+													"name": "bucket",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "format",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "granularity",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "id",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "Stable identifier of the export across discoveries."
+													}
+												},
+												{
+													"name": "name",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "The export's name in AWS."
+													}
+												},
+												{
+													"name": "path_prefix",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "selected",
+													"bool": {
+														"computed_optional_required": "computed",
+														"description": "True for the export billing is active with."
+													}
+												},
+												{
+													"name": "validation_errors",
+													"list": {
+														"computed_optional_required": "computed",
+														"element_type": {
+															"string": {}
+														},
+														"description": "Why the export doesn't meet DoiT's requirements; empty when it does."
+													}
+												},
+												{
+													"name": "version",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												}
+											]
+										}
+									}
+								},
+								{
+									"name": "state",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								}
+							],
+							"description": "The exports the last discovery found in the account's bucket; absent before the first discovery."
+						}
+					},
+					{
+						"name": "next",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "The next step, `null` once active. `deploy_stack`, `fix_export` and `fix_account` are fixed in AWS; `delete` starts again with another account. `discover` and `activate` are taken by DoiT on its own when `exportName` is set: poll the account until it is active. Without `exportName`, the onboarding is completed in the DoiT Console."
+						}
+					},
+					{
+						"name": "ready_to_activate",
+						"bool": {
+							"computed_optional_required": "computed",
+							"description": "`true` when the account onboards without the CloudFormation stack, as created with `readyToActivate`; `stack.state` is then `skipped`. Set on create only."
+						}
+					},
+					{
+						"name": "s3bucket",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "The bucket the stack is deployed for; `null` only for a Console onboarding that recorded none yet."
+						}
+					},
+					{
+						"name": "stack",
+						"single_nested": {
+							"computed_optional_required": "computed",
+							"attributes": [
+								{
+									"name": "parameters",
+									"map": {
+										"computed_optional_required": "computed",
+										"element_type": {
+											"string": {}
+										},
+										"description": "The stack's parameters: `CustomerId` (also the role's external ID) and `S3Bucket`."
+									}
+								},
+								{
+									"name": "quick_create_url",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "AWS Console link that opens the stack with its parameters filled in; absent without a bucket."
+									}
+								},
+								{
+									"name": "region",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								},
+								{
+									"name": "role_name",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "The IAM role the stack creates for DoiT."
+									}
+								},
+								{
+									"name": "stack_name",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								},
+								{
+									"name": "state",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "`pending` until DoiT can reach the stack's role, `connected` once it can, `failed` when it can't, `timed_out` when a pending stack has waited 10 minutes, and `skipped` when the account was created with `readyToActivate`, its role created without the stack (see `resolveAwsBillingRequirements`)."
+									}
+								},
+								{
+									"name": "template_url",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "The CloudFormation template to deploy."
+									}
+								},
+								{
+									"name": "update_time",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "When the account's onboarding was last updated, by any step."
+									}
+								}
+							],
+							"description": "The CloudFormation stack to deploy in the AWS management account, and its state. For an account created with `readyToActivate`, no stack is deployed: `state` is `skipped`, `updateTime` is set, `quickCreateUrl` is absent, and `templateUrl`, `stackName`, `region`, `roleName` and `parameters` are empty."
+						}
+					},
+					{
+						"name": "state",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Where the onboarding is: waiting for the stack, the stack's role unreachable, exports found, found but not meeting the requirements, none found yet, activation failed (the reason in `errors`), or billing active."
+						}
+					}
+				],
+				"description": "Onboard an AWS management (payer) account's Data Export or Cost and Usage Report for DoiT billing.",
+				"markdown_description": "Onboard an AWS management (payer) account's Data Export or Cost and Usage Report for DoiT billing."
+			}
+		},
+		{
+			"name": "billing_v2_aws_accounts",
+			"schema": {
+				"attributes": [
+					{
+						"name": "max_results",
+						"int64": {
+							"computed_optional_required": "computed_optional",
+							"description": "Maximum number of items to return per page. The server MAY return fewer\nthan requested (rate limiting, quota, partial availability). Default 50,\nceiling 500 — values above 500 are rejected with `400 validation_failed`\n(never silently clipped).\n\nOn the last page, `pageToken` is absent in the response.\n",
+							"validators": [
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
+											}
+										],
+										"schema_definition": "int64validator.Between(1, 500)"
+									}
+								}
+							]
+						}
+					},
+					{
+						"name": "page_token",
+						"string": {
+							"computed_optional_required": "computed_optional",
+							"description": "Opaque continuation token from a prior response's `pageToken` field.\nClients pass it back verbatim to fetch the next page. Absent on the\nfirst request; absent on the final page of a paginated series.\n\nThe token encodes the sort state — changing `sortBy` or `sortOrder` on a\ncontinuation returns `400 pagination_token_invalid`. Expired tokens\nreturn `400 pagination_token_expired`. In both cases the remedy is to\nrestart pagination from the first page.\n"
+						}
+					},
+					{
+						"name": "items",
+						"list_nested": {
+							"computed_optional_required": "computed",
+							"nested_object": {
+								"attributes": [
+									{
+										"name": "account_id",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "The AWS management (payer) account ID."
+										}
+									},
+									{
+										"name": "activate_time",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "When billing was activated; absent until then."
+										}
+									},
+									{
+										"name": "errors",
+										"list_nested": {
+											"computed_optional_required": "computed",
+											"nested_object": {
+												"attributes": [
+													{
+														"name": "message",
+														"string": {
+															"computed_optional_required": "computed"
+														}
+													},
+													{
+														"name": "step",
+														"string": {
+															"computed_optional_required": "computed",
+															"description": "The onboarding step that recorded the error: `init_onboarding`, `export_discovery`, `export_refresh` or `activation`. The list is open; handle values you don't recognise."
+														}
+													},
+													{
+														"name": "type",
+														"string": {
+															"computed_optional_required": "computed",
+															"description": "The error type, for example `role_not_assumable`, `incorrect_cur_file`, `export_not_found`, `account_already_connected`, `linked_account` or `general`."
+														}
+													},
+													{
+														"name": "update_time",
+														"string": {
+															"computed_optional_required": "computed"
+														}
+													}
+												]
+											},
+											"description": "The errors the onboarding steps recorded, by step."
+										}
+									},
+									{
+										"name": "etag",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Strong ETag of the account's onboarding state; it changes only when the account does."
+										}
+									},
+									{
+										"name": "export_name",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "The export billing is active with once active; before that the export to activate once discovered; `null` when neither."
+										}
+									},
+									{
+										"name": "export_version",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "The version of `exportName`, `null` with it."
+										}
+									},
+									{
+										"name": "exports",
+										"single_nested": {
+											"computed_optional_required": "computed",
+											"attributes": [
+												{
+													"name": "items",
+													"list_nested": {
+														"computed_optional_required": "computed",
+														"nested_object": {
+															"attributes": [
+																{
+																	"name": "bucket",
+																	"string": {
+																		"computed_optional_required": "computed"
+																	}
+																},
+																{
+																	"name": "format",
+																	"string": {
+																		"computed_optional_required": "computed"
+																	}
+																},
+																{
+																	"name": "granularity",
+																	"string": {
+																		"computed_optional_required": "computed"
+																	}
+																},
+																{
+																	"name": "id",
+																	"string": {
+																		"computed_optional_required": "computed",
+																		"description": "Stable identifier of the export across discoveries."
+																	}
+																},
+																{
+																	"name": "name",
+																	"string": {
+																		"computed_optional_required": "computed",
+																		"description": "The export's name in AWS."
+																	}
+																},
+																{
+																	"name": "path_prefix",
+																	"string": {
+																		"computed_optional_required": "computed"
+																	}
+																},
+																{
+																	"name": "selected",
+																	"bool": {
+																		"computed_optional_required": "computed",
+																		"description": "True for the export billing is active with."
+																	}
+																},
+																{
+																	"name": "validation_errors",
+																	"list": {
+																		"computed_optional_required": "computed",
+																		"element_type": {
+																			"string": {}
+																		},
+																		"description": "Why the export doesn't meet DoiT's requirements; empty when it does."
+																	}
+																},
+																{
+																	"name": "version",
+																	"string": {
+																		"computed_optional_required": "computed"
+																	}
+																}
+															]
+														}
+													}
+												},
+												{
+													"name": "state",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												}
+											],
+											"description": "The exports the last discovery found in the account's bucket; absent before the first discovery."
+										}
+									},
+									{
+										"name": "id",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Resource identifier, the 12-digit AWS management account ID."
+										}
+									},
+									{
+										"name": "next",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "The next step, `null` once active. `deploy_stack`, `fix_export` and `fix_account` are fixed in AWS; `delete` starts again with another account. `discover` and `activate` are taken by DoiT on its own when `exportName` is set: poll the account until it is active. Without `exportName`, the onboarding is completed in the DoiT Console."
+										}
+									},
+									{
+										"name": "ready_to_activate",
+										"bool": {
+											"computed_optional_required": "computed",
+											"description": "`true` when the account onboards without the CloudFormation stack, as created with `readyToActivate`; `stack.state` is then `skipped`. Set on create only."
+										}
+									},
+									{
+										"name": "s3bucket",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "The bucket the stack is deployed for; `null` only for a Console onboarding that recorded none yet."
+										}
+									},
+									{
+										"name": "stack",
+										"single_nested": {
+											"computed_optional_required": "computed",
+											"attributes": [
+												{
+													"name": "parameters",
+													"map": {
+														"computed_optional_required": "computed",
+														"element_type": {
+															"string": {}
+														},
+														"description": "The stack's parameters: `CustomerId` (also the role's external ID) and `S3Bucket`."
+													}
+												},
+												{
+													"name": "quick_create_url",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "AWS Console link that opens the stack with its parameters filled in; absent without a bucket."
+													}
+												},
+												{
+													"name": "region",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "role_name",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "The IAM role the stack creates for DoiT."
+													}
+												},
+												{
+													"name": "stack_name",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "state",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "`pending` until DoiT can reach the stack's role, `connected` once it can, `failed` when it can't, `timed_out` when a pending stack has waited 10 minutes, and `skipped` when the account was created with `readyToActivate`, its role created without the stack (see `resolveAwsBillingRequirements`)."
+													}
+												},
+												{
+													"name": "template_url",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "The CloudFormation template to deploy."
+													}
+												},
+												{
+													"name": "update_time",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "When the account's onboarding was last updated, by any step."
+													}
+												}
+											],
+											"description": "The CloudFormation stack to deploy in the AWS management account, and its state. For an account created with `readyToActivate`, no stack is deployed: `state` is `skipped`, `updateTime` is set, `quickCreateUrl` is absent, and `templateUrl`, `stackName`, `region`, `roleName` and `parameters` are empty."
+										}
+									},
+									{
+										"name": "state",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Where the onboarding is: waiting for the stack, the stack's role unreachable, exports found, found but not meeting the requirements, none found yet, activation failed (the reason in `errors`), or billing active."
+										}
+									}
+								]
+							}
+						}
+					},
+					{
+						"name": "row_count",
+						"int64": {
+							"computed_optional_required": "computed",
+							"description": "Optional best-effort total-count hint. Servers include this when\ncomputing it is cheap (indexed count) and MAY return `null` or omit it\nfor expensive-to-count endpoints. Clients MUST NOT assume this field\nis present or non-null. When present, it is the total across all\npages, not just the current page.\n"
+						}
+					}
+				],
+				"description": "Onboard an AWS management (payer) account's Data Export or Cost and Usage Report for DoiT billing.",
+				"markdown_description": "Onboard an AWS management (payer) account's Data Export or Cost and Usage Report for DoiT billing."
+			}
+		},
+		{
 			"name": "billing_v2_aws_requirements",
 			"schema": {
 				"attributes": [

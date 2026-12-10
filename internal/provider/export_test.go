@@ -64,6 +64,10 @@ func CloudconnectV2AwsAccountsProbeForTest(ctx context.Context, host, apiToken, 
 }
 
 func probeCloudconnectV2AwsAccounts(ctx context.Context, client *modelsv2.ClientWithResponses) (count int, apiTotal bool, err error) {
+	// The retry client has no elapsed-time limit of its own, and the callers
+	// pass the test's context, which has no deadline: bound the read.
+	ctx, cancel := context.WithTimeout(ctx, DefaultReadTimeout)
+	defer cancel()
 	listResp, err := client.ListAwsCloudConnectAccountsWithResponse(ctx, &modelsv2.ListAwsCloudConnectAccountsParams{MaxResults: new(2)})
 	if err != nil {
 		return 0, false, err
@@ -110,12 +114,46 @@ func CloudconnectV2AzureManagementGroupsProbeForTest(ctx context.Context, host, 
 }
 
 func probeCloudconnectV2AzureManagementGroups(ctx context.Context, client *modelsv2.ClientWithResponses) (count int, apiTotal bool, err error) {
+	// The retry client has no elapsed-time limit of its own, and the callers
+	// pass the test's context, which has no deadline: bound the read.
+	ctx, cancel := context.WithTimeout(ctx, DefaultReadTimeout)
+	defer cancel()
 	listResp, err := client.ListAzureCloudConnectManagementGroupsWithResponse(ctx, &modelsv2.ListAzureCloudConnectManagementGroupsParams{MaxResults: new(2)})
 	if err != nil {
 		return 0, false, err
 	}
 	if listResp.JSON200 == nil {
 		return 0, false, fmt.Errorf("listing Azure connections: status %d, body: %s", listResp.StatusCode(), string(listResp.Body))
+	}
+	if rowCount := nullableToPointer(listResp.JSON200.RowCount); rowCount != nil {
+		return int(*rowCount), true, nil
+	}
+	return len(listResp.JSON200.Items), false, nil
+}
+
+// BillingV2AwsAccountsProbeForTest reads two AWS billing accounts and returns
+// the API's row count, and whether the API supplied it. When the API omits
+// it, the accounts read stand in for it: two is enough for the pagination
+// test, which only needs to know that there are at least two.
+func BillingV2AwsAccountsProbeForTest(ctx context.Context, host, apiToken, customerContext string) (count int, apiTotal bool, err error) {
+	clients, err := newAPIClients(host, apiToken, customerContext, "test", "dev", DefaultRequestTimeout)
+	if err != nil {
+		return 0, false, err
+	}
+	return probeBillingV2AwsAccounts(ctx, clients.v2)
+}
+
+func probeBillingV2AwsAccounts(ctx context.Context, client *modelsv2.ClientWithResponses) (count int, apiTotal bool, err error) {
+	// The retry client has no elapsed-time limit of its own, and the callers
+	// pass the test's context, which has no deadline: bound the read.
+	ctx, cancel := context.WithTimeout(ctx, DefaultReadTimeout)
+	defer cancel()
+	listResp, err := client.ListAwsBillingAccountsWithResponse(ctx, &modelsv2.ListAwsBillingAccountsParams{MaxResults: new(2)})
+	if err != nil {
+		return 0, false, err
+	}
+	if listResp.JSON200 == nil {
+		return 0, false, fmt.Errorf("listing AWS billing accounts: status %d, body: %s", listResp.StatusCode(), string(listResp.Body))
 	}
 	if rowCount := nullableToPointer(listResp.JSON200.RowCount); rowCount != nil {
 		return int(*rowCount), true, nil

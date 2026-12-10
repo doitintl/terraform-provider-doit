@@ -1275,6 +1275,93 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
   /onboarding/v2/billing/aws/accounts:
+    get:
+      operationId: listAwsBillingAccounts
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [AWS Billing]
+      summary: List AWS billing accounts
+      description: |
+        Lists the authenticated customer's AWS billing accounts, onboarding and
+        active, sorted by account ID ascending. Defaults to `50` items per page
+        (`maxResults` up to `500`). `pageToken` is a keyset cursor on the last
+        account ID returned, so a page stays correct while accounts are added
+        or removed; a token the service didn't issue returns
+        `400 pagination_token_invalid`.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/MaxResults"
+        - $ref: "#/components/parameters/PageToken"
+      responses:
+        "200":
+          description: Page of AWS billing accounts.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AwsBillingAccountListResponse"
+              examples:
+                page:
+                  summary: One active AWS billing account
+                  value:
+                    items:
+                      - id: "123456789012"
+                        etag: '"b1.5f0c2a9e7d3b41c68a2e9f1d0c7b6a54"'
+                        accountId: "123456789012"
+                        s3Bucket: example-cur-bucket
+                        exportName: doitintl-export
+                        exportVersion: "2.0"
+                        readyToActivate: false
+                        state: active
+                        next: null
+                        stack:
+                          state: connected
+                          updateTime: "2026-11-26T12:00:00Z"
+                          templateUrl: https://doit-cmp-ops-pub.s3.amazonaws.com/prod/saas_create_role_N_policies.yml
+                          stackName: DoiTSaaSAddBillingOrg
+                          region: us-east-1
+                          roleName: doitintl_cmp
+                          parameters:
+                            CustomerId: EXAMPLECUSTOMERID
+                            S3Bucket: example-cur-bucket
+                          quickCreateUrl: https://console.aws.amazon.com/cloudformation/home?region=us-east-1#/stacks/quickcreate?templateUrl=https%3A%2F%2Fdoit-cmp-ops-pub.s3.amazonaws.com%2Fprod%2Fsaas_create_role_N_policies.yml&stackName=DoiTSaaSAddBillingOrg&param_CustomerId=EXAMPLECUSTOMERID&param_S3Bucket=example-cur-bucket
+                        exports:
+                          state: valid
+                          items:
+                            - id: 9c1f3e5a7b2d4c6e
+                              name: doitintl-export
+                              version: "2.0"
+                              bucket: example-cur-bucket
+                              pathPrefix: cur2
+                              format: parquet
+                              granularity: HOURLY
+                              selected: true
+                              validationErrors: []
+                        errors: []
+                        activateTime: "2026-11-26T12:05:00Z"
+                    rowCount: 1
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
     post:
       operationId: createAwsBillingAccount
       x-stability-level: beta
@@ -2240,6 +2327,39 @@ components:
             `true` when the `doitintl_cmp` role (see `resolveAwsBillingRequirements`) and the export named by `exportName` already exist in the account, so no CloudFormation stack is deployed: DoiT discovers the exports once and activates billing with `exportName` within the request. Requires `exportName`. Set on create only and stored on the account, which returns it; `PATCH` doesn't change it, and a create with the other value for an account already onboarding returns `409 conflict` (`details[].issue: delete_required`, or `billing_active` once billing is active); delete the account to change it.
           examples:
             - true
+    AwsBillingAccountListResponse:
+      description: Paginated list of AWS billing accounts.
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AwsBillingAccount"
+        pageToken:
+          description: |
+            Opaque continuation token. Present only when more results are available;
+            absent on the final page. Clients pass this back verbatim as the
+            `pageToken` query parameter to fetch the next page.
+          type: string
+          examples:
+            - eyJvZmZzZXQiOjUwLCJzb3J0IjoiY3JlYXRlVGltZSJ9
+        rowCount:
+          description: |
+            Optional best-effort total-count hint. Servers include this when
+            computing it is cheap (indexed count) and MAY return `null` or omit it
+            for expensive-to-count endpoints. Clients MUST NOT assume this field
+            is present or non-null. When present, it is the total across all
+            pages, not just the current page.
+          type:
+            - integer
+            - "null"
+          format: int64
+          minimum: 0
+          examples:
+            - 137
+      additionalProperties: false
     AwsBillingAccountPreview:
       type: object
       additionalProperties: false

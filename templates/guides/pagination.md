@@ -97,6 +97,7 @@ The following table shows which data sources support pagination:
 | `doit_anomalies`                               | ✓               | ✓                 | Items returned    |
 | `doit_assets`                                  | ✓               | ✓                 | Items returned    |
 | `doit_budgets`                                 | ✓               | ✓                 | Items returned    |
+| `doit_billing_v2_aws_accounts`                 | ✓               | ✓                 | Total             |
 | `doit_cloud_diagrams_search`                   | ✓               | ✓                 | —                 |
 | `doit_cloud_incidents`                         | ✗               | ✓                 | Items returned    |
 | `doit_cloudconnect_v2_aws_accounts`            | ✓               | ✓                 | Total             |
