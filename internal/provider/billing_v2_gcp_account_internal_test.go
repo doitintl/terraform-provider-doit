@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
-	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -21,58 +20,6 @@ const (
 	testBillingAccountJSON = `{"id":"012345-6789AB-CDEF01","billingAccountId":"012345-6789AB-CDEF01",` +
 		`"exportProjectId":"example-project","exportDatasetId":"billing_export","status":"pending"}`
 )
-
-// billingTestServer answers each request with the next response of its method
-// and records the Idempotency-Key of every request.
-type billingTestServer struct {
-	mu        sync.Mutex
-	responses map[string][]func(http.ResponseWriter)
-	keys      map[string][]string
-}
-
-func newBillingTestServer(t *testing.T, responses map[string][]func(http.ResponseWriter)) (*httptest.Server, *billingTestServer) {
-	t.Helper()
-	recorder := &billingTestServer{responses: responses, keys: map[string][]string{}}
-	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		recorder.mu.Lock()
-		recorder.keys[r.Method] = append(recorder.keys[r.Method], r.Header.Get("Idempotency-Key"))
-		queue := recorder.responses[r.Method]
-		var respond func(http.ResponseWriter)
-		if len(queue) > 0 {
-			respond = queue[0]
-			if len(queue) > 1 {
-				recorder.responses[r.Method] = queue[1:]
-			}
-		}
-		recorder.mu.Unlock()
-		if respond == nil {
-			w.WriteHeader(http.StatusNotImplemented)
-			return
-		}
-		respond(w)
-	}))
-	return server, recorder
-}
-
-func (s *billingTestServer) requestKeys(method string) []string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return append([]string(nil), s.keys[method]...)
-}
-
-func jsonResponse(status int, body string) func(http.ResponseWriter) {
-	return func(w http.ResponseWriter) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(status)
-		_, _ = w.Write([]byte(body))
-	}
-}
-
-func problemResponse(status int, code string, retryable bool) func(http.ResponseWriter) {
-	return func(w http.ResponseWriter) {
-		writeProblem(w, status, code, retryable)
-	}
-}
 
 // billingTestPlan plans a create with a 100s create timeout. The timeout is not
 // a multiple of problemRetryInterval, so the deadline and a retry timer never
@@ -152,7 +99,7 @@ func assertDistinctKeys(t *testing.T, keys []string, want int) {
 
 func TestBillingV2GcpAccountCreate_RetriesAccessNotPropagated(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		server, recorder := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
+		server, recorder := newOnboardingTestServer(t, map[string][]func(http.ResponseWriter){
 			http.MethodPost: {
 				problemResponse(http.StatusUnprocessableEntity, billingAccountAccessMissingCode, true),
 				problemResponse(http.StatusUnprocessableEntity, billingExportNotReadyCode, true),
@@ -198,7 +145,7 @@ func TestBillingV2GcpAccountCreate_DoesNotRetryOtherErrors(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				server, recorder := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
+				server, recorder := newOnboardingTestServer(t, map[string][]func(http.ResponseWriter){
 					http.MethodPost: {problemResponse(tt.status, tt.code, tt.retryable)},
 				})
 
@@ -225,7 +172,7 @@ func TestBillingV2GcpAccountCreate_DoesNotRetryOtherErrors(t *testing.T) {
 
 func TestBillingV2GcpAccountCreate_StopsAtCreateTimeout(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		server, recorder := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
+		server, recorder := newOnboardingTestServer(t, map[string][]func(http.ResponseWriter){
 			http.MethodPost: {problemResponse(http.StatusUnprocessableEntity, billingExportNotReadyCode, true)},
 		})
 
@@ -293,7 +240,7 @@ func TestBillingV2GcpAccountDelete(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				server, recorder := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
+				server, recorder := newOnboardingTestServer(t, map[string][]func(http.ResponseWriter){
 					http.MethodDelete: tt.responses,
 				})
 
@@ -326,7 +273,7 @@ func TestBillingV2GcpAccountDelete(t *testing.T) {
 
 func TestMapBillingV2GcpAccountToModel_FailedWithoutExport(t *testing.T) {
 	resp := `{"id":"012345-6789AB-CDEF01","billingAccountId":"012345-6789AB-CDEF01","status":"failed","failureReason":"connect again"}`
-	server, _ := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
+	server, _ := newOnboardingTestServer(t, map[string][]func(http.ResponseWriter){
 		http.MethodGet: {jsonResponse(http.StatusOK, resp)},
 	})
 	r := &billingV2GcpAccountResource{client: newTestV2Client(t, server)}
@@ -366,7 +313,7 @@ func TestBillingV2GcpAccountRead_WarnsWhileFailed(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			server, _ := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
+			server, _ := newOnboardingTestServer(t, map[string][]func(http.ResponseWriter){
 				http.MethodGet: {jsonResponse(http.StatusOK, tt.response)},
 			})
 			r := &billingV2GcpAccountResource{client: newTestV2Client(t, server)}

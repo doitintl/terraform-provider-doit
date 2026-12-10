@@ -156,12 +156,7 @@ func writeCCV2Response(w http.ResponseWriter, status int, contentType, body stri
 // through the provider's retry client.
 func newTestCCV2Resource(t *testing.T, server *httptest.Server) *cloudconnectV2AwsAccountResource {
 	t.Helper()
-	httpClient := server.Client() // starts the server and sets server.URL
-	clients, err := newAPIClientsWithHTTPClient(server.URL, "token", "", "test", "dev", httpClient)
-	if err != nil {
-		t.Fatalf("client: %v", err)
-	}
-	return &cloudconnectV2AwsAccountResource{client: clients.v2}
+	return &cloudconnectV2AwsAccountResource{client: newTestV2Client(t, server)}
 }
 
 func testCCV2Plan(t *testing.T, m cloudconnectV2AwsAccountResourceModel) tfsdk.Plan {

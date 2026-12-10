@@ -93,7 +93,7 @@ func gcpConnectionTestPlan(t *testing.T, featureIDs []string, featureInputs attr
 
 func TestCloudconnectV2GcpConnectionCreate_StoresTheRegisteredConnection(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		server, recorder := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
+		server, recorder := newOnboardingTestServer(t, map[string][]func(http.ResponseWriter){
 			http.MethodPost: {jsonResponse(http.StatusCreated, testGcpConnectionJSON)},
 		})
 
@@ -144,7 +144,7 @@ func TestCloudconnectV2GcpConnectionCreate_StoresTheRegisteredConnection(t *test
 
 func TestCloudconnectV2GcpConnectionCreate_DoesNotRetryAGateFailure(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		server, recorder := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
+		server, recorder := newOnboardingTestServer(t, map[string][]func(http.ResponseWriter){
 			http.MethodPost: {problemResponse(http.StatusUnprocessableEntity, "onboarding.registration_gate_failed", false)},
 		})
 
@@ -169,7 +169,7 @@ func TestCloudconnectV2GcpConnectionCreate_DoesNotRetryAGateFailure(t *testing.T
 
 func TestCloudconnectV2GcpConnectionCreate_RetriesAccessNotPropagated(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		server, recorder := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
+		server, recorder := newOnboardingTestServer(t, map[string][]func(http.ResponseWriter){
 			http.MethodPost: {
 				problemResponse(http.StatusUnprocessableEntity, "onboarding.registration_gate_failed", true),
 				problemResponse(http.StatusConflict, "onboarding.connection_busy", true),
@@ -198,7 +198,7 @@ func TestCloudconnectV2GcpConnectionUpdate_ReportsAStaleEtag(t *testing.T) {
 	var ifMatch []string
 	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ifMatch = append(ifMatch, r.Header.Get("If-Match"))
-		writeProblem(w, http.StatusPreconditionFailed, "precondition_failed", false)
+		writeCCV2Response(w, http.StatusPreconditionFailed, "application/problem+json", testCCV2Problem(http.StatusPreconditionFailed, "precondition_failed", false))
 	}))
 
 	r := &cloudconnectV2GcpConnectionResource{client: newTestV2Client(t, server)}
@@ -524,7 +524,7 @@ func TestCloudconnectV2GcpConnectionDelete_RefreshesStaleEtag(t *testing.T) {
 		deleteQueries = append(deleteQueries, r.URL.RawQuery)
 		deleteEtags = append(deleteEtags, r.Header.Get("If-Match"))
 		if len(deleteEtags) == 1 {
-			writeProblem(w, http.StatusPreconditionFailed, "precondition_failed", false)
+			writeCCV2Response(w, http.StatusPreconditionFailed, "application/problem+json", testCCV2Problem(http.StatusPreconditionFailed, "precondition_failed", false))
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
@@ -562,7 +562,7 @@ func gcpConnectionTestState(t *testing.T, etag string) tfsdk.State {
 }
 
 func TestCloudconnectV2GcpConnectionCreate_SuggestsImportWhenTheConnectionExists(t *testing.T) {
-	server, recorder := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
+	server, recorder := newOnboardingTestServer(t, map[string][]func(http.ResponseWriter){
 		http.MethodPost: {problemResponse(http.StatusConflict, problemCodeConnectionExists, false)},
 	})
 
@@ -587,7 +587,7 @@ func TestCloudconnectV2GcpConnectionUpdate_RetriesABusyConnectionWithTheSameEtag
 		server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			ifMatch = append(ifMatch, r.Header.Get("If-Match"))
 			if len(ifMatch) == 1 {
-				writeProblem(w, http.StatusConflict, problemCodeConnectionBusy, true)
+				writeCCV2Response(w, http.StatusConflict, "application/problem+json", testCCV2Problem(http.StatusConflict, problemCodeConnectionBusy, true))
 				return
 			}
 			jsonResponse(http.StatusOK, testGcpConnectionJSON)(w)
@@ -611,7 +611,7 @@ func TestCloudconnectV2GcpConnectionUpdate_RetriesABusyConnectionWithTheSameEtag
 
 func TestCloudconnectV2GcpConnectionDelete_RetriesABusyConnection(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		server, recorder := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
+		server, recorder := newOnboardingTestServer(t, map[string][]func(http.ResponseWriter){
 			http.MethodDelete: {
 				problemResponse(http.StatusConflict, problemCodeConnectionBusy, true),
 				jsonResponse(http.StatusNoContent, ""),
@@ -647,7 +647,7 @@ func TestCloudconnectV2GcpConnectionDelete_ConnectionAlreadyGone(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			server, recorder := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
+			server, recorder := newOnboardingTestServer(t, map[string][]func(http.ResponseWriter){
 				http.MethodGet:    {problemResponse(http.StatusNotFound, "not_found", false)},
 				http.MethodDelete: {problemResponse(http.StatusPreconditionFailed, "precondition_failed", false)},
 			})

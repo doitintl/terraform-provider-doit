@@ -1,9 +1,9 @@
 package provider
 
 import (
-	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 
 	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
@@ -53,9 +53,54 @@ func onboardingTestRaw(t *testing.T, s schema.Schema, overrides map[string]tftyp
 	return tftypes.NewValue(tftypes.Object{AttributeTypes: attrTypes}, values)
 }
 
-// writeProblem writes an RFC 9457 Problem Details body.
-func writeProblem(w http.ResponseWriter, status int, code string, retryable bool) {
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(status)
-	_, _ = fmt.Fprintf(w, `{"type":"https://developer.doit.com/errors/%[2]s","title":"t","status":%[1]d,"detail":"d","instance":"https://api.doit.com/requests/req_1","code":%[2]q,"retryable":%[3]t}`, status, code, retryable)
+// onboardingTestServer answers each request with the next response of its method
+// and records the Idempotency-Key of every request.
+type onboardingTestServer struct {
+	mu        sync.Mutex
+	responses map[string][]func(http.ResponseWriter)
+	keys      map[string][]string
+}
+
+func newOnboardingTestServer(t *testing.T, responses map[string][]func(http.ResponseWriter)) (*httptest.Server, *onboardingTestServer) {
+	t.Helper()
+	recorder := &onboardingTestServer{responses: responses, keys: map[string][]string{}}
+	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		recorder.mu.Lock()
+		recorder.keys[r.Method] = append(recorder.keys[r.Method], r.Header.Get("Idempotency-Key"))
+		queue := recorder.responses[r.Method]
+		var respond func(http.ResponseWriter)
+		if len(queue) > 0 {
+			respond = queue[0]
+			if len(queue) > 1 {
+				recorder.responses[r.Method] = queue[1:]
+			}
+		}
+		recorder.mu.Unlock()
+		if respond == nil {
+			w.WriteHeader(http.StatusNotImplemented)
+			return
+		}
+		respond(w)
+	}))
+	return server, recorder
+}
+
+func (s *onboardingTestServer) requestKeys(method string) []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string(nil), s.keys[method]...)
+}
+
+func jsonResponse(status int, body string) func(http.ResponseWriter) {
+	return func(w http.ResponseWriter) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(body))
+	}
+}
+
+func problemResponse(status int, code string, retryable bool) func(http.ResponseWriter) {
+	return func(w http.ResponseWriter) {
+		writeCCV2Response(w, status, "application/problem+json", testCCV2Problem(status, code, retryable))
+	}
 }

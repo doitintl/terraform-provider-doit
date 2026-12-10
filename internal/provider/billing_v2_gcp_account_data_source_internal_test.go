@@ -50,7 +50,7 @@ func readBillingV2GcpAccountTestConfig(t *testing.T, d *billingV2GcpAccountDataS
 }
 
 func TestBillingV2GcpAccountDataSource_Read(t *testing.T) {
-	server, _ := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
+	server, _ := newOnboardingTestServer(t, map[string][]func(http.ResponseWriter){
 		http.MethodGet: {jsonResponse(http.StatusOK, testBillingAccountJSON)},
 	})
 	d := &billingV2GcpAccountDataSource{client: newTestV2Client(t, server)}
@@ -72,7 +72,7 @@ func TestBillingV2GcpAccountDataSource_Read(t *testing.T) {
 // A failed connection whose export is no longer known reads with the reason
 // and without the export.
 func TestBillingV2GcpAccountDataSource_FailedWithoutExport(t *testing.T) {
-	server, _ := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
+	server, _ := newOnboardingTestServer(t, map[string][]func(http.ResponseWriter){
 		http.MethodGet: {jsonResponse(http.StatusOK, `{"id":"012345-6789AB-CDEF01","billingAccountId":"012345-6789AB-CDEF01","status":"failed","failureReason":"connect again"}`)},
 	})
 	d := &billingV2GcpAccountDataSource{client: newTestV2Client(t, server)}
@@ -91,7 +91,7 @@ func TestBillingV2GcpAccountDataSource_FailedWithoutExport(t *testing.T) {
 }
 
 func TestBillingV2GcpAccountDataSource_UnknownConfig(t *testing.T) {
-	server, recorder := newBillingTestServer(t, nil)
+	server, recorder := newOnboardingTestServer(t, nil)
 	d := &billingV2GcpAccountDataSource{client: newTestV2Client(t, server)}
 
 	data, resp := readBillingV2GcpAccountTestConfig(t, d, "")
@@ -109,7 +109,7 @@ func TestBillingV2GcpAccountDataSource_UnknownConfig(t *testing.T) {
 }
 
 func TestBillingV2GcpAccountDataSource_NotConnected(t *testing.T) {
-	server, _ := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
+	server, _ := newOnboardingTestServer(t, map[string][]func(http.ResponseWriter){
 		http.MethodGet: {problemResponse(http.StatusNotFound, "not_found", false)},
 	})
 	d := &billingV2GcpAccountDataSource{client: newTestV2Client(t, server)}
@@ -126,7 +126,7 @@ func TestBillingV2GcpAccountDataSource_NotConnected(t *testing.T) {
 }
 
 func TestBillingV2GcpAccountDataSource_ReportsARefusal(t *testing.T) {
-	server, _ := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
+	server, _ := newOnboardingTestServer(t, map[string][]func(http.ResponseWriter){
 		http.MethodGet: {problemResponse(http.StatusForbidden, "forbidden", false)},
 	})
 	d := &billingV2GcpAccountDataSource{client: newTestV2Client(t, server)}

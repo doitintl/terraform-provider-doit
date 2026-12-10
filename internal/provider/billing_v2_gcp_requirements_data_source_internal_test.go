@@ -51,7 +51,7 @@ func readBillingV2GcpRequirementsTestConfig(t *testing.T, d *billingV2GcpRequire
 }
 
 func TestBillingV2GcpRequirementsDataSource_Read(t *testing.T) {
-	server, _ := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
+	server, _ := newOnboardingTestServer(t, map[string][]func(http.ResponseWriter){
 		http.MethodPost: {jsonResponse(http.StatusOK, `{"serviceAccountEmail":"doit-billing@example-project.iam.gserviceaccount.com",`+
 			`"grants":[{"role":"roles/billing.viewer","target":"billing_account"},{"role":"roles/bigquery.dataViewer","target":"export_dataset"}],`+
 			`"prerequisites":["Enable the detailed usage cost export."]}`)},
@@ -83,7 +83,7 @@ func TestBillingV2GcpRequirementsDataSource_Read(t *testing.T) {
 }
 
 func TestBillingV2GcpRequirementsDataSource_UnknownConfig(t *testing.T) {
-	server, recorder := newBillingTestServer(t, nil)
+	server, recorder := newOnboardingTestServer(t, nil)
 	d := &billingV2GcpRequirementsDataSource{client: newTestV2Client(t, server)}
 
 	data, resp := readBillingV2GcpRequirementsTestConfig(t, d, true)
@@ -100,7 +100,7 @@ func TestBillingV2GcpRequirementsDataSource_UnknownConfig(t *testing.T) {
 }
 
 func TestBillingV2GcpRequirementsDataSource_ReportsARefusal(t *testing.T) {
-	server, _ := newBillingTestServer(t, map[string][]func(http.ResponseWriter){
+	server, _ := newOnboardingTestServer(t, map[string][]func(http.ResponseWriter){
 		http.MethodPost: {problemResponse(http.StatusForbidden, "forbidden", false)},
 	})
 	d := &billingV2GcpRequirementsDataSource{client: newTestV2Client(t, server)}
