@@ -273,3 +273,14 @@ The `make testacc` targets automatically source `.envrc.local`. If you use [dire
 
 > [!WARNING]
 > Acceptance tests create real resources and may incur costs.
+
+#### Billing onboarding acceptance tests
+
+The billing onboarding tests (`TestAccBillingOnboarding<Aws|Gcp|Azure>...`) use a different DoiT tenant, a direct customer, and some run long, so `make testacc` skips them. Run them with:
+
+```shell
+make testacc-onboarding                 # all clouds
+make testacc-onboarding CLOUD=aws       # or gcp, azure
+```
+
+Put the onboarding tenant's credentials in `.envrc.onboarding` (see the end of `.envrc.example`). This target ignores the `DOIT_API_TOKEN` and `DOIT_HOST` of `.envrc.local` and your shell. In CI the [Onboarding Acceptance Tests](.github/workflows/onboarding-acceptance.yml) workflow runs a cloud's tests when its billing code changes, weekly, and on demand (**Actions** > **Onboarding Acceptance Tests** > **Run workflow**). Its credentials are in the `billing-onboarding` GitHub environment (`ONBOARDING_API_TOKEN` secret, `ONBOARDING_HOST` variable, and the `TEST_*` variables of each cloud). A pull request from a fork gets no secrets, so the workflow fails at once with an explanation; a maintainer runs the tests by pushing the branch to this repository, after reading its code, and opening a pull request from there.

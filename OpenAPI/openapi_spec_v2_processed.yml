@@ -713,6 +713,91 @@ paths:
           $ref: "#/components/responses/InternalServerError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /onboarding/v2/billing/aws/requirements:
+    post:
+      operationId: resolveAwsBillingRequirements
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [AWS Billing]
+      summary: Resolve AWS billing onboarding requirements
+      description: |
+        Returns what DoiT needs in an AWS management (payer) account to
+        onboard its billing without the CloudFormation stack, for example with
+        Terraform: the IAM role to create (`roleName`), the external ID its
+        trust policy requires (`externalId`), the trust policy document
+        (`trustPolicyDocument`), the permission policies to attach to the role
+        (`policies`), with their resources scoped to `accountId` and
+        `s3Bucket`, and the steps to take in AWS (`prerequisites`). The role
+        and policies are the ones the stack that `createAwsBillingAccount`
+        returns would create. Once the role, policies and the export exist,
+        create the account with `exportName` and `readyToActivate: true`. Read-only; `dryRun=true` returns the same
+        response with `X-Dry-Run: true`.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/DryRun"
+      requestBody:
+        description: The AWS management account and the bucket its export writes to.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AwsBillingRequirementsRequest"
+            examples:
+              account:
+                summary: Requirements for an account and its export bucket
+                value:
+                  accountId: "123456789012"
+                  s3Bucket: example-cur-bucket
+      responses:
+        "200":
+          description: Resolved AWS billing onboarding requirements.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AwsBillingRequirementsResponse"
+              examples:
+                requirements:
+                  summary: Role, trust policy and permissions for the account
+                  value:
+                    roleName: doitintl_cmp
+                    externalId: EXAMPLECUSTOMERID
+                    trustPolicyDocument: '{"Version":"2012-10-17","Statement":[{"Sid":"Management","Effect":"Allow","Principal":{"AWS":["arn:aws:iam::068664126052:role/doitintl_cmp_prod","arn:aws:iam::068664126052:role/cmp-aws-payer-prod"]},"Action":"sts:AssumeRole","Condition":{"StringEquals":{"sts:ExternalId":"EXAMPLECUSTOMERID"}}}]}'
+                    policies:
+                      - name: doitintl_cmp
+                        description: DoiT billing onboarding permissions, a customer managed policy attached to the role.
+                        document: '{"Version":"2012-10-17","Statement":[{"Sid":"Organization","Effect":"Allow","Action":["organizations:DescribeAccount","organizations:DescribeHandshake","organizations:DescribeOrganization","organizations:ListAccounts*","organizations:ListHandshakes*","organizations:ListParents","organizations:ListTagsForResource"],"Resource":"*"},{"Sid":"HealthKnownIssues","Effect":"Allow","Action":["health:EnableHealthServiceAccessForOrganization","health:DescribeEventsForOrganization","health:DescribeEvents"],"Resource":"*"},{"Sid":"Finops","Effect":"Allow","Action":["ec2:DescribeReservedInstances","savingsplans:DescribeSavingsPlans","ce:Get*","ce:List*","ce:Describe*","cur:DescribeReportDefinitions","bcm-data-exports:ListExports","bcm-data-exports:GetExport","ce:UpdateCostAllocationTagsStatus"],"Resource":"*"},{"Sid":"Onboarding","Effect":"Allow","Action":["iam:GetRole","iam:GetPolicy"],"Resource":["arn:aws:iam::123456789012:role/doitintl_cmp","arn:aws:iam::123456789012:policy/doitintl_cmp"]},{"Sid":"BillingBucket","Effect":"Allow","Action":["s3:ListBucket"],"Resource":"arn:aws:s3:::example-cur-bucket"},{"Sid":"BillingObject","Effect":"Allow","Action":["s3:GetObject"],"Resource":"arn:aws:s3:::example-cur-bucket/*"}]}'
+                    prerequisites:
+                      - Create the IAM role doitintl_cmp with trustPolicyDocument, and create and attach each of policies as a customer managed policy of the same name.
+                      - Create a Data Export (2.0) or legacy Cost and Usage Report (1.0) writing to s3Bucket, then create the account with exportName and readyToActivate set to true.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
 components:
   securitySchemes:
     bearerAuth:
@@ -781,6 +866,77 @@ components:
           type: string
           examples:
             - 3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+    AwsBillingRequirementsRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - accountId
+        - s3Bucket
+      description: The AWS management account and bucket to resolve the billing onboarding requirements for.
+      properties:
+        accountId:
+          type: string
+          pattern: "^[0-9]{12}$"
+          description: The 12-digit AWS management (payer) account ID; it scopes the permission policy's IAM resources.
+          x-doit-confidentiality: customer-data
+          examples:
+            - "123456789012"
+        s3Bucket:
+          description: >-
+            The S3 bucket the account's Data Export or Cost and Usage Report writes to; it scopes the permission policy's S3 resources. 3 to 63 lowercase letters, numbers, dots and hyphens, starting and ending with a letter or number, with no two dots in a row.
+          type: string
+          minLength: 3
+          maxLength: 63
+          pattern: "^[a-z0-9](?:\\.?[a-z0-9-])*\\.?[a-z0-9]$"
+          x-doit-confidentiality: customer-data
+          examples:
+            - example-cur-bucket
+    AwsBillingRequirementsResponse:
+      type: object
+      additionalProperties: false
+      readOnly: true
+      required:
+        - roleName
+        - externalId
+        - trustPolicyDocument
+        - policies
+        - prerequisites
+      description: The IAM role DoiT assumes in the AWS management account to onboard its billing, and its policies.
+      properties:
+        roleName:
+          type: string
+          description: The name of the IAM role to create.
+          examples:
+            - doitintl_cmp
+        externalId:
+          type: string
+          description: The external ID the role's trust policy requires, the DoiT customer ID.
+          x-doit-confidentiality: customer-data
+          examples:
+            - EXAMPLECUSTOMERID
+        trustPolicyDocument:
+          type: string
+          description: Compact canonical assume-role trust policy JSON string for the role.
+          x-doit-confidentiality: customer-data
+          examples:
+            - '{"Version":"2012-10-17","Statement":[{"Sid":"Management","Effect":"Allow","Principal":{"AWS":["arn:aws:iam::068664126052:role/doitintl_cmp_prod","arn:aws:iam::068664126052:role/cmp-aws-payer-prod"]},"Action":"sts:AssumeRole","Condition":{"StringEquals":{"sts:ExternalId":"EXAMPLECUSTOMERID"}}}]}'
+        policies:
+          type: array
+          description: >-
+            The permission policies to create as customer managed policies and attach to the role; each `name` is the exact policy name, not a suffix.
+          items:
+            $ref: "#/components/schemas/AwsIamPolicyDocument"
+          examples:
+            - - name: doitintl_cmp
+                description: DoiT billing onboarding permissions, a customer managed policy attached to the role.
+                document: '{"Version":"2012-10-17","Statement":[{"Sid":"BillingBucket","Effect":"Allow","Action":["s3:ListBucket"],"Resource":"arn:aws:s3:::example-cur-bucket"}]}'
+        prerequisites:
+          type: array
+          description: The steps to take in AWS before creating the account with `readyToActivate`.
+          items:
+            type: string
+          examples:
+            - - Create the IAM role doitintl_cmp with trustPolicyDocument, and create and attach each of policies as a customer managed policy of the same name.
     AwsCachedHealth:
       type: object
       additionalProperties: false
