@@ -652,6 +652,188 @@
 			}
 		},
 		{
+			"name": "billing_v2_azure_requirements",
+			"schema": {
+				"attributes": [
+					{
+						"name": "defaults",
+						"single_nested": {
+							"computed_optional_required": "computed",
+							"attributes": [
+								{
+									"name": "blob_retention_days",
+									"int64": {
+										"computed_optional_required": "computed",
+										"description": "Recommended storage account lifecycle retention in days for exported blobs."
+									}
+								},
+								{
+									"name": "container",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "Default blob container name receiving Cost Management exports."
+									}
+								},
+								{
+									"name": "directory_prefix",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "Default root folder prefix inside the blob container."
+									}
+								},
+								{
+									"name": "resource_group",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "Default Azure resource group name holding the billing export storage account."
+									}
+								}
+							],
+							"description": "Default Azure storage coordinates and lifecycle settings used when onboarding billing exports."
+						}
+					},
+					{
+						"name": "export_settings",
+						"single_nested": {
+							"computed_optional_required": "computed",
+							"attributes": [
+								{
+									"name": "compression_mode",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "Required Cost Management export compression mode (`None`)."
+									}
+								},
+								{
+									"name": "data_overwrite_behavior",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "Required Cost Management export overwrite mode (`OverwritePreviousReport`)."
+									}
+								},
+								{
+									"name": "file_format",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "Required Cost Management export file format (`Csv`)."
+									}
+								},
+								{
+									"name": "optional_export_types",
+									"list": {
+										"computed_optional_required": "computed",
+										"element_type": {
+											"string": {}
+										},
+										"description": "Deterministic list of additional Azure Cost Management export dataset types automatically discovered when present (`FocusCost`)."
+									}
+								},
+								{
+									"name": "recurrence",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "Required Cost Management export schedule recurrence (`Daily`)."
+									}
+								},
+								{
+									"name": "required_export_type",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "Azure Cost Management export dataset type required to establish a billing connection (`ActualCost`)."
+									}
+								}
+							],
+							"description": "Required Azure Cost Management export delivery configuration validated by DoiT."
+						}
+					},
+					{
+						"name": "lighthouse",
+						"single_nested": {
+							"computed_optional_required": "computed",
+							"attributes": [
+								{
+									"name": "authorizations",
+									"list_nested": {
+										"computed_optional_required": "computed",
+										"nested_object": {
+											"attributes": [
+												{
+													"name": "display_name",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "Human-readable role authorization label."
+													}
+												},
+												{
+													"name": "principal_id",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "DoiT Microsoft Entra principal UUID granted access via Azure Lighthouse."
+													}
+												},
+												{
+													"name": "role_definition_id",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "Built-in Azure RBAC role definition UUID."
+													}
+												}
+											]
+										},
+										"description": "Ordered list of required Lighthouse principal-to-role authorizations."
+									}
+								},
+								{
+									"name": "managed_by_tenant_id",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "DoiT managing tenant UUID for Azure Lighthouse delegation."
+									}
+								},
+								{
+									"name": "msp_offer_name",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "Azure Lighthouse registration definition offer name."
+									}
+								}
+							],
+							"description": "Azure Lighthouse delegation parameters required on the billing export resource group."
+						}
+					},
+					{
+						"name": "prerequisites",
+						"list": {
+							"computed_optional_required": "computed",
+							"element_type": {
+								"string": {}
+							},
+							"description": "Ordered list of setup prerequisites before connecting the subscription."
+						}
+					},
+					{
+						"name": "required_storage_account_tags",
+						"map": {
+							"computed_optional_required": "computed",
+							"element_type": {
+								"string": {}
+							},
+							"description": "Tags that must be present on the target Azure storage account when creating a new billing connection or moving an existing connection to a different storage account (`doit-customer-id` set to the calling customer ID)."
+						}
+					},
+					{
+						"name": "storage_account_name",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Next deterministic globally unique Azure storage account name suggested for this customer."
+						}
+					}
+				],
+				"description": "Resolve prerequisites and manage Microsoft Azure billing export connections.",
+				"markdown_description": "Resolve prerequisites and manage Microsoft Azure billing export connections."
+			}
+		},
+		{
 			"name": "cloudconnect_v2_aws_account",
 			"schema": {
 				"attributes": [

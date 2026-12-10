@@ -302,6 +302,7 @@ func (p *doitProvider) DataSources(_ context.Context) []func() datasource.DataSo
 		NewBillingV2AwsRequirementsDataSource,
 		NewBillingV2AwsAccountDataSource,
 		NewBillingV2AwsAccountsDataSource,
+		NewBillingV2AzureRequirementsDataSource,
 		NewPs4cAwsOrganizationDataSource,
 		NewPs4cGcpBillingAccountDataSource,
 		NewPs4cGcpRecommendationDataSource,

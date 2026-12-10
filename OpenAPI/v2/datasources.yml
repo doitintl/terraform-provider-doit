@@ -66,3 +66,10 @@ data_sources:
     schema:
       ignores:
         - items.activation
+  billing_v2_azure_requirements:
+    read:
+      path: /onboarding/v2/billing/azure/requirements
+      method: POST
+    schema:
+      ignores:
+        - dryRun

@@ -63,6 +63,9 @@ func setDataSourceAttributeDescriptions(attributes map[string]dsschema.Attribute
 		case dsschema.SetAttribute:
 			a.Description, a.MarkdownDescription = description, description
 			attributes[name] = a
+		case dsschema.MapAttribute:
+			a.Description, a.MarkdownDescription = description, description
+			attributes[name] = a
 		case dsschema.SingleNestedAttribute:
 			a.Description, a.MarkdownDescription = description, description
 			attributes[name] = a
