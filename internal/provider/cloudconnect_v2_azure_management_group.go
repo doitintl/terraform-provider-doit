@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 // populateState fetches the connection and maps it into state. On 404 it sets
@@ -101,6 +102,35 @@ func mapCloudconnectV2AzureManagementGroupToModel(ctx context.Context, apiResp *
 	state.FollowUps = followUps
 
 	return diags
+}
+
+// cloudconnectV2AzureManagementGroupTerraformValue maps a connection with the
+// resource's mapper and returns it as a Terraform value of the resource's
+// generated schema. The data sources build their own generated types from it
+// (convertGeneratedValue), so all three read the API the same way. The model
+// starts empty, so tenant_id and management_group_id are the API's spelling
+// (lower case).
+func cloudconnectV2AzureManagementGroupTerraformValue(ctx context.Context, apiResp *modelsv2.AzureCloudConnectManagementGroup, attrTypes map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
+	var model cloudconnectV2AzureManagementGroupResourceModel
+	diags := mapCloudconnectV2AzureManagementGroupToModel(ctx, apiResp, &model)
+	if diags.HasError() {
+		return tftypes.Value{}, diags
+	}
+	tv, d := generatedModelTerraformValue(ctx, model.CloudconnectV2AzureManagementGroupModel, attrTypes)
+	diags.Append(d...)
+	return tv, diags
+}
+
+// cloudconnectV2AzureManagementGroupAttrTypes returns the attribute types of
+// the resource's generated schema (without timeouts, which Schema adds), the
+// source shape of cloudconnectV2AzureManagementGroupTerraformValue.
+func cloudconnectV2AzureManagementGroupAttrTypes(ctx context.Context) map[string]attr.Type {
+	s := resource_cloudconnect_v2_azure_management_group.CloudconnectV2AzureManagementGroupResourceSchema(ctx)
+	attrTypes := make(map[string]attr.Type, len(s.Attributes))
+	for name, a := range s.Attributes {
+		attrTypes[name] = a.GetType()
+	}
+	return attrTypes
 }
 
 // keepSpellingIfEqualFold returns prior when it is known and equals apiValue

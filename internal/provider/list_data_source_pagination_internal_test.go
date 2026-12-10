@@ -72,6 +72,13 @@ var listDataSourceCases = map[string]listDataSourceCase{
 		},
 		kind: listRowCountTotal,
 	},
+	"cloudconnect_v2_azure_management_groups": {
+		newDataSource: NewCloudconnectV2AzureManagementGroupsDataSource, path: "/onboarding/v2/cloud-connect/azure/management-groups", itemsKey: "items", itemsAttr: "items",
+		item: func(i int) string {
+			return fmt.Sprintf(`{"id":"item-%d","tenantId":"11111111-1111-4111-8111-111111111111","managementGroupId":"mg","featureIds":["advisor"]}`, i)
+		},
+		kind: listRowCountTotal,
+	},
 	"commitments":      {newDataSource: NewCommitmentsDataSource, path: "/analytics/v1/commitment-manager", itemsKey: "commitments", itemsAttr: "commitments", item: listItemWithID, kind: listRowCountPage},
 	"composer_recipes": {newDataSource: NewComposerRecipesDataSource, path: "/insights/v2/recipes", itemsKey: "items", itemsAttr: "items", item: listItemWithNumericID, kind: listRowCountTotal, countRequired: true},
 	"composer_recipe_results": {
