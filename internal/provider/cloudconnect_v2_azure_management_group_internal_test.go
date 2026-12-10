@@ -634,15 +634,28 @@ func TestCloudconnectV2AzureManagementGroupDelete(t *testing.T) {
 	tests := []struct {
 		name string
 		// statuses answers the DELETE requests in order.
-		statuses    []int
-		wantIfMatch []string
-		wantSummary []string
+		statuses []int
+		// noStoredEtag leaves the etag out of the stored state; getStatus
+		// answers the GET that fetches the current one (200 when zero).
+		noStoredEtag bool
+		getStatus    int
+		wantIfMatch  []string
+		wantSummary  []string
 	}{
-		{"deleted", []int{http.StatusNoContent}, []string{`"1.a"`}, nil},
-		{"already gone", []int{http.StatusNotFound}, []string{`"1.a"`}, nil},
-		{"stale etag, retried once with the current one", []int{http.StatusPreconditionFailed, http.StatusNoContent},
+		{"deleted", []int{http.StatusNoContent}, false, 0, []string{`"1.a"`}, nil},
+		{"already gone", []int{http.StatusNotFound}, false, 0, []string{`"1.a"`}, nil},
+		{"stale etag, retried once with the current one", []int{http.StatusPreconditionFailed, http.StatusNoContent}, false, 0,
 			[]string{`"1.a"`, `"5.a"`}, nil},
-		{"refused", []int{http.StatusForbidden}, []string{`"1.a"`}, []string{"Error: Error Deleting Cloud Connect Azure Management Group"}},
+		{"refused", []int{http.StatusForbidden}, false, 0, []string{`"1.a"`}, []string{"Error: Error Deleting Cloud Connect Azure Management Group"}},
+		// The retry happens once: a second stale etag is an error.
+		{"stale etag twice", []int{http.StatusPreconditionFailed, http.StatusPreconditionFailed}, false, 0,
+			[]string{`"1.a"`, `"5.a"`}, []string{"Error: Error Deleting Cloud Connect Azure Management Group"}},
+		// The connection was deleted between the 412 and the refetch.
+		{"stale etag, gone at the refetch", []int{http.StatusPreconditionFailed}, false, http.StatusNotFound,
+			[]string{`"1.a"`}, nil},
+		// No stored etag: the current one is fetched first.
+		{"no stored etag", []int{http.StatusNoContent}, true, 0, []string{`"5.a"`}, nil},
+		{"no stored etag, gone", nil, true, http.StatusNotFound, nil, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -653,13 +666,23 @@ func TestCloudconnectV2AzureManagementGroupDelete(t *testing.T) {
 			server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				req := rec.record(r)
 				if req.method == http.MethodGet {
+					if tt.getStatus == http.StatusNotFound {
+						writeCCV2Response(w, http.StatusNotFound, "application/problem+json", `{"title": "x", "status": 404, "code": "not_found", "retryable": false}`)
+						return
+					}
 					writeCCV2Response(w, http.StatusOK, "application/json", testCCV2AzureJSON(`"5.a"`, `["advisor"]`, "[]"))
 					return
 				}
 				mu.Lock()
-				status := tt.statuses[deletes]
+				n := deletes
 				deletes++
 				mu.Unlock()
+				if n >= len(tt.statuses) {
+					t.Errorf("unexpected DELETE %d (If-Match %q); the test expects %d", n+1, req.header.Get("If-Match"), len(tt.statuses))
+					writeCCV2Response(w, http.StatusBadRequest, "application/problem+json", `{"title": "x", "status": 400, "code": "x", "retryable": false}`)
+					return
+				}
+				status := tt.statuses[n]
 				if status == http.StatusNoContent {
 					w.WriteHeader(status)
 					return
@@ -670,6 +693,9 @@ func TestCloudconnectV2AzureManagementGroupDelete(t *testing.T) {
 
 			resp := &resource.DeleteResponse{}
 			stored := testCCV2AzureStoredModel(t, `"1.a"`, `["advisor"]`, testCCV2AzureTenantID, testCCV2AzureGroupID)
+			if tt.noStoredEtag {
+				stored.Etag = types.StringNull()
+			}
 			r.Delete(ctx, resource.DeleteRequest{State: testCCV2AzureState(t, stored)}, resp)
 
 			if got := summaries(resp.Diagnostics); strings.Join(got, "|") != strings.Join(tt.wantSummary, "|") {
@@ -773,5 +799,66 @@ func TestCloudconnectV2AzureManagementGroupUpdate_NoWriteExternalChange(t *testi
 	}
 	if requests := rec.all(); len(requests) != 1 || requests[0].method != http.MethodGet {
 		t.Errorf("requests = %+v, want one GET and no PATCH", requests)
+	}
+}
+
+// TestCloudconnectV2AzureManagementGroupUpdate_TimeoutsOnly: an update whose
+// only change is the timeouts block writes nothing, keeps the identity and the
+// features, and saves a state that a following read leaves unchanged (so the
+// next plan is empty).
+func TestCloudconnectV2AzureManagementGroupUpdate_TimeoutsOnly(t *testing.T) {
+	ctx := t.Context()
+	rec := &testCCV2Server{}
+	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rec.record(r)
+		writeCCV2Response(w, http.StatusOK, "application/json", testCCV2AzureJSON(`"1.a"`, `["advisor"]`, "[]"))
+	}))
+	r := newTestCCV2AzureResource(t, server)
+
+	stored := testCCV2AzureStoredModel(t, `"1.a"`, `["advisor"]`, testCCV2AzureTenantID, testCCV2AzureGroupID)
+	plan := stored
+	plan.Timeouts = timeouts.Value{Object: types.ObjectValueMust(
+		map[string]attr.Type{"create": types.StringType, "read": types.StringType, "update": types.StringType, "delete": types.StringType},
+		map[string]attr.Value{
+			"create": types.StringNull(), "read": types.StringNull(), "update": types.StringValue("30m"), "delete": types.StringNull(),
+		})}
+	// ModifyPlan marks the volatile attributes unknown on an update.
+	plan.Etag = types.StringUnknown()
+	plan.Revision = types.StringUnknown()
+	plan.FollowUps = types.ListUnknown(testCCV2AzureFollowUpType(ctx))
+
+	resp := &resource.UpdateResponse{State: testCCV2AzureState(t, stored)}
+	r.Update(ctx, resource.UpdateRequest{
+		Plan:  testCCV2AzurePlan(t, plan),
+		State: testCCV2AzureState(t, stored),
+	}, resp)
+	if resp.Diagnostics.HasError() {
+		t.Fatalf("diagnostics = %v", summaries(resp.Diagnostics))
+	}
+	if requests := rec.all(); len(requests) != 1 || requests[0].method != http.MethodGet {
+		t.Fatalf("requests = %+v, want one GET and no PATCH", requests)
+	}
+
+	var saved cloudconnectV2AzureManagementGroupResourceModel
+	if diags := resp.State.Get(ctx, &saved); diags.HasError() {
+		t.Fatalf("state: %v", diags)
+	}
+	if !saved.Timeouts.Equal(plan.Timeouts) {
+		t.Errorf("state timeouts = %v, want the planned %v", saved.Timeouts, plan.Timeouts)
+	}
+	if saved.Id.ValueString() != testCCV2AzureID || !saved.FeatureIds.Equal(stored.FeatureIds) ||
+		saved.Etag.ValueString() != `"1.a"` || saved.Revision.IsUnknown() || saved.FollowUps.IsUnknown() {
+		t.Errorf("state id=%v feature_ids=%v etag=%v revision=%v follow_ups=%v, want the identity and features kept and the volatile values resolved",
+			saved.Id, saved.FeatureIds, saved.Etag, saved.Revision, saved.FollowUps)
+	}
+
+	// The next read finds nothing to change: the plan after it is empty.
+	readResp := &resource.ReadResponse{State: resp.State}
+	r.Read(ctx, resource.ReadRequest{State: resp.State}, readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("read: %v", summaries(readResp.Diagnostics))
+	}
+	if !readResp.State.Raw.Equal(resp.State.Raw) {
+		t.Errorf("a read after the update changed the state:\n%v\nwas\n%v", readResp.State.Raw, resp.State.Raw)
 	}
 }
