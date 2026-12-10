@@ -46,8 +46,8 @@ func TestAccCloudconnectV2AzureManagementGroup_Basic(t *testing.T) {
 	tenantID := strings.ToLower(os.Getenv("TEST_AZURE_TENANT_ID"))
 	groupID := strings.ToLower(os.Getenv("TEST_AZURE_MANAGEMENT_GROUP_ID"))
 	advisor := testAccCloudconnectV2AzureManagementGroupConfig(tenantID, groupID, `["advisor"]`)
-	// advisor and cloud-diagrams both need only Reader.
-	advisorDiagrams := testAccCloudconnectV2AzureManagementGroupConfig(tenantID, groupID, `["advisor", "cloud-diagrams"]`)
+	// advisor and composer both need only Reader.
+	advisorComposer := testAccCloudconnectV2AzureManagementGroupConfig(tenantID, groupID, `["advisor", "composer"]`)
 
 	resource.Test(t, resource.TestCase{ //nolint:paralleltest // sequential: one connection per Azure tenant
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
@@ -77,7 +77,7 @@ func TestAccCloudconnectV2AzureManagementGroup_Basic(t *testing.T) {
 			},
 			expectEmptyPlanStep(advisor),
 			{
-				Config: advisorDiagrams,
+				Config: advisorComposer,
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction(testCloudconnectV2AzureAddr, plancheck.ResourceActionUpdate),
@@ -89,10 +89,10 @@ func TestAccCloudconnectV2AzureManagementGroup_Basic(t *testing.T) {
 				},
 				ConfigStateChecks: []statecheck.StateCheck{
 					statecheck.ExpectKnownValue(testCloudconnectV2AzureAddr, tfjsonpath.New("feature_ids"),
-						knownvalue.SetExact([]knownvalue.Check{knownvalue.StringExact("advisor"), knownvalue.StringExact("cloud-diagrams")})),
+						knownvalue.SetExact([]knownvalue.Check{knownvalue.StringExact("advisor"), knownvalue.StringExact("composer")})),
 				},
 			},
-			expectEmptyPlanStep(advisorDiagrams),
+			expectEmptyPlanStep(advisorComposer),
 			{
 				ResourceName:      testCloudconnectV2AzureAddr,
 				ImportState:       true,
