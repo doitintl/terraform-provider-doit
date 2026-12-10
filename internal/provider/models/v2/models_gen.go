@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -18,6 +19,366 @@ import (
 	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// Defines values for AwsBillingAccountNext.
+const (
+	AwsBillingAccountNextActivate    AwsBillingAccountNext = "activate"
+	AwsBillingAccountNextDelete      AwsBillingAccountNext = "delete"
+	AwsBillingAccountNextDeployStack AwsBillingAccountNext = "deploy_stack"
+	AwsBillingAccountNextDiscover    AwsBillingAccountNext = "discover"
+	AwsBillingAccountNextFixAccount  AwsBillingAccountNext = "fix_account"
+	AwsBillingAccountNextFixExport   AwsBillingAccountNext = "fix_export"
+	AwsBillingAccountNextLessThannil AwsBillingAccountNext = "<nil>"
+)
+
+// Valid indicates whether the value is a known member of the AwsBillingAccountNext enum.
+func (e AwsBillingAccountNext) Valid() bool {
+	switch e {
+	case AwsBillingAccountNextActivate:
+		return true
+	case AwsBillingAccountNextDelete:
+		return true
+	case AwsBillingAccountNextDeployStack:
+		return true
+	case AwsBillingAccountNextDiscover:
+		return true
+	case AwsBillingAccountNextFixAccount:
+		return true
+	case AwsBillingAccountNextFixExport:
+		return true
+	case AwsBillingAccountNextLessThannil:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AwsBillingAccountState.
+const (
+	AwsBillingAccountStateActivationFailed AwsBillingAccountState = "activation_failed"
+	AwsBillingAccountStateActive           AwsBillingAccountState = "active"
+	AwsBillingAccountStateExportsFound     AwsBillingAccountState = "exports_found"
+	AwsBillingAccountStateExportsInvalid   AwsBillingAccountState = "exports_invalid"
+	AwsBillingAccountStateNoExports        AwsBillingAccountState = "no_exports"
+	AwsBillingAccountStatePendingStack     AwsBillingAccountState = "pending_stack"
+	AwsBillingAccountStateStackFailed      AwsBillingAccountState = "stack_failed"
+)
+
+// Valid indicates whether the value is a known member of the AwsBillingAccountState enum.
+func (e AwsBillingAccountState) Valid() bool {
+	switch e {
+	case AwsBillingAccountStateActivationFailed:
+		return true
+	case AwsBillingAccountStateActive:
+		return true
+	case AwsBillingAccountStateExportsFound:
+		return true
+	case AwsBillingAccountStateExportsInvalid:
+		return true
+	case AwsBillingAccountStateNoExports:
+		return true
+	case AwsBillingAccountStatePendingStack:
+		return true
+	case AwsBillingAccountStateStackFailed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AwsBillingAccountAlreadyConnectedCode.
+const (
+	AwsBillingAccountAlreadyConnectedCodeOnboardingBillingAccountAlreadyConnected AwsBillingAccountAlreadyConnectedCode = "onboarding.billing_account_already_connected"
+)
+
+// Valid indicates whether the value is a known member of the AwsBillingAccountAlreadyConnectedCode enum.
+func (e AwsBillingAccountAlreadyConnectedCode) Valid() bool {
+	switch e {
+	case AwsBillingAccountAlreadyConnectedCodeOnboardingBillingAccountAlreadyConnected:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AwsBillingAccountAlreadyConnectedRetryable.
+const (
+	AwsBillingAccountAlreadyConnectedRetryableFalse AwsBillingAccountAlreadyConnectedRetryable = false
+)
+
+// Valid indicates whether the value is a known member of the AwsBillingAccountAlreadyConnectedRetryable enum.
+func (e AwsBillingAccountAlreadyConnectedRetryable) Valid() bool {
+	switch e {
+	case AwsBillingAccountAlreadyConnectedRetryableFalse:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AwsBillingAccountBusyCode.
+const (
+	AwsBillingAccountBusyCodeOnboardingBillingAccountBusy AwsBillingAccountBusyCode = "onboarding.billing_account_busy"
+)
+
+// Valid indicates whether the value is a known member of the AwsBillingAccountBusyCode enum.
+func (e AwsBillingAccountBusyCode) Valid() bool {
+	switch e {
+	case AwsBillingAccountBusyCodeOnboardingBillingAccountBusy:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AwsBillingAccountBusyRetryable.
+const (
+	AwsBillingAccountBusyRetryableFalse AwsBillingAccountBusyRetryable = false
+)
+
+// Valid indicates whether the value is a known member of the AwsBillingAccountBusyRetryable enum.
+func (e AwsBillingAccountBusyRetryable) Valid() bool {
+	switch e {
+	case AwsBillingAccountBusyRetryableFalse:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AwsBillingAccountPreviewNext.
+const (
+	AwsBillingAccountPreviewNextActivate    AwsBillingAccountPreviewNext = "activate"
+	AwsBillingAccountPreviewNextDelete      AwsBillingAccountPreviewNext = "delete"
+	AwsBillingAccountPreviewNextDeployStack AwsBillingAccountPreviewNext = "deploy_stack"
+	AwsBillingAccountPreviewNextDiscover    AwsBillingAccountPreviewNext = "discover"
+	AwsBillingAccountPreviewNextFixAccount  AwsBillingAccountPreviewNext = "fix_account"
+	AwsBillingAccountPreviewNextFixExport   AwsBillingAccountPreviewNext = "fix_export"
+	AwsBillingAccountPreviewNextLessThannil AwsBillingAccountPreviewNext = "<nil>"
+)
+
+// Valid indicates whether the value is a known member of the AwsBillingAccountPreviewNext enum.
+func (e AwsBillingAccountPreviewNext) Valid() bool {
+	switch e {
+	case AwsBillingAccountPreviewNextActivate:
+		return true
+	case AwsBillingAccountPreviewNextDelete:
+		return true
+	case AwsBillingAccountPreviewNextDeployStack:
+		return true
+	case AwsBillingAccountPreviewNextDiscover:
+		return true
+	case AwsBillingAccountPreviewNextFixAccount:
+		return true
+	case AwsBillingAccountPreviewNextFixExport:
+		return true
+	case AwsBillingAccountPreviewNextLessThannil:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AwsBillingAccountPreviewState.
+const (
+	AwsBillingAccountPreviewStateActivationFailed AwsBillingAccountPreviewState = "activation_failed"
+	AwsBillingAccountPreviewStateActive           AwsBillingAccountPreviewState = "active"
+	AwsBillingAccountPreviewStateExportsFound     AwsBillingAccountPreviewState = "exports_found"
+	AwsBillingAccountPreviewStateExportsInvalid   AwsBillingAccountPreviewState = "exports_invalid"
+	AwsBillingAccountPreviewStateNoExports        AwsBillingAccountPreviewState = "no_exports"
+	AwsBillingAccountPreviewStatePendingStack     AwsBillingAccountPreviewState = "pending_stack"
+	AwsBillingAccountPreviewStateStackFailed      AwsBillingAccountPreviewState = "stack_failed"
+)
+
+// Valid indicates whether the value is a known member of the AwsBillingAccountPreviewState enum.
+func (e AwsBillingAccountPreviewState) Valid() bool {
+	switch e {
+	case AwsBillingAccountPreviewStateActivationFailed:
+		return true
+	case AwsBillingAccountPreviewStateActive:
+		return true
+	case AwsBillingAccountPreviewStateExportsFound:
+		return true
+	case AwsBillingAccountPreviewStateExportsInvalid:
+		return true
+	case AwsBillingAccountPreviewStateNoExports:
+		return true
+	case AwsBillingAccountPreviewStatePendingStack:
+		return true
+	case AwsBillingAccountPreviewStateStackFailed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AwsBillingActivationFailedCode.
+const (
+	AwsBillingActivationFailedCodeOnboardingBillingActivationFailed AwsBillingActivationFailedCode = "onboarding.billing_activation_failed"
+)
+
+// Valid indicates whether the value is a known member of the AwsBillingActivationFailedCode enum.
+func (e AwsBillingActivationFailedCode) Valid() bool {
+	switch e {
+	case AwsBillingActivationFailedCodeOnboardingBillingActivationFailed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AwsBillingActivationFailedRetryable.
+const (
+	AwsBillingActivationFailedRetryableFalse AwsBillingActivationFailedRetryable = false
+)
+
+// Valid indicates whether the value is a known member of the AwsBillingActivationFailedRetryable enum.
+func (e AwsBillingActivationFailedRetryable) Valid() bool {
+	switch e {
+	case AwsBillingActivationFailedRetryableFalse:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AwsBillingConflictCode.
+const (
+	AwsBillingConflictCodeConflict AwsBillingConflictCode = "conflict"
+)
+
+// Valid indicates whether the value is a known member of the AwsBillingConflictCode enum.
+func (e AwsBillingConflictCode) Valid() bool {
+	switch e {
+	case AwsBillingConflictCodeConflict:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AwsBillingConflictRetryable.
+const (
+	AwsBillingConflictRetryableFalse AwsBillingConflictRetryable = false
+)
+
+// Valid indicates whether the value is a known member of the AwsBillingConflictRetryable enum.
+func (e AwsBillingConflictRetryable) Valid() bool {
+	switch e {
+	case AwsBillingConflictRetryableFalse:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AwsBillingExportsState.
+const (
+	AwsBillingExportsStateInvalid AwsBillingExportsState = "invalid"
+	AwsBillingExportsStateNone    AwsBillingExportsState = "none"
+	AwsBillingExportsStateValid   AwsBillingExportsState = "valid"
+)
+
+// Valid indicates whether the value is a known member of the AwsBillingExportsState enum.
+func (e AwsBillingExportsState) Valid() bool {
+	switch e {
+	case AwsBillingExportsStateInvalid:
+		return true
+	case AwsBillingExportsStateNone:
+		return true
+	case AwsBillingExportsStateValid:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AwsBillingIdempotencyInProgressCode.
+const (
+	AwsBillingIdempotencyInProgressCodeIdempotencyRequestInProgress AwsBillingIdempotencyInProgressCode = "idempotency_request_in_progress"
+)
+
+// Valid indicates whether the value is a known member of the AwsBillingIdempotencyInProgressCode enum.
+func (e AwsBillingIdempotencyInProgressCode) Valid() bool {
+	switch e {
+	case AwsBillingIdempotencyInProgressCodeIdempotencyRequestInProgress:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AwsBillingIdempotencyInProgressRetryable.
+const (
+	AwsBillingIdempotencyInProgressRetryableTrue AwsBillingIdempotencyInProgressRetryable = true
+)
+
+// Valid indicates whether the value is a known member of the AwsBillingIdempotencyInProgressRetryable enum.
+func (e AwsBillingIdempotencyInProgressRetryable) Valid() bool {
+	switch e {
+	case AwsBillingIdempotencyInProgressRetryableTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AwsBillingIdempotencyKeyReusedCode.
+const (
+	AwsBillingIdempotencyKeyReusedCodeIdempotencyKeyReused AwsBillingIdempotencyKeyReusedCode = "idempotency_key_reused"
+)
+
+// Valid indicates whether the value is a known member of the AwsBillingIdempotencyKeyReusedCode enum.
+func (e AwsBillingIdempotencyKeyReusedCode) Valid() bool {
+	switch e {
+	case AwsBillingIdempotencyKeyReusedCodeIdempotencyKeyReused:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AwsBillingIdempotencyKeyReusedRetryable.
+const (
+	AwsBillingIdempotencyKeyReusedRetryableFalse AwsBillingIdempotencyKeyReusedRetryable = false
+)
+
+// Valid indicates whether the value is a known member of the AwsBillingIdempotencyKeyReusedRetryable enum.
+func (e AwsBillingIdempotencyKeyReusedRetryable) Valid() bool {
+	switch e {
+	case AwsBillingIdempotencyKeyReusedRetryableFalse:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AwsBillingStackState.
+const (
+	AwsBillingStackStateConnected AwsBillingStackState = "connected"
+	AwsBillingStackStateFailed    AwsBillingStackState = "failed"
+	AwsBillingStackStatePending   AwsBillingStackState = "pending"
+	AwsBillingStackStateSkipped   AwsBillingStackState = "skipped"
+	AwsBillingStackStateTimedOut  AwsBillingStackState = "timed_out"
+)
+
+// Valid indicates whether the value is a known member of the AwsBillingStackState enum.
+func (e AwsBillingStackState) Valid() bool {
+	switch e {
+	case AwsBillingStackStateConnected:
+		return true
+	case AwsBillingStackStateFailed:
+		return true
+	case AwsBillingStackStatePending:
+		return true
+	case AwsBillingStackStateSkipped:
+		return true
+	case AwsBillingStackStateTimedOut:
+		return true
+	default:
+		return false
+	}
+}
 
 // Defines values for AwsCachedHealthStatus.
 const (
@@ -589,6 +950,693 @@ type ArtifactFile struct {
 	Url string `json:"url"`
 }
 
+// AwsBillingAccount An AWS management account's billing onboarding, from the stack to deploy to active billing.
+type AwsBillingAccount struct {
+	// AccountId The AWS management (payer) account ID.
+	//
+	// Examples: 123456789012
+	AccountId string `json:"accountId"`
+
+	// ActivateTime When billing was activated; absent until then.
+	//
+	// Examples: 2026-11-26T12:05:00Z
+	ActivateTime *time.Time `json:"activateTime,omitempty"`
+
+	// Activation What DoiT triggered after it activated billing.
+	Activation *AwsBillingActivation `json:"activation,omitempty"`
+
+	// Errors The errors the onboarding steps recorded, by step.
+	//
+	// Examples: []
+	Errors *[]AwsBillingStepError `json:"errors,omitempty"`
+
+	// Etag Strong ETag of the account's onboarding state; it changes only when the account does.
+	//
+	// Examples: "b1.5f0c2a9e7d3b41c68a2e9f1d0c7b6a54"
+	Etag *string `json:"etag,omitempty"`
+
+	// ExportName The export billing is active with once active; before that the export to activate once discovered; `null` when neither.
+	//
+	// Examples: doitintl-export
+	ExportName nullable.Nullable[string] `json:"exportName"`
+
+	// ExportVersion The version of `exportName`, `null` with it.
+	//
+	// Examples: 2.0
+	ExportVersion nullable.Nullable[string] `json:"exportVersion"`
+
+	// Exports The exports the last discovery found in the account's bucket; absent before the first discovery.
+	Exports *AwsBillingExports `json:"exports,omitempty"`
+
+	// Id Resource identifier, the 12-digit AWS management account ID.
+	//
+	// Examples: 123456789012
+	Id *string `json:"id,omitempty"`
+
+	// Next The next step, `null` once active. `deploy_stack`, `fix_export` and `fix_account` are fixed in AWS; `delete` starts again with another account. `discover` and `activate` are taken by DoiT on its own when `exportName` is set: poll the account until it is active. Without `exportName`, the onboarding is completed in the DoiT Console.
+	//
+	// Examples: null
+	Next nullable.Nullable[AwsBillingAccountNext] `json:"next,omitempty"`
+
+	// ReadyToActivate `true` when the account onboards without the CloudFormation stack, as created with `readyToActivate`; `stack.state` is then `skipped`. Set on create only.
+	//
+	// Examples: false
+	ReadyToActivate bool `json:"readyToActivate"`
+
+	// S3Bucket The bucket the stack is deployed for; `null` only for a Console onboarding that recorded none yet.
+	//
+	// Examples: example-cur-bucket
+	S3Bucket nullable.Nullable[string] `json:"s3Bucket"`
+
+	// Stack The CloudFormation stack to deploy in the AWS management account, and its state. For an account created with `readyToActivate`, no stack is deployed: `state` is `skipped`, `updateTime` is set, `quickCreateUrl` is absent, and `templateUrl`, `stackName`, `region`, `roleName` and `parameters` are empty.
+	Stack *AwsBillingStack `json:"stack,omitempty"`
+
+	// State Where the onboarding is: waiting for the stack, the stack's role unreachable, exports found, found but not meeting the requirements, none found yet, activation failed (the reason in `errors`), or billing active.
+	//
+	// Examples: active
+	State *AwsBillingAccountState `json:"state,omitempty"`
+}
+
+// AwsBillingAccountNext The next step, `null` once active. `deploy_stack`, `fix_export` and `fix_account` are fixed in AWS; `delete` starts again with another account. `discover` and `activate` are taken by DoiT on its own when `exportName` is set: poll the account until it is active. Without `exportName`, the onboarding is completed in the DoiT Console.
+//
+// Examples: null
+type AwsBillingAccountNext string
+
+// AwsBillingAccountState Where the onboarding is: waiting for the stack, the stack's role unreachable, exports found, found but not meeting the requirements, none found yet, activation failed (the reason in `errors`), or billing active.
+//
+// Examples: active
+type AwsBillingAccountState string
+
+// AwsBillingAccountAlreadyConnected The AWS account is connected to another DoiT customer.
+//
+// Examples: {"code":"validation_failed","detail":"sortBy: field not sortable on this endpoint","details":[{"allowed":["create_time","update_time","name","status"],"field":"sortBy","issue":"value_not_in_enum"}],"docsUrl":"https://developer.doit.com/docs/errors/validation_failed","instance":"https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS","retryable":false,"status":400,"title":"The request body or parameters failed validation","type":"https://developer.doit.com/errors/validation_failed"}
+type AwsBillingAccountAlreadyConnected struct {
+	Code AwsBillingAccountAlreadyConnectedCode `json:"code"`
+
+	// Detail Human-readable explanation specific to this occurrence. English,
+	// present tense, complete sentence.
+	//
+	//
+	// Examples: sortBy must be one of [create_time, update_time, name, status]; got 'foo'
+	Detail  string                                                `json:"detail"`
+	Details *[]AwsBillingAccountAlreadyConnectedAllOf1DetailsItem `json:"details,omitempty"`
+
+	// DocsUrl DoiT extension. Human-facing documentation page explaining causes and
+	// remedies; MAY be more specific than `type` for context-specific
+	// guidance.
+	//
+	//
+	// Examples: https://developer.doit.com/docs/errors/validation_failed
+	DocsUrl nullable.Nullable[string] `json:"docsUrl,omitempty"`
+
+	// Instance Per RFC 9457 §3.1 with a DoiT-specific shape: a URI of the form
+	// `https://api.doit.com/requests/{requestId}`. The trailing path
+	// segment is the DoiT request ID (`req_<ULID>`) and MUST equal the
+	// Request-Id response header — the request ID is derived from
+	// `instance`, never duplicated in a separate payload field. Not
+	// guaranteed to be dereferenceable by external clients.
+	//
+	//
+	// Examples: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+	Instance  string                                     `json:"instance"`
+	Retryable AwsBillingAccountAlreadyConnectedRetryable `json:"retryable"`
+
+	// Status The HTTP status code originally generated by the origin server for
+	// this occurrence of the problem. Matches the response's HTTP status.
+	//
+	//
+	// Examples: 400
+	Status int `json:"status"`
+
+	// Title Short, human-readable summary of the problem class. Stable enough for
+	// docs, but consumers must not branch on it — branch on `code` instead.
+	//
+	//
+	// Examples: The request body or parameters failed validation
+	Title string `json:"title"`
+
+	// Type Per RFC 9457 §3.1. Dereferenceable URI identifying the problem class.
+	// DoiT convention is `https://developer.doit.com/errors/<code>` — for
+	// service-specific codes the dotted code is a single path segment,
+	// e.g. `https://developer.doit.com/errors/cloudflow.execution_deadlock`.
+	//
+	//
+	// Examples: https://developer.doit.com/errors/validation_failed
+	Type                 string         `json:"type"`
+	AdditionalProperties map[string]any `json:"-"`
+}
+
+// AwsBillingAccountAlreadyConnectedCode defines model for AwsBillingAccountAlreadyConnected.Code.
+type AwsBillingAccountAlreadyConnectedCode string
+
+// AwsBillingAccountAlreadyConnectedRetryable defines model for AwsBillingAccountAlreadyConnected.Retryable.
+type AwsBillingAccountAlreadyConnectedRetryable bool
+
+// AwsBillingAccountAlreadyConnectedAllOf1DetailsItem defines model for AwsBillingAccountAlreadyConnectedAllOf1DetailsItem.
+type AwsBillingAccountAlreadyConnectedAllOf1DetailsItem struct {
+	// Issue `delete_required`.
+	//
+	// Examples: delete_required
+	Issue                string         `json:"issue"`
+	AdditionalProperties map[string]any `json:"-"`
+}
+
+// AwsBillingAccountBusy Another operation, such as a stack callback, holds the AWS account; retry later, honouring `Retry-After` if present. The answer isn't stored for the `Idempotency-Key`, so the retry may reuse it.
+//
+// Examples: {"code":"validation_failed","detail":"sortBy: field not sortable on this endpoint","details":[{"allowed":["create_time","update_time","name","status"],"field":"sortBy","issue":"value_not_in_enum"}],"docsUrl":"https://developer.doit.com/docs/errors/validation_failed","instance":"https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS","retryable":false,"status":400,"title":"The request body or parameters failed validation","type":"https://developer.doit.com/errors/validation_failed"}
+type AwsBillingAccountBusy struct {
+	Code AwsBillingAccountBusyCode `json:"code"`
+
+	// Detail Human-readable explanation specific to this occurrence. English,
+	// present tense, complete sentence.
+	//
+	//
+	// Examples: sortBy must be one of [create_time, update_time, name, status]; got 'foo'
+	Detail  string                                    `json:"detail"`
+	Details *[]AwsBillingAccountBusyAllOf1DetailsItem `json:"details,omitempty"`
+
+	// DocsUrl DoiT extension. Human-facing documentation page explaining causes and
+	// remedies; MAY be more specific than `type` for context-specific
+	// guidance.
+	//
+	//
+	// Examples: https://developer.doit.com/docs/errors/validation_failed
+	DocsUrl nullable.Nullable[string] `json:"docsUrl,omitempty"`
+
+	// Instance Per RFC 9457 §3.1 with a DoiT-specific shape: a URI of the form
+	// `https://api.doit.com/requests/{requestId}`. The trailing path
+	// segment is the DoiT request ID (`req_<ULID>`) and MUST equal the
+	// Request-Id response header — the request ID is derived from
+	// `instance`, never duplicated in a separate payload field. Not
+	// guaranteed to be dereferenceable by external clients.
+	//
+	//
+	// Examples: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+	Instance  string                         `json:"instance"`
+	Retryable AwsBillingAccountBusyRetryable `json:"retryable"`
+
+	// Status The HTTP status code originally generated by the origin server for
+	// this occurrence of the problem. Matches the response's HTTP status.
+	//
+	//
+	// Examples: 400
+	Status int `json:"status"`
+
+	// Title Short, human-readable summary of the problem class. Stable enough for
+	// docs, but consumers must not branch on it — branch on `code` instead.
+	//
+	//
+	// Examples: The request body or parameters failed validation
+	Title string `json:"title"`
+
+	// Type Per RFC 9457 §3.1. Dereferenceable URI identifying the problem class.
+	// DoiT convention is `https://developer.doit.com/errors/<code>` — for
+	// service-specific codes the dotted code is a single path segment,
+	// e.g. `https://developer.doit.com/errors/cloudflow.execution_deadlock`.
+	//
+	//
+	// Examples: https://developer.doit.com/errors/validation_failed
+	Type                 string         `json:"type"`
+	AdditionalProperties map[string]any `json:"-"`
+}
+
+// AwsBillingAccountBusyCode defines model for AwsBillingAccountBusy.Code.
+type AwsBillingAccountBusyCode string
+
+// AwsBillingAccountBusyRetryable defines model for AwsBillingAccountBusy.Retryable.
+type AwsBillingAccountBusyRetryable bool
+
+// AwsBillingAccountBusyAllOf1DetailsItem defines model for AwsBillingAccountBusyAllOf1DetailsItem.
+type AwsBillingAccountBusyAllOf1DetailsItem struct {
+	// Issue `operation_in_progress`.
+	//
+	// Examples: operation_in_progress
+	Issue                string         `json:"issue"`
+	AdditionalProperties map[string]any `json:"-"`
+}
+
+// AwsBillingAccountCreate Request payload to start onboarding an AWS management account's billing.
+type AwsBillingAccountCreate struct {
+	// AccountId The 12-digit AWS management (payer) account ID. Immutable; another account is another resource.
+	//
+	// Examples: 123456789012
+	AccountId string `json:"accountId"`
+
+	// ExportName The Data Export or legacy Cost and Usage Report to activate billing with once discovery finds it, by its name in AWS. Billing then activates without another call.
+	//
+	// Examples: doitintl-export
+	ExportName *string `json:"exportName,omitempty"`
+
+	// ExportVersion `2.0` for a Data Export, `1.0` for a legacy Cost and Usage Report. Requires `exportName`; `2.0` when `exportName` is set without it.
+	//
+	// Examples: 2.0
+	ExportVersion *string `json:"exportVersion,omitempty"`
+
+	// ReadyToActivate `true` when the `doitintl_cmp` role (see `resolveAwsBillingRequirements`) and the export named by `exportName` already exist in the account, so no CloudFormation stack is deployed: DoiT discovers the exports once and activates billing with `exportName` within the request. Requires `exportName`. Set on create only and stored on the account, which returns it; `PATCH` doesn't change it, and a create with the other value for an account already onboarding returns `409 conflict` (`details[].issue: delete_required`, or `billing_active` once billing is active); delete the account to change it.
+	//
+	// Examples: true
+	ReadyToActivate *bool `json:"readyToActivate,omitempty"`
+
+	// S3Bucket The S3 bucket the account's Data Export or Cost and Usage Report writes to: 3 to 63 lowercase letters, numbers, dots and hyphens, starting and ending with a letter or number, with no two dots in a row.
+	//
+	// Examples: example-cur-bucket
+	S3Bucket string `json:"s3Bucket"`
+}
+
+// AwsBillingAccountPreview Dry-run preview of an AWS billing account returned by `createAwsBillingAccount` with `dryRun=true` and `X-Dry-Run: true`. Server-generated identity fields (`id`, `etag`) are `null`.
+type AwsBillingAccountPreview struct {
+	// AccountId The AWS management (payer) account ID.
+	//
+	// Examples: 123456789012
+	AccountId string `json:"accountId"`
+
+	// Errors The errors the onboarding would record; empty for a new account.
+	//
+	// Examples: []
+	Errors *[]AwsBillingStepError `json:"errors,omitempty"`
+
+	// Etag Always `null` on a create dry-run preview.
+	//
+	// Examples: null
+	Etag nullable.Nullable[string] `json:"etag,omitempty"`
+
+	// ExportName The export to activate once discovered; `null` when none is named.
+	//
+	// Examples: doitintl-export
+	ExportName nullable.Nullable[string] `json:"exportName"`
+
+	// ExportVersion The version of `exportName`, `null` with it.
+	//
+	// Examples: 2.0
+	ExportVersion nullable.Nullable[string] `json:"exportVersion"`
+
+	// Id Always `null` on a create dry-run preview.
+	//
+	// Examples: null
+	Id nullable.Nullable[string] `json:"id,omitempty"`
+
+	// Next The next step the account would carry: `deploy_stack` for a new account, `discover` for one created with `readyToActivate`, which the create itself takes.
+	//
+	// Examples: deploy_stack
+	Next nullable.Nullable[AwsBillingAccountPreviewNext] `json:"next,omitempty"`
+
+	// ReadyToActivate `true` when the account onboards without the CloudFormation stack, as the create asks with `readyToActivate`; `stack.state` is then `skipped`. Set on create only.
+	//
+	// Examples: false
+	ReadyToActivate bool `json:"readyToActivate"`
+
+	// S3Bucket The bucket the stack would be deployed for.
+	//
+	// Examples: example-cur-bucket
+	S3Bucket nullable.Nullable[string] `json:"s3Bucket"`
+
+	// Stack The CloudFormation stack to deploy in the AWS management account, and its state. For an account created with `readyToActivate`, no stack is deployed: `state` is `skipped`, `updateTime` is set, `quickCreateUrl` is absent, and `templateUrl`, `stackName`, `region`, `roleName` and `parameters` are empty.
+	Stack *AwsBillingStack `json:"stack,omitempty"`
+
+	// State The state the account would start in, `pending_stack` for a new account. A `readyToActivate` preview doesn't reach AWS, so it doesn't show the outcome of discovery or activation.
+	//
+	// Examples: pending_stack
+	State *AwsBillingAccountPreviewState `json:"state,omitempty"`
+}
+
+// AwsBillingAccountPreviewNext The next step the account would carry: `deploy_stack` for a new account, `discover` for one created with `readyToActivate`, which the create itself takes.
+//
+// Examples: deploy_stack
+type AwsBillingAccountPreviewNext string
+
+// AwsBillingAccountPreviewState The state the account would start in, `pending_stack` for a new account. A `readyToActivate` preview doesn't reach AWS, so it doesn't show the outcome of discovery or activation.
+//
+// Examples: pending_stack
+type AwsBillingAccountPreviewState string
+
+// AwsBillingActivation What DoiT triggered after it activated billing.
+type AwsBillingActivation struct {
+	// AssetDiscovery Whether discovery of the organization's member accounts as DoiT assets was `requested`, or `failed`. `failed` doesn't undo the activation; the assets appear with the next scheduled discovery. The list is open; handle values you don't recognise.
+	//
+	// Examples: requested, failed
+	AssetDiscovery string `json:"assetDiscovery"`
+}
+
+// AwsBillingActivationFailed A `readyToActivate` create didn't activate billing because of what DoiT found in AWS. The account keeps the error in `errors`; fix the cause in AWS and create the account again with a new `Idempotency-Key`.
+//
+// Examples: {"code":"validation_failed","detail":"sortBy: field not sortable on this endpoint","details":[{"allowed":["create_time","update_time","name","status"],"field":"sortBy","issue":"value_not_in_enum"}],"docsUrl":"https://developer.doit.com/docs/errors/validation_failed","instance":"https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS","retryable":false,"status":400,"title":"The request body or parameters failed validation","type":"https://developer.doit.com/errors/validation_failed"}
+type AwsBillingActivationFailed struct {
+	Code AwsBillingActivationFailedCode `json:"code"`
+
+	// Detail Human-readable explanation specific to this occurrence. English,
+	// present tense, complete sentence.
+	//
+	//
+	// Examples: sortBy must be one of [create_time, update_time, name, status]; got 'foo'
+	Detail  string                                         `json:"detail"`
+	Details *[]AwsBillingActivationFailedAllOf1DetailsItem `json:"details,omitempty"`
+
+	// DocsUrl DoiT extension. Human-facing documentation page explaining causes and
+	// remedies; MAY be more specific than `type` for context-specific
+	// guidance.
+	//
+	//
+	// Examples: https://developer.doit.com/docs/errors/validation_failed
+	DocsUrl nullable.Nullable[string] `json:"docsUrl,omitempty"`
+
+	// Instance Per RFC 9457 §3.1 with a DoiT-specific shape: a URI of the form
+	// `https://api.doit.com/requests/{requestId}`. The trailing path
+	// segment is the DoiT request ID (`req_<ULID>`) and MUST equal the
+	// Request-Id response header — the request ID is derived from
+	// `instance`, never duplicated in a separate payload field. Not
+	// guaranteed to be dereferenceable by external clients.
+	//
+	//
+	// Examples: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+	Instance  string                              `json:"instance"`
+	Retryable AwsBillingActivationFailedRetryable `json:"retryable"`
+
+	// Status The HTTP status code originally generated by the origin server for
+	// this occurrence of the problem. Matches the response's HTTP status.
+	//
+	//
+	// Examples: 400
+	Status int `json:"status"`
+
+	// Title Short, human-readable summary of the problem class. Stable enough for
+	// docs, but consumers must not branch on it — branch on `code` instead.
+	//
+	//
+	// Examples: The request body or parameters failed validation
+	Title string `json:"title"`
+
+	// Type Per RFC 9457 §3.1. Dereferenceable URI identifying the problem class.
+	// DoiT convention is `https://developer.doit.com/errors/<code>` — for
+	// service-specific codes the dotted code is a single path segment,
+	// e.g. `https://developer.doit.com/errors/cloudflow.execution_deadlock`.
+	//
+	//
+	// Examples: https://developer.doit.com/errors/validation_failed
+	Type                 string         `json:"type"`
+	AdditionalProperties map[string]any `json:"-"`
+}
+
+// AwsBillingActivationFailedCode defines model for AwsBillingActivationFailed.Code.
+type AwsBillingActivationFailedCode string
+
+// AwsBillingActivationFailedRetryable defines model for AwsBillingActivationFailed.Retryable.
+type AwsBillingActivationFailedRetryable bool
+
+// AwsBillingActivationFailedAllOf1DetailsItem defines model for AwsBillingActivationFailedAllOf1DetailsItem.
+type AwsBillingActivationFailedAllOf1DetailsItem struct {
+	// Field `exportName` for `export_not_found`; absent otherwise.
+	//
+	// Examples: exportName
+	Field *string `json:"field,omitempty"`
+
+	// Issue Why billing wasn't activated: the error type the step recorded, such as `role_not_assumable`, `insufficient_permissions`, `stack_account_mismatch`, `linked_account` or `general` (for example no export in the bucket meeting the requirements, at `export_refresh`); `export_not_found` when the named export isn't among the discovered ones; or `not_activated` when discovery found the export but didn't activate it. The list is open; handle values you don't recognise.
+	//
+	// Examples: role_not_assumable
+	Issue string `json:"issue"`
+
+	// Step The step that failed: `export_discovery`, `export_refresh` or `activation`. The list is open; handle values you don't recognise.
+	//
+	// Examples: export_discovery
+	Step                 *string        `json:"step,omitempty"`
+	AdditionalProperties map[string]any `json:"-"`
+}
+
+// AwsBillingConflict The AWS account is already onboarding differently. `details[].issue` says what to do: `use_patch` to change `s3Bucket` or the export with `PATCH`, `delete_required` to change `readyToActivate` by deleting the account, or `billing_active` when billing is active and only deleting the account changes it. `details[].field` names the field that differs.
+//
+// Examples: {"code":"validation_failed","detail":"sortBy: field not sortable on this endpoint","details":[{"allowed":["create_time","update_time","name","status"],"field":"sortBy","issue":"value_not_in_enum"}],"docsUrl":"https://developer.doit.com/docs/errors/validation_failed","instance":"https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS","retryable":false,"status":400,"title":"The request body or parameters failed validation","type":"https://developer.doit.com/errors/validation_failed"}
+type AwsBillingConflict struct {
+	Code AwsBillingConflictCode `json:"code"`
+
+	// Detail Human-readable explanation specific to this occurrence. English,
+	// present tense, complete sentence.
+	//
+	//
+	// Examples: sortBy must be one of [create_time, update_time, name, status]; got 'foo'
+	Detail  string                                 `json:"detail"`
+	Details *[]AwsBillingConflictAllOf1DetailsItem `json:"details,omitempty"`
+
+	// DocsUrl DoiT extension. Human-facing documentation page explaining causes and
+	// remedies; MAY be more specific than `type` for context-specific
+	// guidance.
+	//
+	//
+	// Examples: https://developer.doit.com/docs/errors/validation_failed
+	DocsUrl nullable.Nullable[string] `json:"docsUrl,omitempty"`
+
+	// Instance Per RFC 9457 §3.1 with a DoiT-specific shape: a URI of the form
+	// `https://api.doit.com/requests/{requestId}`. The trailing path
+	// segment is the DoiT request ID (`req_<ULID>`) and MUST equal the
+	// Request-Id response header — the request ID is derived from
+	// `instance`, never duplicated in a separate payload field. Not
+	// guaranteed to be dereferenceable by external clients.
+	//
+	//
+	// Examples: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+	Instance  string                      `json:"instance"`
+	Retryable AwsBillingConflictRetryable `json:"retryable"`
+
+	// Status The HTTP status code originally generated by the origin server for
+	// this occurrence of the problem. Matches the response's HTTP status.
+	//
+	//
+	// Examples: 400
+	Status int `json:"status"`
+
+	// Title Short, human-readable summary of the problem class. Stable enough for
+	// docs, but consumers must not branch on it — branch on `code` instead.
+	//
+	//
+	// Examples: The request body or parameters failed validation
+	Title string `json:"title"`
+
+	// Type Per RFC 9457 §3.1. Dereferenceable URI identifying the problem class.
+	// DoiT convention is `https://developer.doit.com/errors/<code>` — for
+	// service-specific codes the dotted code is a single path segment,
+	// e.g. `https://developer.doit.com/errors/cloudflow.execution_deadlock`.
+	//
+	//
+	// Examples: https://developer.doit.com/errors/validation_failed
+	Type                 string         `json:"type"`
+	AdditionalProperties map[string]any `json:"-"`
+}
+
+// AwsBillingConflictCode defines model for AwsBillingConflict.Code.
+type AwsBillingConflictCode string
+
+// AwsBillingConflictRetryable defines model for AwsBillingConflict.Retryable.
+type AwsBillingConflictRetryable bool
+
+// AwsBillingConflictAllOf1DetailsItem defines model for AwsBillingConflictAllOf1DetailsItem.
+type AwsBillingConflictAllOf1DetailsItem struct {
+	// Field The field that differs: `s3Bucket`, `exportName` or `readyToActivate`.
+	//
+	// Examples: s3Bucket
+	Field *string `json:"field,omitempty"`
+
+	// Issue `use_patch`, `delete_required` or `billing_active`. The list is open; handle values you don't recognise.
+	//
+	// Examples: use_patch
+	Issue                string         `json:"issue"`
+	AdditionalProperties map[string]any `json:"-"`
+}
+
+// AwsBillingExport A Data Export or legacy Cost and Usage Report discovered for the account.
+type AwsBillingExport struct {
+	// Bucket Examples: example-cur-bucket
+	Bucket string `json:"bucket"`
+
+	// Format Examples: parquet
+	Format *string `json:"format,omitempty"`
+
+	// Granularity Examples: HOURLY
+	Granularity *string `json:"granularity,omitempty"`
+
+	// Id Stable identifier of the export across discoveries.
+	//
+	// Examples: 9c1f3e5a7b2d4c6e
+	Id string `json:"id"`
+
+	// Name The export's name in AWS.
+	//
+	// Examples: doitintl-export
+	Name string `json:"name"`
+
+	// PathPrefix Examples: cur2
+	PathPrefix string `json:"pathPrefix"`
+
+	// Selected True for the export billing is active with.
+	//
+	// Examples: true
+	Selected bool `json:"selected"`
+
+	// ValidationErrors Why the export doesn't meet DoiT's requirements; empty when it does.
+	//
+	// Examples: []
+	ValidationErrors []string `json:"validationErrors"`
+
+	// Version Examples: 2.0
+	Version string `json:"version"`
+}
+
+// AwsBillingExports The exports the last discovery found in the account's bucket; absent before the first discovery.
+type AwsBillingExports struct {
+	Items []AwsBillingExport `json:"items"`
+
+	// State Examples: valid
+	State AwsBillingExportsState `json:"state"`
+}
+
+// AwsBillingExportsState Examples: valid
+type AwsBillingExportsState string
+
+// AwsBillingIdempotencyInProgress A prior request with the same `Idempotency-Key` is still processing; retry with backoff.
+//
+// Examples: {"code":"validation_failed","detail":"sortBy: field not sortable on this endpoint","details":[{"allowed":["create_time","update_time","name","status"],"field":"sortBy","issue":"value_not_in_enum"}],"docsUrl":"https://developer.doit.com/docs/errors/validation_failed","instance":"https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS","retryable":false,"status":400,"title":"The request body or parameters failed validation","type":"https://developer.doit.com/errors/validation_failed"}
+type AwsBillingIdempotencyInProgress struct {
+	Code AwsBillingIdempotencyInProgressCode `json:"code"`
+
+	// Detail Human-readable explanation specific to this occurrence. English,
+	// present tense, complete sentence.
+	//
+	//
+	// Examples: sortBy must be one of [create_time, update_time, name, status]; got 'foo'
+	Detail string `json:"detail"`
+
+	// Details DoiT extension. Optional structured breakdown when the top-level `detail`
+	// needs field-level context. Strongly recommended on 400/422 responses;
+	// clients SHOULD treat as advisory. Every diagnostic object carries a
+	// stable snake_case `issue` identifier; objects describing a specific
+	// request field also carry a `field` JSON pointer or dotted path.
+	// Additional properties beyond `issue` and `field` are open so each error
+	// code can attach its own structured context (the unsupported key, the
+	// conflicting blockers, the rejected value).
+	Details *[]ProblemDetailsDetailsItem `json:"details,omitempty"`
+
+	// DocsUrl DoiT extension. Human-facing documentation page explaining causes and
+	// remedies; MAY be more specific than `type` for context-specific
+	// guidance.
+	//
+	//
+	// Examples: https://developer.doit.com/docs/errors/validation_failed
+	DocsUrl nullable.Nullable[string] `json:"docsUrl,omitempty"`
+
+	// Instance Per RFC 9457 §3.1 with a DoiT-specific shape: a URI of the form
+	// `https://api.doit.com/requests/{requestId}`. The trailing path
+	// segment is the DoiT request ID (`req_<ULID>`) and MUST equal the
+	// Request-Id response header — the request ID is derived from
+	// `instance`, never duplicated in a separate payload field. Not
+	// guaranteed to be dereferenceable by external clients.
+	//
+	//
+	// Examples: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+	Instance  string                                   `json:"instance"`
+	Retryable AwsBillingIdempotencyInProgressRetryable `json:"retryable"`
+
+	// Status The HTTP status code originally generated by the origin server for
+	// this occurrence of the problem. Matches the response's HTTP status.
+	//
+	//
+	// Examples: 400
+	Status int `json:"status"`
+
+	// Title Short, human-readable summary of the problem class. Stable enough for
+	// docs, but consumers must not branch on it — branch on `code` instead.
+	//
+	//
+	// Examples: The request body or parameters failed validation
+	Title string `json:"title"`
+
+	// Type Per RFC 9457 §3.1. Dereferenceable URI identifying the problem class.
+	// DoiT convention is `https://developer.doit.com/errors/<code>` — for
+	// service-specific codes the dotted code is a single path segment,
+	// e.g. `https://developer.doit.com/errors/cloudflow.execution_deadlock`.
+	//
+	//
+	// Examples: https://developer.doit.com/errors/validation_failed
+	Type                 string         `json:"type"`
+	AdditionalProperties map[string]any `json:"-"`
+}
+
+// AwsBillingIdempotencyInProgressCode defines model for AwsBillingIdempotencyInProgress.Code.
+type AwsBillingIdempotencyInProgressCode string
+
+// AwsBillingIdempotencyInProgressRetryable defines model for AwsBillingIdempotencyInProgress.Retryable.
+type AwsBillingIdempotencyInProgressRetryable bool
+
+// AwsBillingIdempotencyKeyReused The `Idempotency-Key` was used with a different request body; send a new key.
+//
+// Examples: {"code":"validation_failed","detail":"sortBy: field not sortable on this endpoint","details":[{"allowed":["create_time","update_time","name","status"],"field":"sortBy","issue":"value_not_in_enum"}],"docsUrl":"https://developer.doit.com/docs/errors/validation_failed","instance":"https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS","retryable":false,"status":400,"title":"The request body or parameters failed validation","type":"https://developer.doit.com/errors/validation_failed"}
+type AwsBillingIdempotencyKeyReused struct {
+	Code AwsBillingIdempotencyKeyReusedCode `json:"code"`
+
+	// Detail Human-readable explanation specific to this occurrence. English,
+	// present tense, complete sentence.
+	//
+	//
+	// Examples: sortBy must be one of [create_time, update_time, name, status]; got 'foo'
+	Detail string `json:"detail"`
+
+	// Details DoiT extension. Optional structured breakdown when the top-level `detail`
+	// needs field-level context. Strongly recommended on 400/422 responses;
+	// clients SHOULD treat as advisory. Every diagnostic object carries a
+	// stable snake_case `issue` identifier; objects describing a specific
+	// request field also carry a `field` JSON pointer or dotted path.
+	// Additional properties beyond `issue` and `field` are open so each error
+	// code can attach its own structured context (the unsupported key, the
+	// conflicting blockers, the rejected value).
+	Details *[]ProblemDetailsDetailsItem `json:"details,omitempty"`
+
+	// DocsUrl DoiT extension. Human-facing documentation page explaining causes and
+	// remedies; MAY be more specific than `type` for context-specific
+	// guidance.
+	//
+	//
+	// Examples: https://developer.doit.com/docs/errors/validation_failed
+	DocsUrl nullable.Nullable[string] `json:"docsUrl,omitempty"`
+
+	// Instance Per RFC 9457 §3.1 with a DoiT-specific shape: a URI of the form
+	// `https://api.doit.com/requests/{requestId}`. The trailing path
+	// segment is the DoiT request ID (`req_<ULID>`) and MUST equal the
+	// Request-Id response header — the request ID is derived from
+	// `instance`, never duplicated in a separate payload field. Not
+	// guaranteed to be dereferenceable by external clients.
+	//
+	//
+	// Examples: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+	Instance  string                                  `json:"instance"`
+	Retryable AwsBillingIdempotencyKeyReusedRetryable `json:"retryable"`
+
+	// Status The HTTP status code originally generated by the origin server for
+	// this occurrence of the problem. Matches the response's HTTP status.
+	//
+	//
+	// Examples: 400
+	Status int `json:"status"`
+
+	// Title Short, human-readable summary of the problem class. Stable enough for
+	// docs, but consumers must not branch on it — branch on `code` instead.
+	//
+	//
+	// Examples: The request body or parameters failed validation
+	Title string `json:"title"`
+
+	// Type Per RFC 9457 §3.1. Dereferenceable URI identifying the problem class.
+	// DoiT convention is `https://developer.doit.com/errors/<code>` — for
+	// service-specific codes the dotted code is a single path segment,
+	// e.g. `https://developer.doit.com/errors/cloudflow.execution_deadlock`.
+	//
+	//
+	// Examples: https://developer.doit.com/errors/validation_failed
+	Type                 string         `json:"type"`
+	AdditionalProperties map[string]any `json:"-"`
+}
+
+// AwsBillingIdempotencyKeyReusedCode defines model for AwsBillingIdempotencyKeyReused.Code.
+type AwsBillingIdempotencyKeyReusedCode string
+
+// AwsBillingIdempotencyKeyReusedRetryable defines model for AwsBillingIdempotencyKeyReused.Retryable.
+type AwsBillingIdempotencyKeyReusedRetryable bool
+
 // AwsBillingRequirementsRequest The AWS management account and bucket to resolve the billing onboarding requirements for.
 type AwsBillingRequirementsRequest struct {
 	// AccountId The 12-digit AWS management (payer) account ID; it scopes the permission policy's IAM resources.
@@ -628,6 +1676,69 @@ type AwsBillingRequirementsResponse struct {
 	//
 	// Examples: {"Version":"2012-10-17","Statement":[{"Sid":"Management","Effect":"Allow","Principal":{"AWS":["arn:aws:iam::068664126052:role/doitintl_cmp_prod","arn:aws:iam::068664126052:role/cmp-aws-payer-prod"]},"Action":"sts:AssumeRole","Condition":{"StringEquals":{"sts:ExternalId":"EXAMPLECUSTOMERID"}}}]}
 	TrustPolicyDocument string `json:"trustPolicyDocument"`
+}
+
+// AwsBillingStack The CloudFormation stack to deploy in the AWS management account, and its state. For an account created with `readyToActivate`, no stack is deployed: `state` is `skipped`, `updateTime` is set, `quickCreateUrl` is absent, and `templateUrl`, `stackName`, `region`, `roleName` and `parameters` are empty.
+type AwsBillingStack struct {
+	// Parameters The stack's parameters: `CustomerId` (also the role's external ID) and `S3Bucket`.
+	//
+	// Examples: {"CustomerId":"EXAMPLECUSTOMERID","S3Bucket":"example-cur-bucket"}
+	Parameters map[string]string `json:"parameters"`
+
+	// QuickCreateUrl AWS Console link that opens the stack with its parameters filled in; absent without a bucket.
+	//
+	// Examples: https://console.aws.amazon.com/cloudformation/home?region=us-east-1#/stacks/quickcreate?stackName=DoiTSaaSAddBillingOrg
+	QuickCreateUrl *string `json:"quickCreateUrl,omitempty"`
+
+	// Region Examples: us-east-1
+	Region string `json:"region"`
+
+	// RoleName The IAM role the stack creates for DoiT.
+	//
+	// Examples: doitintl_cmp
+	RoleName string `json:"roleName"`
+
+	// StackName Examples: DoiTSaaSAddBillingOrg
+	StackName string `json:"stackName"`
+
+	// State `pending` until DoiT can reach the stack's role, `connected` once it can, `failed` when it can't, `timed_out` when a pending stack has waited 10 minutes, and `skipped` when the account was created with `readyToActivate`, its role created without the stack (see `resolveAwsBillingRequirements`).
+	//
+	// Examples: connected
+	State AwsBillingStackState `json:"state"`
+
+	// TemplateUrl The CloudFormation template to deploy.
+	//
+	// Examples: https://doit-cmp-ops-pub.s3.amazonaws.com/prod/saas_create_role_N_policies.yml
+	TemplateUrl string `json:"templateUrl"`
+
+	// UpdateTime When the account's onboarding was last updated, by any step.
+	//
+	// Examples: 2026-11-26T12:00:00Z
+	UpdateTime *time.Time `json:"updateTime,omitempty"`
+}
+
+// AwsBillingStackState `pending` until DoiT can reach the stack's role, `connected` once it can, `failed` when it can't, `timed_out` when a pending stack has waited 10 minutes, and `skipped` when the account was created with `readyToActivate`, its role created without the stack (see `resolveAwsBillingRequirements`).
+//
+// Examples: connected
+type AwsBillingStackState string
+
+// AwsBillingStepError An error an onboarding step recorded.
+type AwsBillingStepError struct {
+	// Message Examples: export doitintl-export (version 2.0) isn't among the account's discovered exports: other-export (version 2.0)
+	Message string `json:"message"`
+
+	// Step The onboarding step that recorded the error: `init_onboarding`, `export_discovery`, `export_refresh` or `activation`. The list is open; handle values you don't recognise.
+	//
+	// Examples: activation, export_discovery
+	Step string `json:"step"`
+
+	// Type The error type, for example `role_not_assumable`, `incorrect_cur_file`, `export_not_found`, `account_already_connected`, `linked_account` or `general`.
+	//
+	// Examples: export_not_found
+	Type string `json:"type"`
+
+	// UpdateTime Examples: 2026-11-26T12:00:00Z
+	UpdateTime time.Time `json:"updateTime"`
 }
 
 // AwsCachedHealth Legacy cached AWS health, without a reliable observation timestamp. May differ from v2 featureVerification; baselineChecks describes registration, not current health.
@@ -1841,6 +2952,9 @@ type VerificationSummary struct {
 // VerificationSummaryStatus Examples: passed
 type VerificationSummaryStatus string
 
+// AwsBillingAccountId defines model for AwsBillingAccountId.
+type AwsBillingAccountId = string
+
 // CleanupScope defines model for CleanupScope.
 type CleanupScope string
 
@@ -1870,6 +2984,16 @@ type ResourceId = string
 
 // XTenantIDOptional Examples: tenant_01H5X8Z2AB3CDEFGHJKMNP0QRS
 type XTenantIDOptional = string
+
+// AwsBillingCreateConflict defines model for AwsBillingCreateConflict.
+type AwsBillingCreateConflict struct {
+	union json.RawMessage
+}
+
+// AwsBillingCreateUnprocessable defines model for AwsBillingCreateUnprocessable.
+type AwsBillingCreateUnprocessable struct {
+	union json.RawMessage
+}
 
 // BadRequest RFC 9457 Problem Details envelope with DoiT extensions. Every DoiT API
 // error response body serializes as this shape. DoiT requires several
@@ -2000,6 +3124,98 @@ type UnprocessableContent = ProblemDetails
 //
 // Examples: {"code":"validation_failed","detail":"sortBy: field not sortable on this endpoint","details":[{"allowed":["create_time","update_time","name","status"],"field":"sortBy","issue":"value_not_in_enum"}],"docsUrl":"https://developer.doit.com/docs/errors/validation_failed","instance":"https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS","retryable":false,"status":400,"title":"The request body or parameters failed validation","type":"https://developer.doit.com/errors/validation_failed"}
 type UnsupportedMediaType = ProblemDetails
+
+// CreateAwsBillingAccountParams defines parameters for CreateAwsBillingAccount.
+type CreateAwsBillingAccountParams struct {
+	// DryRun When `true`, validate the full effect of the operation (auth, quota,
+	// business rules, downstream feasibility) and return the response body the
+	// real call would have produced — but persist nothing and dispatch no
+	// side-effects.
+	//
+	// A dry-run response ships `X-Dry-Run: true` in its headers.
+	DryRun *DryRun `form:"dryRun,omitempty" json:"dryRun,omitempty"`
+
+	// XTenantId Identifies which DoiT customer tenant a request applies to. Required when
+	// the caller's auth principal has access to multiple tenants (partners,
+	// resellers, DoiT-internal operators). Optional for single-customer
+	// principals — but harmless to include and matches the value the principal
+	// implicitly resolves to.
+	//
+	// Multi-tenant caller with header absent → `400 tenant_id_required`. Format
+	// is a stable, opaque customer identifier (the service documents its exact
+	// shape in the per-endpoint description).
+	XTenantId *XTenantIDOptional `json:"X-Tenant-Id,omitempty"`
+
+	// IdempotencyKey Required on all side-effecting POST / PATCH / PUT / DELETE operations, and
+	// on `POST /<resource>/actions/<verb>` action endpoints. The key envelopes
+	// the request so retries don't double-execute — the server caches the
+	// response for the key and replays it on subsequent identical requests
+	// within the cache window.
+	//
+	// UUID v4 or ULID recommended for uniqueness. Max length 255.
+	//
+	// Absent → `400 idempotency_key_required`. Reused with a DIFFERENT request
+	// body → `422 idempotency_key_reused`. Concurrent replay while the first is
+	// still processing → `409 idempotency_request_in_progress` (retryable).
+	IdempotencyKey IdempotencyKeyRequired `json:"Idempotency-Key"`
+}
+
+// DeleteAwsBillingAccountParams defines parameters for DeleteAwsBillingAccount.
+type DeleteAwsBillingAccountParams struct {
+	// DryRun When `true`, validate the full effect of the operation (auth, quota,
+	// business rules, downstream feasibility) and return the response body the
+	// real call would have produced — but persist nothing and dispatch no
+	// side-effects.
+	//
+	// A dry-run response ships `X-Dry-Run: true` in its headers.
+	DryRun *DryRun `form:"dryRun,omitempty" json:"dryRun,omitempty"`
+
+	// XTenantId Identifies which DoiT customer tenant a request applies to. Required when
+	// the caller's auth principal has access to multiple tenants (partners,
+	// resellers, DoiT-internal operators). Optional for single-customer
+	// principals — but harmless to include and matches the value the principal
+	// implicitly resolves to.
+	//
+	// Multi-tenant caller with header absent → `400 tenant_id_required`. Format
+	// is a stable, opaque customer identifier (the service documents its exact
+	// shape in the per-endpoint description).
+	XTenantId *XTenantIDOptional `json:"X-Tenant-Id,omitempty"`
+
+	// IdempotencyKey Required on all side-effecting POST / PATCH / PUT / DELETE operations, and
+	// on `POST /<resource>/actions/<verb>` action endpoints. The key envelopes
+	// the request so retries don't double-execute — the server caches the
+	// response for the key and replays it on subsequent identical requests
+	// within the cache window.
+	//
+	// UUID v4 or ULID recommended for uniqueness. Max length 255.
+	//
+	// Absent → `400 idempotency_key_required`. Reused with a DIFFERENT request
+	// body → `422 idempotency_key_reused`. Concurrent replay while the first is
+	// still processing → `409 idempotency_request_in_progress` (retryable).
+	IdempotencyKey IdempotencyKeyRequired `json:"Idempotency-Key"`
+
+	// IfMatch Required on mutations to Terraform-ready resources. Value is a strong ETag
+	// echoed back from a prior GET.
+	//
+	// - Match → mutation proceeds; new ETag in the response
+	// - Mismatch → `412 precondition_failed`
+	// - Absent → `428 precondition_required`
+	IfMatch IfMatchRequired `json:"If-Match"`
+}
+
+// GetAwsBillingAccountParams defines parameters for GetAwsBillingAccount.
+type GetAwsBillingAccountParams struct {
+	// XTenantId Identifies which DoiT customer tenant a request applies to. Required when
+	// the caller's auth principal has access to multiple tenants (partners,
+	// resellers, DoiT-internal operators). Optional for single-customer
+	// principals — but harmless to include and matches the value the principal
+	// implicitly resolves to.
+	//
+	// Multi-tenant caller with header absent → `400 tenant_id_required`. Format
+	// is a stable, opaque customer identifier (the service documents its exact
+	// shape in the per-endpoint description).
+	XTenantId *XTenantIDOptional `json:"X-Tenant-Id,omitempty"`
+}
 
 // ResolveAwsBillingRequirementsParams defines parameters for ResolveAwsBillingRequirements.
 type ResolveAwsBillingRequirementsParams struct {
@@ -2251,6 +3467,9 @@ type ResolveAzureCloudConnectRequirementsParams struct {
 	XTenantId *XTenantIDOptional `json:"X-Tenant-Id,omitempty"`
 }
 
+// CreateAwsBillingAccountJSONRequestBody defines body for CreateAwsBillingAccount for application/json ContentType.
+type CreateAwsBillingAccountJSONRequestBody = AwsBillingAccountCreate
+
 // ResolveAwsBillingRequirementsJSONRequestBody defines body for ResolveAwsBillingRequirements for application/json ContentType.
 type ResolveAwsBillingRequirementsJSONRequestBody = AwsBillingRequirementsRequest
 
@@ -2265,6 +3484,1359 @@ type ResolveAwsCloudConnectRequirementsJSONRequestBody = AwsRequirementsRequest
 
 // ResolveAzureCloudConnectRequirementsJSONRequestBody defines body for ResolveAzureCloudConnectRequirements for application/json ContentType.
 type ResolveAzureCloudConnectRequirementsJSONRequestBody = AzureRequirementsRequest
+
+// Getter for additional properties for AwsBillingAccountAlreadyConnected. Returns the specified
+// element and whether it was found
+func (a AwsBillingAccountAlreadyConnected) Get(fieldName string) (value any, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for AwsBillingAccountAlreadyConnected
+func (a *AwsBillingAccountAlreadyConnected) Set(fieldName string, value any) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]any)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for AwsBillingAccountAlreadyConnected to handle AdditionalProperties
+func (a *AwsBillingAccountAlreadyConnected) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["code"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Code)
+		if err != nil {
+			return fmt.Errorf("error reading 'code': %w", err)
+		}
+		delete(object, "code")
+	}
+
+	if raw, found := object["detail"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Detail)
+		if err != nil {
+			return fmt.Errorf("error reading 'detail': %w", err)
+		}
+		delete(object, "detail")
+	}
+
+	if raw, found := object["details"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Details)
+		if err != nil {
+			return fmt.Errorf("error reading 'details': %w", err)
+		}
+		delete(object, "details")
+	}
+
+	if raw, found := object["docsUrl"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.DocsUrl)
+		if err != nil {
+			return fmt.Errorf("error reading 'docsUrl': %w", err)
+		}
+		delete(object, "docsUrl")
+	}
+
+	if raw, found := object["instance"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Instance)
+		if err != nil {
+			return fmt.Errorf("error reading 'instance': %w", err)
+		}
+		delete(object, "instance")
+	}
+
+	if raw, found := object["retryable"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Retryable)
+		if err != nil {
+			return fmt.Errorf("error reading 'retryable': %w", err)
+		}
+		delete(object, "retryable")
+	}
+
+	if raw, found := object["status"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Status)
+		if err != nil {
+			return fmt.Errorf("error reading 'status': %w", err)
+		}
+		delete(object, "status")
+	}
+
+	if raw, found := object["title"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Title)
+		if err != nil {
+			return fmt.Errorf("error reading 'title': %w", err)
+		}
+		delete(object, "title")
+	}
+
+	if raw, found := object["type"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Type)
+		if err != nil {
+			return fmt.Errorf("error reading 'type': %w", err)
+		}
+		delete(object, "type")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]any)
+		for fieldName, fieldBuf := range object {
+			var fieldVal any
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for AwsBillingAccountAlreadyConnected to handle AdditionalProperties
+func (a AwsBillingAccountAlreadyConnected) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	object["code"], err = runtime.JSONMarshal(a.Code)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'code': %w", err)
+	}
+
+	object["detail"], err = runtime.JSONMarshal(a.Detail)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'detail': %w", err)
+	}
+
+	if a.Details != nil {
+		object["details"], err = runtime.JSONMarshal(a.Details)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'details': %w", err)
+		}
+	}
+
+	if a.DocsUrl != nil {
+		object["docsUrl"], err = runtime.JSONMarshal(a.DocsUrl)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'docsUrl': %w", err)
+		}
+	}
+
+	object["instance"], err = runtime.JSONMarshal(a.Instance)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'instance': %w", err)
+	}
+
+	object["retryable"], err = runtime.JSONMarshal(a.Retryable)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'retryable': %w", err)
+	}
+
+	object["status"], err = runtime.JSONMarshal(a.Status)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'status': %w", err)
+	}
+
+	object["title"], err = runtime.JSONMarshal(a.Title)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'title': %w", err)
+	}
+
+	object["type"], err = runtime.JSONMarshal(a.Type)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'type': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
+
+// Getter for additional properties for AwsBillingAccountAlreadyConnectedAllOf1DetailsItem. Returns the specified
+// element and whether it was found
+func (a AwsBillingAccountAlreadyConnectedAllOf1DetailsItem) Get(fieldName string) (value any, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for AwsBillingAccountAlreadyConnectedAllOf1DetailsItem
+func (a *AwsBillingAccountAlreadyConnectedAllOf1DetailsItem) Set(fieldName string, value any) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]any)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for AwsBillingAccountAlreadyConnectedAllOf1DetailsItem to handle AdditionalProperties
+func (a *AwsBillingAccountAlreadyConnectedAllOf1DetailsItem) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["issue"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Issue)
+		if err != nil {
+			return fmt.Errorf("error reading 'issue': %w", err)
+		}
+		delete(object, "issue")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]any)
+		for fieldName, fieldBuf := range object {
+			var fieldVal any
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for AwsBillingAccountAlreadyConnectedAllOf1DetailsItem to handle AdditionalProperties
+func (a AwsBillingAccountAlreadyConnectedAllOf1DetailsItem) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	object["issue"], err = runtime.JSONMarshal(a.Issue)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'issue': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
+
+// Getter for additional properties for AwsBillingAccountBusy. Returns the specified
+// element and whether it was found
+func (a AwsBillingAccountBusy) Get(fieldName string) (value any, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for AwsBillingAccountBusy
+func (a *AwsBillingAccountBusy) Set(fieldName string, value any) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]any)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for AwsBillingAccountBusy to handle AdditionalProperties
+func (a *AwsBillingAccountBusy) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["code"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Code)
+		if err != nil {
+			return fmt.Errorf("error reading 'code': %w", err)
+		}
+		delete(object, "code")
+	}
+
+	if raw, found := object["detail"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Detail)
+		if err != nil {
+			return fmt.Errorf("error reading 'detail': %w", err)
+		}
+		delete(object, "detail")
+	}
+
+	if raw, found := object["details"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Details)
+		if err != nil {
+			return fmt.Errorf("error reading 'details': %w", err)
+		}
+		delete(object, "details")
+	}
+
+	if raw, found := object["docsUrl"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.DocsUrl)
+		if err != nil {
+			return fmt.Errorf("error reading 'docsUrl': %w", err)
+		}
+		delete(object, "docsUrl")
+	}
+
+	if raw, found := object["instance"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Instance)
+		if err != nil {
+			return fmt.Errorf("error reading 'instance': %w", err)
+		}
+		delete(object, "instance")
+	}
+
+	if raw, found := object["retryable"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Retryable)
+		if err != nil {
+			return fmt.Errorf("error reading 'retryable': %w", err)
+		}
+		delete(object, "retryable")
+	}
+
+	if raw, found := object["status"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Status)
+		if err != nil {
+			return fmt.Errorf("error reading 'status': %w", err)
+		}
+		delete(object, "status")
+	}
+
+	if raw, found := object["title"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Title)
+		if err != nil {
+			return fmt.Errorf("error reading 'title': %w", err)
+		}
+		delete(object, "title")
+	}
+
+	if raw, found := object["type"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Type)
+		if err != nil {
+			return fmt.Errorf("error reading 'type': %w", err)
+		}
+		delete(object, "type")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]any)
+		for fieldName, fieldBuf := range object {
+			var fieldVal any
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for AwsBillingAccountBusy to handle AdditionalProperties
+func (a AwsBillingAccountBusy) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	object["code"], err = runtime.JSONMarshal(a.Code)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'code': %w", err)
+	}
+
+	object["detail"], err = runtime.JSONMarshal(a.Detail)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'detail': %w", err)
+	}
+
+	if a.Details != nil {
+		object["details"], err = runtime.JSONMarshal(a.Details)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'details': %w", err)
+		}
+	}
+
+	if a.DocsUrl != nil {
+		object["docsUrl"], err = runtime.JSONMarshal(a.DocsUrl)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'docsUrl': %w", err)
+		}
+	}
+
+	object["instance"], err = runtime.JSONMarshal(a.Instance)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'instance': %w", err)
+	}
+
+	object["retryable"], err = runtime.JSONMarshal(a.Retryable)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'retryable': %w", err)
+	}
+
+	object["status"], err = runtime.JSONMarshal(a.Status)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'status': %w", err)
+	}
+
+	object["title"], err = runtime.JSONMarshal(a.Title)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'title': %w", err)
+	}
+
+	object["type"], err = runtime.JSONMarshal(a.Type)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'type': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
+
+// Getter for additional properties for AwsBillingAccountBusyAllOf1DetailsItem. Returns the specified
+// element and whether it was found
+func (a AwsBillingAccountBusyAllOf1DetailsItem) Get(fieldName string) (value any, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for AwsBillingAccountBusyAllOf1DetailsItem
+func (a *AwsBillingAccountBusyAllOf1DetailsItem) Set(fieldName string, value any) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]any)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for AwsBillingAccountBusyAllOf1DetailsItem to handle AdditionalProperties
+func (a *AwsBillingAccountBusyAllOf1DetailsItem) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["issue"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Issue)
+		if err != nil {
+			return fmt.Errorf("error reading 'issue': %w", err)
+		}
+		delete(object, "issue")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]any)
+		for fieldName, fieldBuf := range object {
+			var fieldVal any
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for AwsBillingAccountBusyAllOf1DetailsItem to handle AdditionalProperties
+func (a AwsBillingAccountBusyAllOf1DetailsItem) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	object["issue"], err = runtime.JSONMarshal(a.Issue)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'issue': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
+
+// Getter for additional properties for AwsBillingActivationFailed. Returns the specified
+// element and whether it was found
+func (a AwsBillingActivationFailed) Get(fieldName string) (value any, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for AwsBillingActivationFailed
+func (a *AwsBillingActivationFailed) Set(fieldName string, value any) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]any)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for AwsBillingActivationFailed to handle AdditionalProperties
+func (a *AwsBillingActivationFailed) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["code"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Code)
+		if err != nil {
+			return fmt.Errorf("error reading 'code': %w", err)
+		}
+		delete(object, "code")
+	}
+
+	if raw, found := object["detail"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Detail)
+		if err != nil {
+			return fmt.Errorf("error reading 'detail': %w", err)
+		}
+		delete(object, "detail")
+	}
+
+	if raw, found := object["details"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Details)
+		if err != nil {
+			return fmt.Errorf("error reading 'details': %w", err)
+		}
+		delete(object, "details")
+	}
+
+	if raw, found := object["docsUrl"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.DocsUrl)
+		if err != nil {
+			return fmt.Errorf("error reading 'docsUrl': %w", err)
+		}
+		delete(object, "docsUrl")
+	}
+
+	if raw, found := object["instance"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Instance)
+		if err != nil {
+			return fmt.Errorf("error reading 'instance': %w", err)
+		}
+		delete(object, "instance")
+	}
+
+	if raw, found := object["retryable"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Retryable)
+		if err != nil {
+			return fmt.Errorf("error reading 'retryable': %w", err)
+		}
+		delete(object, "retryable")
+	}
+
+	if raw, found := object["status"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Status)
+		if err != nil {
+			return fmt.Errorf("error reading 'status': %w", err)
+		}
+		delete(object, "status")
+	}
+
+	if raw, found := object["title"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Title)
+		if err != nil {
+			return fmt.Errorf("error reading 'title': %w", err)
+		}
+		delete(object, "title")
+	}
+
+	if raw, found := object["type"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Type)
+		if err != nil {
+			return fmt.Errorf("error reading 'type': %w", err)
+		}
+		delete(object, "type")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]any)
+		for fieldName, fieldBuf := range object {
+			var fieldVal any
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for AwsBillingActivationFailed to handle AdditionalProperties
+func (a AwsBillingActivationFailed) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	object["code"], err = runtime.JSONMarshal(a.Code)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'code': %w", err)
+	}
+
+	object["detail"], err = runtime.JSONMarshal(a.Detail)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'detail': %w", err)
+	}
+
+	if a.Details != nil {
+		object["details"], err = runtime.JSONMarshal(a.Details)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'details': %w", err)
+		}
+	}
+
+	if a.DocsUrl != nil {
+		object["docsUrl"], err = runtime.JSONMarshal(a.DocsUrl)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'docsUrl': %w", err)
+		}
+	}
+
+	object["instance"], err = runtime.JSONMarshal(a.Instance)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'instance': %w", err)
+	}
+
+	object["retryable"], err = runtime.JSONMarshal(a.Retryable)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'retryable': %w", err)
+	}
+
+	object["status"], err = runtime.JSONMarshal(a.Status)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'status': %w", err)
+	}
+
+	object["title"], err = runtime.JSONMarshal(a.Title)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'title': %w", err)
+	}
+
+	object["type"], err = runtime.JSONMarshal(a.Type)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'type': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
+
+// Getter for additional properties for AwsBillingActivationFailedAllOf1DetailsItem. Returns the specified
+// element and whether it was found
+func (a AwsBillingActivationFailedAllOf1DetailsItem) Get(fieldName string) (value any, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for AwsBillingActivationFailedAllOf1DetailsItem
+func (a *AwsBillingActivationFailedAllOf1DetailsItem) Set(fieldName string, value any) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]any)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for AwsBillingActivationFailedAllOf1DetailsItem to handle AdditionalProperties
+func (a *AwsBillingActivationFailedAllOf1DetailsItem) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["field"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Field)
+		if err != nil {
+			return fmt.Errorf("error reading 'field': %w", err)
+		}
+		delete(object, "field")
+	}
+
+	if raw, found := object["issue"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Issue)
+		if err != nil {
+			return fmt.Errorf("error reading 'issue': %w", err)
+		}
+		delete(object, "issue")
+	}
+
+	if raw, found := object["step"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Step)
+		if err != nil {
+			return fmt.Errorf("error reading 'step': %w", err)
+		}
+		delete(object, "step")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]any)
+		for fieldName, fieldBuf := range object {
+			var fieldVal any
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for AwsBillingActivationFailedAllOf1DetailsItem to handle AdditionalProperties
+func (a AwsBillingActivationFailedAllOf1DetailsItem) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.Field != nil {
+		object["field"], err = runtime.JSONMarshal(a.Field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'field': %w", err)
+		}
+	}
+
+	object["issue"], err = runtime.JSONMarshal(a.Issue)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'issue': %w", err)
+	}
+
+	if a.Step != nil {
+		object["step"], err = runtime.JSONMarshal(a.Step)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'step': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
+
+// Getter for additional properties for AwsBillingConflict. Returns the specified
+// element and whether it was found
+func (a AwsBillingConflict) Get(fieldName string) (value any, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for AwsBillingConflict
+func (a *AwsBillingConflict) Set(fieldName string, value any) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]any)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for AwsBillingConflict to handle AdditionalProperties
+func (a *AwsBillingConflict) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["code"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Code)
+		if err != nil {
+			return fmt.Errorf("error reading 'code': %w", err)
+		}
+		delete(object, "code")
+	}
+
+	if raw, found := object["detail"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Detail)
+		if err != nil {
+			return fmt.Errorf("error reading 'detail': %w", err)
+		}
+		delete(object, "detail")
+	}
+
+	if raw, found := object["details"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Details)
+		if err != nil {
+			return fmt.Errorf("error reading 'details': %w", err)
+		}
+		delete(object, "details")
+	}
+
+	if raw, found := object["docsUrl"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.DocsUrl)
+		if err != nil {
+			return fmt.Errorf("error reading 'docsUrl': %w", err)
+		}
+		delete(object, "docsUrl")
+	}
+
+	if raw, found := object["instance"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Instance)
+		if err != nil {
+			return fmt.Errorf("error reading 'instance': %w", err)
+		}
+		delete(object, "instance")
+	}
+
+	if raw, found := object["retryable"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Retryable)
+		if err != nil {
+			return fmt.Errorf("error reading 'retryable': %w", err)
+		}
+		delete(object, "retryable")
+	}
+
+	if raw, found := object["status"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Status)
+		if err != nil {
+			return fmt.Errorf("error reading 'status': %w", err)
+		}
+		delete(object, "status")
+	}
+
+	if raw, found := object["title"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Title)
+		if err != nil {
+			return fmt.Errorf("error reading 'title': %w", err)
+		}
+		delete(object, "title")
+	}
+
+	if raw, found := object["type"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Type)
+		if err != nil {
+			return fmt.Errorf("error reading 'type': %w", err)
+		}
+		delete(object, "type")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]any)
+		for fieldName, fieldBuf := range object {
+			var fieldVal any
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for AwsBillingConflict to handle AdditionalProperties
+func (a AwsBillingConflict) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	object["code"], err = runtime.JSONMarshal(a.Code)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'code': %w", err)
+	}
+
+	object["detail"], err = runtime.JSONMarshal(a.Detail)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'detail': %w", err)
+	}
+
+	if a.Details != nil {
+		object["details"], err = runtime.JSONMarshal(a.Details)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'details': %w", err)
+		}
+	}
+
+	if a.DocsUrl != nil {
+		object["docsUrl"], err = runtime.JSONMarshal(a.DocsUrl)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'docsUrl': %w", err)
+		}
+	}
+
+	object["instance"], err = runtime.JSONMarshal(a.Instance)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'instance': %w", err)
+	}
+
+	object["retryable"], err = runtime.JSONMarshal(a.Retryable)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'retryable': %w", err)
+	}
+
+	object["status"], err = runtime.JSONMarshal(a.Status)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'status': %w", err)
+	}
+
+	object["title"], err = runtime.JSONMarshal(a.Title)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'title': %w", err)
+	}
+
+	object["type"], err = runtime.JSONMarshal(a.Type)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'type': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
+
+// Getter for additional properties for AwsBillingConflictAllOf1DetailsItem. Returns the specified
+// element and whether it was found
+func (a AwsBillingConflictAllOf1DetailsItem) Get(fieldName string) (value any, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for AwsBillingConflictAllOf1DetailsItem
+func (a *AwsBillingConflictAllOf1DetailsItem) Set(fieldName string, value any) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]any)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for AwsBillingConflictAllOf1DetailsItem to handle AdditionalProperties
+func (a *AwsBillingConflictAllOf1DetailsItem) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["field"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Field)
+		if err != nil {
+			return fmt.Errorf("error reading 'field': %w", err)
+		}
+		delete(object, "field")
+	}
+
+	if raw, found := object["issue"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Issue)
+		if err != nil {
+			return fmt.Errorf("error reading 'issue': %w", err)
+		}
+		delete(object, "issue")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]any)
+		for fieldName, fieldBuf := range object {
+			var fieldVal any
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for AwsBillingConflictAllOf1DetailsItem to handle AdditionalProperties
+func (a AwsBillingConflictAllOf1DetailsItem) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.Field != nil {
+		object["field"], err = runtime.JSONMarshal(a.Field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'field': %w", err)
+		}
+	}
+
+	object["issue"], err = runtime.JSONMarshal(a.Issue)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'issue': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
+
+// Getter for additional properties for AwsBillingIdempotencyInProgress. Returns the specified
+// element and whether it was found
+func (a AwsBillingIdempotencyInProgress) Get(fieldName string) (value any, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for AwsBillingIdempotencyInProgress
+func (a *AwsBillingIdempotencyInProgress) Set(fieldName string, value any) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]any)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for AwsBillingIdempotencyInProgress to handle AdditionalProperties
+func (a *AwsBillingIdempotencyInProgress) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["code"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Code)
+		if err != nil {
+			return fmt.Errorf("error reading 'code': %w", err)
+		}
+		delete(object, "code")
+	}
+
+	if raw, found := object["detail"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Detail)
+		if err != nil {
+			return fmt.Errorf("error reading 'detail': %w", err)
+		}
+		delete(object, "detail")
+	}
+
+	if raw, found := object["details"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Details)
+		if err != nil {
+			return fmt.Errorf("error reading 'details': %w", err)
+		}
+		delete(object, "details")
+	}
+
+	if raw, found := object["docsUrl"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.DocsUrl)
+		if err != nil {
+			return fmt.Errorf("error reading 'docsUrl': %w", err)
+		}
+		delete(object, "docsUrl")
+	}
+
+	if raw, found := object["instance"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Instance)
+		if err != nil {
+			return fmt.Errorf("error reading 'instance': %w", err)
+		}
+		delete(object, "instance")
+	}
+
+	if raw, found := object["retryable"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Retryable)
+		if err != nil {
+			return fmt.Errorf("error reading 'retryable': %w", err)
+		}
+		delete(object, "retryable")
+	}
+
+	if raw, found := object["status"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Status)
+		if err != nil {
+			return fmt.Errorf("error reading 'status': %w", err)
+		}
+		delete(object, "status")
+	}
+
+	if raw, found := object["title"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Title)
+		if err != nil {
+			return fmt.Errorf("error reading 'title': %w", err)
+		}
+		delete(object, "title")
+	}
+
+	if raw, found := object["type"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Type)
+		if err != nil {
+			return fmt.Errorf("error reading 'type': %w", err)
+		}
+		delete(object, "type")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]any)
+		for fieldName, fieldBuf := range object {
+			var fieldVal any
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for AwsBillingIdempotencyInProgress to handle AdditionalProperties
+func (a AwsBillingIdempotencyInProgress) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	object["code"], err = runtime.JSONMarshal(a.Code)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'code': %w", err)
+	}
+
+	object["detail"], err = runtime.JSONMarshal(a.Detail)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'detail': %w", err)
+	}
+
+	if a.Details != nil {
+		object["details"], err = runtime.JSONMarshal(a.Details)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'details': %w", err)
+		}
+	}
+
+	if a.DocsUrl != nil {
+		object["docsUrl"], err = runtime.JSONMarshal(a.DocsUrl)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'docsUrl': %w", err)
+		}
+	}
+
+	object["instance"], err = runtime.JSONMarshal(a.Instance)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'instance': %w", err)
+	}
+
+	object["retryable"], err = runtime.JSONMarshal(a.Retryable)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'retryable': %w", err)
+	}
+
+	object["status"], err = runtime.JSONMarshal(a.Status)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'status': %w", err)
+	}
+
+	object["title"], err = runtime.JSONMarshal(a.Title)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'title': %w", err)
+	}
+
+	object["type"], err = runtime.JSONMarshal(a.Type)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'type': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
+
+// Getter for additional properties for AwsBillingIdempotencyKeyReused. Returns the specified
+// element and whether it was found
+func (a AwsBillingIdempotencyKeyReused) Get(fieldName string) (value any, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for AwsBillingIdempotencyKeyReused
+func (a *AwsBillingIdempotencyKeyReused) Set(fieldName string, value any) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]any)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for AwsBillingIdempotencyKeyReused to handle AdditionalProperties
+func (a *AwsBillingIdempotencyKeyReused) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["code"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Code)
+		if err != nil {
+			return fmt.Errorf("error reading 'code': %w", err)
+		}
+		delete(object, "code")
+	}
+
+	if raw, found := object["detail"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Detail)
+		if err != nil {
+			return fmt.Errorf("error reading 'detail': %w", err)
+		}
+		delete(object, "detail")
+	}
+
+	if raw, found := object["details"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Details)
+		if err != nil {
+			return fmt.Errorf("error reading 'details': %w", err)
+		}
+		delete(object, "details")
+	}
+
+	if raw, found := object["docsUrl"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.DocsUrl)
+		if err != nil {
+			return fmt.Errorf("error reading 'docsUrl': %w", err)
+		}
+		delete(object, "docsUrl")
+	}
+
+	if raw, found := object["instance"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Instance)
+		if err != nil {
+			return fmt.Errorf("error reading 'instance': %w", err)
+		}
+		delete(object, "instance")
+	}
+
+	if raw, found := object["retryable"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Retryable)
+		if err != nil {
+			return fmt.Errorf("error reading 'retryable': %w", err)
+		}
+		delete(object, "retryable")
+	}
+
+	if raw, found := object["status"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Status)
+		if err != nil {
+			return fmt.Errorf("error reading 'status': %w", err)
+		}
+		delete(object, "status")
+	}
+
+	if raw, found := object["title"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Title)
+		if err != nil {
+			return fmt.Errorf("error reading 'title': %w", err)
+		}
+		delete(object, "title")
+	}
+
+	if raw, found := object["type"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Type)
+		if err != nil {
+			return fmt.Errorf("error reading 'type': %w", err)
+		}
+		delete(object, "type")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]any)
+		for fieldName, fieldBuf := range object {
+			var fieldVal any
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for AwsBillingIdempotencyKeyReused to handle AdditionalProperties
+func (a AwsBillingIdempotencyKeyReused) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	object["code"], err = runtime.JSONMarshal(a.Code)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'code': %w", err)
+	}
+
+	object["detail"], err = runtime.JSONMarshal(a.Detail)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'detail': %w", err)
+	}
+
+	if a.Details != nil {
+		object["details"], err = runtime.JSONMarshal(a.Details)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'details': %w", err)
+		}
+	}
+
+	if a.DocsUrl != nil {
+		object["docsUrl"], err = runtime.JSONMarshal(a.DocsUrl)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'docsUrl': %w", err)
+		}
+	}
+
+	object["instance"], err = runtime.JSONMarshal(a.Instance)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'instance': %w", err)
+	}
+
+	object["retryable"], err = runtime.JSONMarshal(a.Retryable)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'retryable': %w", err)
+	}
+
+	object["status"], err = runtime.JSONMarshal(a.Status)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'status': %w", err)
+	}
+
+	object["title"], err = runtime.JSONMarshal(a.Title)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'title': %w", err)
+	}
+
+	object["type"], err = runtime.JSONMarshal(a.Type)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'type': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
 
 // Getter for additional properties for ProblemDetails. Returns the specified
 // element and whether it was found
@@ -2521,6 +5093,280 @@ func (a ProblemDetailsDetailsItem) MarshalJSON() ([]byte, error) {
 	return runtime.JSONMarshal(object)
 }
 
+// AsAwsBillingIdempotencyInProgress returns the union data inside the AwsBillingCreateConflict as a AwsBillingIdempotencyInProgress
+func (t AwsBillingCreateConflict) AsAwsBillingIdempotencyInProgress() (AwsBillingIdempotencyInProgress, error) {
+	var body AwsBillingIdempotencyInProgress
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAwsBillingIdempotencyInProgress overwrites any union data inside the AwsBillingCreateConflict as the provided AwsBillingIdempotencyInProgress
+func (t *AwsBillingCreateConflict) FromAwsBillingIdempotencyInProgress(v AwsBillingIdempotencyInProgress) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"idempotency_request_in_progress"}`))
+	t.union = b
+	return err
+}
+
+// MergeAwsBillingIdempotencyInProgress performs a merge with any union data inside the AwsBillingCreateConflict, using the provided AwsBillingIdempotencyInProgress
+func (t *AwsBillingCreateConflict) MergeAwsBillingIdempotencyInProgress(v AwsBillingIdempotencyInProgress) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"idempotency_request_in_progress"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsAwsBillingConflict returns the union data inside the AwsBillingCreateConflict as a AwsBillingConflict
+func (t AwsBillingCreateConflict) AsAwsBillingConflict() (AwsBillingConflict, error) {
+	var body AwsBillingConflict
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAwsBillingConflict overwrites any union data inside the AwsBillingCreateConflict as the provided AwsBillingConflict
+func (t *AwsBillingCreateConflict) FromAwsBillingConflict(v AwsBillingConflict) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"conflict"}`))
+	t.union = b
+	return err
+}
+
+// MergeAwsBillingConflict performs a merge with any union data inside the AwsBillingCreateConflict, using the provided AwsBillingConflict
+func (t *AwsBillingCreateConflict) MergeAwsBillingConflict(v AwsBillingConflict) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"conflict"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsAwsBillingAccountAlreadyConnected returns the union data inside the AwsBillingCreateConflict as a AwsBillingAccountAlreadyConnected
+func (t AwsBillingCreateConflict) AsAwsBillingAccountAlreadyConnected() (AwsBillingAccountAlreadyConnected, error) {
+	var body AwsBillingAccountAlreadyConnected
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAwsBillingAccountAlreadyConnected overwrites any union data inside the AwsBillingCreateConflict as the provided AwsBillingAccountAlreadyConnected
+func (t *AwsBillingCreateConflict) FromAwsBillingAccountAlreadyConnected(v AwsBillingAccountAlreadyConnected) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"onboarding.billing_account_already_connected"}`))
+	t.union = b
+	return err
+}
+
+// MergeAwsBillingAccountAlreadyConnected performs a merge with any union data inside the AwsBillingCreateConflict, using the provided AwsBillingAccountAlreadyConnected
+func (t *AwsBillingCreateConflict) MergeAwsBillingAccountAlreadyConnected(v AwsBillingAccountAlreadyConnected) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"onboarding.billing_account_already_connected"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsAwsBillingAccountBusy returns the union data inside the AwsBillingCreateConflict as a AwsBillingAccountBusy
+func (t AwsBillingCreateConflict) AsAwsBillingAccountBusy() (AwsBillingAccountBusy, error) {
+	var body AwsBillingAccountBusy
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAwsBillingAccountBusy overwrites any union data inside the AwsBillingCreateConflict as the provided AwsBillingAccountBusy
+func (t *AwsBillingCreateConflict) FromAwsBillingAccountBusy(v AwsBillingAccountBusy) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"onboarding.billing_account_busy"}`))
+	t.union = b
+	return err
+}
+
+// MergeAwsBillingAccountBusy performs a merge with any union data inside the AwsBillingCreateConflict, using the provided AwsBillingAccountBusy
+func (t *AwsBillingCreateConflict) MergeAwsBillingAccountBusy(v AwsBillingAccountBusy) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"onboarding.billing_account_busy"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t AwsBillingCreateConflict) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"code"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t AwsBillingCreateConflict) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "conflict":
+		return t.AsAwsBillingConflict()
+	case "idempotency_request_in_progress":
+		return t.AsAwsBillingIdempotencyInProgress()
+	case "onboarding.billing_account_already_connected":
+		return t.AsAwsBillingAccountAlreadyConnected()
+	case "onboarding.billing_account_busy":
+		return t.AsAwsBillingAccountBusy()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t AwsBillingCreateConflict) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *AwsBillingCreateConflict) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsAwsBillingIdempotencyKeyReused returns the union data inside the AwsBillingCreateUnprocessable as a AwsBillingIdempotencyKeyReused
+func (t AwsBillingCreateUnprocessable) AsAwsBillingIdempotencyKeyReused() (AwsBillingIdempotencyKeyReused, error) {
+	var body AwsBillingIdempotencyKeyReused
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAwsBillingIdempotencyKeyReused overwrites any union data inside the AwsBillingCreateUnprocessable as the provided AwsBillingIdempotencyKeyReused
+func (t *AwsBillingCreateUnprocessable) FromAwsBillingIdempotencyKeyReused(v AwsBillingIdempotencyKeyReused) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"idempotency_key_reused"}`))
+	t.union = b
+	return err
+}
+
+// MergeAwsBillingIdempotencyKeyReused performs a merge with any union data inside the AwsBillingCreateUnprocessable, using the provided AwsBillingIdempotencyKeyReused
+func (t *AwsBillingCreateUnprocessable) MergeAwsBillingIdempotencyKeyReused(v AwsBillingIdempotencyKeyReused) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"idempotency_key_reused"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsAwsBillingActivationFailed returns the union data inside the AwsBillingCreateUnprocessable as a AwsBillingActivationFailed
+func (t AwsBillingCreateUnprocessable) AsAwsBillingActivationFailed() (AwsBillingActivationFailed, error) {
+	var body AwsBillingActivationFailed
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAwsBillingActivationFailed overwrites any union data inside the AwsBillingCreateUnprocessable as the provided AwsBillingActivationFailed
+func (t *AwsBillingCreateUnprocessable) FromAwsBillingActivationFailed(v AwsBillingActivationFailed) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"onboarding.billing_activation_failed"}`))
+	t.union = b
+	return err
+}
+
+// MergeAwsBillingActivationFailed performs a merge with any union data inside the AwsBillingCreateUnprocessable, using the provided AwsBillingActivationFailed
+func (t *AwsBillingCreateUnprocessable) MergeAwsBillingActivationFailed(v AwsBillingActivationFailed) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"onboarding.billing_activation_failed"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t AwsBillingCreateUnprocessable) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"code"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t AwsBillingCreateUnprocessable) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "idempotency_key_reused":
+		return t.AsAwsBillingIdempotencyKeyReused()
+	case "onboarding.billing_activation_failed":
+		return t.AsAwsBillingActivationFailed()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t AwsBillingCreateUnprocessable) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *AwsBillingCreateUnprocessable) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
 
@@ -2594,6 +5440,207 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 
 // The interface specification for the client above.
 type ClientInterface interface {
+
+	// CreateAwsBillingAccountWithBody Start onboarding an AWS billing account
+	//
+	// Starts onboarding an AWS management (payer) account's Data Export or
+	// Cost and Usage Report for DoiT billing, and returns the CloudFormation
+	// stack to deploy in that account: `stack.templateUrl` with
+	// `stack.parameters`, or `stack.quickCreateUrl`. The stack creates the
+	// `doitintl_cmp` role, whose external ID is
+	// `stack.parameters.CustomerId`. The DoiT account is created first; the
+	// stack is deployed with what it returns.
+	//
+	// With `exportName` (and `exportVersion`: `2.0` for a Data Export, used
+	// when it's omitted, or `1.0` for a legacy Cost and Usage Report), billing is
+	// activated without another call: once the stack is deployed, the
+	// discovery that finds the named export activates billing with it, and
+	// the account reads `active`. Only an export writing to the account's
+	// `s3Bucket` is activated. Poll the account until then, at its
+	// `Retry-After` interval while it carries one. A discovered export list
+	// without the named export reads `activation_failed` with an
+	// `export_not_found` error naming the exports found, and
+	// `next: fix_export`: create the export in AWS or change the name with
+	// `PATCH`, and the next discovery activates it.
+	//
+	// With `readyToActivate: true` (requires `exportName`), no stack is
+	// deployed: the caller has already created, for example with Terraform,
+	// the `doitintl_cmp` role, its trust and permission policies (returned by
+	// `resolveAwsBillingRequirements`), and the export writing to `s3Bucket`.
+	// DoiT then reaches the role, discovers the account's exports once,
+	// without retries, and activates billing with the named export within
+	// the request. A role created moments before may not be assumable yet,
+	// as IAM takes a few seconds to propagate it: when the role can't be
+	// assumed or looked up, DoiT tries it once more after 30 seconds before
+	// failing. Success returns `201` with the account `active`,
+	// `readyToActivate: true`, `stack.state: skipped` and `activation`, what
+	// DoiT triggered after activating; only the response of a create that
+	// activated billing, or repeated one for an active account, carries
+	// `activation`. A failure keeps the account with the error recorded in
+	// `errors` and returns `422 onboarding.billing_activation_failed`, with
+	// the reason in `details[].issue` and the step in `details[].step`: the
+	// recorded error type when the role can't be assumed or trusted, or
+	// discovery fails (for example `role_not_assumable`, or `general` at
+	// `export_refresh` when no export in the bucket meets the requirements,
+	// with the validation failures in `detail`), and `export_not_found`
+	// when the named export isn't among the discovered ones. Fix
+	// the cause in AWS and repeat the create with a new `Idempotency-Key`:
+	// a failed response is replayed for the same key. Until billing is
+	// active, the repeat may also correct `s3Bucket` or the export, since a
+	// failed create never reached the caller's state. The repeat clears the
+	// recorded errors and discovers and activates again; once billing is
+	// active, a repeat returns `201` with the account without discovering
+	// again. A failure on DoiT's side answers `500`, which isn't stored for
+	// the `Idempotency-Key`.
+	// `409 onboarding.billing_account_busy` means another operation, such as
+	// a stack callback, holds the account; retry later, honouring
+	// `Retry-After` if present. The busy answer isn't stored for the
+	// `Idempotency-Key`, so the retry may reuse it.
+	//
+	// With `dryRun=true`, `readyToActivate` is validated and the same
+	// account checks run, but DoiT doesn't reach AWS: the role, the
+	// discovery and the activation aren't checked, so the real create can
+	// still return the `409` and `422` above. The preview reads
+	// `readyToActivate: true`, `stack.state: skipped` and `next: discover`.
+	//
+	// Create is idempotent on the account: repeating it with the same body
+	// returns the same account with `201`. Another `s3Bucket` or export for
+	// an account already onboarding returns
+	// `409 conflict` with `details[].issue: use_patch` and `details[].field`
+	// naming it (change them with `PATCH`), or `issue: billing_active` once
+	// billing is active. Another `readyToActivate` value returns
+	// `409 conflict` with `issue: delete_required` and `field:
+	// readyToActivate`, or `issue: billing_active` once billing is active:
+	// `PATCH` doesn't change it, so delete the account to onboard it the
+	// other way. An
+	// account connected to another DoiT customer returns
+	// `409 onboarding.billing_account_already_connected`. Resellers, their
+	// customers and a reseller's shared payer onboard in the DoiT Console;
+	// the API returns `403 onboarding.billing_customer_type_unsupported`. With
+	// `dryRun=true` it runs the same checks and returns `200` with
+	// `AwsBillingAccountPreview` and `X-Dry-Run: true`, the account it would
+	// create with `id` and `etag` `null`, without writing.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /onboarding/v2/billing/aws/accounts (the `CreateAwsBillingAccount` operationId).
+	CreateAwsBillingAccountWithBody(ctx context.Context, params *CreateAwsBillingAccountParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateAwsBillingAccount Start onboarding an AWS billing account
+	//
+	// Starts onboarding an AWS management (payer) account's Data Export or
+	// Cost and Usage Report for DoiT billing, and returns the CloudFormation
+	// stack to deploy in that account: `stack.templateUrl` with
+	// `stack.parameters`, or `stack.quickCreateUrl`. The stack creates the
+	// `doitintl_cmp` role, whose external ID is
+	// `stack.parameters.CustomerId`. The DoiT account is created first; the
+	// stack is deployed with what it returns.
+	//
+	// With `exportName` (and `exportVersion`: `2.0` for a Data Export, used
+	// when it's omitted, or `1.0` for a legacy Cost and Usage Report), billing is
+	// activated without another call: once the stack is deployed, the
+	// discovery that finds the named export activates billing with it, and
+	// the account reads `active`. Only an export writing to the account's
+	// `s3Bucket` is activated. Poll the account until then, at its
+	// `Retry-After` interval while it carries one. A discovered export list
+	// without the named export reads `activation_failed` with an
+	// `export_not_found` error naming the exports found, and
+	// `next: fix_export`: create the export in AWS or change the name with
+	// `PATCH`, and the next discovery activates it.
+	//
+	// With `readyToActivate: true` (requires `exportName`), no stack is
+	// deployed: the caller has already created, for example with Terraform,
+	// the `doitintl_cmp` role, its trust and permission policies (returned by
+	// `resolveAwsBillingRequirements`), and the export writing to `s3Bucket`.
+	// DoiT then reaches the role, discovers the account's exports once,
+	// without retries, and activates billing with the named export within
+	// the request. A role created moments before may not be assumable yet,
+	// as IAM takes a few seconds to propagate it: when the role can't be
+	// assumed or looked up, DoiT tries it once more after 30 seconds before
+	// failing. Success returns `201` with the account `active`,
+	// `readyToActivate: true`, `stack.state: skipped` and `activation`, what
+	// DoiT triggered after activating; only the response of a create that
+	// activated billing, or repeated one for an active account, carries
+	// `activation`. A failure keeps the account with the error recorded in
+	// `errors` and returns `422 onboarding.billing_activation_failed`, with
+	// the reason in `details[].issue` and the step in `details[].step`: the
+	// recorded error type when the role can't be assumed or trusted, or
+	// discovery fails (for example `role_not_assumable`, or `general` at
+	// `export_refresh` when no export in the bucket meets the requirements,
+	// with the validation failures in `detail`), and `export_not_found`
+	// when the named export isn't among the discovered ones. Fix
+	// the cause in AWS and repeat the create with a new `Idempotency-Key`:
+	// a failed response is replayed for the same key. Until billing is
+	// active, the repeat may also correct `s3Bucket` or the export, since a
+	// failed create never reached the caller's state. The repeat clears the
+	// recorded errors and discovers and activates again; once billing is
+	// active, a repeat returns `201` with the account without discovering
+	// again. A failure on DoiT's side answers `500`, which isn't stored for
+	// the `Idempotency-Key`.
+	// `409 onboarding.billing_account_busy` means another operation, such as
+	// a stack callback, holds the account; retry later, honouring
+	// `Retry-After` if present. The busy answer isn't stored for the
+	// `Idempotency-Key`, so the retry may reuse it.
+	//
+	// With `dryRun=true`, `readyToActivate` is validated and the same
+	// account checks run, but DoiT doesn't reach AWS: the role, the
+	// discovery and the activation aren't checked, so the real create can
+	// still return the `409` and `422` above. The preview reads
+	// `readyToActivate: true`, `stack.state: skipped` and `next: discover`.
+	//
+	// Create is idempotent on the account: repeating it with the same body
+	// returns the same account with `201`. Another `s3Bucket` or export for
+	// an account already onboarding returns
+	// `409 conflict` with `details[].issue: use_patch` and `details[].field`
+	// naming it (change them with `PATCH`), or `issue: billing_active` once
+	// billing is active. Another `readyToActivate` value returns
+	// `409 conflict` with `issue: delete_required` and `field:
+	// readyToActivate`, or `issue: billing_active` once billing is active:
+	// `PATCH` doesn't change it, so delete the account to onboard it the
+	// other way. An
+	// account connected to another DoiT customer returns
+	// `409 onboarding.billing_account_already_connected`. Resellers, their
+	// customers and a reseller's shared payer onboard in the DoiT Console;
+	// the API returns `403 onboarding.billing_customer_type_unsupported`. With
+	// `dryRun=true` it runs the same checks and returns `200` with
+	// `AwsBillingAccountPreview` and `X-Dry-Run: true`, the account it would
+	// create with `id` and `etag` `null`, without writing.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /onboarding/v2/billing/aws/accounts (the `CreateAwsBillingAccount` operationId).
+	CreateAwsBillingAccount(ctx context.Context, params *CreateAwsBillingAccountParams, body CreateAwsBillingAccountJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteAwsBillingAccount Delete an AWS billing account
+	//
+	// Removes the account's onboarding, the assets of the payer and its
+	// member accounts, and its billing connection, as the Console's reset
+	// does, so the account can be onboarded again. An account that isn't
+	// onboarding returns `404 not_found`, which a retried destroy treats as
+	// already gone. Returns `409 delete_blocked_by_dependencies`,
+	// listing each account in `details[].accountId` (at most 20), while a
+	// Cloud Connect feature connection uses those assets: delete those
+	// connections first. A reseller's shared payer returns
+	// `403 onboarding.billing_customer_type_unsupported`. Requires
+	// `If-Match`. With `dryRun=true` it runs the same checks and returns
+	// `204` with `X-Dry-Run: true` without removing anything. The
+	// CloudFormation stack, its role and the exports stay in the customer's
+	// AWS account.
+	//
+	// Corresponds with DELETE /onboarding/v2/billing/aws/accounts/{id} (the `DeleteAwsBillingAccount` operationId).
+	DeleteAwsBillingAccount(ctx context.Context, id AwsBillingAccountId, params *DeleteAwsBillingAccountParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetAwsBillingAccount Get an AWS billing account
+	//
+	// Returns the account's onboarding: `state`, `next` (the caller's next
+	// step), the stack to deploy, the discovered exports, the recorded errors
+	// and, once active, `activateTime`. While the account waits for its stack
+	// or an export the response carries `Retry-After` (30 seconds); without
+	// it, follow `next`. An account that isn't onboarding for the customer
+	// returns `404 not_found`.
+	//
+	// Corresponds with GET /onboarding/v2/billing/aws/accounts/{id} (the `GetAwsBillingAccount` operationId).
+	GetAwsBillingAccount(ctx context.Context, id AwsBillingAccountId, params *GetAwsBillingAccountParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ResolveAwsBillingRequirementsWithBody Resolve AWS billing onboarding requirements
 	//
@@ -2757,6 +5804,247 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /onboarding/v2/cloud-connect/azure/requirements (the `ResolveAzureCloudConnectRequirements` operationId).
 	ResolveAzureCloudConnectRequirements(ctx context.Context, params *ResolveAzureCloudConnectRequirementsParams, body ResolveAzureCloudConnectRequirementsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// CreateAwsBillingAccountWithBody Start onboarding an AWS billing account
+//
+// Starts onboarding an AWS management (payer) account's Data Export or
+// Cost and Usage Report for DoiT billing, and returns the CloudFormation
+// stack to deploy in that account: `stack.templateUrl` with
+// `stack.parameters`, or `stack.quickCreateUrl`. The stack creates the
+// `doitintl_cmp` role, whose external ID is
+// `stack.parameters.CustomerId`. The DoiT account is created first; the
+// stack is deployed with what it returns.
+//
+// With `exportName` (and `exportVersion`: `2.0` for a Data Export, used
+// when it's omitted, or `1.0` for a legacy Cost and Usage Report), billing is
+// activated without another call: once the stack is deployed, the
+// discovery that finds the named export activates billing with it, and
+// the account reads `active`. Only an export writing to the account's
+// `s3Bucket` is activated. Poll the account until then, at its
+// `Retry-After` interval while it carries one. A discovered export list
+// without the named export reads `activation_failed` with an
+// `export_not_found` error naming the exports found, and
+// `next: fix_export`: create the export in AWS or change the name with
+// `PATCH`, and the next discovery activates it.
+//
+// With `readyToActivate: true` (requires `exportName`), no stack is
+// deployed: the caller has already created, for example with Terraform,
+// the `doitintl_cmp` role, its trust and permission policies (returned by
+// `resolveAwsBillingRequirements`), and the export writing to `s3Bucket`.
+// DoiT then reaches the role, discovers the account's exports once,
+// without retries, and activates billing with the named export within
+// the request. A role created moments before may not be assumable yet,
+// as IAM takes a few seconds to propagate it: when the role can't be
+// assumed or looked up, DoiT tries it once more after 30 seconds before
+// failing. Success returns `201` with the account `active`,
+// `readyToActivate: true`, `stack.state: skipped` and `activation`, what
+// DoiT triggered after activating; only the response of a create that
+// activated billing, or repeated one for an active account, carries
+// `activation`. A failure keeps the account with the error recorded in
+// `errors` and returns `422 onboarding.billing_activation_failed`, with
+// the reason in `details[].issue` and the step in `details[].step`: the
+// recorded error type when the role can't be assumed or trusted, or
+// discovery fails (for example `role_not_assumable`, or `general` at
+// `export_refresh` when no export in the bucket meets the requirements,
+// with the validation failures in `detail`), and `export_not_found`
+// when the named export isn't among the discovered ones. Fix
+// the cause in AWS and repeat the create with a new `Idempotency-Key`:
+// a failed response is replayed for the same key. Until billing is
+// active, the repeat may also correct `s3Bucket` or the export, since a
+// failed create never reached the caller's state. The repeat clears the
+// recorded errors and discovers and activates again; once billing is
+// active, a repeat returns `201` with the account without discovering
+// again. A failure on DoiT's side answers `500`, which isn't stored for
+// the `Idempotency-Key`.
+// `409 onboarding.billing_account_busy` means another operation, such as
+// a stack callback, holds the account; retry later, honouring
+// `Retry-After` if present. The busy answer isn't stored for the
+// `Idempotency-Key`, so the retry may reuse it.
+//
+// With `dryRun=true`, `readyToActivate` is validated and the same
+// account checks run, but DoiT doesn't reach AWS: the role, the
+// discovery and the activation aren't checked, so the real create can
+// still return the `409` and `422` above. The preview reads
+// `readyToActivate: true`, `stack.state: skipped` and `next: discover`.
+//
+// Create is idempotent on the account: repeating it with the same body
+// returns the same account with `201`. Another `s3Bucket` or export for
+// an account already onboarding returns
+// `409 conflict` with `details[].issue: use_patch` and `details[].field`
+// naming it (change them with `PATCH`), or `issue: billing_active` once
+// billing is active. Another `readyToActivate` value returns
+// `409 conflict` with `issue: delete_required` and `field:
+// readyToActivate`, or `issue: billing_active` once billing is active:
+// `PATCH` doesn't change it, so delete the account to onboard it the
+// other way. An
+// account connected to another DoiT customer returns
+// `409 onboarding.billing_account_already_connected`. Resellers, their
+// customers and a reseller's shared payer onboard in the DoiT Console;
+// the API returns `403 onboarding.billing_customer_type_unsupported`. With
+// `dryRun=true` it runs the same checks and returns `200` with
+// `AwsBillingAccountPreview` and `X-Dry-Run: true`, the account it would
+// create with `id` and `etag` `null`, without writing.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /onboarding/v2/billing/aws/accounts (the `CreateAwsBillingAccount` operationId).
+func (c *Client) CreateAwsBillingAccountWithBody(ctx context.Context, params *CreateAwsBillingAccountParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateAwsBillingAccountRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateAwsBillingAccount Start onboarding an AWS billing account
+//
+// Starts onboarding an AWS management (payer) account's Data Export or
+// Cost and Usage Report for DoiT billing, and returns the CloudFormation
+// stack to deploy in that account: `stack.templateUrl` with
+// `stack.parameters`, or `stack.quickCreateUrl`. The stack creates the
+// `doitintl_cmp` role, whose external ID is
+// `stack.parameters.CustomerId`. The DoiT account is created first; the
+// stack is deployed with what it returns.
+//
+// With `exportName` (and `exportVersion`: `2.0` for a Data Export, used
+// when it's omitted, or `1.0` for a legacy Cost and Usage Report), billing is
+// activated without another call: once the stack is deployed, the
+// discovery that finds the named export activates billing with it, and
+// the account reads `active`. Only an export writing to the account's
+// `s3Bucket` is activated. Poll the account until then, at its
+// `Retry-After` interval while it carries one. A discovered export list
+// without the named export reads `activation_failed` with an
+// `export_not_found` error naming the exports found, and
+// `next: fix_export`: create the export in AWS or change the name with
+// `PATCH`, and the next discovery activates it.
+//
+// With `readyToActivate: true` (requires `exportName`), no stack is
+// deployed: the caller has already created, for example with Terraform,
+// the `doitintl_cmp` role, its trust and permission policies (returned by
+// `resolveAwsBillingRequirements`), and the export writing to `s3Bucket`.
+// DoiT then reaches the role, discovers the account's exports once,
+// without retries, and activates billing with the named export within
+// the request. A role created moments before may not be assumable yet,
+// as IAM takes a few seconds to propagate it: when the role can't be
+// assumed or looked up, DoiT tries it once more after 30 seconds before
+// failing. Success returns `201` with the account `active`,
+// `readyToActivate: true`, `stack.state: skipped` and `activation`, what
+// DoiT triggered after activating; only the response of a create that
+// activated billing, or repeated one for an active account, carries
+// `activation`. A failure keeps the account with the error recorded in
+// `errors` and returns `422 onboarding.billing_activation_failed`, with
+// the reason in `details[].issue` and the step in `details[].step`: the
+// recorded error type when the role can't be assumed or trusted, or
+// discovery fails (for example `role_not_assumable`, or `general` at
+// `export_refresh` when no export in the bucket meets the requirements,
+// with the validation failures in `detail`), and `export_not_found`
+// when the named export isn't among the discovered ones. Fix
+// the cause in AWS and repeat the create with a new `Idempotency-Key`:
+// a failed response is replayed for the same key. Until billing is
+// active, the repeat may also correct `s3Bucket` or the export, since a
+// failed create never reached the caller's state. The repeat clears the
+// recorded errors and discovers and activates again; once billing is
+// active, a repeat returns `201` with the account without discovering
+// again. A failure on DoiT's side answers `500`, which isn't stored for
+// the `Idempotency-Key`.
+// `409 onboarding.billing_account_busy` means another operation, such as
+// a stack callback, holds the account; retry later, honouring
+// `Retry-After` if present. The busy answer isn't stored for the
+// `Idempotency-Key`, so the retry may reuse it.
+//
+// With `dryRun=true`, `readyToActivate` is validated and the same
+// account checks run, but DoiT doesn't reach AWS: the role, the
+// discovery and the activation aren't checked, so the real create can
+// still return the `409` and `422` above. The preview reads
+// `readyToActivate: true`, `stack.state: skipped` and `next: discover`.
+//
+// Create is idempotent on the account: repeating it with the same body
+// returns the same account with `201`. Another `s3Bucket` or export for
+// an account already onboarding returns
+// `409 conflict` with `details[].issue: use_patch` and `details[].field`
+// naming it (change them with `PATCH`), or `issue: billing_active` once
+// billing is active. Another `readyToActivate` value returns
+// `409 conflict` with `issue: delete_required` and `field:
+// readyToActivate`, or `issue: billing_active` once billing is active:
+// `PATCH` doesn't change it, so delete the account to onboard it the
+// other way. An
+// account connected to another DoiT customer returns
+// `409 onboarding.billing_account_already_connected`. Resellers, their
+// customers and a reseller's shared payer onboard in the DoiT Console;
+// the API returns `403 onboarding.billing_customer_type_unsupported`. With
+// `dryRun=true` it runs the same checks and returns `200` with
+// `AwsBillingAccountPreview` and `X-Dry-Run: true`, the account it would
+// create with `id` and `etag` `null`, without writing.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /onboarding/v2/billing/aws/accounts (the `CreateAwsBillingAccount` operationId).
+func (c *Client) CreateAwsBillingAccount(ctx context.Context, params *CreateAwsBillingAccountParams, body CreateAwsBillingAccountJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateAwsBillingAccountRequest(c.Server, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteAwsBillingAccount Delete an AWS billing account
+//
+// Removes the account's onboarding, the assets of the payer and its
+// member accounts, and its billing connection, as the Console's reset
+// does, so the account can be onboarded again. An account that isn't
+// onboarding returns `404 not_found`, which a retried destroy treats as
+// already gone. Returns `409 delete_blocked_by_dependencies`,
+// listing each account in `details[].accountId` (at most 20), while a
+// Cloud Connect feature connection uses those assets: delete those
+// connections first. A reseller's shared payer returns
+// `403 onboarding.billing_customer_type_unsupported`. Requires
+// `If-Match`. With `dryRun=true` it runs the same checks and returns
+// `204` with `X-Dry-Run: true` without removing anything. The
+// CloudFormation stack, its role and the exports stay in the customer's
+// AWS account.
+//
+// Corresponds with DELETE /onboarding/v2/billing/aws/accounts/{id} (the `DeleteAwsBillingAccount` operationId).
+func (c *Client) DeleteAwsBillingAccount(ctx context.Context, id AwsBillingAccountId, params *DeleteAwsBillingAccountParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteAwsBillingAccountRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetAwsBillingAccount Get an AWS billing account
+//
+// Returns the account's onboarding: `state`, `next` (the caller's next
+// step), the stack to deploy, the discovered exports, the recorded errors
+// and, once active, `activateTime`. While the account waits for its stack
+// or an export the response carries `Retry-After` (30 seconds); without
+// it, follow `next`. An account that isn't onboarding for the customer
+// returns `404 not_found`.
+//
+// Corresponds with GET /onboarding/v2/billing/aws/accounts/{id} (the `GetAwsBillingAccount` operationId).
+func (c *Client) GetAwsBillingAccount(ctx context.Context, id AwsBillingAccountId, params *GetAwsBillingAccountParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAwsBillingAccountRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 // ResolveAwsBillingRequirementsWithBody Resolve AWS billing onboarding requirements
@@ -3050,6 +6338,240 @@ func (c *Client) ResolveAzureCloudConnectRequirements(ctx context.Context, param
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewCreateAwsBillingAccountRequest calls the generic CreateAwsBillingAccount builder with application/json body
+func NewCreateAwsBillingAccountRequest(server string, params *CreateAwsBillingAccountParams, body CreateAwsBillingAccountJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateAwsBillingAccountRequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewCreateAwsBillingAccountRequestWithBody constructs an http.Request for the CreateAwsBillingAccount method, with any body, and a specified content type
+func NewCreateAwsBillingAccountRequestWithBody(server string, params *CreateAwsBillingAccountParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/onboarding/v2/billing/aws/accounts"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.DryRun != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "dryRun", *params.DryRun, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.XTenantId != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Tenant-Id", *params.XTenantId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("X-Tenant-Id", headerParam0)
+		}
+
+		var headerParam1 string
+
+		headerParam1, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("Idempotency-Key", headerParam1)
+
+	}
+
+	return req, nil
+}
+
+// NewDeleteAwsBillingAccountRequest constructs an http.Request for the DeleteAwsBillingAccount method
+func NewDeleteAwsBillingAccountRequest(server string, id AwsBillingAccountId, params *DeleteAwsBillingAccountParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/onboarding/v2/billing/aws/accounts/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.DryRun != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "dryRun", *params.DryRun, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.XTenantId != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Tenant-Id", *params.XTenantId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("X-Tenant-Id", headerParam0)
+		}
+
+		var headerParam1 string
+
+		headerParam1, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("Idempotency-Key", headerParam1)
+
+		var headerParam2 string
+
+		headerParam2, err = runtime.StyleParamWithOptions("simple", false, "If-Match", params.IfMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("If-Match", headerParam2)
+
+	}
+
+	return req, nil
+}
+
+// NewGetAwsBillingAccountRequest constructs an http.Request for the GetAwsBillingAccount method
+func NewGetAwsBillingAccountRequest(server string, id AwsBillingAccountId, params *GetAwsBillingAccountParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/onboarding/v2/billing/aws/accounts/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.XTenantId != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Tenant-Id", *params.XTenantId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("X-Tenant-Id", headerParam0)
+		}
+
+	}
+
+	return req, nil
 }
 
 // NewResolveAwsBillingRequirementsRequest calls the generic ResolveAwsBillingRequirements builder with application/json body
@@ -3806,6 +7328,211 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 
+	// CreateAwsBillingAccountWithBodyWithResponse Start onboarding an AWS billing account
+	//
+	// Starts onboarding an AWS management (payer) account's Data Export or
+	// Cost and Usage Report for DoiT billing, and returns the CloudFormation
+	// stack to deploy in that account: `stack.templateUrl` with
+	// `stack.parameters`, or `stack.quickCreateUrl`. The stack creates the
+	// `doitintl_cmp` role, whose external ID is
+	// `stack.parameters.CustomerId`. The DoiT account is created first; the
+	// stack is deployed with what it returns.
+	//
+	// With `exportName` (and `exportVersion`: `2.0` for a Data Export, used
+	// when it's omitted, or `1.0` for a legacy Cost and Usage Report), billing is
+	// activated without another call: once the stack is deployed, the
+	// discovery that finds the named export activates billing with it, and
+	// the account reads `active`. Only an export writing to the account's
+	// `s3Bucket` is activated. Poll the account until then, at its
+	// `Retry-After` interval while it carries one. A discovered export list
+	// without the named export reads `activation_failed` with an
+	// `export_not_found` error naming the exports found, and
+	// `next: fix_export`: create the export in AWS or change the name with
+	// `PATCH`, and the next discovery activates it.
+	//
+	// With `readyToActivate: true` (requires `exportName`), no stack is
+	// deployed: the caller has already created, for example with Terraform,
+	// the `doitintl_cmp` role, its trust and permission policies (returned by
+	// `resolveAwsBillingRequirements`), and the export writing to `s3Bucket`.
+	// DoiT then reaches the role, discovers the account's exports once,
+	// without retries, and activates billing with the named export within
+	// the request. A role created moments before may not be assumable yet,
+	// as IAM takes a few seconds to propagate it: when the role can't be
+	// assumed or looked up, DoiT tries it once more after 30 seconds before
+	// failing. Success returns `201` with the account `active`,
+	// `readyToActivate: true`, `stack.state: skipped` and `activation`, what
+	// DoiT triggered after activating; only the response of a create that
+	// activated billing, or repeated one for an active account, carries
+	// `activation`. A failure keeps the account with the error recorded in
+	// `errors` and returns `422 onboarding.billing_activation_failed`, with
+	// the reason in `details[].issue` and the step in `details[].step`: the
+	// recorded error type when the role can't be assumed or trusted, or
+	// discovery fails (for example `role_not_assumable`, or `general` at
+	// `export_refresh` when no export in the bucket meets the requirements,
+	// with the validation failures in `detail`), and `export_not_found`
+	// when the named export isn't among the discovered ones. Fix
+	// the cause in AWS and repeat the create with a new `Idempotency-Key`:
+	// a failed response is replayed for the same key. Until billing is
+	// active, the repeat may also correct `s3Bucket` or the export, since a
+	// failed create never reached the caller's state. The repeat clears the
+	// recorded errors and discovers and activates again; once billing is
+	// active, a repeat returns `201` with the account without discovering
+	// again. A failure on DoiT's side answers `500`, which isn't stored for
+	// the `Idempotency-Key`.
+	// `409 onboarding.billing_account_busy` means another operation, such as
+	// a stack callback, holds the account; retry later, honouring
+	// `Retry-After` if present. The busy answer isn't stored for the
+	// `Idempotency-Key`, so the retry may reuse it.
+	//
+	// With `dryRun=true`, `readyToActivate` is validated and the same
+	// account checks run, but DoiT doesn't reach AWS: the role, the
+	// discovery and the activation aren't checked, so the real create can
+	// still return the `409` and `422` above. The preview reads
+	// `readyToActivate: true`, `stack.state: skipped` and `next: discover`.
+	//
+	// Create is idempotent on the account: repeating it with the same body
+	// returns the same account with `201`. Another `s3Bucket` or export for
+	// an account already onboarding returns
+	// `409 conflict` with `details[].issue: use_patch` and `details[].field`
+	// naming it (change them with `PATCH`), or `issue: billing_active` once
+	// billing is active. Another `readyToActivate` value returns
+	// `409 conflict` with `issue: delete_required` and `field:
+	// readyToActivate`, or `issue: billing_active` once billing is active:
+	// `PATCH` doesn't change it, so delete the account to onboard it the
+	// other way. An
+	// account connected to another DoiT customer returns
+	// `409 onboarding.billing_account_already_connected`. Resellers, their
+	// customers and a reseller's shared payer onboard in the DoiT Console;
+	// the API returns `403 onboarding.billing_customer_type_unsupported`. With
+	// `dryRun=true` it runs the same checks and returns `200` with
+	// `AwsBillingAccountPreview` and `X-Dry-Run: true`, the account it would
+	// create with `id` and `etag` `null`, without writing.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /onboarding/v2/billing/aws/accounts (the `CreateAwsBillingAccount` operationId).
+	CreateAwsBillingAccountWithBodyWithResponse(ctx context.Context, params *CreateAwsBillingAccountParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAwsBillingAccountResp, error)
+
+	// CreateAwsBillingAccountWithResponse Start onboarding an AWS billing account
+	//
+	// Starts onboarding an AWS management (payer) account's Data Export or
+	// Cost and Usage Report for DoiT billing, and returns the CloudFormation
+	// stack to deploy in that account: `stack.templateUrl` with
+	// `stack.parameters`, or `stack.quickCreateUrl`. The stack creates the
+	// `doitintl_cmp` role, whose external ID is
+	// `stack.parameters.CustomerId`. The DoiT account is created first; the
+	// stack is deployed with what it returns.
+	//
+	// With `exportName` (and `exportVersion`: `2.0` for a Data Export, used
+	// when it's omitted, or `1.0` for a legacy Cost and Usage Report), billing is
+	// activated without another call: once the stack is deployed, the
+	// discovery that finds the named export activates billing with it, and
+	// the account reads `active`. Only an export writing to the account's
+	// `s3Bucket` is activated. Poll the account until then, at its
+	// `Retry-After` interval while it carries one. A discovered export list
+	// without the named export reads `activation_failed` with an
+	// `export_not_found` error naming the exports found, and
+	// `next: fix_export`: create the export in AWS or change the name with
+	// `PATCH`, and the next discovery activates it.
+	//
+	// With `readyToActivate: true` (requires `exportName`), no stack is
+	// deployed: the caller has already created, for example with Terraform,
+	// the `doitintl_cmp` role, its trust and permission policies (returned by
+	// `resolveAwsBillingRequirements`), and the export writing to `s3Bucket`.
+	// DoiT then reaches the role, discovers the account's exports once,
+	// without retries, and activates billing with the named export within
+	// the request. A role created moments before may not be assumable yet,
+	// as IAM takes a few seconds to propagate it: when the role can't be
+	// assumed or looked up, DoiT tries it once more after 30 seconds before
+	// failing. Success returns `201` with the account `active`,
+	// `readyToActivate: true`, `stack.state: skipped` and `activation`, what
+	// DoiT triggered after activating; only the response of a create that
+	// activated billing, or repeated one for an active account, carries
+	// `activation`. A failure keeps the account with the error recorded in
+	// `errors` and returns `422 onboarding.billing_activation_failed`, with
+	// the reason in `details[].issue` and the step in `details[].step`: the
+	// recorded error type when the role can't be assumed or trusted, or
+	// discovery fails (for example `role_not_assumable`, or `general` at
+	// `export_refresh` when no export in the bucket meets the requirements,
+	// with the validation failures in `detail`), and `export_not_found`
+	// when the named export isn't among the discovered ones. Fix
+	// the cause in AWS and repeat the create with a new `Idempotency-Key`:
+	// a failed response is replayed for the same key. Until billing is
+	// active, the repeat may also correct `s3Bucket` or the export, since a
+	// failed create never reached the caller's state. The repeat clears the
+	// recorded errors and discovers and activates again; once billing is
+	// active, a repeat returns `201` with the account without discovering
+	// again. A failure on DoiT's side answers `500`, which isn't stored for
+	// the `Idempotency-Key`.
+	// `409 onboarding.billing_account_busy` means another operation, such as
+	// a stack callback, holds the account; retry later, honouring
+	// `Retry-After` if present. The busy answer isn't stored for the
+	// `Idempotency-Key`, so the retry may reuse it.
+	//
+	// With `dryRun=true`, `readyToActivate` is validated and the same
+	// account checks run, but DoiT doesn't reach AWS: the role, the
+	// discovery and the activation aren't checked, so the real create can
+	// still return the `409` and `422` above. The preview reads
+	// `readyToActivate: true`, `stack.state: skipped` and `next: discover`.
+	//
+	// Create is idempotent on the account: repeating it with the same body
+	// returns the same account with `201`. Another `s3Bucket` or export for
+	// an account already onboarding returns
+	// `409 conflict` with `details[].issue: use_patch` and `details[].field`
+	// naming it (change them with `PATCH`), or `issue: billing_active` once
+	// billing is active. Another `readyToActivate` value returns
+	// `409 conflict` with `issue: delete_required` and `field:
+	// readyToActivate`, or `issue: billing_active` once billing is active:
+	// `PATCH` doesn't change it, so delete the account to onboard it the
+	// other way. An
+	// account connected to another DoiT customer returns
+	// `409 onboarding.billing_account_already_connected`. Resellers, their
+	// customers and a reseller's shared payer onboard in the DoiT Console;
+	// the API returns `403 onboarding.billing_customer_type_unsupported`. With
+	// `dryRun=true` it runs the same checks and returns `200` with
+	// `AwsBillingAccountPreview` and `X-Dry-Run: true`, the account it would
+	// create with `id` and `etag` `null`, without writing.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /onboarding/v2/billing/aws/accounts (the `CreateAwsBillingAccount` operationId).
+	CreateAwsBillingAccountWithResponse(ctx context.Context, params *CreateAwsBillingAccountParams, body CreateAwsBillingAccountJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAwsBillingAccountResp, error)
+
+	// DeleteAwsBillingAccountWithResponse Delete an AWS billing account
+	//
+	// Removes the account's onboarding, the assets of the payer and its
+	// member accounts, and its billing connection, as the Console's reset
+	// does, so the account can be onboarded again. An account that isn't
+	// onboarding returns `404 not_found`, which a retried destroy treats as
+	// already gone. Returns `409 delete_blocked_by_dependencies`,
+	// listing each account in `details[].accountId` (at most 20), while a
+	// Cloud Connect feature connection uses those assets: delete those
+	// connections first. A reseller's shared payer returns
+	// `403 onboarding.billing_customer_type_unsupported`. Requires
+	// `If-Match`. With `dryRun=true` it runs the same checks and returns
+	// `204` with `X-Dry-Run: true` without removing anything. The
+	// CloudFormation stack, its role and the exports stay in the customer's
+	// AWS account.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /onboarding/v2/billing/aws/accounts/{id} (the `DeleteAwsBillingAccount` operationId).
+	DeleteAwsBillingAccountWithResponse(ctx context.Context, id AwsBillingAccountId, params *DeleteAwsBillingAccountParams, reqEditors ...RequestEditorFn) (*DeleteAwsBillingAccountResp, error)
+
+	// GetAwsBillingAccountWithResponse Get an AWS billing account
+	//
+	// Returns the account's onboarding: `state`, `next` (the caller's next
+	// step), the stack to deploy, the discovered exports, the recorded errors
+	// and, once active, `activateTime`. While the account waits for its stack
+	// or an export the response carries `Retry-After` (30 seconds); without
+	// it, follow `next`. An account that isn't onboarding for the customer
+	// returns `404 not_found`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /onboarding/v2/billing/aws/accounts/{id} (the `GetAwsBillingAccount` operationId).
+	GetAwsBillingAccountWithResponse(ctx context.Context, id AwsBillingAccountId, params *GetAwsBillingAccountParams, reqEditors ...RequestEditorFn) (*GetAwsBillingAccountResp, error)
+
 	// ResolveAwsBillingRequirementsWithBodyWithResponse Resolve AWS billing onboarding requirements
 	//
 	// Returns what DoiT needs in an AWS management (payer) account to
@@ -3974,6 +7701,694 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /onboarding/v2/cloud-connect/azure/requirements (the `ResolveAzureCloudConnectRequirements` operationId).
 	ResolveAzureCloudConnectRequirementsWithResponse(ctx context.Context, params *ResolveAzureCloudConnectRequirementsParams, body ResolveAzureCloudConnectRequirementsJSONRequestBody, reqEditors ...RequestEditorFn) (*ResolveAzureCloudConnectRequirementsResp, error)
+}
+
+// CreateAwsBillingAccountResp200Headers the declared response headers of an HTTP 200 response for CreateAwsBillingAccount
+type CreateAwsBillingAccountResp200Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XDryRun             *bool
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// CreateAwsBillingAccountResp201Headers the declared response headers of an HTTP 201 response for CreateAwsBillingAccount
+type CreateAwsBillingAccountResp201Headers struct {
+	ContentLanguage     *string
+	ETag                *string
+	Location            *string
+	RequestId           *RequestID
+	RetryAfter          *int
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// CreateAwsBillingAccountResp400Headers the declared response headers of an HTTP 400 response for CreateAwsBillingAccount
+type CreateAwsBillingAccountResp400Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// CreateAwsBillingAccountResp401Headers the declared response headers of an HTTP 401 response for CreateAwsBillingAccount
+type CreateAwsBillingAccountResp401Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	WWWAuthenticate     *string
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// CreateAwsBillingAccountResp403Headers the declared response headers of an HTTP 403 response for CreateAwsBillingAccount
+type CreateAwsBillingAccountResp403Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// CreateAwsBillingAccountResp409Headers the declared response headers of an HTTP 409 response for CreateAwsBillingAccount
+type CreateAwsBillingAccountResp409Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	RetryAfter          *int
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// CreateAwsBillingAccountResp413Headers the declared response headers of an HTTP 413 response for CreateAwsBillingAccount
+type CreateAwsBillingAccountResp413Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// CreateAwsBillingAccountResp415Headers the declared response headers of an HTTP 415 response for CreateAwsBillingAccount
+type CreateAwsBillingAccountResp415Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// CreateAwsBillingAccountResp422Headers the declared response headers of an HTTP 422 response for CreateAwsBillingAccount
+type CreateAwsBillingAccountResp422Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// CreateAwsBillingAccountResp429Headers the declared response headers of an HTTP 429 response for CreateAwsBillingAccount
+type CreateAwsBillingAccountResp429Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	RetryAfter          *int
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// CreateAwsBillingAccountResp500Headers the declared response headers of an HTTP 500 response for CreateAwsBillingAccount
+type CreateAwsBillingAccountResp500Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// CreateAwsBillingAccountResp503Headers the declared response headers of an HTTP 503 response for CreateAwsBillingAccount
+type CreateAwsBillingAccountResp503Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	RetryAfter          *int
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+type CreateAwsBillingAccountResp struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AwsBillingAccountPreview
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *AwsBillingAccount
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthorized
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *AwsBillingCreateConflict
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *RequestTooLarge
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *UnsupportedMediaType
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *AwsBillingCreateUnprocessable
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *RateLimited
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *InternalServerError
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *ServiceUnavailable
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *CreateAwsBillingAccountResp200Headers
+	// Headers201 the parsed response headers for an HTTP 201 response
+	Headers201 *CreateAwsBillingAccountResp201Headers
+	// Headers400 the parsed response headers for an HTTP 400 response
+	Headers400 *CreateAwsBillingAccountResp400Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *CreateAwsBillingAccountResp401Headers
+	// Headers403 the parsed response headers for an HTTP 403 response
+	Headers403 *CreateAwsBillingAccountResp403Headers
+	// Headers409 the parsed response headers for an HTTP 409 response
+	Headers409 *CreateAwsBillingAccountResp409Headers
+	// Headers413 the parsed response headers for an HTTP 413 response
+	Headers413 *CreateAwsBillingAccountResp413Headers
+	// Headers415 the parsed response headers for an HTTP 415 response
+	Headers415 *CreateAwsBillingAccountResp415Headers
+	// Headers422 the parsed response headers for an HTTP 422 response
+	Headers422 *CreateAwsBillingAccountResp422Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *CreateAwsBillingAccountResp429Headers
+	// Headers500 the parsed response headers for an HTTP 500 response
+	Headers500 *CreateAwsBillingAccountResp500Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CreateAwsBillingAccountResp503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CreateAwsBillingAccountResp) GetJSON200() *AwsBillingAccountPreview {
+	return r.JSON200
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateAwsBillingAccountResp) GetJSON201() *AwsBillingAccount {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r CreateAwsBillingAccountResp) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r CreateAwsBillingAccountResp) GetApplicationproblemJSON401() *Unauthorized {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r CreateAwsBillingAccountResp) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r CreateAwsBillingAccountResp) GetApplicationproblemJSON409() *AwsBillingCreateConflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r CreateAwsBillingAccountResp) GetApplicationproblemJSON413() *RequestTooLarge {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r CreateAwsBillingAccountResp) GetApplicationproblemJSON415() *UnsupportedMediaType {
+	return r.ApplicationproblemJSON415
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r CreateAwsBillingAccountResp) GetApplicationproblemJSON422() *AwsBillingCreateUnprocessable {
+	return r.ApplicationproblemJSON422
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r CreateAwsBillingAccountResp) GetApplicationproblemJSON429() *RateLimited {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r CreateAwsBillingAccountResp) GetApplicationproblemJSON500() *InternalServerError {
+	return r.ApplicationproblemJSON500
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r CreateAwsBillingAccountResp) GetApplicationproblemJSON503() *ServiceUnavailable {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateAwsBillingAccountResp) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateAwsBillingAccountResp) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateAwsBillingAccountResp) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateAwsBillingAccountResp) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// DeleteAwsBillingAccountResp204Headers the declared response headers of an HTTP 204 response for DeleteAwsBillingAccount
+type DeleteAwsBillingAccountResp204Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XDryRun             *bool
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// DeleteAwsBillingAccountResp400Headers the declared response headers of an HTTP 400 response for DeleteAwsBillingAccount
+type DeleteAwsBillingAccountResp400Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// DeleteAwsBillingAccountResp401Headers the declared response headers of an HTTP 401 response for DeleteAwsBillingAccount
+type DeleteAwsBillingAccountResp401Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	WWWAuthenticate     *string
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// DeleteAwsBillingAccountResp403Headers the declared response headers of an HTTP 403 response for DeleteAwsBillingAccount
+type DeleteAwsBillingAccountResp403Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// DeleteAwsBillingAccountResp404Headers the declared response headers of an HTTP 404 response for DeleteAwsBillingAccount
+type DeleteAwsBillingAccountResp404Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// DeleteAwsBillingAccountResp409Headers the declared response headers of an HTTP 409 response for DeleteAwsBillingAccount
+type DeleteAwsBillingAccountResp409Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// DeleteAwsBillingAccountResp412Headers the declared response headers of an HTTP 412 response for DeleteAwsBillingAccount
+type DeleteAwsBillingAccountResp412Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// DeleteAwsBillingAccountResp422Headers the declared response headers of an HTTP 422 response for DeleteAwsBillingAccount
+type DeleteAwsBillingAccountResp422Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// DeleteAwsBillingAccountResp428Headers the declared response headers of an HTTP 428 response for DeleteAwsBillingAccount
+type DeleteAwsBillingAccountResp428Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// DeleteAwsBillingAccountResp429Headers the declared response headers of an HTTP 429 response for DeleteAwsBillingAccount
+type DeleteAwsBillingAccountResp429Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	RetryAfter          *int
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// DeleteAwsBillingAccountResp500Headers the declared response headers of an HTTP 500 response for DeleteAwsBillingAccount
+type DeleteAwsBillingAccountResp500Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// DeleteAwsBillingAccountResp503Headers the declared response headers of an HTTP 503 response for DeleteAwsBillingAccount
+type DeleteAwsBillingAccountResp503Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	RetryAfter          *int
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+type DeleteAwsBillingAccountResp struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthorized
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
+	// ApplicationproblemJSON412 the response for an HTTP 412 `application/problem+json` response
+	ApplicationproblemJSON412 *PreconditionFailed
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *UnprocessableContent
+	// ApplicationproblemJSON428 the response for an HTTP 428 `application/problem+json` response
+	ApplicationproblemJSON428 *PreconditionRequired
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *RateLimited
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *InternalServerError
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *ServiceUnavailable
+	// Headers204 the parsed response headers for an HTTP 204 response
+	Headers204 *DeleteAwsBillingAccountResp204Headers
+	// Headers400 the parsed response headers for an HTTP 400 response
+	Headers400 *DeleteAwsBillingAccountResp400Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *DeleteAwsBillingAccountResp401Headers
+	// Headers403 the parsed response headers for an HTTP 403 response
+	Headers403 *DeleteAwsBillingAccountResp403Headers
+	// Headers404 the parsed response headers for an HTTP 404 response
+	Headers404 *DeleteAwsBillingAccountResp404Headers
+	// Headers409 the parsed response headers for an HTTP 409 response
+	Headers409 *DeleteAwsBillingAccountResp409Headers
+	// Headers412 the parsed response headers for an HTTP 412 response
+	Headers412 *DeleteAwsBillingAccountResp412Headers
+	// Headers422 the parsed response headers for an HTTP 422 response
+	Headers422 *DeleteAwsBillingAccountResp422Headers
+	// Headers428 the parsed response headers for an HTTP 428 response
+	Headers428 *DeleteAwsBillingAccountResp428Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *DeleteAwsBillingAccountResp429Headers
+	// Headers500 the parsed response headers for an HTTP 500 response
+	Headers500 *DeleteAwsBillingAccountResp500Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *DeleteAwsBillingAccountResp503Headers
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r DeleteAwsBillingAccountResp) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r DeleteAwsBillingAccountResp) GetApplicationproblemJSON401() *Unauthorized {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r DeleteAwsBillingAccountResp) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r DeleteAwsBillingAccountResp) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r DeleteAwsBillingAccountResp) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON412 returns the response for an HTTP 412 `application/problem+json` response
+func (r DeleteAwsBillingAccountResp) GetApplicationproblemJSON412() *PreconditionFailed {
+	return r.ApplicationproblemJSON412
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r DeleteAwsBillingAccountResp) GetApplicationproblemJSON422() *UnprocessableContent {
+	return r.ApplicationproblemJSON422
+}
+
+// GetApplicationproblemJSON428 returns the response for an HTTP 428 `application/problem+json` response
+func (r DeleteAwsBillingAccountResp) GetApplicationproblemJSON428() *PreconditionRequired {
+	return r.ApplicationproblemJSON428
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r DeleteAwsBillingAccountResp) GetApplicationproblemJSON429() *RateLimited {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r DeleteAwsBillingAccountResp) GetApplicationproblemJSON500() *InternalServerError {
+	return r.ApplicationproblemJSON500
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r DeleteAwsBillingAccountResp) GetApplicationproblemJSON503() *ServiceUnavailable {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteAwsBillingAccountResp) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteAwsBillingAccountResp) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteAwsBillingAccountResp) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteAwsBillingAccountResp) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetAwsBillingAccountResp200Headers the declared response headers of an HTTP 200 response for GetAwsBillingAccount
+type GetAwsBillingAccountResp200Headers struct {
+	ContentLanguage     *string
+	ETag                *string
+	RequestId           *RequestID
+	RetryAfter          *int
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// GetAwsBillingAccountResp400Headers the declared response headers of an HTTP 400 response for GetAwsBillingAccount
+type GetAwsBillingAccountResp400Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// GetAwsBillingAccountResp401Headers the declared response headers of an HTTP 401 response for GetAwsBillingAccount
+type GetAwsBillingAccountResp401Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	WWWAuthenticate     *string
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// GetAwsBillingAccountResp403Headers the declared response headers of an HTTP 403 response for GetAwsBillingAccount
+type GetAwsBillingAccountResp403Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// GetAwsBillingAccountResp404Headers the declared response headers of an HTTP 404 response for GetAwsBillingAccount
+type GetAwsBillingAccountResp404Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// GetAwsBillingAccountResp429Headers the declared response headers of an HTTP 429 response for GetAwsBillingAccount
+type GetAwsBillingAccountResp429Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	RetryAfter          *int
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// GetAwsBillingAccountResp500Headers the declared response headers of an HTTP 500 response for GetAwsBillingAccount
+type GetAwsBillingAccountResp500Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// GetAwsBillingAccountResp503Headers the declared response headers of an HTTP 503 response for GetAwsBillingAccount
+type GetAwsBillingAccountResp503Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	RetryAfter          *int
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+type GetAwsBillingAccountResp struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AwsBillingAccount
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthorized
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *RateLimited
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *InternalServerError
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *ServiceUnavailable
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetAwsBillingAccountResp200Headers
+	// Headers400 the parsed response headers for an HTTP 400 response
+	Headers400 *GetAwsBillingAccountResp400Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *GetAwsBillingAccountResp401Headers
+	// Headers403 the parsed response headers for an HTTP 403 response
+	Headers403 *GetAwsBillingAccountResp403Headers
+	// Headers404 the parsed response headers for an HTTP 404 response
+	Headers404 *GetAwsBillingAccountResp404Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *GetAwsBillingAccountResp429Headers
+	// Headers500 the parsed response headers for an HTTP 500 response
+	Headers500 *GetAwsBillingAccountResp500Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *GetAwsBillingAccountResp503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAwsBillingAccountResp) GetJSON200() *AwsBillingAccount {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r GetAwsBillingAccountResp) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetAwsBillingAccountResp) GetApplicationproblemJSON401() *Unauthorized {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetAwsBillingAccountResp) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetAwsBillingAccountResp) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r GetAwsBillingAccountResp) GetApplicationproblemJSON429() *RateLimited {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r GetAwsBillingAccountResp) GetApplicationproblemJSON500() *InternalServerError {
+	return r.ApplicationproblemJSON500
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r GetAwsBillingAccountResp) GetApplicationproblemJSON503() *ServiceUnavailable {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAwsBillingAccountResp) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAwsBillingAccountResp) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAwsBillingAccountResp) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAwsBillingAccountResp) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 // ResolveAwsBillingRequirementsResp200Headers the declared response headers of an HTTP 200 response for ResolveAwsBillingRequirements
@@ -5806,6 +10221,235 @@ func (r ResolveAzureCloudConnectRequirementsResp) ContentType() string {
 	return ""
 }
 
+// CreateAwsBillingAccountWithBodyWithResponse Start onboarding an AWS billing account
+//
+// Starts onboarding an AWS management (payer) account's Data Export or
+// Cost and Usage Report for DoiT billing, and returns the CloudFormation
+// stack to deploy in that account: `stack.templateUrl` with
+// `stack.parameters`, or `stack.quickCreateUrl`. The stack creates the
+// `doitintl_cmp` role, whose external ID is
+// `stack.parameters.CustomerId`. The DoiT account is created first; the
+// stack is deployed with what it returns.
+//
+// With `exportName` (and `exportVersion`: `2.0` for a Data Export, used
+// when it's omitted, or `1.0` for a legacy Cost and Usage Report), billing is
+// activated without another call: once the stack is deployed, the
+// discovery that finds the named export activates billing with it, and
+// the account reads `active`. Only an export writing to the account's
+// `s3Bucket` is activated. Poll the account until then, at its
+// `Retry-After` interval while it carries one. A discovered export list
+// without the named export reads `activation_failed` with an
+// `export_not_found` error naming the exports found, and
+// `next: fix_export`: create the export in AWS or change the name with
+// `PATCH`, and the next discovery activates it.
+//
+// With `readyToActivate: true` (requires `exportName`), no stack is
+// deployed: the caller has already created, for example with Terraform,
+// the `doitintl_cmp` role, its trust and permission policies (returned by
+// `resolveAwsBillingRequirements`), and the export writing to `s3Bucket`.
+// DoiT then reaches the role, discovers the account's exports once,
+// without retries, and activates billing with the named export within
+// the request. A role created moments before may not be assumable yet,
+// as IAM takes a few seconds to propagate it: when the role can't be
+// assumed or looked up, DoiT tries it once more after 30 seconds before
+// failing. Success returns `201` with the account `active`,
+// `readyToActivate: true`, `stack.state: skipped` and `activation`, what
+// DoiT triggered after activating; only the response of a create that
+// activated billing, or repeated one for an active account, carries
+// `activation`. A failure keeps the account with the error recorded in
+// `errors` and returns `422 onboarding.billing_activation_failed`, with
+// the reason in `details[].issue` and the step in `details[].step`: the
+// recorded error type when the role can't be assumed or trusted, or
+// discovery fails (for example `role_not_assumable`, or `general` at
+// `export_refresh` when no export in the bucket meets the requirements,
+// with the validation failures in `detail`), and `export_not_found`
+// when the named export isn't among the discovered ones. Fix
+// the cause in AWS and repeat the create with a new `Idempotency-Key`:
+// a failed response is replayed for the same key. Until billing is
+// active, the repeat may also correct `s3Bucket` or the export, since a
+// failed create never reached the caller's state. The repeat clears the
+// recorded errors and discovers and activates again; once billing is
+// active, a repeat returns `201` with the account without discovering
+// again. A failure on DoiT's side answers `500`, which isn't stored for
+// the `Idempotency-Key`.
+// `409 onboarding.billing_account_busy` means another operation, such as
+// a stack callback, holds the account; retry later, honouring
+// `Retry-After` if present. The busy answer isn't stored for the
+// `Idempotency-Key`, so the retry may reuse it.
+//
+// With `dryRun=true`, `readyToActivate` is validated and the same
+// account checks run, but DoiT doesn't reach AWS: the role, the
+// discovery and the activation aren't checked, so the real create can
+// still return the `409` and `422` above. The preview reads
+// `readyToActivate: true`, `stack.state: skipped` and `next: discover`.
+//
+// Create is idempotent on the account: repeating it with the same body
+// returns the same account with `201`. Another `s3Bucket` or export for
+// an account already onboarding returns
+// `409 conflict` with `details[].issue: use_patch` and `details[].field`
+// naming it (change them with `PATCH`), or `issue: billing_active` once
+// billing is active. Another `readyToActivate` value returns
+// `409 conflict` with `issue: delete_required` and `field:
+// readyToActivate`, or `issue: billing_active` once billing is active:
+// `PATCH` doesn't change it, so delete the account to onboard it the
+// other way. An
+// account connected to another DoiT customer returns
+// `409 onboarding.billing_account_already_connected`. Resellers, their
+// customers and a reseller's shared payer onboard in the DoiT Console;
+// the API returns `403 onboarding.billing_customer_type_unsupported`. With
+// `dryRun=true` it runs the same checks and returns `200` with
+// `AwsBillingAccountPreview` and `X-Dry-Run: true`, the account it would
+// create with `id` and `etag` `null`, without writing.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /onboarding/v2/billing/aws/accounts (the `CreateAwsBillingAccount` operationId).
+func (c *ClientWithResponses) CreateAwsBillingAccountWithBodyWithResponse(ctx context.Context, params *CreateAwsBillingAccountParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAwsBillingAccountResp, error) {
+	rsp, err := c.CreateAwsBillingAccountWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateAwsBillingAccountResp(rsp)
+}
+
+// CreateAwsBillingAccountWithResponse Start onboarding an AWS billing account
+//
+// Starts onboarding an AWS management (payer) account's Data Export or
+// Cost and Usage Report for DoiT billing, and returns the CloudFormation
+// stack to deploy in that account: `stack.templateUrl` with
+// `stack.parameters`, or `stack.quickCreateUrl`. The stack creates the
+// `doitintl_cmp` role, whose external ID is
+// `stack.parameters.CustomerId`. The DoiT account is created first; the
+// stack is deployed with what it returns.
+//
+// With `exportName` (and `exportVersion`: `2.0` for a Data Export, used
+// when it's omitted, or `1.0` for a legacy Cost and Usage Report), billing is
+// activated without another call: once the stack is deployed, the
+// discovery that finds the named export activates billing with it, and
+// the account reads `active`. Only an export writing to the account's
+// `s3Bucket` is activated. Poll the account until then, at its
+// `Retry-After` interval while it carries one. A discovered export list
+// without the named export reads `activation_failed` with an
+// `export_not_found` error naming the exports found, and
+// `next: fix_export`: create the export in AWS or change the name with
+// `PATCH`, and the next discovery activates it.
+//
+// With `readyToActivate: true` (requires `exportName`), no stack is
+// deployed: the caller has already created, for example with Terraform,
+// the `doitintl_cmp` role, its trust and permission policies (returned by
+// `resolveAwsBillingRequirements`), and the export writing to `s3Bucket`.
+// DoiT then reaches the role, discovers the account's exports once,
+// without retries, and activates billing with the named export within
+// the request. A role created moments before may not be assumable yet,
+// as IAM takes a few seconds to propagate it: when the role can't be
+// assumed or looked up, DoiT tries it once more after 30 seconds before
+// failing. Success returns `201` with the account `active`,
+// `readyToActivate: true`, `stack.state: skipped` and `activation`, what
+// DoiT triggered after activating; only the response of a create that
+// activated billing, or repeated one for an active account, carries
+// `activation`. A failure keeps the account with the error recorded in
+// `errors` and returns `422 onboarding.billing_activation_failed`, with
+// the reason in `details[].issue` and the step in `details[].step`: the
+// recorded error type when the role can't be assumed or trusted, or
+// discovery fails (for example `role_not_assumable`, or `general` at
+// `export_refresh` when no export in the bucket meets the requirements,
+// with the validation failures in `detail`), and `export_not_found`
+// when the named export isn't among the discovered ones. Fix
+// the cause in AWS and repeat the create with a new `Idempotency-Key`:
+// a failed response is replayed for the same key. Until billing is
+// active, the repeat may also correct `s3Bucket` or the export, since a
+// failed create never reached the caller's state. The repeat clears the
+// recorded errors and discovers and activates again; once billing is
+// active, a repeat returns `201` with the account without discovering
+// again. A failure on DoiT's side answers `500`, which isn't stored for
+// the `Idempotency-Key`.
+// `409 onboarding.billing_account_busy` means another operation, such as
+// a stack callback, holds the account; retry later, honouring
+// `Retry-After` if present. The busy answer isn't stored for the
+// `Idempotency-Key`, so the retry may reuse it.
+//
+// With `dryRun=true`, `readyToActivate` is validated and the same
+// account checks run, but DoiT doesn't reach AWS: the role, the
+// discovery and the activation aren't checked, so the real create can
+// still return the `409` and `422` above. The preview reads
+// `readyToActivate: true`, `stack.state: skipped` and `next: discover`.
+//
+// Create is idempotent on the account: repeating it with the same body
+// returns the same account with `201`. Another `s3Bucket` or export for
+// an account already onboarding returns
+// `409 conflict` with `details[].issue: use_patch` and `details[].field`
+// naming it (change them with `PATCH`), or `issue: billing_active` once
+// billing is active. Another `readyToActivate` value returns
+// `409 conflict` with `issue: delete_required` and `field:
+// readyToActivate`, or `issue: billing_active` once billing is active:
+// `PATCH` doesn't change it, so delete the account to onboard it the
+// other way. An
+// account connected to another DoiT customer returns
+// `409 onboarding.billing_account_already_connected`. Resellers, their
+// customers and a reseller's shared payer onboard in the DoiT Console;
+// the API returns `403 onboarding.billing_customer_type_unsupported`. With
+// `dryRun=true` it runs the same checks and returns `200` with
+// `AwsBillingAccountPreview` and `X-Dry-Run: true`, the account it would
+// create with `id` and `etag` `null`, without writing.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /onboarding/v2/billing/aws/accounts (the `CreateAwsBillingAccount` operationId).
+func (c *ClientWithResponses) CreateAwsBillingAccountWithResponse(ctx context.Context, params *CreateAwsBillingAccountParams, body CreateAwsBillingAccountJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAwsBillingAccountResp, error) {
+	rsp, err := c.CreateAwsBillingAccount(ctx, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateAwsBillingAccountResp(rsp)
+}
+
+// DeleteAwsBillingAccountWithResponse Delete an AWS billing account
+//
+// Removes the account's onboarding, the assets of the payer and its
+// member accounts, and its billing connection, as the Console's reset
+// does, so the account can be onboarded again. An account that isn't
+// onboarding returns `404 not_found`, which a retried destroy treats as
+// already gone. Returns `409 delete_blocked_by_dependencies`,
+// listing each account in `details[].accountId` (at most 20), while a
+// Cloud Connect feature connection uses those assets: delete those
+// connections first. A reseller's shared payer returns
+// `403 onboarding.billing_customer_type_unsupported`. Requires
+// `If-Match`. With `dryRun=true` it runs the same checks and returns
+// `204` with `X-Dry-Run: true` without removing anything. The
+// CloudFormation stack, its role and the exports stay in the customer's
+// AWS account.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /onboarding/v2/billing/aws/accounts/{id} (the `DeleteAwsBillingAccount` operationId).
+func (c *ClientWithResponses) DeleteAwsBillingAccountWithResponse(ctx context.Context, id AwsBillingAccountId, params *DeleteAwsBillingAccountParams, reqEditors ...RequestEditorFn) (*DeleteAwsBillingAccountResp, error) {
+	rsp, err := c.DeleteAwsBillingAccount(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteAwsBillingAccountResp(rsp)
+}
+
+// GetAwsBillingAccountWithResponse Get an AWS billing account
+//
+// Returns the account's onboarding: `state`, `next` (the caller's next
+// step), the stack to deploy, the discovered exports, the recorded errors
+// and, once active, `activateTime`. While the account waits for its stack
+// or an export the response carries `Retry-After` (30 seconds); without
+// it, follow `next`. An account that isn't onboarding for the customer
+// returns `404 not_found`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /onboarding/v2/billing/aws/accounts/{id} (the `GetAwsBillingAccount` operationId).
+func (c *ClientWithResponses) GetAwsBillingAccountWithResponse(ctx context.Context, id AwsBillingAccountId, params *GetAwsBillingAccountParams, reqEditors ...RequestEditorFn) (*GetAwsBillingAccountResp, error) {
+	rsp, err := c.GetAwsBillingAccount(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAwsBillingAccountResp(rsp)
+}
+
 // ResolveAwsBillingRequirementsWithBodyWithResponse Resolve AWS billing onboarding requirements
 //
 // Returns what DoiT needs in an AWS management (payer) account to
@@ -6051,6 +10695,1627 @@ func (c *ClientWithResponses) ResolveAzureCloudConnectRequirementsWithResponse(c
 		return nil, err
 	}
 	return ParseResolveAzureCloudConnectRequirementsResp(rsp)
+}
+
+// ParseCreateAwsBillingAccountResp parses an HTTP response from a CreateAwsBillingAccountWithResponse call
+func ParseCreateAwsBillingAccountResp(rsp *http.Response) (*CreateAwsBillingAccountResp, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateAwsBillingAccountResp{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AwsBillingAccountPreview
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest AwsBillingAccount
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest AwsBillingCreateConflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest RequestTooLarge
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest UnsupportedMediaType
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest AwsBillingCreateUnprocessable
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimited
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers CreateAwsBillingAccountResp200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-Dry-Run"); len(values) > 0 {
+			var value bool
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-Dry-Run", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XDryRun = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 201:
+		var headers CreateAwsBillingAccountResp201Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "uri-reference"}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers201 = &headers
+	case rsp.StatusCode == 400:
+		var headers CreateAwsBillingAccountResp400Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers400 = &headers
+	case rsp.StatusCode == 401:
+		var headers CreateAwsBillingAccountResp401Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 403:
+		var headers CreateAwsBillingAccountResp403Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers403 = &headers
+	case rsp.StatusCode == 409:
+		var headers CreateAwsBillingAccountResp409Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers409 = &headers
+	case rsp.StatusCode == 413:
+		var headers CreateAwsBillingAccountResp413Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers413 = &headers
+	case rsp.StatusCode == 415:
+		var headers CreateAwsBillingAccountResp415Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers415 = &headers
+	case rsp.StatusCode == 422:
+		var headers CreateAwsBillingAccountResp422Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers422 = &headers
+	case rsp.StatusCode == 429:
+		var headers CreateAwsBillingAccountResp429Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 500:
+		var headers CreateAwsBillingAccountResp500Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers500 = &headers
+	case rsp.StatusCode == 503:
+		var headers CreateAwsBillingAccountResp503Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseDeleteAwsBillingAccountResp parses an HTTP response from a DeleteAwsBillingAccountWithResponse call
+func ParseDeleteAwsBillingAccountResp(rsp *http.Response) (*DeleteAwsBillingAccountResp, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteAwsBillingAccountResp{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 412:
+		var dest PreconditionFailed
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON412 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest UnprocessableContent
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 428:
+		var dest PreconditionRequired
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON428 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimited
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		var headers DeleteAwsBillingAccountResp204Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-Dry-Run"); len(values) > 0 {
+			var value bool
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-Dry-Run", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XDryRun = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers204 = &headers
+	case rsp.StatusCode == 400:
+		var headers DeleteAwsBillingAccountResp400Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers400 = &headers
+	case rsp.StatusCode == 401:
+		var headers DeleteAwsBillingAccountResp401Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 403:
+		var headers DeleteAwsBillingAccountResp403Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers403 = &headers
+	case rsp.StatusCode == 404:
+		var headers DeleteAwsBillingAccountResp404Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers404 = &headers
+	case rsp.StatusCode == 409:
+		var headers DeleteAwsBillingAccountResp409Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers409 = &headers
+	case rsp.StatusCode == 412:
+		var headers DeleteAwsBillingAccountResp412Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers412 = &headers
+	case rsp.StatusCode == 422:
+		var headers DeleteAwsBillingAccountResp422Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers422 = &headers
+	case rsp.StatusCode == 428:
+		var headers DeleteAwsBillingAccountResp428Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers428 = &headers
+	case rsp.StatusCode == 429:
+		var headers DeleteAwsBillingAccountResp429Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 500:
+		var headers DeleteAwsBillingAccountResp500Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers500 = &headers
+	case rsp.StatusCode == 503:
+		var headers DeleteAwsBillingAccountResp503Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetAwsBillingAccountResp parses an HTTP response from a GetAwsBillingAccountWithResponse call
+func ParseGetAwsBillingAccountResp(rsp *http.Response) (*GetAwsBillingAccountResp, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAwsBillingAccountResp{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AwsBillingAccount
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimited
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetAwsBillingAccountResp200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 400:
+		var headers GetAwsBillingAccountResp400Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers400 = &headers
+	case rsp.StatusCode == 401:
+		var headers GetAwsBillingAccountResp401Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 403:
+		var headers GetAwsBillingAccountResp403Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers403 = &headers
+	case rsp.StatusCode == 404:
+		var headers GetAwsBillingAccountResp404Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers404 = &headers
+	case rsp.StatusCode == 429:
+		var headers GetAwsBillingAccountResp429Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 500:
+		var headers GetAwsBillingAccountResp500Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers500 = &headers
+	case rsp.StatusCode == 503:
+		var headers GetAwsBillingAccountResp503Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
 }
 
 // ParseResolveAwsBillingRequirementsResp parses an HTTP response from a ResolveAwsBillingRequirementsWithResponse call
