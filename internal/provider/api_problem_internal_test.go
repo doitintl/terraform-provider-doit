@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -98,6 +100,23 @@ func TestAPIErrorDetail(t *testing.T) {
 		"- bare (only a message)"
 	if entitled != wantEntitled {
 		t.Errorf("apiErrorDetail(details with featureId and message) =\n%s\nwant\n%s", entitled, wantEntitled)
+	}
+
+	// AWS billing details carry the failed step and the accounts a delete is
+	// blocked by.
+	billing := apiErrorDetail("Could not onboard",
+		testFailure(422, nil, `{"code":"onboarding.billing_activation_failed","details":[{"field":"exportName","issue":"export_not_found","step":"activation"},{"issue":"role_not_assumable","step":"export_discovery"}]}`))
+	if want := "Could not onboard: The API refused the request (HTTP 422, onboarding.billing_activation_failed).\n\n" +
+		"- exportName: export_not_found (step activation)\n" +
+		"- role_not_assumable (step export_discovery)"; billing != want {
+		t.Errorf("apiErrorDetail(steps) =\n%s\nwant\n%s", billing, want)
+	}
+	blocked := apiErrorDetail("Could not delete",
+		testFailure(409, nil, `{"code":"delete_blocked_by_dependencies","details":[{"issue":"dependent_resource","accountId":"111111111111"},{"issue":"dependent_resource","field":"id","accountId":"222222222222"}]}`))
+	if want := "Could not delete: The API refused the request (HTTP 409, delete_blocked_by_dependencies).\n\n" +
+		"- account 111111111111: dependent_resource\n" +
+		"- account 222222222222: dependent_resource"; blocked != want {
+		t.Errorf("apiErrorDetail(accounts) =\n%s\nwant\n%s", blocked, want)
 	}
 
 	minimal := apiErrorDetail("Could not read", testFailure(404, nil, `{"code":"not_found"}`))
@@ -353,4 +372,131 @@ func TestRetryOnProblemCodes(t *testing.T) {
 			})
 		})
 	}
+}
+
+// TestRetryOnProblemCodesRegardlessOfFlag: a listed code is retried whatever
+// its retryable field says (onboarding.billing_account_busy is documented as
+// "retry later" but carries retryable: false); everything else is returned at
+// once, as for retryOnProblemCodes.
+func TestRetryOnProblemCodesRegardlessOfFlag(t *testing.T) {
+	codes := []string{"onboarding.billing_account_busy"}
+
+	for _, tt := range []struct {
+		name      string
+		retryable *bool
+	}{
+		{"retryable false", new(false)},
+		{"retryable true", new(true)},
+		{"retryable missing", nil},
+	} {
+		t.Run("listed code, "+tt.name+", is retried with a new key, honouring Retry-After", func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				ctx, cancel := context.WithTimeout(t.Context(), retryTripwire)
+				defer cancel()
+				var keys []string
+				start := time.Now()
+				err := retryOnProblemCodesRegardlessOfFlag(ctx, codes, func(key string) error {
+					keys = append(keys, key)
+					switch len(keys) {
+					case 1:
+						return problemRefusal("onboarding.billing_account_busy", tt.retryable, http.Header{"Retry-After": {"7"}})
+					case 2:
+						return problemRefusal("onboarding.billing_account_busy", tt.retryable, nil)
+					}
+					return nil
+				})
+				if err != nil {
+					t.Fatalf("error = %v, want success on the third attempt", err)
+				}
+				if elapsed, want := time.Since(start), 7*time.Second+problemRetryInterval; elapsed != want {
+					t.Errorf("elapsed = %v, want %v (Retry-After, then problemRetryInterval)", elapsed, want)
+				}
+				sorted := slices.Clone(keys)
+				slices.Sort(sorted)
+				if len(keys) != 3 || len(slices.Compact(sorted)) != 3 || slices.Contains(keys, "") {
+					t.Errorf("keys = %q, want three distinct non-empty keys", keys)
+				}
+			})
+		})
+	}
+
+	for _, tt := range []struct {
+		name string
+		err  error
+	}{
+		{"unlisted code", problemRefusal("onboarding.billing_activation_failed", new(false), nil)},
+		{"not a problem", errors.New("dial tcp: connection refused")},
+		{"500 with a listed code", testFailure(500, nil, `{"code":"onboarding.billing_account_busy","retryable":false}`)},
+	} {
+		t.Run(tt.name+" is returned at once", func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				ctx, cancel := context.WithTimeout(t.Context(), retryTripwire)
+				defer cancel()
+				calls := 0
+				start := time.Now()
+				err := retryOnProblemCodesRegardlessOfFlag(ctx, codes, func(string) error {
+					calls++
+					return tt.err
+				})
+				if calls != 1 || err != tt.err { //nolint:errorlint // the very error must come back unwrapped
+					t.Errorf("calls = %d, error = %v; want 1 call returning the error", calls, err)
+				}
+				if elapsed := time.Since(start); elapsed != 0 {
+					t.Errorf("elapsed = %v, want no wait", elapsed)
+				}
+			})
+		})
+	}
+
+	// A Retry-After above maxRetryAfter is waited for maxRetryAfter (the cap
+	// parseRetryAfter applies to every retry): the attempt comes early, is
+	// refused again with the remaining delay, and the next one succeeds at the
+	// server's time.
+	t.Run("Retry-After above the cap", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), retryTripwire)
+			defer cancel()
+			start := time.Now()
+			var waits []time.Duration
+			err := retryOnProblemCodesRegardlessOfFlag(ctx, codes, func(string) error {
+				waits = append(waits, time.Since(start))
+				if remaining := 120*time.Second - time.Since(start); remaining > 0 {
+					return problemRefusal("onboarding.billing_account_busy", new(false),
+						http.Header{"Retry-After": {strconv.Itoa(int(remaining.Seconds()))}})
+				}
+				return nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := []time.Duration{0, maxRetryAfter, 120 * time.Second}; !slices.Equal(waits, want) {
+				t.Errorf("attempts at %v, want %v", waits, want)
+			}
+		})
+	})
+
+	t.Run("deadline during the wait reports the refusal", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), time.Minute+3*time.Second)
+			defer cancel()
+			calls := 0
+			start := time.Now()
+			err := retryOnProblemCodesRegardlessOfFlag(ctx, codes, func(string) error {
+				calls++
+				return problemRefusal("onboarding.billing_account_busy", new(false), nil)
+			})
+			if !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "onboarding.billing_account_busy") {
+				t.Errorf("error = %v, want the deadline with the busy refusal attached", err)
+			}
+			if _, ok := problemFromError(err); ok {
+				t.Error("problemFromError reports the refusal; a timeout must not read as a final refusal")
+			}
+			if elapsed, want := time.Since(start), time.Minute+3*time.Second; elapsed != want {
+				t.Errorf("elapsed = %v, want %v", elapsed, want)
+			}
+			if calls != 5 {
+				t.Errorf("calls = %d, want 5 (at 0, 15, 30, 45 and 60s)", calls)
+			}
+		})
+	})
 }

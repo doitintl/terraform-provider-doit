@@ -204,6 +204,7 @@ jobs:
           TEST_AZURE_TENANT_ID: ${{ vars.TEST_AZURE_TENANT_ID }}
           TEST_AZURE_MANAGEMENT_GROUP_ID: ${{ vars.TEST_AZURE_MANAGEMENT_GROUP_ID }}
           TEST_AZURE_MANAGEMENT_GROUP_ID_2: ${{ vars.TEST_AZURE_MANAGEMENT_GROUP_ID_2 }}
+          TEST_AWS_BILLING_EXPORT_NAME: ${{ vars.TEST_AWS_BILLING_EXPORT_NAME }}
           # A cloud that gets tests adds its variables here.
         run: make testacc-onboarding CLOUD="$CLOUD"
 

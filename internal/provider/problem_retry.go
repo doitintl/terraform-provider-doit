@@ -33,7 +33,9 @@ import (
 // request had no effect.
 //
 // The wait between attempts is the response's Retry-After when usable, else
-// problemRetryInterval.
+// problemRetryInterval. Retry-After is capped at maxRetryAfter (as for every
+// retry, see parseRetryAfter): a longer one makes the next attempt come early,
+// and the refusal it gets carries the remaining delay.
 //
 // When ctx ends after a refusal, during the wait or by cutting off the next
 // attempt, the result wraps ctx.Err() together with the last response: the
@@ -47,6 +49,25 @@ import (
 // answer, and a user who waited out the timeout needs it to see why the
 // retries never succeeded.
 func retryOnProblemCodes(ctx context.Context, codes []string, call func(idempotencyKey string) error) error {
+	return retryRefusals(ctx, func(err error) (*apiProblem, bool) { return retryableRefusal(err, codes) }, call)
+}
+
+// retryOnProblemCodesRegardlessOfFlag is retryOnProblemCodes for refusals
+// that clear by themselves although their body says "retryable": false. It
+// retries a 4xx refusal with one of codes whatever its retryable field says.
+//
+// It is for codes whose flag the API's rules force to false, such as
+// onboarding.billing_account_busy of the AWS billing API: the spec documents it
+// as "retry later, honouring Retry-After", but its shared error rules require
+// retryable: false for every 409. Everything else (Retry-After, a new key per
+// attempt, the handling of ctx) is the same as for retryOnProblemCodes.
+func retryOnProblemCodesRegardlessOfFlag(ctx context.Context, codes []string, call func(idempotencyKey string) error) error {
+	return retryRefusals(ctx, func(err error) (*apiProblem, bool) { return refusalWithCode(err, codes) }, call)
+}
+
+// retryRefusals is the loop of retryOnProblemCodes: it calls call until
+// retryable reports false for its error or ctx ends.
+func retryRefusals(ctx context.Context, retryable func(error) (*apiProblem, bool), call func(idempotencyKey string) error) error {
 	var lastRefusal error
 	for {
 		err := call(newIdempotencyKey())
@@ -61,7 +82,7 @@ func retryOnProblemCodes(ctx context.Context, codes []string, call func(idempote
 			}
 			return giveUpAfterRefusal(ctx, lastRefusal)
 		}
-		problem, ok := retryableRefusal(err, codes)
+		problem, ok := retryable(err)
 		if !ok {
 			return err
 		}
@@ -102,12 +123,22 @@ func giveUpAfterRefusal(ctx context.Context, refusal error) error {
 // retryableRefusal returns the Problem Details of err when err is a 4xx
 // response whose body has one of codes and says "retryable": true.
 func retryableRefusal(err error, codes []string) (*apiProblem, bool) {
+	problem, ok := refusalWithCode(err, codes)
+	if !ok || problem.Retryable == nil || !*problem.Retryable {
+		return nil, false
+	}
+	return problem, true
+}
+
+// refusalWithCode returns the Problem Details of err when err is a 4xx
+// response whose body has one of codes, whatever its retryable field says.
+func refusalWithCode(err error, codes []string) (*apiProblem, bool) {
 	failure, ok := asAPIError(err)
 	if !ok || failure.StatusCode < 400 || failure.StatusCode >= 500 {
 		return nil, false
 	}
 	problem, ok := problemFromError(err)
-	if !ok || problem.Retryable == nil || !*problem.Retryable || !slices.Contains(codes, problem.Code) {
+	if !ok || !slices.Contains(codes, problem.Code) {
 		return nil, false
 	}
 	return problem, true

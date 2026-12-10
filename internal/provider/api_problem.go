@@ -44,6 +44,13 @@ type apiProblemDetail struct {
 	// (feature_not_entitled). Message explains the issue in words.
 	FeatureID string `json:"featureId"`
 	Message   string `json:"message"`
+	// Step is the onboarding step that failed (AWS billing
+	// onboarding.billing_activation_failed).
+	Step string `json:"step"`
+	// AccountID names a cloud account the entry is about (AWS billing
+	// delete_blocked_by_dependencies lists the accounts whose assets a Cloud
+	// Connect connection uses).
+	AccountID string `json:"accountId"`
 }
 
 // Problem codes the retry client acts on itself.
@@ -158,17 +165,21 @@ func apiErrorDetail(action string, err error) string {
 	if len(problem.Details) > 0 {
 		b.WriteString("\n")
 		for _, d := range problem.Details {
-			subject := d.Field
-			if subject == "" {
-				subject = d.FeatureID
-			}
-			if subject != "" {
-				fmt.Fprintf(&b, "\n- %s: %s", subject, d.Issue)
-			} else {
+			switch {
+			case d.AccountID != "":
+				fmt.Fprintf(&b, "\n- account %s: %s", d.AccountID, d.Issue)
+			case d.Field != "":
+				fmt.Fprintf(&b, "\n- %s: %s", d.Field, d.Issue)
+			case d.FeatureID != "":
+				fmt.Fprintf(&b, "\n- %s: %s", d.FeatureID, d.Issue)
+			default:
 				fmt.Fprintf(&b, "\n- %s", d.Issue)
 			}
 			if d.Message != "" {
 				fmt.Fprintf(&b, " (%s)", d.Message)
+			}
+			if d.Step != "" {
+				fmt.Fprintf(&b, " (step %s)", d.Step)
 			}
 		}
 	}
