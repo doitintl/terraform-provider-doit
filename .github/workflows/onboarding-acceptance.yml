@@ -216,6 +216,10 @@ jobs:
           TEST_AZURE_TENANT_ID: ${{ vars.ONBOARDING_AZURE_TENANT_ID }}
           TEST_AZURE_MANAGEMENT_GROUP_ID: ${{ vars.ONBOARDING_AZURE_MANAGEMENT_GROUP_ID }}
           TEST_AZURE_MANAGEMENT_GROUP_ID_2: ${{ vars.ONBOARDING_AZURE_MANAGEMENT_GROUP_ID_2 }}
+          # The repository has no TEST_AZURE_BILLING_*, so these keep their names.
+          TEST_AZURE_BILLING_SUBSCRIPTION_ID: ${{ vars.TEST_AZURE_BILLING_SUBSCRIPTION_ID }}
+          TEST_AZURE_BILLING_STORAGE_ACCOUNT: ${{ vars.TEST_AZURE_BILLING_STORAGE_ACCOUNT }}
+          TEST_AZURE_BILLING_DIRECTORY_PREFIX_2: ${{ vars.TEST_AZURE_BILLING_DIRECTORY_PREFIX_2 }}
           # A cloud that gets tests adds its variables here.
         run: make testacc-onboarding CLOUD="$CLOUD"
 

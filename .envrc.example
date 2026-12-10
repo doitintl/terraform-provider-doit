@@ -67,3 +67,11 @@ export TEST_CUSTOMER_ID="your-customer-id"
 # export TEST_AZURE_TENANT_ID="your-azure-tenant-id"
 # export TEST_AZURE_MANAGEMENT_GROUP_ID="your-first-management-group-id"
 # export TEST_AZURE_MANAGEMENT_GROUP_ID_2="your-second-management-group-id"
+# Azure subscription for doit_billing_v2_azure_subscription: DoiT's Lighthouse delegation, and
+# a storage account with the tags of doit_billing_v2_azure_requirements in the default resource
+# group (doit-billing-data-export). Its default container (exportcontainer) has an ActualCost and
+# a FocusCost export that have run under the default prefix (exportfiles), and an ActualCost
+# export that has run under a second prefix.
+# export TEST_AZURE_BILLING_SUBSCRIPTION_ID="your-azure-subscription-id"
+# export TEST_AZURE_BILLING_STORAGE_ACCOUNT="your-storage-account-name"
+# export TEST_AZURE_BILLING_DIRECTORY_PREFIX_2="exportfiles2"

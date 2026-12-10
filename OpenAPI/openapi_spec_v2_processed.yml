@@ -1792,6 +1792,396 @@ paths:
           $ref: "#/components/responses/InternalServerError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /onboarding/v2/billing/azure/subscriptions:
+    post:
+      operationId: createAzureBillingSubscription
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [Azure Billing]
+      summary: Connect an Azure billing subscription
+      description: |
+        Verifies DoiT Azure Lighthouse access and Cost Management export
+        manifests in the specified storage container, then registers the
+        subscription for billing ingestion. Automatically records `focusDirectory`
+        when a valid `FocusCost` export is already present alongside `ActualCost`.
+        Repeating the request for the same subscription and storage location
+        (including a connection originally created in the DoiT Console) refreshes
+        discovered export paths idempotently and returns `201`; passing a
+        different storage location for an already connected subscription returns
+        `409 onboarding.billing_subscription_export_mismatch`. Newly created
+        Azure Lighthouse delegations and Cost Management exports propagate
+        asynchronously; callers may retry retryable `422` errors until the
+        delegation and initial `ActualCost` export manifest are visible.
+        `isBillingIngested` starts `false` and turns `true` asynchronously once
+        the next scheduled daily Azure billing ETL run completes (typically
+        within 24 hours).
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/DryRun"
+      requestBody:
+        description: Azure subscription and Cost Management export storage location.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AzureBillingSubscriptionCreate"
+            examples:
+              create:
+                summary: Connect an Azure subscription with default storage coordinates
+                value:
+                  subscriptionId: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
+                  storageAccount: examplecustomer
+                  resourceGroup: doit-billing-data-export
+                  container: exportcontainer
+                  directoryPrefix: exportfiles
+      responses:
+        "201":
+          description: Azure billing subscription connected.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AzureBillingSubscription"
+              examples:
+                created:
+                  summary: Connected Azure billing subscription
+                  value:
+                    id: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
+                    etag: "\"a1b2c3d4e5f60718\""
+                    subscriptionId: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
+                    resourceGroup: doit-billing-data-export
+                    storageAccount: examplecustomer
+                    container: exportcontainer
+                    directoryPrefix: exportfiles
+                    directory: exportfiles/DoiT-BillingDataExport
+                    focusDirectory: null
+                    amortizedCostEnabled: false
+                    isBillingIngested: false
+                    createTime: "2026-11-24T12:00:00Z"
+        "200":
+          description: "Dry-run preview when `dryRun=true` (`X-Dry-Run: true`); generated fields (`id`, `etag`, `createTime`) are `null`."
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AzureBillingSubscriptionPreview"
+              examples:
+                dryRun:
+                  summary: Dry-run preview of Azure billing subscription connection
+                  value:
+                    id: null
+                    etag: null
+                    subscriptionId: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
+                    resourceGroup: doit-billing-data-export
+                    storageAccount: examplecustomer
+                    container: exportcontainer
+                    directoryPrefix: exportfiles
+                    directory: exportfiles/DoiT-BillingDataExport
+                    focusDirectory: null
+                    amortizedCostEnabled: false
+                    isBillingIngested: false
+                    createTime: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /onboarding/v2/billing/azure/subscriptions/{id}:
+    parameters:
+      - $ref: "#/components/parameters/AzureSubscriptionId"
+    get:
+      operationId: getAzureBillingSubscription
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [Azure Billing]
+      summary: Get an Azure billing connection
+      description: |
+        Returns the registered Azure billing export connection for the given
+        Azure subscription ID.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+      responses:
+        "200":
+          description: Azure billing connection details.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AzureBillingSubscription"
+              examples:
+                subscription:
+                  summary: Connected Azure billing subscription
+                  value:
+                    id: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
+                    etag: "\"a1b2c3d4e5f60718\""
+                    subscriptionId: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
+                    resourceGroup: doit-billing-data-export
+                    storageAccount: examplecustomer
+                    container: exportcontainer
+                    directoryPrefix: exportfiles
+                    directory: exportfiles/DoiT-BillingDataExport
+                    focusDirectory: exportfiles/DoiT-FocusCostExport
+                    amortizedCostEnabled: true
+                    isBillingIngested: true
+                    createTime: "2026-11-24T12:00:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    patch:
+      operationId: patchAzureBillingSubscription
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [Azure Billing]
+      summary: Update an Azure billing connection
+      description: |
+        Updates the storage coordinates of an existing Azure billing connection
+        using JSON Merge Patch (`application/merge-patch+json`) and re-discovers
+        the `ActualCost` and optional `FocusCost` export directories. Requires
+        `If-Match` carrying the strong `etag` from the latest read or write.
+        Moving to a different resource group, storage account, or container
+        resets `isBillingIngested` to `false` until the next ETL run completes.
+        Changing storage location or `directoryPrefix` clears `focusDirectory`
+        (`amortizedCostEnabled: false`) if the new prefix contains no
+        `FocusCost` export.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/IfMatchRequired"
+        - $ref: "#/components/parameters/DryRun"
+      requestBody:
+        description: Storage location fields to update before re-discovering exports.
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/AzureBillingSubscriptionPatch"
+            examples:
+              moveStorage:
+                summary: Move exports to a new storage account
+                value:
+                  storageAccount: examplecustomer2
+                  directoryPrefix: exportfiles
+      responses:
+        "200":
+          description: Updated Azure billing connection (or projected preview when `dryRun=true`).
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AzureBillingSubscription"
+              examples:
+                updated:
+                  summary: Updated Azure billing subscription
+                  value:
+                    id: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
+                    etag: "\"b2c3d4e5f6071829\""
+                    subscriptionId: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
+                    resourceGroup: doit-billing-data-export
+                    storageAccount: examplecustomer2
+                    container: exportcontainer
+                    directoryPrefix: exportfiles
+                    directory: exportfiles/DoiT-BillingDataExport
+                    focusDirectory: null
+                    amortizedCostEnabled: false
+                    isBillingIngested: false
+                    createTime: "2026-11-24T12:00:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    delete:
+      operationId: deleteAzureBillingSubscription
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [Azure Billing]
+      summary: Disconnect an Azure billing subscription
+      description: |
+        Removes DoiT's billing export connection record for the subscription so
+        scheduled Azure billing ingestion stops. Requires `If-Match` carrying
+        the strong `etag` from the latest read or write. Customer Azure
+        Lighthouse delegations, storage accounts, exports, and historical
+        BigQuery data remain untouched.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/IfMatchRequired"
+        - $ref: "#/components/parameters/DryRun"
+      responses:
+        "204":
+          description: Azure billing subscription disconnected.
+          headers:
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+        "200":
+          description: Dry-run preview of the connection that would be disconnected when `dryRun=true`.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AzureBillingSubscription"
+              examples:
+                deleteDryRun:
+                  summary: Dry-run preview of Azure billing subscription disconnect
+                  value:
+                    id: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
+                    etag: "\"a1b2c3d4e5f60718\""
+                    subscriptionId: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
+                    resourceGroup: doit-billing-data-export
+                    storageAccount: examplecustomer
+                    container: exportcontainer
+                    directoryPrefix: exportfiles
+                    directory: exportfiles/DoiT-BillingDataExport
+                    focusDirectory: null
+                    amortizedCostEnabled: false
+                    isBillingIngested: true
+                    createTime: "2026-11-24T12:00:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
 components:
   securitySchemes:
     bearerAuth:
@@ -4040,6 +4430,307 @@ components:
           description: Ordered list of setup prerequisites before connecting the subscription.
           examples:
             - - Deploy Azure Lighthouse delegation granting DoiT access to the target resource group and storage account.
+    AzureBillingSubscription:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - etag
+        - subscriptionId
+        - resourceGroup
+        - storageAccount
+        - container
+        - directoryPrefix
+        - directory
+        - focusDirectory
+        - amortizedCostEnabled
+        - isBillingIngested
+        - createTime
+      description: Registered Microsoft Azure billing export connection.
+      properties:
+        id:
+          type: string
+          readOnly: true
+          description: Stable resource identifier equal to the normalized lowercase Azure subscription UUID.
+          x-doit-confidentiality: customer-data
+          examples:
+            - aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
+        etag:
+          type: string
+          readOnly: true
+          description: |
+            Strong opaque ETag tracking desired billing export configuration
+            (`resourceGroup`, `storageAccount`, `container`, `directory`,
+            `focusDirectory`). Pass in `If-Match` on `PATCH` and `DELETE`;
+            background ETL updates to `isBillingIngested` do not change `etag`.
+          examples:
+            - "\"a1b2c3d4e5f60718\""
+        subscriptionId:
+          type: string
+          pattern: "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+          description: Microsoft Azure subscription UUID (normalized to lowercase). Immutable after creation.
+          x-doit-confidentiality: customer-data
+          examples:
+            - aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
+        resourceGroup:
+          type: string
+          description: Azure resource group containing the billing export storage account.
+          x-doit-confidentiality: customer-data
+          examples:
+            - doit-billing-data-export
+        storageAccount:
+          type: string
+          pattern: "^[a-z0-9]{3,24}$"
+          description: Azure storage account name receiving Cost Management exports.
+          x-doit-confidentiality: customer-data
+          examples:
+            - examplecustomer
+        container:
+          type: string
+          description: Blob container name receiving Cost Management exports.
+          x-doit-confidentiality: customer-data
+          examples:
+            - exportcontainer
+        directoryPrefix:
+          type: string
+          description: Root folder prefix under which Cost Management exports are discovered.
+          x-doit-confidentiality: customer-data
+          examples:
+            - exportfiles
+        directory:
+          type: string
+          readOnly: true
+          description: Discovered `ActualCost` export path (`<directoryPrefix>/<exportName>`) read by DoiT's Azure billing ETL.
+          x-doit-confidentiality: customer-data
+          examples:
+            - exportfiles/DoiT-BillingDataExport
+        focusDirectory:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Discovered `FocusCost` export path used for amortized cost ingestion, or `null` when not configured.
+          x-doit-confidentiality: customer-data
+          examples:
+            - exportfiles/DoiT-FocusCostExport
+        amortizedCostEnabled:
+          type: boolean
+          readOnly: true
+          description: True when a `FocusCost` export path is configured on this billing connection.
+          examples:
+            - true
+        isBillingIngested:
+          type: boolean
+          readOnly: true
+          description: >-
+            True once DoiT's Azure billing ETL has completed at least one successful ingestion from the current storage location. Starts `false` on connect or storage move and converges asynchronously on the next daily ETL run (typically within 24 hours).
+          examples:
+            - true
+        createTime:
+          type:
+            - string
+            - "null"
+          format: date-time
+          readOnly: true
+          description: Timestamp when the billing connection was first created, or `null` for legacy pre-API records without a recorded creation time.
+          examples:
+            - "2026-11-24T12:00:00Z"
+    AzureBillingSubscriptionCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - subscriptionId
+        - storageAccount
+      description: Request payload to connect an Azure subscription billing export.
+      properties:
+        subscriptionId:
+          type: string
+          pattern: "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+          description: >-
+            Microsoft Azure subscription UUID where the export storage account lives (accepted case-insensitively and normalized to lowercase). Immutable after creation; changing it requires disconnecting and reconnecting.
+          x-doit-confidentiality: customer-data
+          examples:
+            - aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
+        storageAccount:
+          type: string
+          pattern: "^[a-z0-9]{3,24}$"
+          description: Azure storage account name receiving Cost Management exports.
+          x-doit-confidentiality: customer-data
+          examples:
+            - examplecustomer
+        resourceGroup:
+          type: string
+          default: doit-billing-data-export
+          minLength: 1
+          maxLength: 90
+          pattern: "^[A-Za-z0-9._()-]{1,90}$"
+          description: Azure resource group containing the storage account. Defaults to `doit-billing-data-export`.
+          x-doit-confidentiality: customer-data
+          examples:
+            - doit-billing-data-export
+        container:
+          type: string
+          default: exportcontainer
+          minLength: 3
+          maxLength: 63
+          pattern: "^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$"
+          description: Blob container name receiving Cost Management exports. Defaults to `exportcontainer`.
+          x-doit-confidentiality: customer-data
+          examples:
+            - exportcontainer
+        directoryPrefix:
+          type: string
+          default: exportfiles
+          minLength: 1
+          maxLength: 256
+          pattern: "^[^/\\s](?:[^\\s]*[^/\\s])?$"
+          description: Root folder prefix scanned for Cost Management export manifests (no leading or trailing `/`). Defaults to `exportfiles`.
+          x-doit-confidentiality: customer-data
+          examples:
+            - exportfiles
+    AzureBillingSubscriptionPatch:
+      type: object
+      additionalProperties: false
+      description: JSON Merge Patch payload to update an Azure billing connection storage location and re-discover exports.
+      properties:
+        storageAccount:
+          type: string
+          pattern: "^[a-z0-9]{3,24}$"
+          description: Replacement Azure storage account name receiving Cost Management exports.
+          x-doit-confidentiality: customer-data
+          examples:
+            - examplecustomer2
+        resourceGroup:
+          type: string
+          minLength: 1
+          maxLength: 90
+          pattern: "^[A-Za-z0-9._()-]{1,90}$"
+          description: Replacement Azure resource group containing the storage account.
+          x-doit-confidentiality: customer-data
+          examples:
+            - doit-billing-data-export
+        container:
+          type: string
+          minLength: 3
+          maxLength: 63
+          pattern: "^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$"
+          description: Replacement blob container name receiving Cost Management exports.
+          x-doit-confidentiality: customer-data
+          examples:
+            - exportcontainer
+        directoryPrefix:
+          type: string
+          minLength: 1
+          maxLength: 256
+          pattern: "^[^/\\s](?:[^\\s]*[^/\\s])?$"
+          description: Replacement root folder prefix scanned for Cost Management export manifests (no leading or trailing `/`).
+          x-doit-confidentiality: customer-data
+          examples:
+            - exportfiles
+    AzureBillingSubscriptionPreview:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - etag
+        - subscriptionId
+        - resourceGroup
+        - storageAccount
+        - container
+        - directoryPrefix
+        - directory
+        - focusDirectory
+        - amortizedCostEnabled
+        - isBillingIngested
+        - createTime
+      description: >-
+        Dry-run preview of an Azure billing export connection returned by `createAzureBillingSubscription` with `dryRun=true` and `X-Dry-Run: true`. Server-generated fields (`id`, `etag`, `createTime`) are `null`.
+      properties:
+        id:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Always `null` on a create dry-run preview.
+          examples:
+            - null
+        etag:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Always `null` on a create dry-run preview.
+          examples:
+            - null
+        subscriptionId:
+          type: string
+          pattern: "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+          description: Microsoft Azure subscription UUID (normalized to lowercase). Immutable after creation.
+          x-doit-confidentiality: customer-data
+          examples:
+            - aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
+        resourceGroup:
+          type: string
+          description: Azure resource group containing the billing export storage account.
+          x-doit-confidentiality: customer-data
+          examples:
+            - doit-billing-data-export
+        storageAccount:
+          type: string
+          pattern: "^[a-z0-9]{3,24}$"
+          description: Azure storage account name receiving Cost Management exports.
+          x-doit-confidentiality: customer-data
+          examples:
+            - examplecustomer
+        container:
+          type: string
+          description: Blob container name receiving Cost Management exports.
+          x-doit-confidentiality: customer-data
+          examples:
+            - exportcontainer
+        directoryPrefix:
+          type: string
+          description: Root folder prefix under which Cost Management exports are discovered.
+          x-doit-confidentiality: customer-data
+          examples:
+            - exportfiles
+        directory:
+          type: string
+          readOnly: true
+          description: Discovered `ActualCost` export path (`<directoryPrefix>/<exportName>`) read by DoiT's Azure billing ETL.
+          x-doit-confidentiality: customer-data
+          examples:
+            - exportfiles/DoiT-BillingDataExport
+        focusDirectory:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Discovered `FocusCost` export path used for amortized cost ingestion, or `null` when not configured.
+          x-doit-confidentiality: customer-data
+          examples:
+            - exportfiles/DoiT-FocusCostExport
+        amortizedCostEnabled:
+          type: boolean
+          readOnly: true
+          description: True when a `FocusCost` export path is configured on this billing connection.
+          examples:
+            - true
+        isBillingIngested:
+          type: boolean
+          readOnly: true
+          description: >-
+            True once DoiT's Azure billing ETL has completed at least one successful ingestion from the current storage location. Starts `false` on connect or storage move and converges asynchronously on the next daily ETL run (typically within 24 hours).
+          examples:
+            - true
+        createTime:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Always `null` on a create dry-run preview.
+          examples:
+            - null
     AzureCloudConnectManagementGroup:
       type: object
       additionalProperties: false
@@ -6377,6 +7068,14 @@ components:
       examples:
         default:
           value: "123456789012"
+    AzureSubscriptionId:
+      name: id
+      in: path
+      required: true
+      description: Microsoft Azure subscription UUID (accepted case-insensitively and normalized to lowercase).
+      schema:
+        type: string
+      example: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
   headers:
     RequestID:
       description: |

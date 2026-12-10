@@ -97,6 +97,28 @@ func BillingV2AwsAccountExistsForTest(ctx context.Context, host, apiToken, custo
 	return false, fmt.Errorf("reading AWS billing account %s: status %d, body: %s", accountID, getResp.StatusCode(), string(getResp.Body))
 }
 
+// BillingV2AzureSubscriptionExistsForTest reports whether the Azure
+// subscription subscriptionID has a billing connection for the tenant of
+// apiToken.
+func BillingV2AzureSubscriptionExistsForTest(ctx context.Context, host, apiToken, customerContext, subscriptionID string) (bool, error) {
+	clients, err := newAPIClients(host, apiToken, customerContext, "test", "dev", DefaultRequestTimeout)
+	if err != nil {
+		return false, err
+	}
+	getResp, err := clients.v2.GetAzureBillingSubscriptionWithResponse(ctx, subscriptionID, &modelsv2.GetAzureBillingSubscriptionParams{})
+	if err != nil {
+		return false, err
+	}
+	switch getResp.StatusCode() {
+	case 200:
+		return true, nil
+	case 404:
+		return false, nil
+	}
+	return false, fmt.Errorf("reading the Azure billing connection of subscription %s: status %d, body: %s",
+		subscriptionID, getResp.StatusCode(), string(getResp.Body))
+}
+
 // CloudconnectV2AzureManagementGroupsProbeForTest reads two Azure connections
 // and returns the API's row count, and whether the API supplied it. When the
 // API omits it, the items read stand in for it: two is enough for the
