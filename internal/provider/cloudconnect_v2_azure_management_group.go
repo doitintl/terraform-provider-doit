@@ -312,8 +312,7 @@ func (plan *cloudconnectV2AzureManagementGroupResourceModel) toCreateRequest(ctx
 }
 
 // toUpdateRequest builds the JSON Merge Patch body. feature_ids is always sent
-// (it replaces the stored set). catalogVersion, the API's catalog freshness
-// check, is never sent (see catalog_version in Schema).
+// (it replaces the stored set).
 func (plan *cloudconnectV2AzureManagementGroupResourceModel) toUpdateRequest(ctx context.Context) (modelsv2.AzureCloudConnectManagementGroupPatch, diag.Diagnostics) {
 	var diags diag.Diagnostics
 

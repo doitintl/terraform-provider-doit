@@ -336,7 +336,7 @@ func TestCloudconnectV2AzureManagementGroupRequests(t *testing.T) {
 	if diags.HasError() {
 		t.Fatalf("create: %v", diags)
 	}
-	// The configured spelling is sent; catalogVersion (unknown in the plan) is not.
+	// The configured spelling is sent.
 	wantCreate := `{"featureIds":["advisor","composer"],"managementGroupId":"Example-Platform","tenantId":"` +
 		strings.ToUpper(testCCV2AzureTenantID) + `"}`
 	if got := normalized(createReq); got != wantCreate {
@@ -639,23 +639,27 @@ func TestCloudconnectV2AzureManagementGroupDelete(t *testing.T) {
 		// answers the GET that fetches the current one (200 when zero).
 		noStoredEtag bool
 		getStatus    int
-		wantIfMatch  []string
-		wantSummary  []string
+		// emptyFetchedEtag makes the GET return an empty etag.
+		emptyFetchedEtag bool
+		wantIfMatch      []string
+		wantSummary      []string
 	}{
-		{"deleted", []int{http.StatusNoContent}, false, 0, []string{`"1.a"`}, nil},
-		{"already gone", []int{http.StatusNotFound}, false, 0, []string{`"1.a"`}, nil},
-		{"stale etag, retried once with the current one", []int{http.StatusPreconditionFailed, http.StatusNoContent}, false, 0,
+		{"deleted", []int{http.StatusNoContent}, false, 0, false, []string{`"1.a"`}, nil},
+		{"already gone", []int{http.StatusNotFound}, false, 0, false, []string{`"1.a"`}, nil},
+		{"stale etag, retried once with the current one", []int{http.StatusPreconditionFailed, http.StatusNoContent}, false, 0, false,
 			[]string{`"1.a"`, `"5.a"`}, nil},
-		{"refused", []int{http.StatusForbidden}, false, 0, []string{`"1.a"`}, []string{"Error: Error Deleting Cloud Connect Azure Management Group"}},
+		{"refused", []int{http.StatusForbidden}, false, 0, false, []string{`"1.a"`}, []string{"Error: Error Deleting Cloud Connect Azure Management Group"}},
 		// The retry happens once: a second stale etag is an error.
-		{"stale etag twice", []int{http.StatusPreconditionFailed, http.StatusPreconditionFailed}, false, 0,
+		{"stale etag twice", []int{http.StatusPreconditionFailed, http.StatusPreconditionFailed}, false, 0, false,
 			[]string{`"1.a"`, `"5.a"`}, []string{"Error: Error Deleting Cloud Connect Azure Management Group"}},
 		// The connection was deleted between the 412 and the refetch.
-		{"stale etag, gone at the refetch", []int{http.StatusPreconditionFailed}, false, http.StatusNotFound,
+		{"stale etag, gone at the refetch", []int{http.StatusPreconditionFailed}, false, http.StatusNotFound, false,
 			[]string{`"1.a"`}, nil},
 		// No stored etag: the current one is fetched first.
-		{"no stored etag", []int{http.StatusNoContent}, true, 0, []string{`"5.a"`}, nil},
-		{"no stored etag, gone", nil, true, http.StatusNotFound, nil, nil},
+		{"no stored etag", []int{http.StatusNoContent}, true, 0, false, []string{`"5.a"`}, nil},
+		{"no stored etag, gone", nil, true, http.StatusNotFound, false, nil, nil},
+		// An empty etag is not sent as If-Match.
+		{"no stored etag, empty fetched etag", nil, true, 0, true, nil, []string{"Error: Error Deleting Cloud Connect Azure Management Group"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -670,7 +674,11 @@ func TestCloudconnectV2AzureManagementGroupDelete(t *testing.T) {
 						writeCCV2Response(w, http.StatusNotFound, "application/problem+json", `{"title": "x", "status": 404, "code": "not_found", "retryable": false}`)
 						return
 					}
-					writeCCV2Response(w, http.StatusOK, "application/json", testCCV2AzureJSON(`"5.a"`, `["advisor"]`, "[]"))
+					etag := `"5.a"`
+					if tt.emptyFetchedEtag {
+						etag = ""
+					}
+					writeCCV2Response(w, http.StatusOK, "application/json", testCCV2AzureJSON(etag, `["advisor"]`, "[]"))
 					return
 				}
 				mu.Lock()
@@ -860,5 +868,324 @@ func TestCloudconnectV2AzureManagementGroupUpdate_TimeoutsOnly(t *testing.T) {
 	}
 	if !readResp.State.Raw.Equal(resp.State.Raw) {
 		t.Errorf("a read after the update changed the state:\n%v\nwas\n%v", readResp.State.Raw, resp.State.Raw)
+	}
+}
+
+// testCCV2AzureUpdateFeatures runs an update of the stored connection (etag
+// 1.a, features storedFeatures) to the planned features and returns the
+// response.
+func testCCV2AzureUpdateFeatures(t *testing.T, r *cloudconnectV2AzureManagementGroupResource, storedFeatures string, planned ...string) *resource.UpdateResponse {
+	t.Helper()
+	ctx := t.Context()
+	stored := testCCV2AzureStoredModel(t, `"1.a"`, storedFeatures, testCCV2AzureTenantID, testCCV2AzureGroupID)
+	plan := stored
+	plan.FeatureIds = testCCV2AzureFeatureIDs(planned...)
+	plan.Etag = types.StringUnknown()
+	plan.Revision = types.StringUnknown()
+	plan.FollowUps = types.ListUnknown(testCCV2AzureFollowUpType(ctx))
+	config := testCloudconnectV2AzureModel(ctx)
+	config.FeatureIds = plan.FeatureIds
+	resp := &resource.UpdateResponse{State: testCCV2AzureState(t, stored)}
+	r.Update(ctx, resource.UpdateRequest{
+		Config: testCCV2AzureConfig(t, config),
+		Plan:   testCCV2AzurePlan(t, plan),
+		State:  testCCV2AzureState(t, stored),
+	}, resp)
+	return resp
+}
+
+// TestCloudconnectV2AzureManagementGroupUpdate_Retries: a PATCH retries the
+// refusals the API marks retryable (a role assignment that is not visible yet,
+// a busy connection) with the stored If-Match and a new Idempotency-Key, and
+// does not retry the others.
+func TestCloudconnectV2AzureManagementGroupUpdate_Retries(t *testing.T) {
+	bindingRequired := `{"title": "The live registration gate did not pass", "status": 422,
+	  "code": "onboarding.registration_gate_failed", "retryable": false,
+	  "details": [{"featureId": "composer", "issue": "azure_customer_binding_required"}]}`
+	tests := []struct {
+		name         string
+		status       int
+		body         string
+		wantRequests int
+		wantElapsed  time.Duration
+		wantError    bool
+	}{
+		{"gate, retryable", http.StatusUnprocessableEntity,
+			testCCV2Problem(http.StatusUnprocessableEntity, problemCodeRegistrationGateFailed, true), 2, problemRetryInterval, false},
+		{"connection busy", http.StatusConflict,
+			testCCV2Problem(http.StatusConflict, problemCodeConnectionBusy, true), 2, problemRetryInterval, false},
+		{"gate, customer binding missing", http.StatusUnprocessableEntity, bindingRequired, 1, 0, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				rec := &testCCV2Server{}
+				server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					rec.record(r)
+					if len(rec.all()) == 1 {
+						writeCCV2Response(w, tt.status, "application/problem+json", tt.body)
+						return
+					}
+					writeCCV2Response(w, http.StatusOK, "application/json", testCCV2AzureJSON(`"2.a"`, `["advisor","composer"]`, "[]"))
+				}))
+				r := newTestCCV2AzureResource(t, server)
+
+				start := time.Now()
+				resp := testCCV2AzureUpdateFeatures(t, r, `["advisor"]`, "advisor", "composer")
+				elapsed := time.Since(start)
+
+				if resp.Diagnostics.HasError() != tt.wantError {
+					t.Fatalf("diagnostics = %v, want error %v", resp.Diagnostics, tt.wantError)
+				}
+				requests := rec.all()
+				if len(requests) != tt.wantRequests {
+					t.Fatalf("requests = %d, want %d", len(requests), tt.wantRequests)
+				}
+				if elapsed != tt.wantElapsed {
+					t.Errorf("elapsed = %v, want %v", elapsed, tt.wantElapsed)
+				}
+				keys := map[string]bool{}
+				for _, req := range requests {
+					if req.method != http.MethodPatch {
+						t.Errorf("method = %s, want PATCH", req.method)
+					}
+					if got := req.header.Get("If-Match"); got != `"1.a"` {
+						t.Errorf("If-Match = %q, want the stored etag on every attempt", got)
+					}
+					key := req.header.Get("Idempotency-Key")
+					if key == "" || keys[key] {
+						t.Errorf("Idempotency-Key %q is empty or reused", key)
+					}
+					keys[key] = true
+				}
+			})
+		})
+	}
+}
+
+// TestCloudconnectV2AzureManagementGroupDelete_RetriesConnectionBusy: a DELETE
+// of a busy connection is retried with the same If-Match and a new key.
+func TestCloudconnectV2AzureManagementGroupDelete_RetriesConnectionBusy(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx := t.Context()
+		rec := &testCCV2Server{}
+		server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			rec.record(r)
+			if len(rec.all()) == 1 {
+				writeCCV2Response(w, http.StatusConflict, "application/problem+json",
+					testCCV2Problem(http.StatusConflict, problemCodeConnectionBusy, true))
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+		}))
+		r := newTestCCV2AzureResource(t, server)
+
+		resp := &resource.DeleteResponse{}
+		start := time.Now()
+		r.Delete(ctx, resource.DeleteRequest{State: testCCV2AzureState(t,
+			testCCV2AzureStoredModel(t, `"1.a"`, `["advisor"]`, testCCV2AzureTenantID, testCCV2AzureGroupID))}, resp)
+		elapsed := time.Since(start)
+
+		if resp.Diagnostics.HasError() {
+			t.Fatalf("diagnostics: %v", resp.Diagnostics)
+		}
+		requests := rec.all()
+		if len(requests) != 2 {
+			t.Fatalf("requests = %d, want 2", len(requests))
+		}
+		if elapsed != problemRetryInterval {
+			t.Errorf("elapsed = %v, want %v", elapsed, problemRetryInterval)
+		}
+		for _, req := range requests {
+			if req.method != http.MethodDelete || req.header.Get("If-Match") != `"1.a"` {
+				t.Errorf("request = %s If-Match %q, want DELETE with the stored etag", req.method, req.header.Get("If-Match"))
+			}
+		}
+		if a, b := requests[0].header.Get("Idempotency-Key"), requests[1].header.Get("Idempotency-Key"); a == "" || a == b {
+			t.Errorf("Idempotency-Keys %q, %q: want a new key per attempt", a, b)
+		}
+	})
+}
+
+// TestCloudconnectV2AzureManagementGroupUpdate_FollowUpWarnings: a failed
+// follow-up step warns when it belongs to a feature of the plan or of the
+// state (a deselected feature's cleanup), and not when it belongs to another
+// feature. The connection is saved either way.
+func TestCloudconnectV2AzureManagementGroupUpdate_FollowUpWarnings(t *testing.T) {
+	failed := func(feature string) string {
+		f := ""
+		if feature != "" {
+			f = `"featureId": "` + feature + `", `
+		}
+		return `[{"bindingId": "b", ` + f + `"kind": "role_check", "status": "failed",
+		  "lastError": {"code": "access_denied", "message": "denied"}}]`
+	}
+	tests := []struct {
+		name         string
+		followUps    string
+		wantWarnings int
+	}{
+		{"deselected feature", failed("composer"), 1},
+		{"kept feature", failed("advisor"), 1},
+		{"connection-level step", failed(""), 1},
+		{"feature of neither", failed("attribute"), 0},
+		{"succeeded", `[{"bindingId": "b", "featureId": "composer", "kind": "role_check", "status": "succeeded"}]`, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				writeCCV2Response(w, http.StatusOK, "application/json", testCCV2AzureJSON(`"2.a"`, `["advisor"]`, tt.followUps))
+			}))
+			r := newTestCCV2AzureResource(t, server)
+
+			// composer is deselected: it is in the state, not in the plan.
+			resp := testCCV2AzureUpdateFeatures(t, r, `["advisor","composer"]`, "advisor")
+
+			if resp.Diagnostics.HasError() {
+				t.Fatalf("diagnostics = %v", summaries(resp.Diagnostics))
+			}
+			if got := summaries(resp.Diagnostics); len(got) != tt.wantWarnings {
+				t.Errorf("diagnostics = %v, want %d warning(s)", got, tt.wantWarnings)
+			}
+			var saved cloudconnectV2AzureManagementGroupResourceModel
+			if diags := resp.State.Get(t.Context(), &saved); diags.HasError() || saved.Etag.ValueString() != `"2.a"` {
+				t.Errorf("state etag = %v (%v), want the updated connection saved", saved.Etag, diags)
+			}
+		})
+	}
+}
+
+// TestCloudconnectV2AzureManagementGroupCreate_ConnectionExistsHint_ListFails:
+// when the lookup of the existing connection is refused, the error still says
+// that the tenant has a connection and how to import it.
+func TestCloudconnectV2AzureManagementGroupCreate_ConnectionExistsHint_ListFails(t *testing.T) {
+	ctx := t.Context()
+	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			writeCCV2Response(w, http.StatusConflict, "application/problem+json",
+				testCCV2Problem(http.StatusConflict, problemCodeConnectionExists, false))
+			return
+		}
+		writeCCV2Response(w, http.StatusForbidden, "application/problem+json", testCCV2Problem(http.StatusForbidden, "forbidden", false))
+	}))
+	r := newTestCCV2AzureResource(t, server)
+
+	resp := &resource.CreateResponse{State: testCCV2AzureEmptyState(t)}
+	r.Create(ctx, resource.CreateRequest{Plan: testCCV2AzurePlan(t, testCloudconnectV2AzureCreatePlan(ctx))}, resp)
+
+	if got := summaries(resp.Diagnostics); len(got) != 1 || got[0] != "Error: Error Creating Cloud Connect Azure Management Group" {
+		t.Fatalf("diagnostics = %v", got)
+	}
+	want := "\n\nThe tenant has a connection already. If it belongs to your DoiT customer, import it by its id instead of creating a new one."
+	if detail := resp.Diagnostics[0].Detail(); !strings.HasSuffix(detail, want) {
+		t.Errorf("detail = %q, want it to end with %q", detail, want)
+	}
+}
+
+// TestCloudconnectV2AzureManagementGroupUpdate_NoWriteMissingEtag: the
+// no-write update fails closed when the stored or the fetched etag is missing.
+func TestCloudconnectV2AzureManagementGroupUpdate_NoWriteMissingEtag(t *testing.T) {
+	tests := []struct {
+		name       string
+		storedNull bool
+		apiBody    string
+	}{
+		{"no stored etag", true, testCCV2AzureJSON(`"1.a"`, `["advisor"]`, "[]")},
+		{"no etag in the response", false,
+			strings.Replace(testCCV2AzureJSON(`"1.a"`, `["advisor"]`, "[]"), `"etag": "\"1.a\"", `, "", 1)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := t.Context()
+			if !tt.storedNull && strings.Contains(tt.apiBody, `"etag"`) {
+				t.Fatal("the test body still has an etag")
+			}
+			server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				writeCCV2Response(w, http.StatusOK, "application/json", tt.apiBody)
+			}))
+			r := newTestCCV2AzureResource(t, server)
+
+			stored := testCCV2AzureStoredModel(t, `"1.a"`, `["advisor"]`, testCCV2AzureTenantID, testCCV2AzureGroupID)
+			if tt.storedNull {
+				stored.Etag = types.StringNull()
+			}
+			plan := stored
+			plan.ManagementGroupId = types.StringValue("Example-Platform") // case only
+			plan.Etag = types.StringUnknown()
+			plan.Revision = types.StringUnknown()
+			plan.FollowUps = types.ListUnknown(testCCV2AzureFollowUpType(ctx))
+			resp := &resource.UpdateResponse{State: testCCV2AzureState(t, stored)}
+			r.Update(ctx, resource.UpdateRequest{
+				Plan:  testCCV2AzurePlan(t, plan),
+				State: testCCV2AzureState(t, stored),
+			}, resp)
+
+			if got := strings.Join(summaries(resp.Diagnostics), "|"); got != "Error: Cloud Connect Azure Management Group Changed Outside Terraform" {
+				t.Errorf("diagnostics = %q, want the changed-outside-Terraform error", got)
+			}
+		})
+	}
+}
+
+// TestCloudconnectV2AzureManagementGroupModifyPlan: an update marks the
+// volatile attributes unknown, whatever changed (the features, only the case
+// of an id, only the timeouts), keeps the stable ones, and leaves a plan
+// without changes alone.
+func TestCloudconnectV2AzureManagementGroupModifyPlan(t *testing.T) {
+	type change func(m *cloudconnectV2AzureManagementGroupResourceModel)
+	timeoutsUpdate := timeouts.Value{Object: types.ObjectValueMust(
+		map[string]attr.Type{"create": types.StringType, "read": types.StringType, "update": types.StringType, "delete": types.StringType},
+		map[string]attr.Value{"create": types.StringNull(), "read": types.StringNull(), "update": types.StringValue("30m"), "delete": types.StringNull()})}
+	tests := []struct {
+		name        string
+		change      change
+		wantUnknown bool
+	}{
+		{"feature change", func(m *cloudconnectV2AzureManagementGroupResourceModel) {
+			m.FeatureIds = testCCV2AzureFeatureIDs("advisor", "composer")
+		}, true},
+		{"case only", func(m *cloudconnectV2AzureManagementGroupResourceModel) {
+			m.ManagementGroupId = types.StringValue("Example-Platform")
+		}, true},
+		{"timeouts only", func(m *cloudconnectV2AzureManagementGroupResourceModel) { m.Timeouts = timeoutsUpdate }, true},
+		{"no change", func(*cloudconnectV2AzureManagementGroupResourceModel) {}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := t.Context()
+			r := &cloudconnectV2AzureManagementGroupResource{}
+			stored := testCCV2AzureStoredModel(t, `"1.a"`, `["advisor"]`, testCCV2AzureTenantID, testCCV2AzureGroupID)
+			planned := stored
+			tt.change(&planned)
+			req := resource.ModifyPlanRequest{
+				Config: testCCV2AzureConfig(t, planned),
+				Plan:   testCCV2AzurePlan(t, planned),
+				State:  testCCV2AzureState(t, stored),
+			}
+			resp := &resource.ModifyPlanResponse{Plan: req.Plan}
+			r.ModifyPlan(ctx, req, resp)
+			if resp.Diagnostics.HasError() {
+				t.Fatalf("diagnostics: %v", resp.Diagnostics)
+			}
+
+			var got cloudconnectV2AzureManagementGroupResourceModel
+			if diags := resp.Plan.Get(ctx, &got); diags.HasError() {
+				t.Fatalf("plan: %v", diags)
+			}
+			volatile := map[string]bool{
+				"etag": got.Etag.IsUnknown(), "revision": got.Revision.IsUnknown(), "registration": got.Registration.IsUnknown(),
+				"baseline_checks": got.BaselineChecks.IsUnknown(), "feature_verification": got.FeatureVerification.IsUnknown(),
+				"follow_ups": got.FollowUps.IsUnknown(), "client_user_agent": got.ClientUserAgent.IsUnknown(),
+				"catalog_version": got.CatalogVersion.IsUnknown(),
+			}
+			for name, unknown := range volatile {
+				if unknown != tt.wantUnknown {
+					t.Errorf("%s unknown = %v, want %v", name, unknown, tt.wantUnknown)
+				}
+			}
+			if got.Id.IsUnknown() || got.BindingId.IsUnknown() || got.RegisteredVia.IsUnknown() {
+				t.Errorf("stable attributes became unknown: id=%v binding_id=%v registered_via=%v", got.Id, got.BindingId, got.RegisteredVia)
+			}
+		})
 	}
 }

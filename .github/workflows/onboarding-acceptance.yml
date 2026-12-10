@@ -209,13 +209,13 @@ jobs:
           # AWS
           TEST_AWS_BILLING_ACCOUNT_ID: ${{ vars.TEST_AWS_BILLING_ACCOUNT_ID }}
           TEST_AWS_BILLING_S3_BUCKET: ${{ vars.TEST_AWS_BILLING_S3_BUCKET }}
+          TEST_AWS_BILLING_EXPORT_NAME: ${{ vars.TEST_AWS_BILLING_EXPORT_NAME }}
           # Azure. Named ONBOARDING_ in the environment: the repository defines
           # TEST_AZURE_* too, and an environment without the variable would fall
           # back to it.
           TEST_AZURE_TENANT_ID: ${{ vars.ONBOARDING_AZURE_TENANT_ID }}
           TEST_AZURE_MANAGEMENT_GROUP_ID: ${{ vars.ONBOARDING_AZURE_MANAGEMENT_GROUP_ID }}
           TEST_AZURE_MANAGEMENT_GROUP_ID_2: ${{ vars.ONBOARDING_AZURE_MANAGEMENT_GROUP_ID_2 }}
-          TEST_AWS_BILLING_EXPORT_NAME: ${{ vars.TEST_AWS_BILLING_EXPORT_NAME }}
           # A cloud that gets tests adds its variables here.
         run: make testacc-onboarding CLOUD="$CLOUD"
 

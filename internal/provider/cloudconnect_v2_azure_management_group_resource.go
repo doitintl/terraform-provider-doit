@@ -13,6 +13,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
 type (
@@ -67,7 +68,7 @@ func (r *cloudconnectV2AzureManagementGroupResource) Schema(ctx context.Context,
 		"`create_before_destroy` cannot work for this resource.\n\n" +
 		"~> Before the connection can be created, DoiT's application needs the roles of the selected features at the management group, " +
 		"each assigned with the customer binding of your DoiT customer as the role assignment's description. " +
-		"The setup script that the requirements API returns (`POST /onboarding/v2/cloud-connect/azure/requirements`) creates them. " +
+		"The `doit_cloudconnect_v2_azure_requirements` data source resolves the roles and the customer binding (the example builds the role assignments from it). " +
 		"Azure can take a few minutes to make a new role assignment visible; until then the create fails."
 
 	// Create-only in the API (PATCH accepts only feature_ids). The API stores
@@ -314,7 +315,7 @@ func (r *cloudconnectV2AzureManagementGroupResource) Update(ctx context.Context,
 				fmt.Sprintf("Azure management group connection %s no longer exists. Run terraform plan or apply again to create it.", id))
 			return
 		}
-		if apiResp.Etag != nil && !state.Etag.IsNull() && *apiResp.Etag != state.Etag.ValueString() {
+		if !types.StringPointerValue(apiResp.Etag).Equal(state.Etag) {
 			resp.Diagnostics.AddError("Cloud Connect Azure Management Group Changed Outside Terraform",
 				fmt.Sprintf("Azure management group connection %s changed since Terraform last read it, so the update was not applied. "+
 					"Run terraform plan or apply again: the refresh shows the current values.", id))
@@ -468,7 +469,7 @@ func (r *cloudconnectV2AzureManagementGroupResource) currentEtag(ctx context.Con
 	if diags.HasError() || !found {
 		return "", false, diags
 	}
-	if apiResp.Etag == nil {
+	if apiResp.Etag == nil || *apiResp.Etag == "" {
 		diags.AddError("Error Deleting Cloud Connect Azure Management Group",
 			"Received no ETag for Azure management group connection "+id)
 		return "", false, diags

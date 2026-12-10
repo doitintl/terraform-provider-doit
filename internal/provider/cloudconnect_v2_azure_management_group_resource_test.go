@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-testing/compare"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
@@ -117,6 +118,11 @@ func TestAccOnboardingAzureCloudconnectManagementGroup_MixedCase(t *testing.T) {
 	upper := testAccCloudconnectV2AzureManagementGroupConfig(tenantID, groupID, `["advisor"]`)
 	lower := testAccCloudconnectV2AzureManagementGroupConfig(strings.ToLower(tenantID), strings.ToLower(groupID), `["advisor"]`)
 
+	// The case-only update neither replaces the connection (same id) nor
+	// writes to it (same etag: a PATCH would change the revision).
+	sameID := statecheck.CompareValue(compare.ValuesSame())
+	sameEtag := statecheck.CompareValue(compare.ValuesSame())
+
 	resource.Test(t, resource.TestCase{ //nolint:paralleltest // sequential: one connection per Azure tenant
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck:                 testAccCloudconnectAzureManagementGroup_preCheck(t),
@@ -127,6 +133,8 @@ func TestAccOnboardingAzureCloudconnectManagementGroup_MixedCase(t *testing.T) {
 				ConfigStateChecks: []statecheck.StateCheck{
 					statecheck.ExpectKnownValue(testCloudconnectV2AzureAddr, tfjsonpath.New("tenant_id"), knownvalue.StringExact(tenantID)),
 					statecheck.ExpectKnownValue(testCloudconnectV2AzureAddr, tfjsonpath.New("management_group_id"), knownvalue.StringExact(groupID)),
+					sameID.AddStateValue(testCloudconnectV2AzureAddr, tfjsonpath.New("id")),
+					sameEtag.AddStateValue(testCloudconnectV2AzureAddr, tfjsonpath.New("etag")),
 				},
 			},
 			// The refresh reads the ids in lower case; the plan stays empty.
@@ -139,8 +147,12 @@ func TestAccOnboardingAzureCloudconnectManagementGroup_MixedCase(t *testing.T) {
 					},
 				},
 				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(testCloudconnectV2AzureAddr, tfjsonpath.New("tenant_id"),
+						knownvalue.StringExact(strings.ToLower(tenantID))),
 					statecheck.ExpectKnownValue(testCloudconnectV2AzureAddr, tfjsonpath.New("management_group_id"),
 						knownvalue.StringExact(strings.ToLower(groupID))),
+					sameID.AddStateValue(testCloudconnectV2AzureAddr, tfjsonpath.New("id")),
+					sameEtag.AddStateValue(testCloudconnectV2AzureAddr, tfjsonpath.New("etag")),
 				},
 			},
 			expectEmptyPlanStep(lower),
