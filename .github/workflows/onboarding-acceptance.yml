@@ -193,6 +193,10 @@ jobs:
           # AWS
           TEST_AWS_BILLING_ACCOUNT_ID: ${{ vars.TEST_AWS_BILLING_ACCOUNT_ID }}
           TEST_AWS_BILLING_S3_BUCKET: ${{ vars.TEST_AWS_BILLING_S3_BUCKET }}
+          # GCP
+          TEST_GCP_BILLING_ACCOUNT_ID: ${{ vars.TEST_GCP_BILLING_ACCOUNT_ID }}
+          TEST_GCP_BILLING_EXPORT_PROJECT: ${{ vars.TEST_GCP_BILLING_EXPORT_PROJECT }}
+          TEST_GCP_BILLING_EXPORT_DATASET: ${{ vars.TEST_GCP_BILLING_EXPORT_DATASET }}
           # A cloud that gets tests adds its variables here.
         run: make testacc-onboarding CLOUD="$CLOUD"
 

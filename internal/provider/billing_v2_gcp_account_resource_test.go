@@ -26,22 +26,6 @@ const (
 	testAccBillingV2GcpAccountPollInterval      = 30 * time.Second
 )
 
-// testAccBillingV2GcpAccount_preCheck skips the test when the GCP billing account
-// variables are not set. The DoiT service account from
-// doit_billing_v2_gcp_requirements must hold the required roles on the billing
-// account and on the export dataset. TEST_GCP_BILLING_CONNECT is an explicit
-// opt-in: the test starts a real billing import and waits until it is active,
-// which takes up to about 40 minutes.
-func testAccBillingV2GcpAccount_preCheck(t *testing.T) {
-	t.Helper()
-	testAccPreCheckFunc(t)()
-	for _, name := range []string{"TEST_GCP_BILLING_CONNECT", "TEST_GCP_BILLING_ACCOUNT_ID", "TEST_GCP_BILLING_EXPORT_PROJECT", "TEST_GCP_BILLING_EXPORT_DATASET"} {
-		if os.Getenv(name) == "" {
-			t.Skip(name + " not set")
-		}
-	}
-}
-
 // testAccBillingV2GcpAccountWaitUntilSettled waits while the connection of the
 // test billing account is pending, and returns its status: active, failed, or
 // "" when the billing account is not connected. A pending connection cannot be
@@ -96,14 +80,17 @@ data "doit_billing_v2_gcp_account" "this" {
 
 // One test for the whole lifecycle: a connection can only be disconnected once
 // DoiT has activated it, so every create costs up to about 40 minutes before
-// its destroy.
+// its destroy. The DoiT service account from doit_billing_v2_gcp_requirements
+// must hold the required roles on the billing account and on the export
+// dataset. The test runs in the onboarding acceptance workflow (see
+// testAccOnboardingPreCheck).
 func TestAccBillingOnboardingGcpAccount_Lifecycle(t *testing.T) {
 	config := func() string { return testAccBillingV2GcpAccountConfig(os.Getenv("TEST_GCP_BILLING_EXPORT_DATASET")) }
 
 	resource.Test(t, resource.TestCase{ //nolint:paralleltest // sequential: one connection per billing account across all tenants
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck: func() {
-			testAccBillingV2GcpAccount_preCheck(t)
+			testAccOnboardingPreCheck(t, "Gcp", "TEST_GCP_BILLING_ACCOUNT_ID", "TEST_GCP_BILLING_EXPORT_PROJECT", "TEST_GCP_BILLING_EXPORT_DATASET")()
 			testAccBillingV2GcpAccountDisconnectLeftover(t)
 		},
 		TerraformVersionChecks: testAccTFVersionChecks,
