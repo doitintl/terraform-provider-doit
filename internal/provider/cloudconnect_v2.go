@@ -9,7 +9,7 @@ import (
 )
 
 // Helpers shared by the Cloud Connect v2 resources (AWS accounts, Azure
-// management groups).
+// management groups, GCP connections).
 
 // Problem codes of the Cloud Connect v2 API that the resources act on.
 const (

@@ -9,11 +9,11 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 )
 
-// TestAccBillingOnboardingGcpRequirements reads the requirements of the
+// TestAccOnboardingGcpBillingRequirements reads the requirements of the
 // onboarding tenant. It runs in the onboarding acceptance workflow (see
 // testAccOnboardingPreCheck): the first read for a customer reserves its DoiT
 // service account, which belongs to the tenant that connects billing.
-func TestAccBillingOnboardingGcpRequirements(t *testing.T) {
+func TestAccOnboardingGcpBillingRequirements(t *testing.T) {
 	resource.ParallelTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck:                 testAccOnboardingPreCheck(t, "Gcp"),

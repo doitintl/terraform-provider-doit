@@ -84,7 +84,7 @@ data "doit_billing_v2_gcp_account" "this" {
 // must hold the required roles on the billing account and on the export
 // dataset. The test runs in the onboarding acceptance workflow (see
 // testAccOnboardingPreCheck).
-func TestAccBillingOnboardingGcpAccount_Lifecycle(t *testing.T) {
+func TestAccOnboardingGcpBillingAccount_Lifecycle(t *testing.T) {
 	config := func() string { return testAccBillingV2GcpAccountConfig(os.Getenv("TEST_GCP_BILLING_EXPORT_DATASET")) }
 
 	resource.Test(t, resource.TestCase{ //nolint:paralleltest // sequential: one connection per billing account across all tenants

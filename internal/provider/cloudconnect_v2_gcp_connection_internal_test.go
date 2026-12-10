@@ -109,10 +109,10 @@ func TestCloudconnectV2GcpConnectionCreate_StoresTheRegisteredConnection(t *test
 		assertDistinctKeys(t, recorder.requestKeys(http.MethodPost), 1)
 
 		warnings := resp.Diagnostics.Warnings()
-		if len(warnings) != 1 || warnings[0].Summary() != "GCP Cloud Connect Follow-Up Step Failed" {
+		if len(warnings) != 1 || warnings[0].Summary() != "Cloud Connect Follow-Up Step Failed" {
 			t.Fatalf("warnings = %v, want one failed follow-up warning", warnings)
 		}
-		if detail := warnings[0].Detail(); !strings.Contains(detail, `"create_log_sink" for feature "bigquery-finops" failed: Missing logging.sinks.create. (required_permission_missing)`) {
+		if detail := warnings[0].Detail(); !strings.Contains(detail, `the follow-up step "create_log_sink" for feature "bigquery-finops" failed. Missing logging.sinks.create. (required_permission_missing)`) {
 			t.Errorf("warning detail = %q", detail)
 		}
 

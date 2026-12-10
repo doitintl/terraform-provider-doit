@@ -486,30 +486,3 @@ func toGcpFeatureInputs(featureInputs resource_cloudconnect_v2_gcp_connection.Fe
 	inputs.BigqueryFinops.Set(modelsv2.GcpBigQueryFinOpsInputs{Location: valueToNullable(finops.Location.ValueString())})
 	return inputs
 }
-
-// cloudconnectV2GcpFollowUpWarnings returns a warning for every follow-up step
-// that failed. The connection is registered and kept in state, but the feature
-// of the step does not work until the step succeeds.
-func cloudconnectV2GcpFollowUpWarnings(followUps *[]modelsv2.FollowUp) diag.Diagnostics {
-	var diags diag.Diagnostics
-	if followUps == nil {
-		return diags
-	}
-	for _, followUp := range *followUps {
-		if followUp.Status != modelsv2.FollowUpStatusFailed {
-			continue
-		}
-		detail := fmt.Sprintf("The connection is registered, but its follow-up step %q", followUp.Kind)
-		if featureID := nullableToPointer(followUp.FeatureId); featureID != nil {
-			detail += fmt.Sprintf(" for feature %q", *featureID)
-		}
-		detail += " failed"
-		if stepError := nullableToPointer(followUp.LastError); stepError != nil {
-			detail += fmt.Sprintf(": %s (%s)", stepError.Message, stepError.Code)
-		}
-		detail += ". The feature does not work until the step succeeds. Fix the cause, then replace the connection " +
-			"(terraform apply -replace) to run the step again; Terraform does not resend an unchanged configuration."
-		diags.AddWarning("GCP Cloud Connect Follow-Up Step Failed", detail)
-	}
-	return diags
-}

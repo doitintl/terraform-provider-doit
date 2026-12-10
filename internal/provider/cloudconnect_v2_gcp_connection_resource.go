@@ -261,7 +261,8 @@ func (r *cloudconnectV2GcpConnectionResource) Create(ctx context.Context, req re
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
-	resp.Diagnostics.Append(cloudconnectV2GcpFollowUpWarnings(createResp.JSON201.FollowUps)...)
+	addCloudconnectV2FollowUpWarnings(&resp.Diagnostics,
+		failedCloudconnectV2FollowUps(createResp.JSON201.FollowUps, plan.FeatureIds))
 }
 
 func (r *cloudconnectV2GcpConnectionResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -378,7 +379,8 @@ func (r *cloudconnectV2GcpConnectionResource) Update(ctx context.Context, req re
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
-	resp.Diagnostics.Append(cloudconnectV2GcpFollowUpWarnings(updateResp.JSON200.FollowUps)...)
+	addCloudconnectV2FollowUpWarnings(&resp.Diagnostics,
+		failedCloudconnectV2FollowUps(updateResp.JSON200.FollowUps, plan.FeatureIds, state.FeatureIds))
 }
 
 func (r *cloudconnectV2GcpConnectionResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
