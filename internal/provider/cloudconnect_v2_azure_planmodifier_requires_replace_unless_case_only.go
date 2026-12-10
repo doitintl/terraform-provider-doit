@@ -11,7 +11,8 @@ import (
 // requiresReplaceUnlessCaseOnly replaces the resource when a create-only
 // string changes, except when the value differs from the stored one only in
 // case. It is for identifiers the API stores in lower case (the Azure tenant
-// and management group ids of doit_cloudconnect_v2_azure_management_group):
+// and management group ids of doit_cloudconnect_v2_azure_management_group, the
+// subscription id of doit_billing_v2_azure_subscription):
 // such a change names the same remote object, so it plans an in-place update
 // instead of deleting and recreating the connection.
 //

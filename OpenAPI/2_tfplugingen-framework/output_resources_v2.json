@@ -371,6 +371,213 @@
 			}
 		},
 		{
+			"name": "billing_v2_azure_subscription",
+			"schema": {
+				"attributes": [
+					{
+						"name": "container",
+						"string": {
+							"computed_optional_required": "computed_optional",
+							"default": {
+								"static": "exportcontainer"
+							},
+							"description": "Blob container name receiving Cost Management exports. Defaults to `exportcontainer`.",
+							"validators": [
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+											}
+										],
+										"schema_definition": "stringvalidator.UTF8LengthBetween(3, 63)"
+									}
+								},
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "regexp"
+											},
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+											}
+										],
+										"schema_definition": "stringvalidator.RegexMatches(regexp.MustCompile(\"^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$\"), \"\")"
+									}
+								}
+							]
+						}
+					},
+					{
+						"name": "directory_prefix",
+						"string": {
+							"computed_optional_required": "computed_optional",
+							"default": {
+								"static": "exportfiles"
+							},
+							"description": "Root folder prefix scanned for Cost Management export manifests (no leading or trailing `/`). Defaults to `exportfiles`.",
+							"validators": [
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+											}
+										],
+										"schema_definition": "stringvalidator.UTF8LengthBetween(1, 256)"
+									}
+								},
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "regexp"
+											},
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+											}
+										],
+										"schema_definition": "stringvalidator.RegexMatches(regexp.MustCompile(\"^[^/\\\\s](?:[^\\\\s]*[^/\\\\s])?$\"), \"\")"
+									}
+								}
+							]
+						}
+					},
+					{
+						"name": "resource_group",
+						"string": {
+							"computed_optional_required": "computed_optional",
+							"default": {
+								"static": "doit-billing-data-export"
+							},
+							"description": "Azure resource group containing the storage account. Defaults to `doit-billing-data-export`.",
+							"validators": [
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+											}
+										],
+										"schema_definition": "stringvalidator.UTF8LengthBetween(1, 90)"
+									}
+								},
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "regexp"
+											},
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+											}
+										],
+										"schema_definition": "stringvalidator.RegexMatches(regexp.MustCompile(\"^[A-Za-z0-9._()-]{1,90}$\"), \"\")"
+									}
+								}
+							]
+						}
+					},
+					{
+						"name": "storage_account",
+						"string": {
+							"computed_optional_required": "required",
+							"description": "Azure storage account name receiving Cost Management exports.",
+							"validators": [
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "regexp"
+											},
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+											}
+										],
+										"schema_definition": "stringvalidator.RegexMatches(regexp.MustCompile(\"^[a-z0-9]{3,24}$\"), \"\")"
+									}
+								}
+							]
+						}
+					},
+					{
+						"name": "subscription_id",
+						"string": {
+							"computed_optional_required": "required",
+							"description": "Microsoft Azure subscription UUID where the export storage account lives (accepted case-insensitively and normalized to lowercase). Immutable after creation; changing it requires disconnecting and reconnecting.",
+							"validators": [
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "regexp"
+											},
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+											}
+										],
+										"schema_definition": "stringvalidator.RegexMatches(regexp.MustCompile(\"^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$\"), \"\")"
+									}
+								}
+							]
+						}
+					},
+					{
+						"name": "amortized_cost_enabled",
+						"bool": {
+							"computed_optional_required": "computed",
+							"description": "True when a `FocusCost` export path is configured on this billing connection."
+						}
+					},
+					{
+						"name": "create_time",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Timestamp when the billing connection was first created, or `null` for legacy pre-API records without a recorded creation time."
+						}
+					},
+					{
+						"name": "directory",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Discovered `ActualCost` export path (`\u003cdirectoryPrefix\u003e/\u003cexportName\u003e`) read by DoiT's Azure billing ETL."
+						}
+					},
+					{
+						"name": "etag",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Strong opaque ETag tracking desired billing export configuration\n(`resourceGroup`, `storageAccount`, `container`, `directory`,\n`focusDirectory`). Pass in `If-Match` on `PATCH` and `DELETE`;\nbackground ETL updates to `isBillingIngested` do not change `etag`.\n"
+						}
+					},
+					{
+						"name": "focus_directory",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Discovered `FocusCost` export path used for amortized cost ingestion, or `null` when not configured."
+						}
+					},
+					{
+						"name": "id",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Stable resource identifier equal to the normalized lowercase Azure subscription UUID."
+						}
+					},
+					{
+						"name": "is_billing_ingested",
+						"bool": {
+							"computed_optional_required": "computed",
+							"description": "True once DoiT's Azure billing ETL has completed at least one successful ingestion from the current storage location. Starts `false` on connect or storage move and converges asynchronously on the next daily ETL run (typically within 24 hours)."
+						}
+					}
+				],
+				"description": "Resolve prerequisites and manage Microsoft Azure billing export connections.",
+				"markdown_description": "Resolve prerequisites and manage Microsoft Azure billing export connections."
+			}
+		},
+		{
 			"name": "billing_v2_gcp_account",
 			"schema": {
 				"attributes": [
