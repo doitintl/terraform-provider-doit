@@ -34,9 +34,11 @@ export TEST_CUSTOMER_ID="your-customer-id"
 # export TEST_AWS_ROLE_ARN="arn:aws:iam::your-account-id:role/your-role-name"
 # export TEST_AWS_S3_BUCKET="your-s3-bucket-name"
 # export TEST_AWS_S3_BUCKET_REGION="us-east-1"
-# Azure tenant and management groups for doit_cloudconnect_v2_azure_management_group.
-# The tenant must not be connected to another DoiT customer; DoiT's application
-# needs Reader at both groups, assigned with your customer binding as description.
+# Azure tenant and management groups for doit_cloudconnect_v2_azure_requirements and,
+# in .envrc.onboarding, for doit_cloudconnect_v2_azure_management_group.
+# For the resource, the tenant must not be connected to another DoiT customer; DoiT's
+# application needs Reader at both groups, assigned with the customer binding of the
+# DoiT customer whose token connects them (the onboarding tenant, see below).
 # export TEST_AZURE_TENANT_ID="11111111-1111-4111-8111-111111111111"
 # export TEST_AZURE_MANAGEMENT_GROUP_ID="your-management-group-id"
 # export TEST_AZURE_MANAGEMENT_GROUP_ID_2="your-second-management-group-id"

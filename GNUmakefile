@@ -126,10 +126,11 @@ testacc-run:
 		--packages='./internal/provider/...' \
 		-- -timeout 120m -run '$(value TEST)'
 
-# Run the billing onboarding acceptance tests, which use the credentials of a
-# different DoiT tenant than `make testacc` and can run long.
+# Run the onboarding acceptance tests (billing, and the Cloud Connect resources
+# that need this tenant), which use the credentials of a different DoiT tenant
+# than `make testacc` and can run long.
 # Usage: make testacc-onboarding [CLOUD=aws|gcp|azure|all]   (default: all)
-# Tests are selected by name, TestAccBillingOnboarding<Aws|Gcp|Azure>...
+# Tests are selected by name, TestAcc(Billing|Cloudconnect)Onboarding<Aws|Gcp|Azure>...
 # (see onboarding_acc_test.go).
 #
 # Outside CI the credentials come from .envrc.onboarding, never from
@@ -171,7 +172,7 @@ testacc-onboarding:
 		--rerun-fails-report=/tmp/testacc-onboarding-reruns.txt \
 		--packages='./internal/provider/...' \
 		--junitfile test-results-onboarding.xml \
-		-- -count=1 -timeout 120m -run "^TestAccBillingOnboarding($$clouds)"
+		-- -count=1 -timeout 120m -run "^TestAcc(Billing|Cloudconnect)Onboarding($$clouds)"
 
 # Validate all examples against the provider schema
 validate-examples:

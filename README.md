@@ -276,7 +276,7 @@ The `make testacc` targets automatically source `.envrc.local`. If you use [dire
 
 #### Billing onboarding acceptance tests
 
-The billing onboarding tests (`TestAccBillingOnboarding<Aws|Gcp|Azure>...`) use a different DoiT tenant, a direct customer, and some run long, so `make testacc` skips them. Run them with:
+The onboarding tests (`TestAccBillingOnboarding<Aws|Gcp|Azure>...` and `TestAccCloudconnectOnboarding<Aws|Gcp|Azure>...`) use a different DoiT tenant, a direct customer, and some run long, so `make testacc` skips them. Run them with:
 
 ```shell
 make testacc-onboarding                 # all clouds

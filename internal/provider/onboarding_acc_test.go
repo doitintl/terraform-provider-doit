@@ -6,26 +6,29 @@ import (
 	"testing"
 )
 
-// Billing onboarding acceptance tests run apart from the main suite: they use
-// the credentials of a different DoiT tenant (a direct customer, because
-// customers of a reseller get 403 on every billing route), and some run long.
-// They are selected by name, so that `make testacc-onboarding CLOUD=...` and
-// the "Onboarding Acceptance Tests" workflow find them:
+// Onboarding acceptance tests run apart from the main suite: they use the
+// credentials of a different DoiT tenant (a direct customer, because customers
+// of a reseller get 403 on every billing route, and the Azure test tenant's
+// role assignments carry this customer's binding), and some run long. They are
+// selected by name, so that `make testacc-onboarding CLOUD=...` and the
+// "Onboarding Acceptance Tests" workflow find them:
 //
-//	TestAccBillingOnboarding<Cloud><Name>   with <Cloud> one of Aws, Gcp, Azure
+//	TestAccBillingOnboarding<Cloud><Name>      billing onboarding
+//	TestAccCloudconnectOnboarding<Cloud><Name> Cloud Connect resources that need this tenant
 //
-// and each calls testAccOnboardingPreCheck as its PreCheck.
-const onboardingTestPrefix = "TestAccBillingOnboarding"
+// with <Cloud> one of Aws, Gcp, Azure, and each calls testAccOnboardingPreCheck
+// as its PreCheck.
+var onboardingTestPrefixes = []string{"TestAccBillingOnboarding", "TestAccCloudconnectOnboarding"}
 
-// testAccOnboardingPreCheck is the PreCheck of a billing onboarding acceptance
-// test for cloud (Aws, Gcp or Azure). It does not use testAccPreCheckFunc: the
+// testAccOnboardingPreCheck is the PreCheck of an onboarding acceptance test
+// for cloud (Aws, Gcp or Azure). It does not use testAccPreCheckFunc: the
 // TEST_USER, TEST_ATTRIBUTION, TEST_PROJECT and TEST_CUSTOMER_ID it requires
 // describe the main CI tenant.
 //
-//   - Fails if the test is not named TestAccBillingOnboarding<Cloud>..., since
-//     a test with another name would never run in the onboarding workflow. This
-//     comes first, so the main suite, which would otherwise skip the test,
-//     reports it too.
+//   - Fails if the test is not named with one of the prefixes above followed
+//     by <Cloud>, since a test with another name would never run in the
+//     onboarding workflow. This comes first, so the main suite, which would
+//     otherwise skip the test, reports it too.
 //   - Skips unless TEST_ONBOARDING is set, which `make testacc-onboarding` and
 //     the workflow do. `make testacc` thus never runs these tests, even with
 //     the variables below in the environment, where the CI tenant's token
@@ -36,11 +39,15 @@ const onboardingTestPrefix = "TestAccBillingOnboarding"
 //     so a missing variable cannot turn into a green run that tested nothing.
 func testAccOnboardingPreCheck(t *testing.T, cloud string, vars ...string) func() {
 	return func() {
-		if prefix := onboardingTestPrefix + cloud; !strings.HasPrefix(t.Name(), prefix) {
-			t.Fatalf("test %q must be named %s... to run in the onboarding workflow", t.Name(), prefix)
+		named := false
+		for _, prefix := range onboardingTestPrefixes {
+			named = named || strings.HasPrefix(t.Name(), prefix+cloud)
+		}
+		if !named {
+			t.Fatalf("test %q must be named <%s>%s... to run in the onboarding workflow", t.Name(), strings.Join(onboardingTestPrefixes, "|"), cloud)
 		}
 		if os.Getenv("TEST_ONBOARDING") == "" {
-			t.Skip("billing onboarding acceptance tests run with `make testacc-onboarding` or the Onboarding Acceptance Tests workflow")
+			t.Skip("onboarding acceptance tests run with `make testacc-onboarding` or the Onboarding Acceptance Tests workflow")
 		}
 		for _, v := range []string{"DOIT_API_TOKEN", "DOIT_HOST"} {
 			if os.Getenv(v) == "" {

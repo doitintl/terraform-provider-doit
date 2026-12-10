@@ -18,16 +18,15 @@ import (
 // TEST_AZURE_TENANT_ID. The tenant must not be connected to another DoiT
 // customer, and DoiT's application needs Reader at the management groups,
 // assigned with the customer binding as description (the setup script of the
-// requirements API does that).
+// requirements API does that). The binding belongs to one DoiT customer, so
+// the tests run with that customer's token: they are onboarding acceptance
+// tests (see onboarding_acc_test.go), not part of the main suite.
 
 const testCloudconnectV2AzureAddr = "doit_cloudconnect_v2_azure_management_group.this"
 
-func testAccCloudconnectV2AzureManagementGroup_preCheck(t *testing.T) {
-	t.Helper()
-	testAccPreCheckFunc(t)()
-	if os.Getenv("TEST_AZURE_TENANT_ID") == "" || os.Getenv("TEST_AZURE_MANAGEMENT_GROUP_ID") == "" {
-		t.Skip("TEST_AZURE_TENANT_ID and TEST_AZURE_MANAGEMENT_GROUP_ID must be set")
-	}
+func testAccCloudconnectAzureManagementGroup_preCheck(t *testing.T, vars ...string) func() {
+	return testAccOnboardingPreCheck(t, "Azure",
+		append([]string{"TEST_AZURE_TENANT_ID", "TEST_AZURE_MANAGEMENT_GROUP_ID"}, vars...)...)
 }
 
 func testAccCloudconnectV2AzureManagementGroupConfig(tenantID, managementGroupID, features string) string {
@@ -40,9 +39,9 @@ resource "doit_cloudconnect_v2_azure_management_group" "this" {
 `, tenantID, managementGroupID, features)
 }
 
-// TestAccCloudconnectV2AzureManagementGroup_Basic creates a connection,
+// TestAccCloudconnectOnboardingAzureManagementGroup_Basic creates a connection,
 // changes its features, and imports it.
-func TestAccCloudconnectV2AzureManagementGroup_Basic(t *testing.T) {
+func TestAccCloudconnectOnboardingAzureManagementGroup_Basic(t *testing.T) {
 	tenantID := strings.ToLower(os.Getenv("TEST_AZURE_TENANT_ID"))
 	groupID := strings.ToLower(os.Getenv("TEST_AZURE_MANAGEMENT_GROUP_ID"))
 	advisor := testAccCloudconnectV2AzureManagementGroupConfig(tenantID, groupID, `["advisor"]`)
@@ -51,7 +50,7 @@ func TestAccCloudconnectV2AzureManagementGroup_Basic(t *testing.T) {
 
 	resource.Test(t, resource.TestCase{ //nolint:paralleltest // sequential: one connection per Azure tenant
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
-		PreCheck:                 func() { testAccCloudconnectV2AzureManagementGroup_preCheck(t) },
+		PreCheck:                 testAccCloudconnectAzureManagementGroup_preCheck(t),
 		TerraformVersionChecks:   testAccTFVersionChecks,
 		Steps: []resource.TestStep{
 			{
@@ -108,11 +107,11 @@ func TestAccCloudconnectV2AzureManagementGroup_Basic(t *testing.T) {
 	})
 }
 
-// TestAccCloudconnectV2AzureManagementGroup_MixedCase: the API stores the ids
+// TestAccCloudconnectOnboardingAzureManagementGroup_MixedCase: the API stores the ids
 // in lower case. A configuration that spells them in upper or mixed case keeps
 // its spelling, plans no change after a refresh, and a change in case only
 // updates in place instead of replacing the connection.
-func TestAccCloudconnectV2AzureManagementGroup_MixedCase(t *testing.T) {
+func TestAccCloudconnectOnboardingAzureManagementGroup_MixedCase(t *testing.T) {
 	tenantID := strings.ToUpper(os.Getenv("TEST_AZURE_TENANT_ID"))
 	groupID := strings.ToUpper(os.Getenv("TEST_AZURE_MANAGEMENT_GROUP_ID"))
 	upper := testAccCloudconnectV2AzureManagementGroupConfig(tenantID, groupID, `["advisor"]`)
@@ -120,7 +119,7 @@ func TestAccCloudconnectV2AzureManagementGroup_MixedCase(t *testing.T) {
 
 	resource.Test(t, resource.TestCase{ //nolint:paralleltest // sequential: one connection per Azure tenant
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
-		PreCheck:                 func() { testAccCloudconnectV2AzureManagementGroup_preCheck(t) },
+		PreCheck:                 testAccCloudconnectAzureManagementGroup_preCheck(t),
 		TerraformVersionChecks:   testAccTFVersionChecks,
 		Steps: []resource.TestStep{
 			{
@@ -149,10 +148,10 @@ func TestAccCloudconnectV2AzureManagementGroup_MixedCase(t *testing.T) {
 	})
 }
 
-// TestAccCloudconnectV2AzureManagementGroup_Replace changes the management
+// TestAccCloudconnectOnboardingAzureManagementGroup_Replace changes the management
 // group within the tenant. The tenant can have one connection, so the
 // replacement must delete the old connection before it creates the new one.
-func TestAccCloudconnectV2AzureManagementGroup_Replace(t *testing.T) {
+func TestAccCloudconnectOnboardingAzureManagementGroup_Replace(t *testing.T) {
 	tenantID := strings.ToLower(os.Getenv("TEST_AZURE_TENANT_ID"))
 	first := testAccCloudconnectV2AzureManagementGroupConfig(tenantID,
 		strings.ToLower(os.Getenv("TEST_AZURE_MANAGEMENT_GROUP_ID")), `["advisor"]`)
@@ -161,13 +160,8 @@ func TestAccCloudconnectV2AzureManagementGroup_Replace(t *testing.T) {
 
 	resource.Test(t, resource.TestCase{ //nolint:paralleltest // sequential: one connection per Azure tenant
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
-		PreCheck: func() {
-			testAccCloudconnectV2AzureManagementGroup_preCheck(t)
-			if os.Getenv("TEST_AZURE_MANAGEMENT_GROUP_ID_2") == "" {
-				t.Skip("TEST_AZURE_MANAGEMENT_GROUP_ID_2 must be set")
-			}
-		},
-		TerraformVersionChecks: testAccTFVersionChecks,
+		PreCheck:                 testAccCloudconnectAzureManagementGroup_preCheck(t, "TEST_AZURE_MANAGEMENT_GROUP_ID_2"),
+		TerraformVersionChecks:   testAccTFVersionChecks,
 		Steps: []resource.TestStep{
 			{Config: first},
 			{

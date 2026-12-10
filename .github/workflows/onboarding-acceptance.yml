@@ -1,7 +1,10 @@
 name: Onboarding Acceptance Tests
 
 # Acceptance tests of the billing onboarding resources and data sources
-# (TestAccBillingOnboarding<Aws|Gcp|Azure>...). They run apart from the main
+# (TestAccBillingOnboarding<Aws|Gcp|Azure>...) and of the Cloud Connect
+# resources that need this tenant (TestAccCloudconnectOnboarding<...>...: the
+# role assignments of the Azure test tenant carry this customer's binding).
+# They run apart from the main
 # suite in tests.yml because they
 #   - use the credentials of a different DoiT tenant, a direct customer: every
 #     billing route answers 403 to the customers of a reseller, which the main
@@ -22,7 +25,7 @@ name: Onboarding Acceptance Tests
 #     (a workflow can only be dispatched once it is on the default branch).
 # Locally: make testacc-onboarding CLOUD=aws|gcp|azure|all
 #
-# A cloud's tests are named TestAccBillingOnboarding<Cloud>..., call
+# A cloud's tests are named TestAcc(Billing|Cloudconnect)Onboarding<Cloud>..., call
 # testAccOnboardingPreCheck, and are configured by variables of the
 # environment, which this workflow passes in the "Run" step below.
 
@@ -61,8 +64,10 @@ jobs:
           persist-credentials: false
 
       # Only pull requests and pushes are filtered by path. A cloud's filter is
-      # the files whose name has "billing" and the cloud in it, in the provider
-      # directory and in the generated packages, plus what all clouds share.
+      # the files whose name has "billing" (or, for the Cloud Connect resources
+      # that need this tenant, "cloudconnect") and the cloud in it, in the
+      # provider directory and in the generated packages, plus what all clouds
+      # share.
       # Code that nearly every change touches (provider.go, client.go,
       # models/v2) is left out on purpose: it would start a long run for almost
       # every pull request. The weekly run covers a regression there.
@@ -86,6 +91,8 @@ jobs:
               - *shared
               - 'internal/provider/*billing*azure*'
               - 'internal/provider/*billing*azure*/**'
+              - 'internal/provider/*cloudconnect*azure_management_group*'
+              - 'internal/provider/*cloudconnect*azure_management_group*/**'
 
       - name: Select clouds
         id: clouds
@@ -193,6 +200,10 @@ jobs:
           # AWS
           TEST_AWS_BILLING_ACCOUNT_ID: ${{ vars.TEST_AWS_BILLING_ACCOUNT_ID }}
           TEST_AWS_BILLING_S3_BUCKET: ${{ vars.TEST_AWS_BILLING_S3_BUCKET }}
+          # Azure
+          TEST_AZURE_TENANT_ID: ${{ vars.TEST_AZURE_TENANT_ID }}
+          TEST_AZURE_MANAGEMENT_GROUP_ID: ${{ vars.TEST_AZURE_MANAGEMENT_GROUP_ID }}
+          TEST_AZURE_MANAGEMENT_GROUP_ID_2: ${{ vars.TEST_AZURE_MANAGEMENT_GROUP_ID_2 }}
           # A cloud that gets tests adds its variables here.
         run: make testacc-onboarding CLOUD="$CLOUD"
 
