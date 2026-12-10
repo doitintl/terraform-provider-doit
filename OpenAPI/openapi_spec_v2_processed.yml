@@ -2567,6 +2567,88 @@ paths:
           $ref: "#/components/responses/InternalServerError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /onboarding/v2/billing/azure/requirements:
+    post:
+      operationId: resolveAzureBillingRequirements
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [Azure Billing]
+      summary: Resolve Azure billing onboarding requirements
+      description: |
+        Resolves the next deterministic Azure storage account name for the
+        authenticated customer, DoiT's Azure Lighthouse delegation
+        configuration, default storage coordinates, required Cost Management
+        export settings, and prerequisites. Read-only.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/DryRun"
+      responses:
+        "200":
+          description: Resolved Azure billing onboarding requirements.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AzureBillingRequirementsResponse"
+              examples:
+                requirements:
+                  summary: Resolved Azure billing requirements
+                  value:
+                    storageAccountName: examplecustomer1
+                    requiredStorageAccountTags:
+                      doit-customer-id: examplecustomer
+                    lighthouse:
+                      managedByTenantId: 5c0d2242-8740-49a1-9284-8dbb6365df6e
+                      mspOfferName: Doit billing data export
+                      authorizations:
+                        - principalId: d9dad54d-c5fe-444e-84e7-0a29db9c857d
+                          roleDefinitionId: b24988ac-6180-42a0-ab88-20f7382dd24c
+                          displayName: Contributor role
+                        - principalId: d9dad54d-c5fe-444e-84e7-0a29db9c857d
+                          roleDefinitionId: 91c1777a-f3dc-4fae-b103-61d183457e46
+                          displayName: Managed Services Registration assignment Delete Role
+                    defaults:
+                      resourceGroup: doit-billing-data-export
+                      container: exportcontainer
+                      directoryPrefix: exportfiles
+                      blobRetentionDays: 2
+                    exportSettings:
+                      requiredExportType: ActualCost
+                      optionalExportTypes: [FocusCost]
+                      recurrence: Daily
+                      fileFormat: Csv
+                      compressionMode: None
+                      dataOverwriteBehavior: OverwritePreviousReport
+                    prerequisites:
+                      - Deploy Azure Lighthouse delegation granting DoiT access to the target resource group and storage account.
+                      - Create and run a daily ActualCost export (CSV, uncompressed, OverwritePreviousReport) to the storage container before connecting.
+                      - Optionally create and run a daily FocusCost export in the same container and prefix to enable amortized cost.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
 components:
   securitySchemes:
     bearerAuth:
@@ -4644,6 +4726,177 @@ components:
           description: AWS IAM OIDC providers required by selected features (empty on discovery calls).
           examples:
             - []
+    AzureBillingDefaults:
+      type: object
+      additionalProperties: false
+      required:
+        - resourceGroup
+        - container
+        - directoryPrefix
+        - blobRetentionDays
+      description: Default Azure storage coordinates and lifecycle settings used when onboarding billing exports.
+      properties:
+        resourceGroup:
+          type: string
+          description: Default Azure resource group name holding the billing export storage account.
+          examples:
+            - doit-billing-data-export
+        container:
+          type: string
+          description: Default blob container name receiving Cost Management exports.
+          examples:
+            - exportcontainer
+        directoryPrefix:
+          type: string
+          description: Default root folder prefix inside the blob container.
+          examples:
+            - exportfiles
+        blobRetentionDays:
+          type: integer
+          minimum: 1
+          description: Recommended storage account lifecycle retention in days for exported blobs.
+          examples:
+            - 2
+    AzureBillingExportSettings:
+      type: object
+      additionalProperties: false
+      required:
+        - requiredExportType
+        - optionalExportTypes
+        - recurrence
+        - fileFormat
+        - compressionMode
+        - dataOverwriteBehavior
+      description: Required Azure Cost Management export delivery configuration validated by DoiT.
+      properties:
+        requiredExportType:
+          type: string
+          description: Azure Cost Management export dataset type required to establish a billing connection (`ActualCost`).
+          examples:
+            - ActualCost
+        optionalExportTypes:
+          type: array
+          items:
+            type: string
+          description: Deterministic list of additional Azure Cost Management export dataset types automatically discovered when present (`FocusCost`).
+          examples:
+            - [FocusCost]
+        recurrence:
+          type: string
+          description: Required Cost Management export schedule recurrence (`Daily`).
+          examples:
+            - Daily
+        fileFormat:
+          type: string
+          description: Required Cost Management export file format (`Csv`).
+          examples:
+            - Csv
+        compressionMode:
+          type: string
+          description: Required Cost Management export compression mode (`None`).
+          examples:
+            - None
+        dataOverwriteBehavior:
+          type: string
+          description: Required Cost Management export overwrite mode (`OverwritePreviousReport`).
+          examples:
+            - OverwritePreviousReport
+    AzureBillingLighthouseAuthorization:
+      type: object
+      additionalProperties: false
+      required:
+        - principalId
+        - roleDefinitionId
+        - displayName
+      description: Azure Lighthouse authorization entry granting DoiT access to the billing export resource group.
+      properties:
+        principalId:
+          type: string
+          pattern: "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+          description: DoiT Microsoft Entra principal UUID granted access via Azure Lighthouse.
+          examples:
+            - d9dad54d-c5fe-444e-84e7-0a29db9c857d
+        roleDefinitionId:
+          type: string
+          pattern: "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+          description: Built-in Azure RBAC role definition UUID.
+          examples:
+            - b24988ac-6180-42a0-ab88-20f7382dd24c
+        displayName:
+          type: string
+          description: Human-readable role authorization label.
+          examples:
+            - Contributor role
+    AzureBillingLighthouseConfig:
+      type: object
+      additionalProperties: false
+      required:
+        - managedByTenantId
+        - mspOfferName
+        - authorizations
+      description: Azure Lighthouse delegation parameters required on the billing export resource group.
+      properties:
+        managedByTenantId:
+          type: string
+          pattern: "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+          description: DoiT managing tenant UUID for Azure Lighthouse delegation.
+          examples:
+            - 5c0d2242-8740-49a1-9284-8dbb6365df6e
+        mspOfferName:
+          type: string
+          description: Azure Lighthouse registration definition offer name.
+          examples:
+            - Doit billing data export
+        authorizations:
+          type: array
+          items:
+            $ref: "#/components/schemas/AzureBillingLighthouseAuthorization"
+          description: Ordered list of required Lighthouse principal-to-role authorizations.
+          examples:
+            - - principalId: d9dad54d-c5fe-444e-84e7-0a29db9c857d
+                roleDefinitionId: b24988ac-6180-42a0-ab88-20f7382dd24c
+                displayName: Contributor role
+    AzureBillingRequirementsResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - storageAccountName
+        - requiredStorageAccountTags
+        - lighthouse
+        - defaults
+        - exportSettings
+        - prerequisites
+      description: Resolved Azure billing onboarding requirements for the authenticated customer.
+      properties:
+        storageAccountName:
+          type: string
+          pattern: "^[a-z0-9]{3,24}$"
+          description: Next deterministic globally unique Azure storage account name suggested for this customer.
+          x-doit-confidentiality: customer-data
+          examples:
+            - examplecustomer1
+        requiredStorageAccountTags:
+          type: object
+          additionalProperties:
+            type: string
+          description: >-
+            Tags that must be present on the target Azure storage account when creating a new billing connection or moving an existing connection to a different storage account (`doit-customer-id` set to the calling customer ID).
+          x-doit-confidentiality: customer-data
+          examples:
+            - doit-customer-id: examplecustomer
+        lighthouse:
+          $ref: "#/components/schemas/AzureBillingLighthouseConfig"
+        defaults:
+          $ref: "#/components/schemas/AzureBillingDefaults"
+        exportSettings:
+          $ref: "#/components/schemas/AzureBillingExportSettings"
+        prerequisites:
+          type: array
+          items:
+            type: string
+          description: Ordered list of setup prerequisites before connecting the subscription.
+          examples:
+            - - Deploy Azure Lighthouse delegation granting DoiT access to the target resource group and storage account.
     AzureCloudConnectManagementGroup:
       type: object
       additionalProperties: false

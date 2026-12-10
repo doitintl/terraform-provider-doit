@@ -8,8 +8,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
-// Helpers shared by the Cloud Connect v2 resources (AWS accounts, Azure
-// management groups, GCP connections).
+// Helpers shared by the Cloud Connect v2 resources and data sources (AWS
+// accounts, Azure management groups, GCP connections).
 
 // Problem codes of the Cloud Connect v2 API that the resources act on.
 const (
@@ -27,6 +27,14 @@ const (
 	// same scope in flight (for up to 2 minutes). It is retryable and does
 	// not change the revision.
 	problemCodeConnectionBusy = "onboarding.connection_busy"
+)
+
+// Problem codes of the Cloud Connect v2 list requests that the list data
+// sources give a hint for.
+const (
+	problemCodeFilterKeyNotSupported  = "filter_key_not_supported"
+	problemCodePaginationTokenInvalid = "pagination_token_invalid"
+	problemCodePaginationTokenExpired = "pagination_token_expired"
 )
 
 // failedCloudconnectV2FollowUps returns the failed follow-up steps of the

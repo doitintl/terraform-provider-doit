@@ -19,13 +19,6 @@ var (
 	_ datasource.DataSourceWithConfigure = (*cloudconnectV2AwsAccountsDataSource)(nil)
 )
 
-// Problem codes of the list request that get a hint.
-const (
-	problemCodeFilterKeyNotSupported  = "filter_key_not_supported"
-	problemCodePaginationTokenInvalid = "pagination_token_invalid"
-	problemCodePaginationTokenExpired = "pagination_token_expired"
-)
-
 // NewCloudconnectV2AwsAccountsDataSource creates the Cloud Connect v2 AWS
 // accounts list data source.
 func NewCloudconnectV2AwsAccountsDataSource() datasource.DataSource {
