@@ -3,6 +3,7 @@ package provider_test
 import (
 	"fmt"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -17,8 +18,9 @@ import (
 const testAccGcpConnection = "doit_cloudconnect_v2_gcp_connection.this"
 
 // testAccCloudconnectV2GcpConnection_preCheck skips tests when the GCP Cloud
-// Connect variables are not set. The service account must hold the roles that
-// doit_cloudconnect_v2_gcp_requirements returns on the project. One service
+// Connect variables are not set. The service account must hold the permissions
+// that doit_cloudconnect_v2_gcp_requirements returns for the core and
+// fsk8s-core features on the project. One service
 // account holds one connection: the same service account can serve the
 // project, organization and dataset tests, because they run one after another.
 func testAccCloudconnectV2GcpConnection_preCheck(t *testing.T) {
@@ -151,12 +153,44 @@ func TestAccCloudconnectV2GcpConnection_Basic(t *testing.T) {
 					statecheck.ExpectKnownValue(testAccGcpConnection, tfjsonpath.New("registered_via"), knownvalue.StringExact("api")),
 				},
 			},
+			expectEmptyPlanStep(testAccCloudconnectV2GcpConnectionConfig(`["core"]`, "")),
+			// Adding a feature updates the connection in place.
 			{
-				Config: testAccCloudconnectV2GcpConnectionConfig(`["core"]`, ""),
+				Config: testAccCloudconnectV2GcpConnectionConfig(`["core", "fsk8s-core"]`, ""),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
-					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(testAccGcpConnection, plancheck.ResourceActionUpdate),
+					},
+				},
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(testAccGcpConnection, tfjsonpath.New("feature_ids"),
+						knownvalue.SetExact([]knownvalue.Check{knownvalue.StringExact("core"), knownvalue.StringExact("fsk8s-core")})),
+					statecheck.ExpectKnownValue(testAccGcpConnection, tfjsonpath.New("feature_inputs"), knownvalue.Null()),
+					statecheck.ExpectKnownValue(testAccGcpConnection, tfjsonpath.New("etag"), knownvalue.NotNull()),
 				},
 			},
+			expectEmptyPlanStep(testAccCloudconnectV2GcpConnectionConfig(`["core", "fsk8s-core"]`, "")),
+		},
+	})
+}
+
+// TestAccCloudconnectV2GcpConnection_IgnoreChanges: with ignore_changes on
+// feature_ids the stored features count, so BigQuery FinOps inputs for a
+// connection that keeps its core-only features are refused at plan time, and
+// the connection can still be destroyed with that configuration.
+func TestAccCloudconnectV2GcpConnection_IgnoreChanges(t *testing.T) {
+	featuresIgnored := testAccCloudconnectV2GcpConnectionConfig(`["core", "bigquery-finops"]`, testAccGcpFeatureInputs("EU")+`
+  lifecycle {
+    ignore_changes = [feature_ids]
+  }`)
+
+	resource.Test(t, resource.TestCase{ //nolint:paralleltest // sequential: one connection per service account
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 func() { testAccCloudconnectV2GcpConnection_preCheck(t) },
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			{Config: testAccCloudconnectV2GcpConnectionConfig(`["core"]`, "")},
+			{Config: featuresIgnored, ExpectError: regexp.MustCompile(`BigQuery FinOps Inputs Without the Feature`)},
 		},
 	})
 }
@@ -211,6 +245,12 @@ func TestAccCloudconnectV2GcpConnection_FeatureInputs(t *testing.T) {
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
 				},
 			},
+			// ignore_changes on feature_ids keeps the stored bigquery-finops, so
+			// its inputs stay valid when the configuration drops the feature.
+			expectEmptyPlanStep(testAccCloudconnectV2GcpOrganizationConnectionConfig(`["core"]`, testAccGcpFeatureInputs("US")+`
+  lifecycle {
+    ignore_changes = [feature_ids]
+  }`)),
 			// Removing the inputs in the same step as a feature change clears them.
 			{
 				Config: testAccCloudconnectV2GcpOrganizationConnectionConfig(`["core"]`, ""),

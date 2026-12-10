@@ -28,27 +28,39 @@ type cloudconnectV2GcpConnectionResourceModel struct {
 // populateState fetches the connection and maps it into state. On 404,
 // state.Id is set to null so that Read removes the resource.
 func (r *cloudconnectV2GcpConnectionResource) populateState(ctx context.Context, state *cloudconnectV2GcpConnectionResourceModel) diag.Diagnostics {
-	id := state.Id.ValueString()
+	apiResp, found, diags := r.get(ctx, state.Id.ValueString(), "Error Reading GCP Cloud Connect Connection")
+	if diags.HasError() {
+		return diags
+	}
+	if !found {
+		state.Id = types.StringNull()
+		return diags
+	}
 
+	diags.Append(mapCloudconnectV2GcpConnectionToModel(ctx, apiResp, state)...)
+	return diags
+}
+
+// get fetches the connection. found is false on 404.
+func (r *cloudconnectV2GcpConnectionResource) get(ctx context.Context, id, summary string) (apiResp *modelsv2.GcpCloudConnectConnection, found bool, diags diag.Diagnostics) {
 	getResp, err := r.client.GetGcpCloudConnectConnectionWithResponse(ctx, id, &modelsv2.GetGcpCloudConnectConnectionParams{})
 	if err != nil {
-		return diag.Diagnostics{
-			diag.NewErrorDiagnostic("Error Reading GCP Cloud Connect Connection", apiErrorDetail("Could not read GCP Cloud Connect connection "+id, err)),
-		}
+		diags.AddError(summary, apiErrorDetail("Could not read GCP Cloud Connect connection "+id, err))
+		return nil, false, diags
 	}
-
 	if getResp.StatusCode() == 404 {
-		state.Id = types.StringNull()
-		return nil
+		return nil, false, diags
 	}
-
-	if getResp.StatusCode() != 200 || getResp.JSON200 == nil {
-		return diag.Diagnostics{
-			diag.NewErrorDiagnostic("Error Reading GCP Cloud Connect Connection", fmt.Sprintf("Could not read GCP Cloud Connect connection %s, status: %d, body: %s", id, getResp.StatusCode(), string(getResp.Body))),
-		}
+	if getResp.StatusCode() != 200 {
+		diags.AddError(summary, fmt.Sprintf("Could not read GCP Cloud Connect connection %s, status: %d, body: %s",
+			id, getResp.StatusCode(), string(getResp.Body)))
+		return nil, false, diags
 	}
-
-	return mapCloudconnectV2GcpConnectionToModel(ctx, getResp.JSON200, state)
+	if getResp.JSON200 == nil {
+		diags.AddError(summary, "Received an empty response body for GCP Cloud Connect connection "+id)
+		return nil, false, diags
+	}
+	return getResp.JSON200, true, diags
 }
 
 // mapCloudconnectV2GcpConnectionToModel maps the API response to the Terraform model.

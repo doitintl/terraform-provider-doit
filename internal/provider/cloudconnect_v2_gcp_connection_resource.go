@@ -14,6 +14,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
 type cloudconnectV2GcpConnectionResource struct {
@@ -22,11 +23,10 @@ type cloudconnectV2GcpConnectionResource struct {
 
 // Ensure the implementation satisfies expected interfaces.
 var (
-	_ resource.Resource                     = (*cloudconnectV2GcpConnectionResource)(nil)
-	_ resource.ResourceWithConfigure        = (*cloudconnectV2GcpConnectionResource)(nil)
-	_ resource.ResourceWithImportState      = (*cloudconnectV2GcpConnectionResource)(nil)
-	_ resource.ResourceWithConfigValidators = (*cloudconnectV2GcpConnectionResource)(nil)
-	_ resource.ResourceWithModifyPlan       = (*cloudconnectV2GcpConnectionResource)(nil)
+	_ resource.Resource                = (*cloudconnectV2GcpConnectionResource)(nil)
+	_ resource.ResourceWithConfigure   = (*cloudconnectV2GcpConnectionResource)(nil)
+	_ resource.ResourceWithImportState = (*cloudconnectV2GcpConnectionResource)(nil)
+	_ resource.ResourceWithModifyPlan  = (*cloudconnectV2GcpConnectionResource)(nil)
 )
 
 // NewCloudconnectV2GcpConnectionResource creates a new GCP Cloud Connect connection resource instance.
@@ -171,9 +171,14 @@ func (r *cloudconnectV2GcpConnectionResource) Schema(ctx context.Context, _ reso
 	resp.Schema = s
 }
 
-// ModifyPlan marks the attributes the API changes on every write unknown on
-// updates, including one that only clears feature_inputs.
+// ModifyPlan checks the BigQuery FinOps inputs against the planned features of
+// a plan that writes, and marks the attributes the API changes on every write
+// unknown on updates, including one that only clears feature_inputs.
 func (r *cloudconnectV2GcpConnectionResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	validateCloudconnectV2GcpBigQueryFinOpsPlan(ctx, req, resp)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	planVolatileAttributesUnknownOnUpdate(ctx, req, resp,
 		path.Root("etag"),
 		path.Root("revision"),
@@ -184,12 +189,6 @@ func (r *cloudconnectV2GcpConnectionResource) ModifyPlan(ctx context.Context, re
 		path.Root("feature_verification"),
 		path.Root("health"),
 	)
-}
-
-func (r *cloudconnectV2GcpConnectionResource) ConfigValidators(_ context.Context) []resource.ConfigValidator {
-	return []resource.ConfigValidator{
-		cloudconnectV2GcpFeatureInputsValidator{},
-	}
 }
 
 func (r *cloudconnectV2GcpConnectionResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -320,13 +319,45 @@ func (r *cloudconnectV2GcpConnectionResource) Update(ctx context.Context, req re
 		return
 	}
 
+	id := state.Id.ValueString()
+
+	// feature_ids and feature_inputs are all the PATCH can change. When both
+	// are unchanged (a timeouts-only update), nothing is written: a write
+	// makes the API run a failed follow-up step again. The volatile
+	// attributes, which the plan holds as unknown, come from a read. A read
+	// whose etag differs from the stored one found a connection that changed
+	// since the last refresh; it is reported as a stale PATCH is.
+	if plan.FeatureIds.Equal(state.FeatureIds) && (plan.FeatureInputs.IsUnknown() || plan.FeatureInputs.Equal(state.FeatureInputs)) {
+		apiResp, found, getDiags := r.get(ctx, id, "Error Updating GCP Cloud Connect Connection")
+		resp.Diagnostics.Append(getDiags...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+		if !found {
+			resp.Diagnostics.AddError("GCP Cloud Connect Connection Not Found",
+				fmt.Sprintf("GCP Cloud Connect connection %s no longer exists. Run terraform plan or apply again to create it.", id))
+			return
+		}
+		if !types.StringPointerValue(apiResp.Etag).Equal(state.Etag) {
+			resp.Diagnostics.AddError("GCP Cloud Connect Connection Changed Outside Terraform",
+				fmt.Sprintf("GCP Cloud Connect connection %s changed since Terraform last read it, so the update was not applied. "+
+					"Run terraform plan or apply again: the refresh shows the current values.", id))
+			return
+		}
+		resp.Diagnostics.Append(overlayCloudconnectV2GcpConnectionComputedFields(ctx, apiResp, &plan)...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+		resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+		return
+	}
+
 	apiReq, diags := plan.toUpdateRequest(ctx, &state)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	id := state.Id.ValueString()
 	var updateResp *modelsv2.UpdateGcpCloudConnectConnectionResp
 	err := retryOnProblemCodes(ctx, cloudconnectV2GcpRetriedCodes, func(idempotencyKey string) error {
 		var callErr error
@@ -353,6 +384,12 @@ func (r *cloudconnectV2GcpConnectionResource) Update(ctx context.Context, req re
 			fmt.Sprintf("GCP Cloud Connect connection %s changed since Terraform last read it, so the update was not applied. "+
 				"Run terraform plan or apply again: the refresh shows the current values.", id),
 		)
+		return
+	}
+
+	if updateResp.StatusCode() == 404 {
+		resp.Diagnostics.AddError("GCP Cloud Connect Connection Not Found",
+			fmt.Sprintf("GCP Cloud Connect connection %s no longer exists. Run terraform plan or apply again to create it.", id))
 		return
 	}
 
@@ -467,26 +504,14 @@ func (r *cloudconnectV2GcpConnectionResource) disconnect(ctx context.Context, id
 // currentEtag fetches the connection's current ETag. found is false when the
 // connection no longer exists.
 func (r *cloudconnectV2GcpConnectionResource) currentEtag(ctx context.Context, id string) (etag string, found bool, diags diag.Diagnostics) {
-	getResp, err := r.client.GetGcpCloudConnectConnectionWithResponse(ctx, id, &modelsv2.GetGcpCloudConnectConnectionParams{})
-	if err != nil {
-		diags.AddError(
-			"Error Deleting GCP Cloud Connect Connection",
-			apiErrorDetail("Could not fetch GCP Cloud Connect connection "+id+" to get ETag", err),
-		)
+	apiResp, found, diags := r.get(ctx, id, "Error Deleting GCP Cloud Connect Connection")
+	if diags.HasError() || !found {
 		return "", false, diags
 	}
-	if getResp.StatusCode() == 404 {
+	if apiResp.Etag == nil || *apiResp.Etag == "" {
+		diags.AddError("Error Deleting GCP Cloud Connect Connection",
+			"Received no ETag for GCP Cloud Connect connection "+id)
 		return "", false, diags
 	}
-	if getResp.StatusCode() != 200 || getResp.JSON200 == nil {
-		diags.AddError(
-			"Error Deleting GCP Cloud Connect Connection",
-			fmt.Sprintf("Could not fetch GCP Cloud Connect connection to get ETag, status: %d, body: %s", getResp.StatusCode(), string(getResp.Body)),
-		)
-		return "", false, diags
-	}
-	if getResp.JSON200.Etag != nil {
-		etag = *getResp.JSON200.Etag
-	}
-	return etag, true, diags
+	return *apiResp.Etag, true, diags
 }

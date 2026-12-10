@@ -11,11 +11,13 @@ import (
 
 	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_cloudconnect_v2_gcp_connection"
+	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
-	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
@@ -462,53 +464,203 @@ func stringValues(values []string) []attr.Value {
 	return out
 }
 
-func TestCloudconnectV2GcpFeatureInputsValidator(t *testing.T) {
+func TestCheckCloudconnectV2GcpBigQueryFinOps(t *testing.T) {
 	ctx := t.Context()
-	s := gcpConnectionTestSchema(t)
 	eu := gcpFeatureInputsValue(t, "EU")
 	finopsNull := resource_cloudconnect_v2_gcp_connection.NewFeatureInputsValueMust(
 		resource_cloudconnect_v2_gcp_connection.FeatureInputsValue{}.AttributeTypes(ctx),
 		map[string]attr.Value{"bigquery_finops": resource_cloudconnect_v2_gcp_connection.NewBigqueryFinopsValueNull()},
 	)
+	// bigquery_finops = {}: the location is not configured, so it plans unknown.
+	finopsEmpty := resource_cloudconnect_v2_gcp_connection.NewFeatureInputsValueMust(
+		resource_cloudconnect_v2_gcp_connection.FeatureInputsValue{}.AttributeTypes(ctx),
+		map[string]attr.Value{"bigquery_finops": resource_cloudconnect_v2_gcp_connection.NewBigqueryFinopsValueMust(
+			resource_cloudconnect_v2_gcp_connection.BigqueryFinopsValue{}.AttributeTypes(ctx),
+			map[string]attr.Value{"location": types.StringUnknown()},
+		)},
+	)
 	ids := func(values ...attr.Value) types.Set { return types.SetValueMust(types.StringType, values) }
+	core := types.StringValue("core")
+	finops := types.StringValue(gcpBigQueryFinOpsFeatureID)
 
 	tests := []struct {
 		name          string
-		featureInputs attr.Value
+		featureInputs resource_cloudconnect_v2_gcp_connection.FeatureInputsValue
 		featureIDs    types.Set
 		wantError     bool
 	}{
-		{name: "no inputs", featureInputs: resource_cloudconnect_v2_gcp_connection.NewFeatureInputsValueNull(), featureIDs: ids(types.StringValue("core"))},
-		{name: "unknown inputs are deferred", featureInputs: resource_cloudconnect_v2_gcp_connection.NewFeatureInputsValueUnknown(), featureIDs: ids(types.StringValue("core"))},
-		{name: "inputs without bigquery_finops", featureInputs: finopsNull, featureIDs: ids(types.StringValue("core"))},
-		{name: "feature enabled", featureInputs: eu, featureIDs: ids(types.StringValue("core"), types.StringValue("bigquery-finops"))},
-		{name: "feature missing", featureInputs: eu, featureIDs: ids(types.StringValue("core")), wantError: true},
+		{name: "no inputs", featureInputs: resource_cloudconnect_v2_gcp_connection.NewFeatureInputsValueNull(), featureIDs: ids(core)},
+		{name: "unknown inputs are deferred", featureInputs: resource_cloudconnect_v2_gcp_connection.NewFeatureInputsValueUnknown(), featureIDs: ids(core)},
+		{name: "inputs without bigquery_finops", featureInputs: finopsNull, featureIDs: ids(core)},
+		{name: "feature enabled", featureInputs: eu, featureIDs: ids(core, finops)},
+		{name: "feature missing", featureInputs: eu, featureIDs: ids(core), wantError: true},
+		{name: "empty bigquery_finops, feature enabled", featureInputs: finopsEmpty, featureIDs: ids(core, finops)},
+		{name: "empty bigquery_finops, feature missing", featureInputs: finopsEmpty, featureIDs: ids(core), wantError: true},
 		{name: "unknown feature list is deferred", featureInputs: eu, featureIDs: types.SetUnknown(types.StringType)},
-		{name: "unknown element is deferred", featureInputs: eu, featureIDs: ids(types.StringValue("core"), types.StringUnknown())},
-		{name: "unknown element and the feature", featureInputs: eu, featureIDs: ids(types.StringUnknown(), types.StringValue("bigquery-finops"))},
+		{name: "unknown element is deferred", featureInputs: eu, featureIDs: ids(core, types.StringUnknown())},
+		{name: "unknown element and the feature", featureInputs: eu, featureIDs: ids(types.StringUnknown(), finops)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			want := ""
+			if tt.wantError {
+				want = testGcpFinOpsWithout
+			}
+			assertCCV2Diagnostic(t, checkCloudconnectV2GcpBigQueryFinOps(tt.featureIDs, tt.featureInputs), want,
+				path.Root("feature_inputs").AtName("bigquery_finops"))
+		})
+	}
+}
+
+const testGcpFinOpsWithout = "BigQuery FinOps Inputs Without the Feature"
+
+// gcpConnectionStoredModel is the state of a connection the API returns as body.
+func gcpConnectionStoredModel(t *testing.T, body string) cloudconnectV2GcpConnectionResourceModel {
+	t.Helper()
+	var apiResp modelsv2.GcpCloudConnectConnection
+	if err := json.Unmarshal([]byte(body), &apiResp); err != nil {
+		t.Fatal(err)
+	}
+	m := cloudconnectV2GcpConnectionResourceModel{Timeouts: gcpConnectionTestTimeouts(types.StringNull())}
+	if diags := mapCloudconnectV2GcpConnectionToModel(t.Context(), &apiResp, &m); diags.HasError() {
+		t.Fatalf("map: %v", diags)
+	}
+	return m
+}
+
+func gcpConnectionTestTimeouts(update types.String) timeouts.Value {
+	return timeouts.Value{Object: types.ObjectValueMust(
+		map[string]attr.Type{"create": types.StringType, "read": types.StringType, "update": types.StringType, "delete": types.StringType},
+		map[string]attr.Value{"create": types.StringNull(), "read": types.StringNull(), "update": update, "delete": types.StringNull()},
+	)}
+}
+
+// testGcpConnectionCoreOnlyJSON is the connection with the core feature only
+// and no stored inputs.
+var testGcpConnectionCoreOnlyJSON = strings.NewReplacer(
+	`"featureIds":["bigquery-finops","core"]`, `"featureIds":["core"]`,
+	`"featureInputs":{"bigqueryFinops":{"location":"EU"}}`, `"featureInputs":null`,
+).Replace(testGcpConnectionJSON)
+
+func gcpConnectionModelPlan(t *testing.T, m cloudconnectV2GcpConnectionResourceModel) tfsdk.Plan {
+	t.Helper()
+	ctx := t.Context()
+	s := gcpConnectionTestSchema(t)
+	p := tfsdk.Plan{Schema: s, Raw: tftypes.NewValue(s.Type().TerraformType(ctx), nil)}
+	if diags := p.Set(ctx, &m); diags.HasError() {
+		t.Fatalf("plan: %v", diags)
+	}
+	return p
+}
+
+func gcpConnectionModelState(t *testing.T, m cloudconnectV2GcpConnectionResourceModel) tfsdk.State {
+	t.Helper()
+	p := gcpConnectionModelPlan(t, m)
+	return tfsdk.State{Schema: p.Schema, Raw: p.Raw}
+}
+
+// The rule reads the planned values, so lifecycle.ignore_changes on feature_ids
+// counts the stored features, and a plan that sends nothing is not checked.
+func TestValidateCloudconnectV2GcpBigQueryFinOpsPlan(t *testing.T) {
+	ctx := t.Context()
+	s := gcpConnectionTestSchema(t)
+	eu := gcpFeatureInputsValue(t, "EU")
+	coreOnly := gcpConnectionStoredModel(t, testGcpConnectionCoreOnlyJSON)
+	withFinOps := gcpConnectionStoredModel(t, testGcpConnectionJSON)
+
+	createPlan := func(featureIDs []string, inputs attr.Value) *tfsdk.Plan {
+		p := gcpConnectionTestPlan(t, featureIDs, inputs)
+		return &p
+	}
+	updatePlan := func(m cloudconnectV2GcpConnectionResourceModel, change func(*cloudconnectV2GcpConnectionResourceModel)) *tfsdk.Plan {
+		change(&m)
+		p := gcpConnectionModelPlan(t, m)
+		return &p
+	}
+
+	tests := []struct {
+		name  string
+		state *cloudconnectV2GcpConnectionResourceModel // nil: create
+		plan  *tfsdk.Plan                               // nil: destroy
+		want  string
+	}{
+		{"create, inputs without the feature", nil, createPlan([]string{"core"}, eu), testGcpFinOpsWithout},
+		{"create, inputs with the feature", nil, createPlan([]string{"core", "bigquery-finops"}, eu), ""},
+		{"create, the feature without inputs", nil, createPlan([]string{"core", "bigquery-finops"}, resource_cloudconnect_v2_gcp_connection.NewFeatureInputsValueNull()), ""},
+		// ignore_changes = [feature_ids]: the plan keeps the stored core-only
+		// features while the configuration adds bigquery-finops and its inputs.
+		{"feature_ids ignored, inputs added", &coreOnly, updatePlan(coreOnly, func(m *cloudconnectV2GcpConnectionResourceModel) { m.FeatureInputs = eu }), testGcpFinOpsWithout},
+		// ignore_changes = [feature_ids]: the plan keeps the stored
+		// bigquery-finops although the configuration drops it and keeps the inputs.
+		{"feature_ids ignored, feature dropped in the configuration", &withFinOps, updatePlan(withFinOps, func(*cloudconnectV2GcpConnectionResourceModel) {}), ""},
+		{"feature_ids ignored, another change", &withFinOps, updatePlan(withFinOps, func(m *cloudconnectV2GcpConnectionResourceModel) {
+			m.Timeouts = gcpConnectionTestTimeouts(types.StringValue("30m"))
+		}), ""},
+		{"update removes the feature and keeps the inputs", &withFinOps, updatePlan(withFinOps, func(m *cloudconnectV2GcpConnectionResourceModel) {
+			m.FeatureIds = types.SetValueMust(types.StringType, []attr.Value{types.StringValue("core")})
+		}), testGcpFinOpsWithout},
+		{"destroy", &withFinOps, nil, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			state := tfsdk.State{Schema: s, Raw: tftypes.NewValue(s.Type().TerraformType(ctx), nil)}
+			if tt.state != nil {
+				state = gcpConnectionModelState(t, *tt.state)
+			}
+			plan := tfsdk.Plan{Schema: s, Raw: tftypes.NewValue(s.Type().TerraformType(ctx), nil)}
+			if tt.plan != nil {
+				plan = *tt.plan
+			}
+			req := resource.ModifyPlanRequest{State: state, Plan: plan}
+			resp := &resource.ModifyPlanResponse{Plan: req.Plan}
+			validateCloudconnectV2GcpBigQueryFinOpsPlan(ctx, req, resp)
+			assertCCV2Diagnostic(t, resp.Diagnostics, tt.want, path.Root("feature_inputs").AtName("bigquery_finops"))
+		})
+	}
+}
+
+// A feature_inputs block has to set bigquery_finops: it is the only input.
+func TestCloudconnectV2GcpConnectionSchema_FeatureInputsRequiresBigQueryFinOps(t *testing.T) {
+	ctx := t.Context()
+	s := gcpConnectionTestSchema(t)
+	featureInputs, ok := s.Attributes["feature_inputs"].(schema.SingleNestedAttribute)
+	if !ok {
+		t.Fatalf("feature_inputs is %T", s.Attributes["feature_inputs"])
+	}
+	empty := resource_cloudconnect_v2_gcp_connection.NewFeatureInputsValueMust(
+		resource_cloudconnect_v2_gcp_connection.FeatureInputsValue{}.AttributeTypes(ctx),
+		map[string]attr.Value{"bigquery_finops": resource_cloudconnect_v2_gcp_connection.NewBigqueryFinopsValueNull()},
+	)
+
+	tests := []struct {
+		name       string
+		value      resource_cloudconnect_v2_gcp_connection.FeatureInputsValue
+		wantErrors int
+	}{
+		{"feature_inputs = {}", empty, 1},
+		{"bigquery_finops set", gcpFeatureInputsValue(t, "EU"), 0},
+		{"feature_inputs omitted", resource_cloudconnect_v2_gcp_connection.NewFeatureInputsValueNull(), 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			config := tfsdk.Config{Schema: s, Raw: onboardingTestRaw(t, s, map[string]tftypes.Value{
-				"feature_inputs": tfValue(t, tt.featureInputs),
-				"feature_ids":    tfValue(t, tt.featureIDs),
+				"feature_inputs": tfValue(t, tt.value),
 			})}
-			resp := &resource.ValidateConfigResponse{}
-			cloudconnectV2GcpFeatureInputsValidator{}.ValidateResource(ctx, resource.ValidateConfigRequest{Config: config}, resp)
-
-			if !tt.wantError {
-				if len(resp.Diagnostics) != 0 {
-					t.Errorf("diagnostics = %v, want none", resp.Diagnostics)
-				}
-				return
+			object, diags := tt.value.ToObjectValue(ctx)
+			if diags.HasError() {
+				t.Fatalf("object: %v", diags)
 			}
-			if len(resp.Diagnostics) != 1 || resp.Diagnostics[0].Severity() != diag.SeverityError ||
-				resp.Diagnostics[0].Summary() != "BigQuery FinOps Inputs Without the Feature" {
-				t.Fatalf("diagnostics = %v, want one error", resp.Diagnostics)
+			resp := &validator.ObjectResponse{}
+			for _, v := range featureInputs.Validators {
+				v.ValidateObject(ctx, validator.ObjectRequest{
+					Path:           path.Root("feature_inputs"),
+					PathExpression: path.MatchRoot("feature_inputs"),
+					Config:         config,
+					ConfigValue:    object,
+				}, resp)
 			}
-			withPath, ok := resp.Diagnostics[0].(diag.DiagnosticWithPath)
-			if !ok || withPath.Path().String() != "feature_inputs.bigquery_finops" {
-				t.Errorf("diagnostic path = %v", resp.Diagnostics[0])
+			if got := resp.Diagnostics.ErrorsCount(); got != tt.wantErrors {
+				t.Errorf("errors = %d (%v), want %d", got, resp.Diagnostics, tt.wantErrors)
 			}
 		})
 	}
@@ -667,6 +819,133 @@ func TestCloudconnectV2GcpConnectionDelete_ConnectionAlreadyGone(t *testing.T) {
 			}
 			if got := len(recorder.requestKeys(http.MethodDelete)); got != tt.wantDeletes {
 				t.Errorf("DELETE requests = %d, want %d", got, tt.wantDeletes)
+			}
+		})
+	}
+}
+
+// An update that changes neither feature_ids nor feature_inputs writes nothing.
+func TestCloudconnectV2GcpConnectionUpdate_TimeoutsOnly(t *testing.T) {
+	stored := gcpConnectionStoredModel(t, testGcpConnectionJSON)
+	currentEtag := stored.Etag.ValueString()
+
+	tests := []struct {
+		name        string
+		status      int
+		body        string
+		wantSummary []string
+	}{
+		{"unchanged connection", http.StatusOK, testGcpConnectionJSON, nil},
+		{"changed outside terraform", http.StatusOK, strings.Replace(testGcpConnectionJSON, `"etag":"\"2.b7c2d9e0\""`, `"etag":"\"3.c\""`, 1),
+			[]string{"Error: GCP Cloud Connect Connection Changed Outside Terraform"}},
+		{"deleted outside terraform", http.StatusNotFound, testCCV2Problem(http.StatusNotFound, "not_found", false),
+			[]string{"Error: GCP Cloud Connect Connection Not Found"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := t.Context()
+			rec := &testCCV2Server{}
+			server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				rec.record(r)
+				contentType := "application/json"
+				if tt.status != http.StatusOK {
+					contentType = "application/problem+json"
+				}
+				writeCCV2Response(w, tt.status, contentType, tt.body)
+			}))
+			r := &cloudconnectV2GcpConnectionResource{client: newTestV2Client(t, server)}
+
+			plan := stored
+			plan.Timeouts = gcpConnectionTestTimeouts(types.StringValue("30m"))
+			// ModifyPlan marks the volatile attributes unknown on an update.
+			plan.Etag = types.StringUnknown()
+			plan.Revision = types.StringUnknown()
+
+			resp := &resource.UpdateResponse{State: gcpConnectionModelState(t, stored)}
+			r.Update(ctx, resource.UpdateRequest{
+				Plan:  gcpConnectionModelPlan(t, plan),
+				State: gcpConnectionModelState(t, stored),
+			}, resp)
+
+			if got := summaries(resp.Diagnostics); strings.Join(got, "|") != strings.Join(tt.wantSummary, "|") {
+				t.Fatalf("diagnostics = %v, want %v", got, tt.wantSummary)
+			}
+			if requests := rec.all(); len(requests) != 1 || requests[0].method != http.MethodGet {
+				t.Fatalf("requests = %+v, want one GET and no PATCH", requests)
+			}
+			if tt.wantSummary != nil {
+				return
+			}
+			var saved cloudconnectV2GcpConnectionResourceModel
+			if diags := resp.State.Get(ctx, &saved); diags.HasError() {
+				t.Fatalf("state: %v", diags)
+			}
+			if !saved.Timeouts.Equal(plan.Timeouts) || saved.Etag.ValueString() != currentEtag || saved.Revision.IsUnknown() ||
+				!saved.FeatureIds.Equal(stored.FeatureIds) || !saved.FeatureInputs.Equal(stored.FeatureInputs) {
+				t.Errorf("state timeouts=%v etag=%v revision=%v feature_ids=%v feature_inputs=%v, want the planned timeouts, the stored features and the volatile values resolved",
+					saved.Timeouts, saved.Etag, saved.Revision, saved.FeatureIds, saved.FeatureInputs)
+			}
+		})
+	}
+}
+
+// A connection that is deleted between the refresh and the PATCH is reported
+// as gone, with what to do next.
+func TestCloudconnectV2GcpConnectionUpdate_NotFound(t *testing.T) {
+	rec := &testCCV2Server{}
+	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rec.record(r)
+		writeCCV2Response(w, http.StatusNotFound, "application/problem+json", testCCV2Problem(http.StatusNotFound, "not_found", false))
+	}))
+	r := &cloudconnectV2GcpConnectionResource{client: newTestV2Client(t, server)}
+
+	stored := gcpConnectionStoredModel(t, testGcpConnectionCoreOnlyJSON)
+	plan := stored
+	plan.FeatureIds = types.SetValueMust(types.StringType, []attr.Value{types.StringValue("core"), types.StringValue("quotas")})
+	plan.Etag = types.StringUnknown()
+
+	resp := &resource.UpdateResponse{State: gcpConnectionModelState(t, stored)}
+	r.Update(t.Context(), resource.UpdateRequest{
+		Plan:  gcpConnectionModelPlan(t, plan),
+		State: gcpConnectionModelState(t, stored),
+	}, resp)
+
+	errs := resp.Diagnostics.Errors()
+	if len(errs) != 1 || errs[0].Summary() != "GCP Cloud Connect Connection Not Found" ||
+		!strings.Contains(errs[0].Detail(), "Run terraform plan or apply again to create it.") {
+		t.Fatalf("errors = %v, want one not-found error that says what to do", errs)
+	}
+	if requests := rec.all(); len(requests) != 1 || requests[0].method != http.MethodPatch {
+		t.Errorf("requests = %+v, want one PATCH", requests)
+	}
+}
+
+// A connection that reads back without an ETag is not deleted with an empty If-Match.
+func TestCloudconnectV2GcpConnectionDelete_NoEtag(t *testing.T) {
+	for name, etag := range map[string]string{"etag missing": `"revision":"2",`, "etag empty": `"etag":"","revision":"2",`} {
+		t.Run(name, func(t *testing.T) {
+			rec := &testCCV2Server{}
+			server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				rec.record(r)
+				writeCCV2Response(w, http.StatusOK, "application/json",
+					strings.Replace(testGcpConnectionJSON, `"etag":"\"2.b7c2d9e0\"","revision":"2",`, etag, 1))
+			}))
+			r := &cloudconnectV2GcpConnectionResource{client: newTestV2Client(t, server)}
+			s := gcpConnectionTestSchema(t)
+			state := tfsdk.State{Schema: s, Raw: onboardingTestRaw(t, s, map[string]tftypes.Value{
+				"id":   tftypes.NewValue(tftypes.String, "google-cloud-100000000000000000001"),
+				"etag": tftypes.NewValue(tftypes.String, nil),
+			})}
+			resp := &resource.DeleteResponse{State: state}
+
+			r.Delete(t.Context(), resource.DeleteRequest{State: state}, resp)
+
+			errs := resp.Diagnostics.Errors()
+			if len(errs) != 1 || !strings.Contains(errs[0].Detail(), "Received no ETag") {
+				t.Fatalf("errors = %v, want one no-ETag error", errs)
+			}
+			if requests := rec.all(); len(requests) != 1 || requests[0].method != http.MethodGet {
+				t.Errorf("requests = %+v, want one GET and no DELETE", requests)
 			}
 		})
 	}
