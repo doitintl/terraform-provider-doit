@@ -51,11 +51,18 @@ var listDataSourceCases = map[string]listDataSourceCase{
 		newDataSource: NewAlertSlackChannelsDataSource, path: "/analytics/v1/alerts/slack-channels", itemsKey: "items", itemsAttr: "items", item: listItemWithID,
 		kind: listRowCountTotalUnlessPaged,
 	},
-	"alerts":          {newDataSource: NewAlertsDataSource, path: "/analytics/v1/alerts", itemsKey: "alerts", itemsAttr: "alerts", item: listItemWithID, kind: listRowCountPage},
-	"allocations":     {newDataSource: NewAllocationsDataSource, path: "/analytics/v1/allocations", itemsKey: "allocations", itemsAttr: "allocations", item: listItemWithID, kind: listRowCountPage},
-	"annotations":     {newDataSource: NewAnnotationsDataSource, path: "/analytics/v1/annotations", itemsKey: "annotations", itemsAttr: "annotations", item: listItemWithID, kind: listRowCountPage},
-	"anomalies":       {newDataSource: NewAnomaliesDataSource, path: "/anomalies/v1", itemsKey: "anomalies", itemsAttr: "anomalies", item: listItemWithID, kind: listRowCountPage, countRequired: true},
-	"assets":          {newDataSource: NewAssetsDataSource, path: "/billing/v1/assets", itemsKey: "assets", itemsAttr: "assets", item: listItemWithID, kind: listRowCountPage},
+	"alerts":      {newDataSource: NewAlertsDataSource, path: "/analytics/v1/alerts", itemsKey: "alerts", itemsAttr: "alerts", item: listItemWithID, kind: listRowCountPage},
+	"allocations": {newDataSource: NewAllocationsDataSource, path: "/analytics/v1/allocations", itemsKey: "allocations", itemsAttr: "allocations", item: listItemWithID, kind: listRowCountPage},
+	"annotations": {newDataSource: NewAnnotationsDataSource, path: "/analytics/v1/annotations", itemsKey: "annotations", itemsAttr: "annotations", item: listItemWithID, kind: listRowCountPage},
+	"anomalies":   {newDataSource: NewAnomaliesDataSource, path: "/anomalies/v1", itemsKey: "anomalies", itemsAttr: "anomalies", item: listItemWithID, kind: listRowCountPage, countRequired: true},
+	"assets":      {newDataSource: NewAssetsDataSource, path: "/billing/v1/assets", itemsKey: "assets", itemsAttr: "assets", item: listItemWithID, kind: listRowCountPage},
+	"billing_v2_aws_accounts": {
+		newDataSource: NewBillingV2AwsAccountsDataSource, path: "/onboarding/v2/billing/aws/accounts", itemsKey: "items", itemsAttr: "items",
+		item: func(i int) string {
+			return fmt.Sprintf(`{"id":"item-%d","accountId":"123456789012","readyToActivate":false,"state":"pending_stack","next":"deploy_stack"}`, i)
+		},
+		kind: listRowCountTotal,
+	},
 	"budgets":         {newDataSource: NewBudgetsDataSource, path: "/analytics/v1/budgets", itemsKey: "budgets", itemsAttr: "budgets", item: listItemWithID, kind: listRowCountPage},
 	"cloud_incidents": {newDataSource: NewCloudIncidentsDataSource, path: "/core/v1/cloudincidents", itemsKey: "incidents", itemsAttr: "incidents", item: listItemWithID, kind: listRowCountPage, singlePageOnly: true},
 	"cloudconnect_v2_aws_accounts": {

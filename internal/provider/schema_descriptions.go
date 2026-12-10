@@ -57,6 +57,9 @@ func setDataSourceAttributeDescriptions(attributes map[string]dsschema.Attribute
 		case dsschema.Int64Attribute:
 			a.Description, a.MarkdownDescription = description, description
 			attributes[name] = a
+		case dsschema.BoolAttribute:
+			a.Description, a.MarkdownDescription = description, description
+			attributes[name] = a
 		case dsschema.SetAttribute:
 			a.Description, a.MarkdownDescription = description, description
 			attributes[name] = a

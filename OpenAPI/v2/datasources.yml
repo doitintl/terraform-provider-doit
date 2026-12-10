@@ -38,3 +38,19 @@ data_sources:
     schema:
       ignores:
         - dryRun
+  # activation is only in the response of a create (doit_billing_v2_aws_account,
+  # the resource); a read never has it.
+  billing_v2_aws_account:
+    read:
+      path: /onboarding/v2/billing/aws/accounts/{id}
+      method: GET
+    schema:
+      ignores:
+        - activation
+  billing_v2_aws_accounts:
+    read:
+      path: /onboarding/v2/billing/aws/accounts
+      method: GET
+    schema:
+      ignores:
+        - items.activation
