@@ -8,7 +8,7 @@ description: |-
   Creating the resource records the connection as pending and returns; DoiT activates it in the background, which takes up to about 40 minutes. The provider does not wait for that. Read status and failure_reason to follow it.
   ~> Note: Create adopts an existing pending or active connection of the same billing account and export, including one made in the DoiT console. A later terraform destroy then disconnects that billing account, even though Terraform did not create the connection. Two configurations must not manage the same billing account.
   ~> Note: The connection cannot be disconnected while it is still activating. Destroying or replacing it in that time fails; retry when status is active or failed. Disconnecting leaves the IAM grants and the export dataset in place.
-  A connection whose status is failed plans no change; every plan and apply warns about it. After fixing the cause in failure_reason, connect it again with terraform apply -replace=<address>.
+  Terraform does not connect a failed connection again on its own: while the configuration is unchanged it plans no change for it, and every plan and apply warns about it. After fixing the cause in failure_reason, connect it again with terraform apply -replace=<address>. A failed connection whose export DoiT no longer knows reads without export_project_id and export_dataset_id, so the configured export plans the replacement itself.
 ---
 
 # doit_billing_v2_gcp_account (Resource)
@@ -23,7 +23,7 @@ Creating the resource records the connection as `pending` and returns; DoiT acti
 
 ~> **Note:** The connection cannot be disconnected while it is still activating. Destroying or replacing it in that time fails; retry when `status` is `active` or `failed`. Disconnecting leaves the IAM grants and the export dataset in place.
 
-A connection whose `status` is `failed` plans no change; every plan and apply warns about it. After fixing the cause in `failure_reason`, connect it again with `terraform apply -replace=<address>`.
+Terraform does not connect a `failed` connection again on its own: while the configuration is unchanged it plans no change for it, and every plan and apply warns about it. After fixing the cause in `failure_reason`, connect it again with `terraform apply -replace=<address>`. A failed connection whose export DoiT no longer knows reads without `export_project_id` and `export_dataset_id`, so the configured export plans the replacement itself.
 
 ## Example Usage
 
@@ -48,8 +48,8 @@ resource "google_billing_account_iam_member" "doit" {
 # An access entry, not google_bigquery_dataset_iam_member: the IAM resources
 # remove authorized views from the dataset. Leave this resource out when the
 # dataset already grants the service account, as it does after billing was
-# connected in the DoiT console: Google refuses a second entry and cannot
-# import the existing one.
+# connected in the DoiT console: the google provider refuses a second entry
+# and cannot import the existing one.
 resource "google_bigquery_dataset_access" "doit" {
   for_each = toset([for grant in data.doit_billing_v2_gcp_requirements.this.grants : grant.role if grant.target == "export_dataset"])
 
@@ -83,9 +83,9 @@ resource "doit_billing_v2_gcp_account" "this" {
 
 ### Required
 
-- `billing_account_id` (String) Google Cloud billing account ID. Cannot be changed in place; disconnect and connect again.
-- `export_dataset_id` (String) BigQuery dataset the detailed usage cost export writes to. Cannot be changed in place; disconnect and connect again.
-- `export_project_id` (String) Google Cloud project holding the detailed usage cost export dataset. Cannot be changed in place; disconnect and connect again.
+- `billing_account_id` (String) Google Cloud billing account ID. Changing it replaces the resource.
+- `export_dataset_id` (String) BigQuery dataset the detailed usage cost export writes to. Changing it replaces the resource.
+- `export_project_id` (String) Google Cloud project holding the detailed usage cost export dataset. Changing it replaces the resource.
 
 ### Optional
 

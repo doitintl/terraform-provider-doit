@@ -65,6 +65,13 @@ func (r *billingV2GcpAccountResource) Schema(ctx context.Context, _ resource.Sch
 			s.Attributes[name] = attr
 		}
 	}
+	// The spec's text describes the API's disconnect and connect; say what a
+	// change does in Terraform.
+	setAttributeDescriptions(s.Attributes, map[string]string{
+		"billing_account_id": "Google Cloud billing account ID. Changing it replaces the resource.",
+		"export_project_id":  "Google Cloud project holding the detailed usage cost export dataset. Changing it replaces the resource.",
+		"export_dataset_id":  "BigQuery dataset the detailed usage cost export writes to. Changing it replaces the resource.",
+	})
 
 	if attr, ok := s.Attributes["status"].(schema.StringAttribute); ok {
 		attr.Description = "Activation state: `pending` while DoiT activates the connection in the background, `active` once billing import is set up, `failed` (see `failure_reason`) when the activation or a disconnect did not finish. The provider does not wait for `active`; the next refresh reads the current state."
@@ -78,7 +85,9 @@ func (r *billingV2GcpAccountResource) Schema(ctx context.Context, _ resource.Sch
 		"Creating the resource records the connection as `pending` and returns; DoiT activates it in the background, which takes up to about 40 minutes. The provider does not wait for that. Read `status` and `failure_reason` to follow it.\n\n" +
 		"~> **Note:** Create adopts an existing `pending` or `active` connection of the same billing account and export, including one made in the DoiT console. A later `terraform destroy` then disconnects that billing account, even though Terraform did not create the connection. Two configurations must not manage the same billing account.\n\n" +
 		"~> **Note:** The connection cannot be disconnected while it is still activating. Destroying or replacing it in that time fails; retry when `status` is `active` or `failed`. Disconnecting leaves the IAM grants and the export dataset in place.\n\n" +
-		"A connection whose `status` is `failed` plans no change; every plan and apply warns about it. After fixing the cause in `failure_reason`, connect it again with `terraform apply -replace=<address>`."
+		"Terraform does not connect a `failed` connection again on its own: while the configuration is unchanged it plans no change for it, and every plan and apply warns about it. " +
+		"After fixing the cause in `failure_reason`, connect it again with `terraform apply -replace=<address>`. " +
+		"A failed connection whose export DoiT no longer knows reads without `export_project_id` and `export_dataset_id`, so the configured export plans the replacement itself."
 	s.MarkdownDescription = s.Description
 
 	s.Attributes["timeouts"] = timeouts.Attributes(ctx, timeouts.Opts{
@@ -114,7 +123,7 @@ func (r *billingV2GcpAccountResource) Create(ctx context.Context, req resource.C
 	// A module grants DoiT's service account access seconds before it connects,
 	// so the two errors for access that has not propagated yet are retried.
 	var createResp *modelsv2.CreateGcpBillingAccountResp
-	err := retryOnProblemCodes(ctx, []string{billingAccountAccessMissingCode, billingExportNotReadyCode}, func(idempotencyKey string) error {
+	err := retryOnProblemCodes(ctx, []string{problemCodeBillingAccountAccessMissing, problemCodeBillingExportNotReady}, func(idempotencyKey string) error {
 		var callErr error
 		createResp, callErr = r.client.CreateGcpBillingAccountWithResponse(ctx,
 			&modelsv2.CreateGcpBillingAccountParams{IdempotencyKey: idempotencyKey}, apiReq)
@@ -178,7 +187,8 @@ func (r *billingV2GcpAccountResource) Read(ctx context.Context, req resource.Rea
 		return
 	}
 
-	// A failed connection plans no change, so the plan would not show it.
+	// An unchanged configuration plans no change for a failed connection, so
+	// the plan would not show it.
 	if state.Status.ValueString() == string(modelsv2.GcpBillingAccountStatusFailed) {
 		resp.Diagnostics.AddWarning(
 			"GCP Billing Account Connection Failed",
@@ -214,25 +224,19 @@ func (r *billingV2GcpAccountResource) Update(ctx context.Context, req resource.U
 		return
 	}
 
-	getResp, err := r.client.GetGcpBillingAccountWithResponse(ctx, state.Id.ValueString(), &modelsv2.GetGcpBillingAccountParams{})
-	if err != nil {
-		resp.Diagnostics.AddError(
-			"Error Updating GCP Billing Account",
-			apiErrorDetail("Could not read GCP billing account connection "+state.Id.ValueString(), err),
-		)
+	apiResp, found, diags := r.getAccount(ctx, state.Id.ValueString(), "Error Updating GCP Billing Account")
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
 		return
 	}
-
-	if getResp.StatusCode() != 200 || getResp.JSON200 == nil {
-		resp.Diagnostics.AddError(
-			"Error Updating GCP Billing Account",
-			fmt.Sprintf("Could not read GCP billing account connection, status: %d, body: %s", getResp.StatusCode(), string(getResp.Body)),
-		)
+	if !found {
+		resp.Diagnostics.AddError("GCP Billing Account Not Found",
+			fmt.Sprintf("The connection of Google Cloud billing account %s no longer exists. Run terraform plan or apply again to create it.", state.Id.ValueString()))
 		return
 	}
 
 	// Plan-first state pattern: overlay Computed-only fields from the API response.
-	overlayBillingV2GcpAccountComputedFields(getResp.JSON200, &plan)
+	overlayBillingV2GcpAccountComputedFields(apiResp, &plan)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
@@ -254,9 +258,10 @@ func (r *billingV2GcpAccountResource) Delete(ctx context.Context, req resource.D
 	ctx, cancel := context.WithTimeout(ctx, deleteTimeout)
 	defer cancel()
 
-	// Another connect or disconnect of the same billing account is retried.
+	// Another connect or disconnect of the same billing account is retried,
+	// whatever "retryable" says: the spec's error rules force false for a 409.
 	var deleteResp *modelsv2.DeleteGcpBillingAccountResp
-	err := retryOnProblemCodes(ctx, []string{billingAccountBusyCode}, func(idempotencyKey string) error {
+	err := retryOnProblemCodesRegardlessOfFlag(ctx, []string{problemCodeBillingAccountBusy}, func(idempotencyKey string) error {
 		var callErr error
 		deleteResp, callErr = r.client.DeleteGcpBillingAccountWithResponse(ctx, state.Id.ValueString(),
 			&modelsv2.DeleteGcpBillingAccountParams{IdempotencyKey: idempotencyKey})
@@ -264,7 +269,7 @@ func (r *billingV2GcpAccountResource) Delete(ctx context.Context, req resource.D
 	})
 	if err != nil {
 		detail := apiErrorDetail("Could not disconnect GCP billing account "+state.Id.ValueString(), err)
-		if problem, ok := problemFromError(err); ok && problem.Code == billingConnectionActivatingCode {
+		if problem, ok := problemFromError(err); ok && problem.Code == problemCodeBillingConnectionActivating {
 			detail += "\n\nThe connection is still activating, which takes up to about 40 minutes after it was connected, and cannot be disconnected until then. Retry when the connection is active or failed."
 		}
 		resp.Diagnostics.AddError("Error Deleting GCP Billing Account", detail)

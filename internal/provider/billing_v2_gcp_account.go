@@ -11,12 +11,12 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
-// Problem codes of the GCP billing onboarding API that the resource handles.
+// Problem codes of the GCP billing onboarding API that the resource handles,
+// next to problemCodeBillingAccountBusy, which the billing APIs share.
 const (
-	billingAccountAccessMissingCode = "onboarding.billing_account_access_missing"
-	billingExportNotReadyCode       = "onboarding.billing_export_not_ready"
-	billingAccountBusyCode          = "onboarding.billing_account_busy"
-	billingConnectionActivatingCode = "onboarding.billing_connection_activating"
+	problemCodeBillingAccountAccessMissing = "onboarding.billing_account_access_missing"
+	problemCodeBillingExportNotReady       = "onboarding.billing_export_not_ready"
+	problemCodeBillingConnectionActivating = "onboarding.billing_connection_activating"
 )
 
 type billingV2GcpAccountResourceModel struct {
@@ -27,28 +27,36 @@ type billingV2GcpAccountResourceModel struct {
 // populateState fetches the billing account connection and maps it into state.
 // On 404, state.Id is set to null so that Read removes the resource.
 func (r *billingV2GcpAccountResource) populateState(ctx context.Context, state *billingV2GcpAccountResourceModel) diag.Diagnostics {
-	id := state.Id.ValueString()
+	apiResp, found, diags := r.getAccount(ctx, state.Id.ValueString(), "Error Reading GCP Billing Account")
+	if diags.HasError() {
+		return diags
+	}
+	if !found {
+		state.Id = types.StringNull()
+		return diags
+	}
+	mapBillingV2GcpAccountToModel(apiResp, state)
+	return diags
+}
+
+// getAccount fetches the billing account connection. found is false on 404.
+func (r *billingV2GcpAccountResource) getAccount(ctx context.Context, id, summary string) (*modelsv2.GcpBillingAccount, bool, diag.Diagnostics) {
+	var diags diag.Diagnostics
 
 	getResp, err := r.client.GetGcpBillingAccountWithResponse(ctx, id, &modelsv2.GetGcpBillingAccountParams{})
 	if err != nil {
-		return diag.Diagnostics{
-			diag.NewErrorDiagnostic("Error Reading GCP Billing Account", apiErrorDetail("Could not read GCP billing account connection "+id, err)),
-		}
+		diags.AddError(summary, apiErrorDetail("Could not read GCP billing account connection "+id, err))
+		return nil, false, diags
 	}
-
 	if getResp.StatusCode() == 404 {
-		state.Id = types.StringNull()
-		return nil
+		return nil, false, diags
 	}
-
 	if getResp.StatusCode() != 200 || getResp.JSON200 == nil {
-		return diag.Diagnostics{
-			diag.NewErrorDiagnostic("Error Reading GCP Billing Account", fmt.Sprintf("Could not read GCP billing account connection %s, status: %d, body: %s", id, getResp.StatusCode(), string(getResp.Body))),
-		}
+		diags.AddError(summary, fmt.Sprintf("Could not read GCP billing account connection %s, status: %d, body: %s",
+			id, getResp.StatusCode(), string(getResp.Body)))
+		return nil, false, diags
 	}
-
-	mapBillingV2GcpAccountToModel(getResp.JSON200, state)
-	return nil
+	return getResp.JSON200, true, diags
 }
 
 // mapBillingV2GcpAccountToModel maps the API response to the Terraform model. The
