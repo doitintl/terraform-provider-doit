@@ -1,9 +1,4 @@
 # Additional path+method pairs used by manually-written resources/data sources
 # that are served by the v2 spec but have no entry in resources.yml or
 # datasources.yml. Same format as OpenAPI/extra_paths.yml.
-paths:
-  # cloudconnect_v2_azure_management_group.go looks up the existing connection
-  # of the tenant (filter tenantId) when a create answers 409
-  # onboarding.connection_exists without the id of the existing connection.
-  - path: /onboarding/v2/cloud-connect/azure/management-groups
-    method: GET
+paths: []

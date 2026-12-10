@@ -88,38 +88,39 @@ data "doit_cloud_incidents" "recent" {
 
 The following table shows which data sources support pagination:
 
-| Data Source                         | Auto-Pagination | Manual Pagination | `row_count`       |
-| ----------------------------------- | --------------- | ----------------- | ----------------- |
-| `doit_alert_slack_channels`         | ✓               | ✓                 | Total, when known |
-| `doit_alerts`                       | ✓               | ✓                 | Items returned    |
-| `doit_allocations`                  | ✓               | ✓                 | Items returned    |
-| `doit_annotations`                  | ✓               | ✓                 | Items returned    |
-| `doit_anomalies`                    | ✓               | ✓                 | Items returned    |
-| `doit_assets`                       | ✓               | ✓                 | Items returned    |
-| `doit_budgets`                      | ✓               | ✓                 | Items returned    |
-| `doit_cloud_diagrams_search`        | ✓               | ✓                 | —                 |
-| `doit_cloud_incidents`              | ✗               | ✓                 | Items returned    |
-| `doit_cloudconnect_v2_aws_accounts` | ✓               | ✓                 | Total             |
-| `doit_commitments`                  | ✓               | ✓                 | Items returned    |
-| `doit_composer_recipe_results`      | ✓               | ✓                 | Total             |
-| `doit_composer_recipes`             | ✓               | ✓                 | Total             |
-| `doit_custom_metrics`               | ✓               | ✓                 | Total             |
-| `doit_customer_subscriptions`       | ✓               | ✓                 | Total             |
-| `doit_dimensions`                   | ✓               | ✓                 | Items returned    |
-| `doit_extended_metrics`             | ✓               | ✓                 | Total             |
-| `doit_folders`                      | ✓               | ✓                 | Items returned    |
-| `doit_invoices`                     | ✓               | ✓                 | Items returned    |
-| `doit_labels`                       | ✓               | ✓                 | Items returned    |
-| `doit_ps4c_aws_organizations`       | ✓               | ✓                 | Total             |
-| `doit_ps4c_commitment_policies`     | ✓               | ✓                 | Total             |
-| `doit_ps4c_gcp_billing_accounts`    | ✓               | ✓                 | Total             |
-| `doit_ps4c_gcp_planned_purchases`   | ✓               | ✓                 | Items returned    |
-| `doit_ps4c_gcp_resource_cuds`       | ✓               | ✓                 | Total             |
-| `doit_ps4c_gcp_settings`            | ✓               | ✓                 | Items returned    |
-| `doit_ps4c_gcp_spend_cuds`          | ✓               | ✓                 | Total             |
-| `doit_reports`                      | ✓               | ✓                 | Items returned    |
-| `doit_service_quotas`               | ✓               | ✓                 | Total             |
-| `doit_support_requests`             | ✓               | ✓                 | Items returned    |
+| Data Source                                    | Auto-Pagination | Manual Pagination | `row_count`       |
+| ---------------------------------------------- | --------------- | ----------------- | ----------------- |
+| `doit_alert_slack_channels`                    | ✓               | ✓                 | Total, when known |
+| `doit_alerts`                                  | ✓               | ✓                 | Items returned    |
+| `doit_allocations`                             | ✓               | ✓                 | Items returned    |
+| `doit_annotations`                             | ✓               | ✓                 | Items returned    |
+| `doit_anomalies`                               | ✓               | ✓                 | Items returned    |
+| `doit_assets`                                  | ✓               | ✓                 | Items returned    |
+| `doit_budgets`                                 | ✓               | ✓                 | Items returned    |
+| `doit_cloud_diagrams_search`                   | ✓               | ✓                 | —                 |
+| `doit_cloud_incidents`                         | ✗               | ✓                 | Items returned    |
+| `doit_cloudconnect_v2_aws_accounts`            | ✓               | ✓                 | Total             |
+| `doit_cloudconnect_v2_azure_management_groups` | ✓               | ✓                 | Total             |
+| `doit_commitments`                             | ✓               | ✓                 | Items returned    |
+| `doit_composer_recipe_results`                 | ✓               | ✓                 | Total             |
+| `doit_composer_recipes`                        | ✓               | ✓                 | Total             |
+| `doit_custom_metrics`                          | ✓               | ✓                 | Total             |
+| `doit_customer_subscriptions`                  | ✓               | ✓                 | Total             |
+| `doit_dimensions`                              | ✓               | ✓                 | Items returned    |
+| `doit_extended_metrics`                        | ✓               | ✓                 | Total             |
+| `doit_folders`                                 | ✓               | ✓                 | Items returned    |
+| `doit_invoices`                                | ✓               | ✓                 | Items returned    |
+| `doit_labels`                                  | ✓               | ✓                 | Items returned    |
+| `doit_ps4c_aws_organizations`                  | ✓               | ✓                 | Total             |
+| `doit_ps4c_commitment_policies`                | ✓               | ✓                 | Total             |
+| `doit_ps4c_gcp_billing_accounts`               | ✓               | ✓                 | Total             |
+| `doit_ps4c_gcp_planned_purchases`              | ✓               | ✓                 | Items returned    |
+| `doit_ps4c_gcp_resource_cuds`                  | ✓               | ✓                 | Total             |
+| `doit_ps4c_gcp_settings`                       | ✓               | ✓                 | Items returned    |
+| `doit_ps4c_gcp_spend_cuds`                     | ✓               | ✓                 | Total             |
+| `doit_reports`                                 | ✓               | ✓                 | Items returned    |
+| `doit_service_quotas`                          | ✓               | ✓                 | Total             |
+| `doit_support_requests`                        | ✓               | ✓                 | Items returned    |
 
 `doit_cloud_diagrams_search` pages with `from` and `size` instead of `page_token` and `max_results`: setting `size` reads a single page starting at `from`.
 

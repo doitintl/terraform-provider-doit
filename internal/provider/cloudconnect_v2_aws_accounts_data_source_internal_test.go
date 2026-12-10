@@ -16,12 +16,19 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
-// newCCV2ListServer answers the list path with body and passes each request's
-// raw query to record (when set).
+// newCCV2ListServer answers the AWS list path with body and passes each
+// request's raw query to record (when set).
 func newCCV2ListServer(t *testing.T, record func(query string), body string) *httptest.Server {
 	t.Helper()
+	return newCCV2ListServerAt(t, "/onboarding/v2/cloud-connect/aws/accounts", record, body)
+}
+
+// newCCV2ListServerAt answers listPath with body, any other path with 404,
+// and passes each request's raw query to record (when set).
+func newCCV2ListServerAt(t *testing.T, listPath string, record func(query string), body string) *httptest.Server {
+	t.Helper()
 	return httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/onboarding/v2/cloud-connect/aws/accounts" {
+		if r.URL.Path != listPath {
 			http.Error(w, "unexpected path "+r.URL.Path, http.StatusNotFound)
 			return
 		}
