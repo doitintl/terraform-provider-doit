@@ -7,6 +7,7 @@ description: |-
   Create the prerequisites first, with the values of the doit_billing_v2_azure_requirements data source: the Lighthouse delegation, the storage account with the required tags, the container, and a daily ActualCost export (optionally a FocusCost export for amortized costs) that has run at least once. DoiT finds the exports by the manifests a run writes, and a new export runs on its schedule, so a create right after creating the export fails until it has run (run it once with Run now in the Azure portal).
   Changing storage_account, resource_group, container or directory_prefix moves the connection in place, and DoiT discovers the exports again. Changing subscription_id replaces the resource. If the subscription is connected already with the same storage location, for example in the DoiT console, the create takes the connection over.
   -> Azure can take several minutes to make a new delegation, tag, container or role assignment visible to DoiT. The provider retries those refusals until the create or update timeout ends.
+  ~> resource_group, container and directory_prefix have defaults. When importing a connection whose values differ from them, set those values in the configuration: an omitted one plans its default, and the next apply moves the connection there.
   Destroying this resource disconnects DoiT, which stops the billing import. The Lighthouse delegation, the storage account, the exports and the billing data DoiT has imported stay.
 ---
 
@@ -19,6 +20,8 @@ Create the prerequisites first, with the values of the `doit_billing_v2_azure_re
 Changing `storage_account`, `resource_group`, `container` or `directory_prefix` moves the connection in place, and DoiT discovers the exports again. Changing `subscription_id` replaces the resource. If the subscription is connected already with the same storage location, for example in the DoiT console, the create takes the connection over.
 
 -> Azure can take several minutes to make a new delegation, tag, container or role assignment visible to DoiT. The provider retries those refusals until the create or update timeout ends.
+
+~> `resource_group`, `container` and `directory_prefix` have defaults. When importing a connection whose values differ from them, set those values in the configuration: an omitted one plans its default, and the next apply moves the connection there.
 
 Destroying this resource disconnects DoiT, which stops the billing import. The Lighthouse delegation, the storage account, the exports and the billing data DoiT has imported stay.
 
@@ -162,7 +165,7 @@ resource "doit_billing_v2_azure_subscription" "this" {
 ### Optional
 
 - `container` (String) Blob container that receives the exports. `exportcontainer` when omitted. Changing it moves the connection in place.
-- `directory_prefix` (String) Folder in the container under which DoiT looks for the export manifests, without a leading or trailing `/`. `exportfiles` when omitted. Changing it moves the connection in place. When importing a connection made with other values, set them in the configuration: an omitted one moves the connection to its default.
+- `directory_prefix` (String) Folder in the container under which DoiT looks for the export manifests, without a leading or trailing `/`. `exportfiles` when omitted. Changing it moves the connection in place.
 - `resource_group` (String) Resource group of the storage account. `doit-billing-data-export` when omitted. Azure compares resource group names without case, and so does DoiT: a change in case only is not sent. Changing it moves the connection in place.
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))
 

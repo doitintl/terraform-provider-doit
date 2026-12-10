@@ -72,6 +72,20 @@ func TestAccOnboardingAzureBillingSubscription(t *testing.T) {
 	moved := testAccBillingV2AzureSubscriptionConfig(subscriptionID, fmt.Sprintf(`  resource_group   = "DOIT-Billing-Data-Export"
   directory_prefix = %q`, secondPrefix))
 
+	// An update plans the volatile attributes unknown (ModifyPlan) and keeps
+	// id and create_time (UseStateForUnknown); the update relies on it.
+	updatePlanShape := func(action plancheck.ResourceActionType) []plancheck.PlanCheck {
+		checks := []plancheck.PlanCheck{
+			plancheck.ExpectResourceAction(testBillingV2AzureSubscriptionAddr, action),
+			plancheck.ExpectKnownValue(testBillingV2AzureSubscriptionAddr, tfjsonpath.New("id"), knownvalue.StringExact(subscriptionID)),
+			plancheck.ExpectKnownValue(testBillingV2AzureSubscriptionAddr, tfjsonpath.New("create_time"), knownvalue.NotNull()),
+		}
+		for _, name := range []string{"etag", "directory", "focus_directory", "amortized_cost_enabled", "is_billing_ingested"} {
+			checks = append(checks, plancheck.ExpectUnknownValue(testBillingV2AzureSubscriptionAddr, tfjsonpath.New(name)))
+		}
+		return checks
+	}
+
 	sameEtag := statecheck.CompareValue(compare.ValuesSame())
 	focusSet := []statecheck.StateCheck{
 		statecheck.ExpectKnownValue(testBillingV2AzureSubscriptionAddr, tfjsonpath.New("directory_prefix"), knownvalue.StringExact("exportfiles")),
@@ -120,9 +134,7 @@ func TestAccOnboardingAzureBillingSubscription(t *testing.T) {
 			{
 				Config: caseOnly,
 				ConfigPlanChecks: resource.ConfigPlanChecks{
-					PreApply: []plancheck.PlanCheck{
-						plancheck.ExpectResourceAction(testBillingV2AzureSubscriptionAddr, plancheck.ResourceActionUpdate),
-					},
+					PreApply: updatePlanShape(plancheck.ResourceActionUpdate),
 				},
 				ConfigStateChecks: []statecheck.StateCheck{
 					statecheck.ExpectKnownValue(testBillingV2AzureSubscriptionAddr, tfjsonpath.New("subscription_id"), knownvalue.StringExact(subscriptionID)),
@@ -137,15 +149,24 @@ func TestAccOnboardingAzureBillingSubscription(t *testing.T) {
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
 				},
 			},
+			// Another subscription id replaces the resource. Plan only: the
+			// id is not a subscription of the fixture.
+			{
+				Config: testAccBillingV2AzureSubscriptionConfig("00000000-0000-4000-8000-000000000000",
+					`  resource_group = "DOIT-Billing-Data-Export"`),
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: true,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PostApplyPreRefresh: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(testBillingV2AzureSubscriptionAddr, plancheck.ResourceActionDestroyBeforeCreate),
+					},
+				},
+			},
 			// Move to the second prefix, which has no FocusCost export.
 			{
 				Config: moved,
 				ConfigPlanChecks: resource.ConfigPlanChecks{
-					PreApply: []plancheck.PlanCheck{
-						plancheck.ExpectResourceAction(testBillingV2AzureSubscriptionAddr, plancheck.ResourceActionUpdate),
-						plancheck.ExpectUnknownValue(testBillingV2AzureSubscriptionAddr, tfjsonpath.New("etag")),
-						plancheck.ExpectUnknownValue(testBillingV2AzureSubscriptionAddr, tfjsonpath.New("focus_directory")),
-					},
+					PreApply: updatePlanShape(plancheck.ResourceActionUpdate),
 				},
 				ConfigStateChecks: []statecheck.StateCheck{
 					statecheck.ExpectKnownValue(testBillingV2AzureSubscriptionAddr, tfjsonpath.New("directory_prefix"), knownvalue.StringExact(secondPrefix)),
@@ -199,11 +220,10 @@ func TestAccOnboardingAzureBillingSubscription(t *testing.T) {
 				},
 			},
 			{
-				ResourceName:            testBillingV2AzureSubscriptionAddr,
-				ImportState:             true,
-				ImportStateId:           upper,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"timeouts", "timeouts.%"},
+				ResourceName:      testBillingV2AzureSubscriptionAddr,
+				ImportState:       true,
+				ImportStateId:     upper,
+				ImportStateVerify: true,
 			},
 			{
 				ResourceName:    testBillingV2AzureSubscriptionAddr,

@@ -75,6 +75,8 @@ func (r *billingV2AzureSubscriptionResource) Schema(ctx context.Context, _ resou
 		"location, for example in the DoiT console, the create takes the connection over.\n\n" +
 		"-> Azure can take several minutes to make a new delegation, tag, container or role assignment visible to DoiT. The provider retries " +
 		"those refusals until the create or update timeout ends.\n\n" +
+		"~> `resource_group`, `container` and `directory_prefix` have defaults. When importing a connection whose values differ from them, " +
+		"set those values in the configuration: an omitted one plans its default, and the next apply moves the connection there.\n\n" +
 		"Destroying this resource disconnects DoiT, which stops the billing import. The Lighthouse delegation, the storage account, " +
 		"the exports and the billing data DoiT has imported stay."
 
@@ -114,8 +116,7 @@ func (r *billingV2AzureSubscriptionResource) Schema(ctx context.Context, _ resou
 			"Changing it moves the connection in place.",
 		"container": "Blob container that receives the exports. `exportcontainer` when omitted. Changing it moves the connection in place.",
 		"directory_prefix": "Folder in the container under which DoiT looks for the export manifests, without a leading or trailing `/`. " +
-			"`exportfiles` when omitted. Changing it moves the connection in place. " +
-			"When importing a connection made with other values, set them in the configuration: an omitted one moves the connection to its default.",
+			"`exportfiles` when omitted. Changing it moves the connection in place.",
 		"directory": "Folder of the `ActualCost` export that DoiT ingests (`<directory_prefix>/<export name>`), as discovered by the last create or update.",
 		"focus_directory": "Folder of the `FocusCost` export that DoiT ingests for amortized costs, as discovered by the last create or update; " +
 			"unset when there is none. Moving the connection to a location without a `FocusCost` export unsets it.",
@@ -287,7 +288,7 @@ func (r *billingV2AzureSubscriptionResource) Update(ctx context.Context, req res
 	})
 	if err != nil {
 		resp.Diagnostics.AddError("Error Updating Azure Billing Subscription",
-			apiErrorDetail("Could not update the Azure billing connection of subscription "+id, err)+billingV2AzureDiscoveryHint(err))
+			apiErrorDetail("Could not update the Azure billing connection of subscription "+id, err)+billingV2AzureDiscoveryHint(err, id))
 		return
 	}
 

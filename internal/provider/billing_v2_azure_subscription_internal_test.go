@@ -320,15 +320,73 @@ func testBillingAzureExpected(subscriptionID, resourceGroup, prefix string, focu
 // TestOverlayBillingV2AzureSubscriptionComputedFields: the configured values
 // keep their spelling, every computed value comes from the API.
 func TestOverlayBillingV2AzureSubscriptionComputedFields(t *testing.T) {
-	plan := testBillingAzureCreatePlan()
-	plan.ResourceGroup = types.StringValue("DOIT-Billing-Data-Export")
-
-	overlayBillingV2AzureSubscriptionComputedFields(testBillingAzureDecode(t, testBillingAzureDefaultJSON(`"a"`)), &plan)
-
-	want := testBillingAzureExpected(testBillingAzureSubscriptionIDUpper, "DOIT-Billing-Data-Export", "exportfiles",
-		types.StringValue("exportfiles/DoiT-FocusCostExport"), true)
-	if got, want := testBillingAzureJSONOf(t, plan), testBillingAzureJSONOf(t, want); got != want {
-		t.Errorf("state =\n%s\nwant\n%s", got, want)
+	moved := testBillingAzureJSON(`"b"`, "doit-billing-data-export", "exportfiles2", "null")
+	tests := []struct {
+		name string
+		plan func(t *testing.T) billingV2AzureSubscriptionResourceModel
+		body string
+		want func() billingV2AzureSubscriptionResourceModel
+	}{
+		{
+			name: "create",
+			plan: func(*testing.T) billingV2AzureSubscriptionResourceModel {
+				plan := testBillingAzureCreatePlan()
+				plan.ResourceGroup = types.StringValue("DOIT-Billing-Data-Export")
+				return plan
+			},
+			body: testBillingAzureDefaultJSON(`"a"`),
+			want: func() billingV2AzureSubscriptionResourceModel {
+				return testBillingAzureExpected(testBillingAzureSubscriptionIDUpper, "DOIT-Billing-Data-Export", "exportfiles",
+					types.StringValue("exportfiles/DoiT-FocusCostExport"), true)
+			},
+		},
+		{
+			// ModifyPlan plans the volatile attributes unknown on every update.
+			name: "update, volatile unknown",
+			plan: func(t *testing.T) billingV2AzureSubscriptionResourceModel {
+				return testBillingAzureUpdatePlan(testBillingAzureStoredModel(t, testBillingAzureDefaultJSON(`"a"`)),
+					func(m *billingV2AzureSubscriptionResourceModel) {
+						m.DirectoryPrefix = types.StringValue("exportfiles2")
+					})
+			},
+			body: moved,
+			want: func() billingV2AzureSubscriptionResourceModel {
+				m := testBillingAzureExpected(testBillingAzureSubscriptionIDUpper, "doit-billing-data-export", "exportfiles2",
+					types.StringNull(), false)
+				m.Etag = types.StringValue(`"b"`)
+				return m
+			},
+		},
+		{
+			// A volatile value the plan holds as known stays: the plan is what
+			// the framework compares the result with.
+			name: "update, volatile known",
+			plan: func(t *testing.T) billingV2AzureSubscriptionResourceModel {
+				plan := testBillingAzureUpdatePlan(testBillingAzureStoredModel(t, testBillingAzureDefaultJSON(`"a"`)),
+					func(m *billingV2AzureSubscriptionResourceModel) {
+						m.DirectoryPrefix = types.StringValue("exportfiles2")
+					})
+				plan.IsBillingIngested = types.BoolValue(true)
+				plan.Etag = types.StringValue(`"a"`)
+				return plan
+			},
+			body: moved,
+			want: func() billingV2AzureSubscriptionResourceModel {
+				m := testBillingAzureExpected(testBillingAzureSubscriptionIDUpper, "doit-billing-data-export", "exportfiles2",
+					types.StringNull(), false)
+				m.IsBillingIngested = types.BoolValue(true)
+				return m
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			plan := tt.plan(t)
+			overlayBillingV2AzureSubscriptionComputedFields(testBillingAzureDecode(t, tt.body), &plan)
+			if got, want := testBillingAzureJSONOf(t, plan), testBillingAzureJSONOf(t, tt.want()); got != want {
+				t.Errorf("state =\n%s\nwant\n%s", got, want)
+			}
+		})
 	}
 }
 
@@ -550,17 +608,19 @@ func TestBillingV2AzureSubscriptionCreate_Retries(t *testing.T) {
 
 func TestBillingV2AzureCreateHint(t *testing.T) {
 	problem := func(status int, body string) error { return testFailure(status, nil, body) }
-	timedOut := func(code string) error {
-		return fmt.Errorf("%w (last response before giving up: %w)", context.DeadlineExceeded,
+	endedBy := func(ctxErr error, code string) error {
+		return fmt.Errorf("%w (last response before giving up: %w)", ctxErr,
 			problem(422, `{"code":"`+code+`","retryable":true}`))
 	}
+	timedOut := func(code string) error { return endedBy(context.DeadlineExceeded, code) }
 	importHint := "\n\nYour DoiT customer has connected this subscription with another storage location already. " +
 		"Nothing was saved in Terraform state; import the connection first:\n\n" +
 		"  terraform import <resource address> " + testBillingAzureSubscriptionID + "\n\n" +
 		"The next apply then moves it to the storage location of the configuration."
 	exportHint := "\n\nDoiT reads the manifests that a Cost Management export writes when it runs, and a new export runs on its schedule. " +
 		"Run the ActualCost export once (Run now in the Azure portal, or az rest --method post --url " +
-		"\"https://management.azure.com/subscriptions/<subscription id>/providers/Microsoft.CostManagement/exports/<export name>/run?api-version=2023-08-01\"), " +
+		"\"https://management.azure.com/subscriptions/" + testBillingAzureSubscriptionID +
+		"/providers/Microsoft.CostManagement/exports/<export name>/run?api-version=2023-08-01\"), " +
 		"wait until its manifest is in the container under the directory prefix, and apply again."
 	propagationHint := "\n\nAzure can take several minutes to make a new Lighthouse delegation, tag, container or role assignment visible to DoiT, " +
 		"and the provider retried until the timeout. Apply again, or raise the timeout in the resource's timeouts block."
@@ -578,6 +638,8 @@ func TestBillingV2AzureCreateHint(t *testing.T) {
 		{"manifest not found", problem(422, `{"code":"onboarding.azure_manifest_not_found","retryable":true}`), exportHint},
 		{"actual cost export missing", problem(422, `{"code":"onboarding.azure_actual_cost_export_missing","retryable":true}`), exportHint},
 		{"propagation, timed out", timedOut(problemCodeAzureContainerUnreachable), propagationHint},
+		// A cancelled apply (Ctrl-C) did not wait for the timeout.
+		{"propagation, cancelled", endedBy(context.Canceled, problemCodeAzureContainerUnreachable), ""},
 		// A refusal that ended the retries is reported as it is.
 		{"propagation, not timed out", problem(422, `{"code":"onboarding.azure_container_unreachable","retryable":true}`), ""},
 		{"timed out on another code", timedOut("onboarding.azure_storage_access_blocked"), ""},
@@ -666,11 +728,15 @@ func TestBillingV2AzureSubscriptionUpdate(t *testing.T) {
 		// patchStatus answers the PATCH (0: no PATCH expected).
 		patchStatus int
 		patchBody   string
-		// getBody answers the GET of the no-write path.
+		// getBody answers the GET of the no-write path; getStatus is 200
+		// when zero.
 		getBody     string
+		getStatus   int
 		wantMethods []string
 		wantPatch   string
 		wantSummary []string
+		// wantDetail are parts of the first error's detail.
+		wantDetail []string
 		// want is the expected state after a successful update.
 		want func() billingV2AzureSubscriptionResourceModel
 	}{
@@ -688,6 +754,10 @@ func TestBillingV2AzureSubscriptionUpdate(t *testing.T) {
 				return testBillingAzureExpected(testBillingAzureSubscriptionID, "DOIT-Billing-Data-Export", "exportfiles",
 					types.StringValue("exportfiles/DoiT-FocusCostExport"), true)
 			}},
+		{name: "case only, gone", change: caseOnly, getStatus: http.StatusNotFound,
+			getBody:     `{"title": "x", "status": 404, "code": "not_found", "retryable": false}`,
+			wantMethods: []string{http.MethodGet},
+			wantSummary: []string{"Error: Azure Billing Subscription Not Found"}},
 		{name: "case only, changed outside Terraform", change: caseOnly, getBody: moved,
 			wantMethods: []string{http.MethodGet},
 			wantSummary: []string{"Error: Azure Billing Subscription Changed Outside Terraform"}},
@@ -702,7 +772,8 @@ func TestBillingV2AzureSubscriptionUpdate(t *testing.T) {
 		{name: "no manifest under the new prefix", change: movePrefix, patchStatus: http.StatusUnprocessableEntity,
 			patchBody:   testBillingAzureProblem(422, problemCodeAzureManifestNotFound, true),
 			wantMethods: []string{http.MethodPatch}, wantPatch: `{"directoryPrefix":"exportfiles2"}`,
-			wantSummary: []string{"Error: Error Updating Azure Billing Subscription"}},
+			wantSummary: []string{"Error: Error Updating Azure Billing Subscription"},
+			wantDetail:  []string{problemCodeAzureManifestNotFound, "Run the ActualCost export once", "/subscriptions/" + testBillingAzureSubscriptionID + "/"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -717,6 +788,10 @@ func TestBillingV2AzureSubscriptionUpdate(t *testing.T) {
 					}
 					switch req.method {
 					case http.MethodGet:
+						if tt.getStatus == http.StatusNotFound {
+							writeCCV2Response(w, http.StatusNotFound, "application/problem+json", tt.getBody)
+							return
+						}
 						writeCCV2Response(w, http.StatusOK, "application/json", tt.getBody)
 					case http.MethodPatch:
 						if tt.patchStatus == 0 {
@@ -741,13 +816,23 @@ func TestBillingV2AzureSubscriptionUpdate(t *testing.T) {
 				stored := testBillingAzureStoredModel(t, testBillingAzureDefaultJSON(`"a"`))
 				plan := testBillingAzureUpdatePlan(stored, tt.change)
 				resp := &resource.UpdateResponse{State: testBillingAzureState(t, stored)}
+				start := time.Now()
 				r.Update(ctx, resource.UpdateRequest{
 					Plan:  testBillingAzurePlan(t, plan),
 					State: testBillingAzureState(t, stored),
 				}, resp)
 
+				// None of these responses is retried.
+				if elapsed := time.Since(start); elapsed != 0 {
+					t.Errorf("elapsed = %v, want 0", elapsed)
+				}
 				if got := summaries(resp.Diagnostics); strings.Join(got, "|") != strings.Join(tt.wantSummary, "|") {
 					t.Fatalf("diagnostics = %v, want %v", resp.Diagnostics, tt.wantSummary)
+				}
+				for _, w := range tt.wantDetail {
+					if detail := resp.Diagnostics[0].Detail(); !strings.Contains(detail, w) {
+						t.Errorf("detail does not contain %q:\n%s", w, detail)
+					}
 				}
 				var methods []string
 				for _, req := range rec.all() {
@@ -822,6 +907,53 @@ func TestBillingV2AzureSubscriptionUpdate_Retries(t *testing.T) {
 			if got := req.header.Get("If-Match"); got != `"a"` {
 				t.Errorf("If-Match = %q, want the stored etag", got)
 			}
+		}
+	})
+}
+
+// TestBillingV2AzureSubscriptionUpdate_PropagationOutlastsTimeout: a PATCH
+// still refused when the update timeout ends reports the refusal with the
+// timeout hint and leaves state as it was.
+func TestBillingV2AzureSubscriptionUpdate_PropagationOutlastsTimeout(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx := t.Context()
+		rec := &testCCV2Server{}
+		server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			rec.record(r)
+			writeCCV2Response(w, http.StatusUnprocessableEntity, "application/problem+json",
+				testBillingAzureProblem(422, problemCodeAzureSubscriptionNotDelegated, true))
+		}))
+		r := newTestBillingAzureResource(t, server)
+
+		stored := testBillingAzureStoredModel(t, testBillingAzureDefaultJSON(`"a"`))
+		plan := testBillingAzureUpdatePlan(stored, func(m *billingV2AzureSubscriptionResourceModel) {
+			m.StorageAccount = types.StringValue("examplecustomer2")
+			// 100 s is not a multiple of the retry interval, so the deadline
+			// and a retry never come due at the same instant: attempts at 0,
+			// 15, ... 90 s.
+			m.Timeouts = testBillingAzureTimeouts("", "100s")
+		})
+		resp := &resource.UpdateResponse{State: testBillingAzureState(t, stored)}
+		start := time.Now()
+		r.Update(ctx, resource.UpdateRequest{Plan: testBillingAzurePlan(t, plan), State: testBillingAzureState(t, stored)}, resp)
+
+		if elapsed := time.Since(start); elapsed != 100*time.Second {
+			t.Errorf("elapsed = %v, want 100s", elapsed)
+		}
+		if got := len(rec.all()); got != 7 {
+			t.Errorf("requests = %d, want 7", got)
+		}
+		if got := summaries(resp.Diagnostics); strings.Join(got, "|") != "Error: Error Updating Azure Billing Subscription" {
+			t.Fatalf("diagnostics = %v", resp.Diagnostics)
+		}
+		detail := resp.Diagnostics[0].Detail()
+		for _, w := range []string{"context deadline exceeded", problemCodeAzureSubscriptionNotDelegated, "retried until the timeout"} {
+			if !strings.Contains(detail, w) {
+				t.Errorf("detail does not contain %q:\n%s", w, detail)
+			}
+		}
+		if got, want := testBillingAzureStateJSON(t, resp.State), testBillingAzureJSONOf(t, stored); got != want {
+			t.Errorf("state changed after a failed update:\n%s\nwant\n%s", got, want)
 		}
 	})
 }
@@ -916,6 +1048,7 @@ func TestBillingV2AzureSubscriptionModifyPlan(t *testing.T) {
 	tests := []struct {
 		name        string
 		create      bool
+		destroy     bool
 		change      func(m *billingV2AzureSubscriptionResourceModel)
 		wantUnknown bool
 	}{
@@ -930,22 +1063,41 @@ func TestBillingV2AzureSubscriptionModifyPlan(t *testing.T) {
 		}, wantUnknown: true},
 		{name: "no change", change: func(*billingV2AzureSubscriptionResourceModel) {}},
 		{name: "create", create: true},
+		{name: "destroy", destroy: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx := t.Context()
 			r := &billingV2AzureSubscriptionResource{}
 			stored := testBillingAzureStoredModel(t, testBillingAzureDefaultJSON(`"a"`))
+			if tt.destroy {
+				null := testBillingAzureEmptyState(t)
+				req := resource.ModifyPlanRequest{
+					Config: tfsdk.Config(null),
+					Plan:   tfsdk.Plan(null),
+					State:  testBillingAzureState(t, stored),
+				}
+				resp := &resource.ModifyPlanResponse{Plan: req.Plan}
+				r.ModifyPlan(ctx, req, resp)
+				if resp.Diagnostics.HasError() || !resp.Plan.Raw.IsNull() {
+					t.Fatalf("destroy: diagnostics %v, plan null %v", resp.Diagnostics, resp.Plan.Raw.IsNull())
+				}
+				return
+			}
+			// The configuration holds only what it sets: the Computed-only
+			// attributes and the omitted defaults are null there.
+			config := testBillingAzureConfig()
 			planned := stored
 			state := testBillingAzureState(t, stored)
 			if tt.create {
 				planned = testBillingAzureCreatePlan()
 				state = testBillingAzureEmptyState(t)
 			} else {
+				tt.change(&config)
 				tt.change(&planned)
 			}
 			req := resource.ModifyPlanRequest{
-				Config: tfsdk.Config(testBillingAzurePlan(t, planned)),
+				Config: tfsdk.Config(testBillingAzurePlan(t, config)),
 				Plan:   testBillingAzurePlan(t, planned),
 				State:  state,
 			}

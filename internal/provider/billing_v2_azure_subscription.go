@@ -125,8 +125,9 @@ func mapBillingV2AzureSubscriptionToModel(apiResp *modelsv2.AzureBillingSubscrip
 //     keeps its spelling of the subscription id).
 //   - resource_group, container, directory_prefix: Optional+Computed with a
 //     Default → known in every plan, never touched.
-//   - id, etag, directory, focus_directory, amortized_cost_enabled,
-//     is_billing_ingested, create_time: Computed-only → always from the API.
+//   - id, create_time: stable Computed-only → always from the API.
+//   - etag, directory, focus_directory, amortized_cost_enabled,
+//     is_billing_ingested: volatile Computed-only → from the API when unknown.
 func overlayBillingV2AzureSubscriptionComputedFields(apiResp *modelsv2.AzureBillingSubscription, plan *billingV2AzureSubscriptionResourceModel) {
 	// Phase 1: the fully resolved state.
 	resolved := *plan
@@ -134,12 +135,26 @@ func overlayBillingV2AzureSubscriptionComputedFields(apiResp *modelsv2.AzureBill
 
 	// Phase 2: Computed-only, always from the API.
 	plan.Id = resolved.Id
-	plan.Etag = resolved.Etag
-	plan.Directory = resolved.Directory
-	plan.FocusDirectory = resolved.FocusDirectory
-	plan.AmortizedCostEnabled = resolved.AmortizedCostEnabled
-	plan.IsBillingIngested = resolved.IsBillingIngested
 	plan.CreateTime = resolved.CreateTime
+
+	// Volatile Computed-only: from the API when unknown. ModifyPlan marks them
+	// unknown on every update, so this keeps only a value that the plan holds
+	// as known on purpose.
+	if plan.Etag.IsUnknown() {
+		plan.Etag = resolved.Etag
+	}
+	if plan.Directory.IsUnknown() {
+		plan.Directory = resolved.Directory
+	}
+	if plan.FocusDirectory.IsUnknown() {
+		plan.FocusDirectory = resolved.FocusDirectory
+	}
+	if plan.AmortizedCostEnabled.IsUnknown() {
+		plan.AmortizedCostEnabled = resolved.AmortizedCostEnabled
+	}
+	if plan.IsBillingIngested.IsUnknown() {
+		plan.IsBillingIngested = resolved.IsBillingIngested
+	}
 
 	// resource_group, container and directory_prefix have a Default, so the
 	// plan always holds them and keeps its spelling.
@@ -209,13 +224,14 @@ func billingV2AzureCreateHint(err error, subscriptionID string) string {
 			}
 		}
 	}
-	return billingV2AzureDiscoveryHint(err)
+	return billingV2AzureDiscoveryHint(err, subscriptionID)
 }
 
 // billingV2AzureDiscoveryHint explains a create or PATCH that the API refused
 // because it could not find the exports, or that still met a propagation
 // refusal when its timeout ended. It returns "" for other errors.
-func billingV2AzureDiscoveryHint(err error) string {
+// subscriptionID goes into the command that runs the export.
+func billingV2AzureDiscoveryHint(err error, subscriptionID string) string {
 	failure, ok := asAPIError(err)
 	if !ok {
 		return ""
@@ -228,9 +244,10 @@ func billingV2AzureDiscoveryHint(err error) string {
 	case problem.Code == problemCodeAzureManifestNotFound || problem.Code == problemCodeAzureActualCostExportMissing:
 		return "\n\nDoiT reads the manifests that a Cost Management export writes when it runs, and a new export runs on its schedule. " +
 			"Run the ActualCost export once (Run now in the Azure portal, or az rest --method post --url " +
-			"\"https://management.azure.com/subscriptions/<subscription id>/providers/Microsoft.CostManagement/exports/<export name>/run?api-version=2023-08-01\"), " +
+			"\"https://management.azure.com/subscriptions/" + strings.ToLower(subscriptionID) +
+			"/providers/Microsoft.CostManagement/exports/<export name>/run?api-version=2023-08-01\"), " +
 			"wait until its manifest is in the container under the directory prefix, and apply again."
-	case (errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled)) &&
+	case errors.Is(err, context.DeadlineExceeded) &&
 		slices.Contains(billingV2AzurePropagationCodes, problem.Code):
 		return "\n\nAzure can take several minutes to make a new Lighthouse delegation, tag, container or role assignment visible to DoiT, " +
 			"and the provider retried until the timeout. Apply again, or raise the timeout in the resource's timeouts block."
