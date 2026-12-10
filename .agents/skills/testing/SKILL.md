@@ -86,6 +86,16 @@ See `.envrc.example` for the full list. Key variables:
 | `TEST_USER`        | Email for test budget collaborators     |
 | `TEST_ATTRIBUTION` | Attribution ID for test budget scope    |
 
+### Billing Onboarding Acceptance Tests
+
+Tests of the billing onboarding resources and data sources (`doit_billing_*`) run apart from the main suite, because they use the credentials of another DoiT tenant (a direct customer; customers of a reseller get 403 on every billing route) and can run long. The convention, for a new cloud or test:
+
+- **Name:** `TestAccBillingOnboarding<Cloud><Name>`, with `<Cloud>` one of `Aws`, `Gcp`, `Azure`. `make testacc-onboarding CLOUD=aws|gcp|azure|all` (default `all`) and the workflow select tests by this prefix.
+- **PreCheck:** `testAccOnboardingPreCheck(t, "<Cloud>", "TEST_..._VAR", ...)` (`onboarding_acc_test.go`), not `testAccPreCheckFunc`. It skips unless `TEST_ONBOARDING` is set (the make target and the workflow set it), fails if the test name does not follow the prefix, and skips on a missing variable locally but fails in CI (`CI=true`).
+- **Variables:** read from `.envrc.onboarding` locally (see `.envrc.example`) and from the `billing-onboarding` GitHub environment in CI. The environment holds `ONBOARDING_API_TOKEN` (secret) and `ONBOARDING_HOST` (variable), which the workflow passes to the tests as `DOIT_API_TOKEN` and `DOIT_HOST`, so they need no second provider configuration. They are not named `DOIT_API_TOKEN`/`DOIT_HOST` because a secret that the environment lacks resolves to the repository's of that name, the main tenant's, and the tests would run against the wrong tenant. A cloud's variables are also added to the `Run Onboarding Acceptance Tests` step in `.github/workflows/onboarding-acceptance.yml`, and its path filter (`internal/provider/*billing*<cloud>*`) already exists there.
+- **No sweeper:** the target leaves `TF_ACC_SWEEP` unset, because the sweeper deletes allocations of `TEST_USER` on the main tenant. Reruns are limited to one (`--rerun-fails=1`) because a rerun of a long test is expensive.
+- **When it runs in CI:** a PR or push to `main` that changes the cloud's billing code or the shared onboarding code, weekly, and on demand (`gh workflow run onboarding-acceptance.yml -f cloud=aws`, possible once the workflow is on `main`). The runs are not a required check, because a path-filtered workflow that does not start leaves a required check pending. A PR from a fork gets no secrets: the `changes` job fails at once with an explanation (before the test job can take its concurrency group, where it would wait behind a running job and cancel an older waiting one), and a maintainer runs the tests from a branch in this repository after reading the code. Code that nearly every PR touches (`provider.go`, `client.go`, `models/v2`) is deliberately not in the path filters; the weekly run covers it.
+
 ---
 
 ## Unit Tests (run these too — CI does)

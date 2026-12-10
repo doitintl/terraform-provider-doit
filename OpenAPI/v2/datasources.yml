@@ -31,6 +31,13 @@ data_sources:
     schema:
       ignores:
         - dryRun
+  billing_v2_aws_requirements:
+    read:
+      path: /onboarding/v2/billing/aws/requirements
+      method: POST
+    schema:
+      ignores:
+        - dryRun
   cloudconnect_v2_gcp_requirements:
     read:
       path: /onboarding/v2/cloud-connect/gcp/requirements
