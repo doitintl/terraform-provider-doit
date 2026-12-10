@@ -64,6 +64,10 @@ func CloudconnectV2AwsAccountsProbeForTest(ctx context.Context, host, apiToken, 
 }
 
 func probeCloudconnectV2AwsAccounts(ctx context.Context, client *modelsv2.ClientWithResponses) (count int, apiTotal bool, err error) {
+	// The retry client has no elapsed-time limit of its own, and the callers
+	// pass the test's context, which has no deadline: bound the read.
+	ctx, cancel := context.WithTimeout(ctx, DefaultReadTimeout)
+	defer cancel()
 	listResp, err := client.ListAwsCloudConnectAccountsWithResponse(ctx, &modelsv2.ListAwsCloudConnectAccountsParams{MaxResults: new(2)})
 	if err != nil {
 		return 0, false, err
@@ -110,6 +114,10 @@ func BillingV2AwsAccountsProbeForTest(ctx context.Context, host, apiToken, custo
 }
 
 func probeBillingV2AwsAccounts(ctx context.Context, client *modelsv2.ClientWithResponses) (count int, apiTotal bool, err error) {
+	// The retry client has no elapsed-time limit of its own, and the callers
+	// pass the test's context, which has no deadline: bound the read.
+	ctx, cancel := context.WithTimeout(ctx, DefaultReadTimeout)
+	defer cancel()
 	listResp, err := client.ListAwsBillingAccountsWithResponse(ctx, &modelsv2.ListAwsBillingAccountsParams{MaxResults: new(2)})
 	if err != nil {
 		return 0, false, err
