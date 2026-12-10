@@ -293,6 +293,8 @@ func (p *doitProvider) DataSources(_ context.Context) []func() datasource.DataSo
 		NewActiveThemeDataSource,
 		NewCloudconnectAwsAccountDataSource,
 		NewCloudconnectSupportedFeaturesDataSource,
+		NewCloudconnectV2AwsAccountDataSource,
+		NewCloudconnectV2AwsAccountsDataSource,
 		NewCloudconnectV2AwsRequirementsDataSource,
 		NewCloudconnectV2AzureRequirementsDataSource,
 		NewPs4cAwsOrganizationDataSource,
