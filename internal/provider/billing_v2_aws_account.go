@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 // Problem codes and details of the AWS billing API that the resource acts on.
@@ -360,8 +361,53 @@ func billingV2AwsCreateHint(err error, accountID string) string {
 			"which removes the DoiT assets of the payer and its member accounts and its billing connection, and onboards it again."
 	case problem.Code == problemCodeBillingAccountAlreadyConnected:
 		return "\n\nThe AWS account is connected to another DoiT customer. It has to be disconnected there first."
-	case problem.Code == problemCodeBillingCustomerTypeUnsupported:
+	}
+	return billingV2AwsCustomerTypeHint(err)
+}
+
+// billingV2AwsCustomerTypeHint returns the hint for a customer that cannot
+// use the AWS billing API at all, or "". Every AWS billing operation answers
+// such a customer with 403 onboarding.billing_customer_type_unsupported.
+func billingV2AwsCustomerTypeHint(err error) string {
+	if problem, ok := problemFromError(err); ok && problem.Code == problemCodeBillingCustomerTypeUnsupported {
 		return "\n\nResellers, their customers and shared payers onboard AWS billing in the DoiT console."
 	}
 	return ""
+}
+
+// billingV2AwsAccountTerraformValue maps an account with the resource's
+// mapper and returns its Terraform value without activation, the shape of the
+// data sources' account: activation is only in the response of a create, so
+// the data sources do not have it (see OpenAPI/v2/datasources.yml).
+func billingV2AwsAccountTerraformValue(ctx context.Context, apiResp *modelsv2.AwsBillingAccount) (tftypes.Value, diag.Diagnostics) {
+	var model billingV2AwsAccountResourceModel
+	diags := mapBillingV2AwsAccountToModel(ctx, apiResp, &model)
+	if diags.HasError() {
+		return tftypes.Value{}, diags
+	}
+
+	s := resource_billing_v2_aws_account.BillingV2AwsAccountResourceSchema(ctx)
+	attrTypes := make(map[string]attr.Type, len(s.Attributes))
+	for name, a := range s.Attributes {
+		attrTypes[name] = a.GetType()
+	}
+	obj, d := types.ObjectValueFrom(ctx, attrTypes, model.BillingV2AwsAccountModel)
+	diags.Append(d...)
+	if diags.HasError() {
+		return tftypes.Value{}, diags
+	}
+
+	attrs := obj.Attributes()
+	delete(attrs, "activation")
+	delete(attrTypes, "activation")
+	withoutActivation, d := types.ObjectValue(attrTypes, attrs)
+	diags.Append(d...)
+	if diags.HasError() {
+		return tftypes.Value{}, diags
+	}
+	tv, err := withoutActivation.ToTerraformValue(ctx)
+	if err != nil {
+		diags.AddError("Error Converting Value", fmt.Sprintf("Could not convert the AWS billing account to a Terraform value: %v", err))
+	}
+	return tv, diags
 }
