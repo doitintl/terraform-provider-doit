@@ -23,6 +23,9 @@ jobs:
       code: ${{ steps.filter.outputs.code }}
       docs: ${{ steps.filter.outputs.docs }}
       examples: ${{ steps.filter.outputs.examples }}
+      # Whether a pull request needs the acceptance tests: build files, or
+      # provider code other than that which only the onboarding suite tests.
+      acceptance: ${{ steps.filter.outputs.build == 'true' || steps.acc.outputs.provider == 'true' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,6 +41,12 @@ jobs:
               - 'go.sum'
               - 'GNUmakefile'
               - '.github/workflows/tests.yml'
+            build:
+              - 'main.go'
+              - 'go.mod'
+              - 'go.sum'
+              - 'GNUmakefile'
+              - '.github/workflows/tests.yml'
             docs:
               - 'docs/**'
               - 'templates/**'
@@ -47,6 +56,32 @@ jobs:
               - 'examples/**'
               - 'scripts/validate_examples.sh'
               - '.github/workflows/tests.yml'
+
+      # Provider code that the acceptance tests below cover: everything under
+      # internal/ except the code that only the onboarding acceptance tests
+      # (onboarding-acceptance.yml, see onboarding_acc_test.go) exercise:
+      #   - billing_v2_*: the billing onboarding resources and data sources and
+      #     their generated packages. This suite's tenant, a reseller's
+      #     customer, gets 403 on every billing route, so all their acceptance
+      #     tests are TestAccOnboarding... and skip here.
+      #   - onboarding_*: test code shared by the onboarding tests.
+      # cloudconnect_v2_* stays in: this suite tests the Cloud Connect v2 AWS
+      # resources and data sources and the Azure requirements and management
+      # groups data sources, and the latter shares code with the onboarding-only
+      # management group resource. Unit tests still run for every internal/
+      # change (the code filter above).
+      # Negated patterns need predicate-quantifier: every (a file must match
+      # all patterns), which applies to a whole step, hence a step of its own.
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: acc
+        with:
+          predicate-quantifier: every
+          filters: |
+            provider:
+              - 'internal/**'
+              - '!internal/provider/*billing_v2_*'
+              - '!internal/provider/*billing_v2_*/**'
+              - '!internal/provider/onboarding_*'
 
   validate-examples:
     name: Validate Examples
@@ -133,7 +168,7 @@ jobs:
       github.event.pull_request.draft == false &&
       (github.event_name == 'schedule' ||
        github.event_name == 'push' ||
-       needs.changes.outputs.code == 'true')
+       needs.changes.outputs.acceptance == 'true')
     # Acceptance tests mutate shared remote resources, so only one test run
     # may execute at a time across all branches and PRs.
     concurrency:
