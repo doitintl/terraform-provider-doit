@@ -3,7 +3,6 @@ package provider
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_customer_notification"
@@ -105,15 +104,6 @@ func buildCustomerNotificationDestinations(ctx context.Context, destinations mod
 	diags.Append(d...)
 
 	return v, diags
-}
-
-// preserveCustomerNotificationEmail returns the prior email at index when it
-// equals the API's email ignoring case and surrounding whitespace.
-func preserveCustomerNotificationEmail(prior []string, index int, apiEmail string) string {
-	if index < len(prior) && strings.EqualFold(strings.TrimSpace(prior[index]), apiEmail) {
-		return prior[index]
-	}
-	return apiEmail
 }
 
 // buildCustomerNotificationSettings maps the subscribed types. prior is the
