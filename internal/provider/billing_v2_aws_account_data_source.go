@@ -163,7 +163,7 @@ func (d *billingV2AwsAccountDataSource) Read(ctx context.Context, req datasource
 // mapBillingV2AwsAccountToDataSourceModel maps an account with the resource's
 // mapper and converts the result into the data source's types.
 func mapBillingV2AwsAccountToDataSourceModel(ctx context.Context, apiResp *modelsv2.AwsBillingAccount, data *datasource_billing_v2_aws_account.BillingV2AwsAccountModel) diag.Diagnostics {
-	tv, diags := billingV2AwsAccountTerraformValue(ctx, apiResp)
+	tv, diags := billingV2AwsAccountTerraformValue(ctx, apiResp, billingV2AwsAccountAttrTypes(ctx))
 	if diags.HasError() {
 		return diags
 	}

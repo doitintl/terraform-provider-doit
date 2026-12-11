@@ -57,10 +57,10 @@ func (d *cloudconnectV2AzureManagementGroupsDataSource) Schema(ctx context.Conte
 
 	resp.Diagnostics.Append(setListPaginationDescriptions(ctx, &s, listRowCountTotal, "")...)
 	setDataSourceAttributeDescriptions(s.Attributes, map[string]string{
-		"filter": "Returns only the connections that match. The keys are `tenantId` (the Microsoft Entra tenant ID), " +
-			"`managementGroupId` (both compared ignoring case) and `featureIds` (connections whose `feature_ids` contain the feature). " +
-			"Write `key:value`; separate values of one key with `,` (any of them matches) and keys with `|` (all must match), " +
-			"for example `tenantId:11111111-1111-4111-8111-111111111111|featureIds:advisor,composer`. Other keys are rejected.",
+		"filter": cloudconnectV2FilterDescription(
+			"The keys are `tenantId` (the Microsoft Entra tenant ID), `managementGroupId` (both compared ignoring case) and "+
+				"`featureIds` (connections whose `feature_ids` contain the feature).",
+			"tenantId:11111111-1111-4111-8111-111111111111|featureIds:advisor,composer"),
 		"items": "The connections, with the same attributes as `doit_cloudconnect_v2_azure_management_group`.",
 	})
 	if items, ok := s.Attributes["items"].(schema.ListNestedAttribute); ok {
@@ -181,5 +181,5 @@ func (d *cloudconnectV2AzureManagementGroupsDataSource) listPage(ctx context.Con
 // resource's mapper and converts it into the list's item type. No connections
 // give an empty list, not null.
 func mapCloudconnectV2AzureManagementGroupsToItems(ctx context.Context, apiItems []modelsv2.AzureCloudConnectManagementGroup) (types.List, diag.Diagnostics) {
-	return convertGeneratedList(ctx, apiItems, datasource_cloudconnect_v2_azure_management_groups.ItemsValue{}.Type(ctx), cloudconnectV2AzureManagementGroupTerraformValue)
+	return convertGeneratedList(ctx, apiItems, datasource_cloudconnect_v2_azure_management_groups.ItemsValue{}.Type(ctx), cloudconnectV2AzureManagementGroupAttrTypes(ctx), cloudconnectV2AzureManagementGroupTerraformValue)
 }

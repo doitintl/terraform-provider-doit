@@ -144,7 +144,7 @@ func (d *cloudconnectV2AzureManagementGroupDataSource) Read(ctx context.Context,
 // with the resource's mapper and converts the result into the data source's
 // types.
 func mapCloudconnectV2AzureManagementGroupToDataSourceModel(ctx context.Context, apiResp *modelsv2.AzureCloudConnectManagementGroup, data *datasource_cloudconnect_v2_azure_management_group.CloudconnectV2AzureManagementGroupModel) diag.Diagnostics {
-	tv, diags := cloudconnectV2AzureManagementGroupTerraformValue(ctx, apiResp)
+	tv, diags := cloudconnectV2AzureManagementGroupTerraformValue(ctx, apiResp, cloudconnectV2AzureManagementGroupAttrTypes(ctx))
 	if diags.HasError() {
 		return diags
 	}

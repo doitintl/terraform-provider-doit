@@ -76,12 +76,17 @@ func convertGeneratedModel(ctx context.Context, tv tftypes.Value, attrTypes map[
 
 // convertGeneratedList maps each API item to its Terraform value with toValue
 // (usually through the resource's mapper) and converts it into itemType, the
-// item type of a list data source. No items give an empty list, not null.
-func convertGeneratedList[T any](ctx context.Context, apiItems []T, itemType attr.Type, toValue func(context.Context, *T) (tftypes.Value, diag.Diagnostics)) (types.List, diag.Diagnostics) {
+// item type of a list data source. sourceAttrTypes, the attribute types
+// toValue builds the value with, are passed to every call: building them from
+// a schema costs about a third of an item's conversion. No items give an
+// empty list, not null.
+func convertGeneratedList[T any](ctx context.Context, apiItems []T, itemType attr.Type, sourceAttrTypes map[string]attr.Type,
+	toValue func(context.Context, *T, map[string]attr.Type) (tftypes.Value, diag.Diagnostics),
+) (types.List, diag.Diagnostics) {
 	var diags diag.Diagnostics
 	values := make([]attr.Value, 0, len(apiItems))
 	for i := range apiItems {
-		tv, d := toValue(ctx, &apiItems[i])
+		tv, d := toValue(ctx, &apiItems[i], sourceAttrTypes)
 		diags.Append(d...)
 		if diags.HasError() {
 			return types.ListNull(itemType), diags

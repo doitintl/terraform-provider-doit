@@ -135,13 +135,13 @@ func mapCloudconnectV2GcpConnectionToModel(ctx context.Context, resp *modelsv2.G
 // generated schema. The data sources build their own generated types from it
 // (convertGeneratedModel, convertGeneratedList), so all three read the API the
 // same way.
-func cloudconnectV2GcpConnectionTerraformValue(ctx context.Context, apiResp *modelsv2.GcpCloudConnectConnection) (tftypes.Value, diag.Diagnostics) {
+func cloudconnectV2GcpConnectionTerraformValue(ctx context.Context, apiResp *modelsv2.GcpCloudConnectConnection, attrTypes map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
 	var model cloudconnectV2GcpConnectionResourceModel
 	diags := mapCloudconnectV2GcpConnectionToModel(ctx, apiResp, &model)
 	if diags.HasError() {
 		return tftypes.Value{}, diags
 	}
-	tv, d := generatedModelTerraformValue(ctx, model.CloudconnectV2GcpConnectionModel, cloudconnectV2GcpConnectionAttrTypes(ctx))
+	tv, d := generatedModelTerraformValue(ctx, model.CloudconnectV2GcpConnectionModel, attrTypes)
 	diags.Append(d...)
 	return tv, diags
 }

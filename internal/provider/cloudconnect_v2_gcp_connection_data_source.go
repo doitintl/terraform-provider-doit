@@ -191,7 +191,7 @@ func (d *cloudconnectV2GcpConnectionDataSource) Read(ctx context.Context, req da
 // mapCloudconnectV2GcpConnectionToDataSourceModel maps a connection with the
 // resource's mapper and converts the result into the data source's types.
 func mapCloudconnectV2GcpConnectionToDataSourceModel(ctx context.Context, apiResp *modelsv2.GcpCloudConnectConnection, data *datasource_cloudconnect_v2_gcp_connection.CloudconnectV2GcpConnectionModel) diag.Diagnostics {
-	tv, diags := cloudconnectV2GcpConnectionTerraformValue(ctx, apiResp)
+	tv, diags := cloudconnectV2GcpConnectionTerraformValue(ctx, apiResp, cloudconnectV2GcpConnectionAttrTypes(ctx))
 	if diags.HasError() {
 		return diags
 	}

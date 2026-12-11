@@ -23,6 +23,7 @@ func TestOnboardingListProbesGiveUpAtReadTimeout(t *testing.T) {
 		"billing_v2_aws_accounts":                 probeBillingV2AwsAccounts,
 		"cloudconnect_v2_aws_accounts":            probeCloudconnectV2AwsAccounts,
 		"cloudconnect_v2_azure_management_groups": probeCloudconnectV2AzureManagementGroups,
+		"cloudconnect_v2_gcp_connections":         probeCloudconnectV2GcpConnections,
 	} {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {

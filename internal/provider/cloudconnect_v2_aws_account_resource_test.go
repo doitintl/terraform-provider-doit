@@ -29,9 +29,7 @@ func testAccCloudconnectV2AwsAccount_preCheck(t *testing.T) {
 func testAccCloudconnectV2AwsAccount_preCheckRealTimeData(t *testing.T) {
 	t.Helper()
 	testAccCloudconnectV2AwsAccount_preCheck(t)
-	if os.Getenv("TEST_AWS_S3_BUCKET") == "" || os.Getenv("TEST_AWS_S3_BUCKET_REGION") == "" {
-		t.Skip("TEST_AWS_S3_BUCKET and TEST_AWS_S3_BUCKET_REGION must be set")
-	}
+	requireAccTestVars(t, "TEST_AWS_S3_BUCKET", "TEST_AWS_S3_BUCKET_REGION")
 }
 
 func testAccCloudconnectV2AwsAccountConfig(features string, extra string) string {

@@ -28,7 +28,9 @@ func TestCloudconnectV2GcpConnectionsDataSourceRead(t *testing.T) {
 		queries = append(queries, query)
 	}, `{"items": [`+testCCV2GcpFullJSON+`, `+testCCV2GcpLegacyJSON+`], "rowCount": 2}`)
 
-	filter := "scopeKind:gcp_organization|organizationId:604768222286|featureIds:core,bigquery-finops"
+	// The value escapes are the user's: the provider sends the filter as
+	// written, and the API decodes them.
+	filter := "scopeKind:gcp_dataset|projectId:example.com%3Amy-project|datasetId:sales%7C2026|featureIds:core,bigquery-finops"
 	state, diags := readTestCCV2DataSource(t, NewCloudconnectV2GcpConnectionsDataSource(), server,
 		map[string]tftypes.Value{"filter": tftypes.NewValue(tftypes.String, filter)})
 	if diags.HasError() {

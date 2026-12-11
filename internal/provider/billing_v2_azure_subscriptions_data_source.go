@@ -181,5 +181,5 @@ func (d *billingV2AzureSubscriptionsDataSource) listPage(ctx context.Context, pa
 // resource's mapper and converts it into the list's item type. No connections
 // give an empty list, not null.
 func mapBillingV2AzureSubscriptionsToItems(ctx context.Context, apiItems []modelsv2.AzureBillingSubscription) (types.List, diag.Diagnostics) {
-	return convertGeneratedList(ctx, apiItems, datasource_billing_v2_azure_subscriptions.ItemsValue{}.Type(ctx), billingV2AzureSubscriptionTerraformValue)
+	return convertGeneratedList(ctx, apiItems, datasource_billing_v2_azure_subscriptions.ItemsValue{}.Type(ctx), billingV2AzureSubscriptionAttrTypes(ctx), billingV2AzureSubscriptionTerraformValue)
 }

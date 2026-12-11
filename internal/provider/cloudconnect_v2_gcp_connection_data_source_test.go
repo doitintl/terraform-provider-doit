@@ -88,12 +88,19 @@ func testCheckCloudconnectV2GcpListsFindConnection() []statecheck.StateCheck {
 }
 
 // TestAccCloudconnectV2GcpConnectionDataSource creates a project connection
-// and reads it by id and through the list filtered by its project, alone and
-// together with a feature.
+// and reads it by id and through the list filtered by its project, alone,
+// together with a feature, and with the project ID's `-` percent-encoded,
+// which the API decodes.
 func TestAccCloudconnectV2GcpConnectionDataSource(t *testing.T) {
+	const escapedAddr = "data.doit_cloudconnect_v2_gcp_connections.by_escaped_project"
 	config := testAccCloudconnectV2GcpConnectionDataSourcesConfig(
 		testAccCloudconnectV2GcpConnectionConfig(`["core"]`, ""),
-		"scopeKind:gcp_project|projectId:${"+testAccGcpConnection+".project_id}", "core")
+		"scopeKind:gcp_project|projectId:${"+testAccGcpConnection+".project_id}", "core") + fmt.Sprintf(`
+data "doit_cloudconnect_v2_gcp_connections" "by_escaped_project" {
+  filter     = "scopeKind:gcp_project|projectId:${replace(%[1]s.project_id, "-", "%%2D")}"
+  depends_on = [%[1]s]
+}
+`, testAccGcpConnection)
 
 	checks := []statecheck.StateCheck{
 		statecheck.ExpectKnownValue(testCloudconnectV2GcpDataSourceAddr, tfjsonpath.New("feature_inputs"), knownvalue.Null()),
@@ -102,6 +109,14 @@ func TestAccCloudconnectV2GcpConnectionDataSource(t *testing.T) {
 			knownvalue.StringExact("registered")),
 	}
 	checks = append(checks, testCheckCloudconnectV2GcpListsFindConnection()...)
+	checks = append(checks,
+		statecheck.ExpectKnownValue(escapedAddr, tfjsonpath.New("items"), knownvalue.ListSizeExact(1)),
+		statecheck.CompareValuePairs(
+			testAccGcpConnection, tfjsonpath.New("id"),
+			escapedAddr, testCloudconnectV2GcpListItemPath("id"),
+			compare.ValuesSame(),
+		),
+	)
 	checks = append(checks, testCheckCloudconnectV2GcpDataSourceMatchesResource(testCloudconnectV2GcpDataSourceAddr, tfjsonpath.New)...)
 	checks = append(checks, testCheckCloudconnectV2GcpDataSourceMatchesResource(testCloudconnectV2GcpListDataSourceAddr,
 		testCloudconnectV2GcpListItemPath)...)

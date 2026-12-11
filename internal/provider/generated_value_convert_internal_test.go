@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"reflect"
 	"testing"
 
 	awsds "github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_aws_requirements"
@@ -138,13 +139,21 @@ func TestConvertGeneratedModel(t *testing.T) {
 	}
 }
 
-// TestConvertGeneratedList converts each item into the list's item type, gives
-// an empty list (not null) for no items and stops at the first error.
+// TestConvertGeneratedList converts each item into the list's item type, hands
+// every item the same source attribute types (built once per list, not per
+// item), gives an empty list (not null) for no items and stops at the first
+// error.
 func TestConvertGeneratedList(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	type apiRole struct{ name, id string }
-	toValue := func(ctx context.Context, r *apiRole) (tftypes.Value, diag.Diagnostics) {
+	sourceTypes := awsds.RolesValue{}.AttributeTypes(ctx)
+	var calls, sameTypes int
+	toValue := func(ctx context.Context, r *apiRole, attrTypes map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
+		calls++
+		if reflect.ValueOf(attrTypes).Pointer() == reflect.ValueOf(sourceTypes).Pointer() {
+			sameTypes++
+		}
 		v := awsds.NewRolesValueMust(awsds.RolesValue{}.AttributeTypes(ctx), map[string]attr.Value{
 			"name":               types.StringValue(r.name),
 			"role_definition_id": types.StringValue(r.id),
@@ -163,7 +172,7 @@ func TestConvertGeneratedList(t *testing.T) {
 		})
 	}
 
-	got, diags := convertGeneratedList(ctx, []apiRole{{"Reader", "r1"}, {"Contributor", "c1"}}, itemType, toValue)
+	got, diags := convertGeneratedList(ctx, []apiRole{{"Reader", "r1"}, {"Contributor", "c1"}}, itemType, sourceTypes, toValue)
 	if diags.HasError() {
 		t.Fatal(diags)
 	}
@@ -171,8 +180,11 @@ func TestConvertGeneratedList(t *testing.T) {
 	if !got.Equal(want) {
 		t.Fatalf("got %s, want %s", got, want)
 	}
+	if calls != 2 || sameTypes != 2 {
+		t.Fatalf("toValue got the caller's attribute types in %d of %d calls, want 2 of 2", sameTypes, calls)
+	}
 
-	empty, diags := convertGeneratedList(ctx, nil, itemType, toValue)
+	empty, diags := convertGeneratedList(ctx, nil, itemType, sourceTypes, toValue)
 	if diags.HasError() {
 		t.Fatal(diags)
 	}
@@ -180,12 +192,12 @@ func TestConvertGeneratedList(t *testing.T) {
 		t.Fatalf("no items: got %s, want []", empty)
 	}
 
-	failing := func(context.Context, *apiRole) (tftypes.Value, diag.Diagnostics) {
+	failing := func(context.Context, *apiRole, map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
 		var d diag.Diagnostics
 		d.AddError("mapping failed", "boom")
 		return tftypes.Value{}, d
 	}
-	failed, diags := convertGeneratedList(ctx, []apiRole{{"Reader", "r1"}}, itemType, failing)
+	failed, diags := convertGeneratedList(ctx, []apiRole{{"Reader", "r1"}}, itemType, sourceTypes, failing)
 	if !diags.HasError() || !failed.IsNull() {
 		t.Fatalf("got %s, %v; want a null list and the mapping error", failed, diags)
 	}

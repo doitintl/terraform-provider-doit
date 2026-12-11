@@ -61,11 +61,12 @@ func (d *cloudconnectV2GcpConnectionsDataSource) Schema(ctx context.Context, _ d
 
 	resp.Diagnostics.Append(setListPaginationDescriptions(ctx, &s, listRowCountTotal, "")...)
 	setDataSourceAttributeDescriptions(s.Attributes, map[string]string{
-		"filter": "Returns only the connections that match. The keys are `scopeKind` (`gcp_organization`, `gcp_project` or `gcp_dataset`), " +
-			"`organizationId`, `projectId`, `datasetId` and `featureIds` (connections whose `feature_ids` contain the feature). " +
-			"`organizationId`, `projectId` and `datasetId` need `scopeKind` in the same filter. " +
-			"Write `key:value`; separate values of one key with `,` (any of them matches) and keys with `|` (all must match), " +
-			"for example `scopeKind:gcp_project|projectId:my-project|featureIds:core`. Other keys are rejected.",
+		"filter": cloudconnectV2FilterDescription(
+			"The keys are `scopeKind` (`gcp_organization`, `gcp_project` or `gcp_dataset`), `organizationId`, `projectId`, `datasetId` "+
+				"and `featureIds` (connections whose `feature_ids` contain the feature). "+
+				"`organizationId`, `projectId` and `datasetId` need `scopeKind` in the same filter. "+
+				"A domain-scoped project ID such as `example.com:my-project` is written `example.com%3Amy-project`.",
+			"scopeKind:gcp_project|projectId:my-project|featureIds:core"),
 		"items": "The connections, with the same attributes as `doit_cloudconnect_v2_gcp_connection`.",
 	})
 	if items, ok := s.Attributes["items"].(schema.ListNestedAttribute); ok {
@@ -200,5 +201,5 @@ func cloudconnectV2GcpConnectionsListHint(err error) string {
 // resource's mapper and converts it into the list's item type. No connections
 // give an empty list, not null.
 func mapCloudconnectV2GcpConnectionsToItems(ctx context.Context, apiItems []modelsv2.GcpCloudConnectConnection) (types.List, diag.Diagnostics) {
-	return convertGeneratedList(ctx, apiItems, datasource_cloudconnect_v2_gcp_connections.ItemsValue{}.Type(ctx), cloudconnectV2GcpConnectionTerraformValue)
+	return convertGeneratedList(ctx, apiItems, datasource_cloudconnect_v2_gcp_connections.ItemsValue{}.Type(ctx), cloudconnectV2GcpConnectionAttrTypes(ctx), cloudconnectV2GcpConnectionTerraformValue)
 }

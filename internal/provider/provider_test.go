@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 
@@ -279,6 +280,28 @@ func testCheckResourceAttrNotEqualAttr(name1, key1, name2, key2 string) resource
 		}
 		return nil
 	}
+}
+
+// requireAccTestVars skips the test when one of the fixture variables vars is
+// unset, so a developer who has set up only some fixtures can run the suite.
+// In CI (CI=true) it fails instead, so a missing variable cannot turn into a
+// green run that tested nothing.
+func requireAccTestVars(t *testing.T, vars ...string) {
+	t.Helper()
+	var missing []string
+	for _, v := range vars {
+		if os.Getenv(v) == "" {
+			missing = append(missing, v)
+		}
+	}
+	if len(missing) == 0 {
+		return
+	}
+	msg := strings.Join(missing, ", ") + " must be set"
+	if os.Getenv("CI") != "" {
+		t.Fatal(msg)
+	}
+	t.Skip(msg)
 }
 
 // expectEmptyPlanStep is a step that applies config and expects no changes

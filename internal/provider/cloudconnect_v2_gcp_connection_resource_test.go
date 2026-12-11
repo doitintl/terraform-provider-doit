@@ -26,11 +26,7 @@ const testAccGcpConnection = "doit_cloudconnect_v2_gcp_connection.this"
 func testAccCloudconnectV2GcpConnection_preCheck(t *testing.T) {
 	t.Helper()
 	testAccPreCheckFunc(t)()
-	for _, name := range []string{"TEST_GCP_PROJECT_ID", "TEST_GCP_PROJECT_SERVICE_ACCOUNT_EMAIL", "TEST_GCP_PROJECT_SERVICE_ACCOUNT_UNIQUE_ID"} {
-		if os.Getenv(name) == "" {
-			t.Skip(name + " not set")
-		}
-	}
+	requireAccTestVars(t, "TEST_GCP_PROJECT_ID", "TEST_GCP_PROJECT_SERVICE_ACCOUNT_EMAIL", "TEST_GCP_PROJECT_SERVICE_ACCOUNT_UNIQUE_ID")
 	testAccCloudconnectV2GcpDisconnectLeftover(t, "TEST_GCP_PROJECT_SERVICE_ACCOUNT_UNIQUE_ID")
 }
 
@@ -41,11 +37,7 @@ func testAccCloudconnectV2GcpConnection_preCheck(t *testing.T) {
 func testAccCloudconnectV2GcpOrganizationConnection_preCheck(t *testing.T) {
 	t.Helper()
 	testAccPreCheckFunc(t)()
-	for _, name := range []string{"TEST_GCP_PROJECT_ID", "TEST_GCP_ORGANIZATION_ID", "TEST_GCP_ORG_SERVICE_ACCOUNT_EMAIL", "TEST_GCP_ORG_SERVICE_ACCOUNT_UNIQUE_ID"} {
-		if os.Getenv(name) == "" {
-			t.Skip(name + " not set")
-		}
-	}
+	requireAccTestVars(t, "TEST_GCP_PROJECT_ID", "TEST_GCP_ORGANIZATION_ID", "TEST_GCP_ORG_SERVICE_ACCOUNT_EMAIL", "TEST_GCP_ORG_SERVICE_ACCOUNT_UNIQUE_ID")
 	testAccCloudconnectV2GcpDisconnectLeftover(t, "TEST_GCP_ORG_SERVICE_ACCOUNT_UNIQUE_ID")
 }
 
@@ -315,11 +307,7 @@ func TestAccCloudconnectV2GcpConnection_Dataset(t *testing.T) {
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck: func() {
 			testAccPreCheckFunc(t)()
-			for _, name := range []string{"TEST_GCP_PROJECT_ID", "TEST_GCP_DATASET_ID", "TEST_GCP_DATASET_SERVICE_ACCOUNT_EMAIL", "TEST_GCP_DATASET_SERVICE_ACCOUNT_UNIQUE_ID"} {
-				if os.Getenv(name) == "" {
-					t.Skip(name + " not set")
-				}
-			}
+			requireAccTestVars(t, "TEST_GCP_PROJECT_ID", "TEST_GCP_DATASET_ID", "TEST_GCP_DATASET_SERVICE_ACCOUNT_EMAIL", "TEST_GCP_DATASET_SERVICE_ACCOUNT_UNIQUE_ID")
 			testAccCloudconnectV2GcpDisconnectLeftover(t, "TEST_GCP_DATASET_SERVICE_ACCOUNT_UNIQUE_ID")
 		},
 		TerraformVersionChecks: testAccTFVersionChecks,

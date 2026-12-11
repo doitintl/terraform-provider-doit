@@ -125,10 +125,10 @@ func mapBillingV2AzureSubscriptionToModel(apiResp *modelsv2.AzureBillingSubscrip
 // resource's mapper and returns its Terraform value, the source of the data
 // sources' connection (convertGeneratedValue). Without a prior value, every
 // attribute has the API's spelling.
-func billingV2AzureSubscriptionTerraformValue(ctx context.Context, apiResp *modelsv2.AzureBillingSubscription) (tftypes.Value, diag.Diagnostics) {
+func billingV2AzureSubscriptionTerraformValue(ctx context.Context, apiResp *modelsv2.AzureBillingSubscription, attrTypes map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
 	var model billingV2AzureSubscriptionResourceModel
 	mapBillingV2AzureSubscriptionToModel(apiResp, &model)
-	return generatedModelTerraformValue(ctx, model.BillingV2AzureSubscriptionModel, billingV2AzureSubscriptionAttrTypes(ctx))
+	return generatedModelTerraformValue(ctx, model.BillingV2AzureSubscriptionModel, attrTypes)
 }
 
 // billingV2AzureSubscriptionAttrTypes returns the attribute types of the

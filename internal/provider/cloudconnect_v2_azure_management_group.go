@@ -110,13 +110,13 @@ func mapCloudconnectV2AzureManagementGroupToModel(ctx context.Context, apiResp *
 // (convertGeneratedValue), so all three read the API the same way. The model
 // starts empty, so tenant_id and management_group_id are the API's spelling
 // (lower case).
-func cloudconnectV2AzureManagementGroupTerraformValue(ctx context.Context, apiResp *modelsv2.AzureCloudConnectManagementGroup) (tftypes.Value, diag.Diagnostics) {
+func cloudconnectV2AzureManagementGroupTerraformValue(ctx context.Context, apiResp *modelsv2.AzureCloudConnectManagementGroup, attrTypes map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
 	var model cloudconnectV2AzureManagementGroupResourceModel
 	diags := mapCloudconnectV2AzureManagementGroupToModel(ctx, apiResp, &model)
 	if diags.HasError() {
 		return tftypes.Value{}, diags
 	}
-	tv, d := generatedModelTerraformValue(ctx, model.CloudconnectV2AzureManagementGroupModel, cloudconnectV2AzureManagementGroupAttrTypes(ctx))
+	tv, d := generatedModelTerraformValue(ctx, model.CloudconnectV2AzureManagementGroupModel, attrTypes)
 	diags.Append(d...)
 	return tv, diags
 }

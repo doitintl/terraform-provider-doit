@@ -155,7 +155,7 @@ func (d *billingV2AzureSubscriptionDataSource) Read(ctx context.Context, req dat
 // lower case. subscription_id holds the API's lower-case spelling.
 func mapBillingV2AzureSubscriptionToDataSourceModel(ctx context.Context, apiResp *modelsv2.AzureBillingSubscription, data *datasource_billing_v2_azure_subscription.BillingV2AzureSubscriptionModel) diag.Diagnostics {
 	configuredID := data.Id
-	tv, diags := billingV2AzureSubscriptionTerraformValue(ctx, apiResp)
+	tv, diags := billingV2AzureSubscriptionTerraformValue(ctx, apiResp, billingV2AzureSubscriptionAttrTypes(ctx))
 	if diags.HasError() {
 		return diags
 	}

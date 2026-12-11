@@ -141,7 +141,7 @@ func (d *cloudconnectV2AwsAccountDataSource) Read(ctx context.Context, req datas
 // mapCloudconnectV2AwsAccountToDataSourceModel maps a connection with the
 // resource's mapper and converts the result into the data source's types.
 func mapCloudconnectV2AwsAccountToDataSourceModel(ctx context.Context, apiResp *modelsv2.AwsCloudConnectAccount, data *datasource_cloudconnect_v2_aws_account.CloudconnectV2AwsAccountModel) diag.Diagnostics {
-	tv, diags := cloudconnectV2AwsAccountTerraformValue(ctx, apiResp)
+	tv, diags := cloudconnectV2AwsAccountTerraformValue(ctx, apiResp, cloudconnectV2AwsAccountAttrTypes(ctx))
 	if diags.HasError() {
 		return diags
 	}

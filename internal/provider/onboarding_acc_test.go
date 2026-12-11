@@ -64,19 +64,6 @@ func testAccOnboardingPreCheck(t *testing.T, cloud string, vars ...string) func(
 				t.Fatalf("%s must be set for acceptance tests", v)
 			}
 		}
-		var missing []string
-		for _, v := range vars {
-			if os.Getenv(v) == "" {
-				missing = append(missing, v)
-			}
-		}
-		if len(missing) == 0 {
-			return
-		}
-		msg := strings.Join(missing, ", ") + " must be set"
-		if os.Getenv("CI") != "" {
-			t.Fatal(msg)
-		}
-		t.Skip(msg)
+		requireAccTestVars(t, vars...)
 	}
 }

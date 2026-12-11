@@ -176,5 +176,5 @@ func (d *billingV2AwsAccountsDataSource) listPage(ctx context.Context, params *m
 // and converts it into the list's item type. No accounts give an empty list,
 // not null.
 func mapBillingV2AwsAccountsToItems(ctx context.Context, apiItems []modelsv2.AwsBillingAccount) (types.List, diag.Diagnostics) {
-	return convertGeneratedList(ctx, apiItems, datasource_billing_v2_aws_accounts.ItemsValue{}.Type(ctx), billingV2AwsAccountTerraformValue)
+	return convertGeneratedList(ctx, apiItems, datasource_billing_v2_aws_accounts.ItemsValue{}.Type(ctx), billingV2AwsAccountAttrTypes(ctx), billingV2AwsAccountTerraformValue)
 }

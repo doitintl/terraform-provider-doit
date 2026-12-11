@@ -17,12 +17,7 @@ import (
 func testAccCloudconnectAwsAccount_preCheck(t *testing.T) {
 	t.Helper()
 	testAccPreCheckFunc(t)()
-	if os.Getenv("TEST_AWS_ACCOUNT_ID") == "" {
-		t.Skip("TEST_AWS_ACCOUNT_ID not set")
-	}
-	if os.Getenv("TEST_AWS_ROLE_ARN") == "" {
-		t.Skip("TEST_AWS_ROLE_ARN not set")
-	}
+	requireAccTestVars(t, "TEST_AWS_ACCOUNT_ID", "TEST_AWS_ROLE_ARN")
 }
 
 func testAccCloudconnectAwsAccountConfig_basic(accountID, roleArn string) string {
