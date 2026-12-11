@@ -3,7 +3,6 @@ package provider
 import (
 	"context"
 	"fmt"
-	"math/big"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloud_diagrams_statussheet"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
@@ -353,14 +352,6 @@ func mapSSTagsList(ctx context.Context, tags *[]string) (basetypes.ListValue, di
 // mapSSPropsValue serializes the free-form props map as a JSON string.
 func mapSSPropsValue(props *map[string]any) jsontypes.Normalized {
 	return mapFreeformJSON(props)
-}
-
-// ssFloat32PtrToBigFloat converts a *float32 to a NumberValue via big.Float.
-func ssFloat32PtrToBigFloat(v *float32) basetypes.NumberValue {
-	if v == nil {
-		return types.NumberNull()
-	}
-	return types.NumberValue(new(big.Float).SetFloat64(float64(*v)))
 }
 
 // --- Node ---

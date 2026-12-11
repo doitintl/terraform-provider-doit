@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
-	"strings"
 	"time"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
@@ -337,75 +336,6 @@ func overlayHistoricalCustomDateRange(resolved, plan *resource_report.Historical
 
 // ── List element overlay helpers ──
 
-// isUnknownOverlayElement checks whether a list element is Unknown as a whole.
-func isUnknownOverlayElement[T any](v T) bool {
-	if unknownable, ok := any(v).(interface{ IsUnknown() bool }); ok {
-		return unknownable.IsUnknown()
-	}
-	return false
-}
-
-// isNullOverlayElement checks whether a list element is Null as a whole.
-func isNullOverlayElement[T any](v T) bool {
-	if nullable, ok := any(v).(interface{ IsNull() bool }); ok {
-		return nullable.IsNull()
-	}
-	return false
-}
-
-// overlayListElements is a generic helper that walks two lists element-by-element,
-// invoking the overlay function for each matching index. If a plan element is
-// Unknown as a whole, it is replaced with the corresponding resolved element.
-// If a resolved element is Null/Unknown, the overlay is skipped for that element.
-// Diagnostics from element decoding, overlay functions, and list rebuilding are
-// returned to the caller.
-func overlayListElements[T any](ctx context.Context, resolved, plan *types.List, overlayFn func(context.Context, *T, *T) diag.Diagnostics) diag.Diagnostics {
-	var diags diag.Diagnostics
-	if resolved == nil || resolved.IsNull() || resolved.IsUnknown() || plan == nil || plan.IsNull() || plan.IsUnknown() {
-		return diags
-	}
-	var planElems []T
-	var resolvedElems []T
-
-	planDiags := plan.ElementsAs(ctx, &planElems, true)
-	diags.Append(planDiags...)
-	if planDiags.HasError() {
-		return diags
-	}
-	resolvedDiags := resolved.ElementsAs(ctx, &resolvedElems, true)
-	diags.Append(resolvedDiags...)
-	if resolvedDiags.HasError() {
-		return diags
-	}
-
-	for i := range planElems {
-		if i >= len(resolvedElems) {
-			continue
-		}
-		// If the plan element is Unknown as a whole, replace it with the resolved value.
-		if isUnknownOverlayElement(planElems[i]) {
-			planElems[i] = resolvedElems[i]
-			continue
-		}
-		// If the resolved element is Null/Unknown (API didn't return it), skip
-		// the subfield overlay — the plan element keeps its values as-is.
-		// This guards all list element helpers uniformly without requiring
-		// individual null checks in each helper.
-		if isNullOverlayElement(resolvedElems[i]) || isUnknownOverlayElement(resolvedElems[i]) {
-			continue
-		}
-		diags.Append(overlayFn(ctx, &resolvedElems[i], &planElems[i])...)
-	}
-
-	// Rebuild the list with overlaid elements.
-	newList, rebuildDiags := types.ListValueFrom(ctx, plan.ElementType(ctx), planElems)
-	diags.Append(rebuildDiags...)
-	if !rebuildDiags.HasError() {
-		*plan = newList
-	}
-	return diags
-}
-
 func overlayDimension(_ context.Context, resolved, plan *resource_report.DimensionsValue) diag.Diagnostics {
 	if plan.Id.IsUnknown() {
 		plan.Id = resolved.Id
@@ -507,79 +437,6 @@ func overlayOrigin(resolved, plan *resource_report.OriginValue) {
 	if plan.OriginType.IsUnknown() {
 		plan.OriginType = resolved.OriginType
 	}
-}
-
-// isNAFallback reports whether v is a NullFallback sentinel of the form "[... N/A]"
-// as defined in the Cloud Analytics metadata keymap (metadata_keymap.go).
-// The API (null_fallback.go StripNullFallback) silently removes these sentinels from
-// filter values and converts them to includeNull=true. We use this check to restore
-// them on read, preserving round-trip fidelity without importing the internal keymap.
-func isNAFallback(v string) bool {
-	return strings.HasPrefix(v, "[") && strings.HasSuffix(v, " N/A]")
-}
-
-// mergeSentinelValues merges API-returned values with the prior state to restore
-// any NullFallback sentinels that the API strips during normalization.
-//
-// apiValues are the values returned by the API for a single filter/scope.
-// stateVals are the values from the prior Terraform state for the same filter/scope.
-// apiIncludeNull is the include_null flag returned by the API.
-//
-// Algorithm:
-//  1. Build a set of apiValues for O(1) lookup.
-//  2. Walk stateVals in order (preserving prior-state ordering):
-//     - If the value is in apiValues: keep it and mark it as placed.
-//     - Else if apiIncludeNull=true and it is a sentinel: restore it in-place.
-//     - Otherwise: flag that a non-sentinel value disappeared.
-//  3. If a non-sentinel disappeared AND API returned nothing: fall back to
-//     the full state list (legacy behaviour for filters the API wiped entirely).
-//  4. Append any apiValues not already placed (genuinely new values from the API),
-//     in their API-returned order.
-//
-// Walking stateVals first (step 2) ensures sentinels are placed at their original
-// indices, preventing order-sensitive drift in Terraform ListAttributes.
-func mergeSentinelValues(apiValues []string, stateVals []string, apiIncludeNull bool) []string {
-	apiValueSet := make(map[string]bool, len(apiValues))
-	for _, v := range apiValues {
-		apiValueSet[v] = true
-	}
-
-	// Walk prior state in order: keep API-present values and restore stripped sentinels.
-	result := make([]string, 0, len(stateVals)+len(apiValues))
-	usedAPIValues := make(map[string]bool, len(apiValues))
-	hasLostNonSentinel := false
-
-	for _, sv := range stateVals {
-		if apiValueSet[sv] {
-			// Value still returned by API: keep it at its original position.
-			result = append(result, sv)
-			usedAPIValues[sv] = true
-		} else if apiIncludeNull && isNAFallback(sv) {
-			// Sentinel was stripped by API normalization: restore it in-place.
-			result = append(result, sv)
-		} else if !isNAFallback(sv) {
-			// A non-sentinel value disappeared according to the API.
-			// (A sentinel that was not restored — because apiIncludeNull=false —
-			// is intentionally dropped and does NOT trigger the full-state fallback.)
-			hasLostNonSentinel = true
-		}
-	}
-
-	if hasLostNonSentinel && len(apiValues) == 0 {
-		// API returned nothing at all and a non-sentinel is missing:
-		// fall back to preserving the full state list (legacy behaviour).
-		return stateVals
-	}
-
-	// Append any API values not already placed (genuinely new entries),
-	// preserving the API's ordering for these new entries.
-	for _, v := range apiValues {
-		if !usedAPIValues[v] {
-			result = append(result, v)
-		}
-	}
-
-	return result
 }
 
 // populateState fetches the report from the API and populates the Terraform state.

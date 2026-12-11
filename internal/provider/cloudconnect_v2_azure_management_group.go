@@ -3,7 +3,6 @@ package provider
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_cloudconnect_v2_azure_management_group"
@@ -126,17 +125,6 @@ func cloudconnectV2AzureManagementGroupTerraformValue(ctx context.Context, apiRe
 // source shape of cloudconnectV2AzureManagementGroupTerraformValue.
 func cloudconnectV2AzureManagementGroupAttrTypes(ctx context.Context) map[string]attr.Type {
 	return schemaAttrTypes(resource_cloudconnect_v2_azure_management_group.CloudconnectV2AzureManagementGroupResourceSchema(ctx).Attributes)
-}
-
-// keepSpellingIfEqualFold returns prior when it is known and equals apiValue
-// apart from case, and apiValue otherwise. Used for the Azure ids and names
-// that the API compares without case (Cloud Connect management groups, billing
-// subscriptions).
-func keepSpellingIfEqualFold(prior types.String, apiValue string) types.String {
-	if !prior.IsNull() && !prior.IsUnknown() && strings.EqualFold(prior.ValueString(), apiValue) {
-		return prior
-	}
-	return types.StringValue(apiValue)
 }
 
 func mapCloudconnectV2AzureRegistration(ctx context.Context, apiRegistration *modelsv2.Registration) (resource_cloudconnect_v2_azure_management_group.RegistrationValue, diag.Diagnostics) {

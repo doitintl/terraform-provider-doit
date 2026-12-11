@@ -366,10 +366,3 @@ func userNotificationDestinationAddress(dest models.UserNotificationEmailDestina
 	}
 	return types.StringValue(string(*dest.Address))
 }
-
-func userNotificationMatch(match *models.CostAnomalyWhenCostGrowsMatch) types.String {
-	if match == nil {
-		return types.StringNull()
-	}
-	return types.StringValue(string(*match))
-}

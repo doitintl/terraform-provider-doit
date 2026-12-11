@@ -52,16 +52,6 @@ func mapAwsOrganizationDetailToModel(ctx context.Context, apiResp *models.AwsOrg
 	return diags
 }
 
-// moneyAttrs builds the attribute map shared by every generated Money-shaped
-// nested object ({amount, currency}) in this schema, regardless of which
-// distinct Go type wraps it at a given nesting path.
-func moneyAttrs(amount, currency string) map[string]attr.Value {
-	return map[string]attr.Value{
-		"amount":   types.StringValue(amount),
-		"currency": types.StringValue(currency),
-	}
-}
-
 // buildMoneyValue constructs a Money-shaped nested object using the given
 // package-generated constructor, or its null variant when m is nil. Each
 // nesting path in this schema generates its own distinct Go type for what is
@@ -72,30 +62,6 @@ func buildMoneyValue[V attr.Value](m *models.Money, attrTypes map[string]attr.Ty
 		return newNullFn(), nil
 	}
 	return newFn(attrTypes, moneyAttrs(m.Amount, m.Currency))
-}
-
-// buildObjectList maps a slice of API items into a Terraform list of a
-// generated nested-object value type, defaulting to an empty (never null)
-// list when there are no items, per the Computed-Only List Attributes rule.
-func buildObjectList[V attr.Value](elemType attr.Type, attrTypes map[string]attr.Type, n int, attrsAt func(i int) (map[string]attr.Value, diag.Diagnostics), newFn func(map[string]attr.Type, map[string]attr.Value) (V, diag.Diagnostics)) (types.List, diag.Diagnostics) {
-	var diags diag.Diagnostics
-
-	if n == 0 {
-		return types.ListValueMust(elemType, []attr.Value{}), diags
-	}
-
-	vals := make([]attr.Value, 0, n)
-	for i := range n {
-		a, d := attrsAt(i)
-		diags.Append(d...)
-		v, d := newFn(attrTypes, a)
-		diags.Append(d...)
-		vals = append(vals, v)
-	}
-
-	list, d := types.ListValue(elemType, vals)
-	diags.Append(d...)
-	return list, diags
 }
 
 // --- onboarding_status ---

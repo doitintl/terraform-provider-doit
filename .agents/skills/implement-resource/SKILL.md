@@ -703,7 +703,7 @@ created yet), the elements may still differ, and the planner keeps the
 framework's plan for that set until the value is known.
 
 **2. Overlay: `overlaySetElements`** (`set_nested_overlay.go`) is the set
-counterpart of `overlayListElements`. It pairs each planned element with the
+counterpart of `overlayListElements` (`overlay_helpers.go`). It pairs each planned element with the
 resolved element that agrees with all of its known values, then calls the
 per-element sub-overlay. The `overlaycheck` linter validates that callback
 against the nested schema, the same way as for lists:

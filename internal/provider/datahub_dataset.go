@@ -95,18 +95,6 @@ type datahubDatasetFields struct {
 	Metrics                                  []datahubMetric
 }
 
-// mapPtrSlice converts the elements of an optional API list. A nil list gives nil.
-func mapPtrSlice[S, D any](in *[]S, convert func(S) D) []D {
-	if in == nil {
-		return nil
-	}
-	out := make([]D, 0, len(*in))
-	for _, item := range *in {
-		out = append(out, convert(item))
-	}
-	return out
-}
-
 // datahubValueList builds a list of generated nested values. An empty or nil
 // input gives an empty list, never null: these are computed-only lists that
 // configurations iterate over.

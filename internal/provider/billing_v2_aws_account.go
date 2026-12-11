@@ -271,15 +271,6 @@ func mapBillingV2AwsErrors(ctx context.Context, apiErrors *[]modelsv2.AwsBilling
 	return list, diags
 }
 
-// timePointerToString formats an optional API timestamp as UTC RFC 3339,
-// keeping fractional seconds.
-func timePointerToString(t *time.Time) types.String {
-	if t == nil {
-		return types.StringNull()
-	}
-	return types.StringValue(t.UTC().Format(time.RFC3339Nano))
-}
-
 // overlayBillingV2AwsAccountComputedFields reconciles the plan with the API
 // response after Create and Update (plan-first overlay).
 //
