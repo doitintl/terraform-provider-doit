@@ -5195,7 +5195,7 @@ paths:
       tags:
         - Users
       summary: Delete user
-      description: Deletes a user.
+      description: Deletes a user. Attempting to delete your own account returns HTTP 403.
       operationId: deleteUser
       parameters:
         - name: id
@@ -9083,7 +9083,7 @@ components:
       description: |-
         A filter component used inside allocation rules.
         When the type is "allocation_rule", the component references existing allocation rules (nested allocation rules).
-        A maximum nesting depth of 3 levels is supported, and circular references are not allowed.
+        A maximum nesting depth of 5 levels is supported, and circular references are not allowed.
       properties:
         key:
           type: string
