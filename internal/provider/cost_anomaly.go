@@ -6,6 +6,7 @@ import (
 	"math/big"
 	"regexp"
 
+	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -114,4 +115,13 @@ func appendCostAnomalyMoneyValidators(attributes map[string]schema.Attribute, po
 		currency.MarkdownDescription = currency.Description
 		attributes["currency"] = currency
 	}
+}
+
+// userNotificationMatch maps the cost-anomaly when_cost_grows match for the
+// user and the customer notification data sources.
+func userNotificationMatch(match *models.CostAnomalyWhenCostGrowsMatch) types.String {
+	if match == nil {
+		return types.StringNull()
+	}
+	return types.StringValue(string(*match))
 }
