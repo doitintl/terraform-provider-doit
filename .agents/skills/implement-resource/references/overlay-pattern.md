@@ -80,7 +80,7 @@ func overlayMyResourceComputedFields(ctx context.Context, apiResp *models.MyReso
 
 For fields with nested attributes (e.g., `alerts`, `config`, `rules`), use **sub-overlay helper functions** rather than inline field handling. The `overlaycheck` linter validates sub-overlay functions against their nested schemas.
 
-**Pattern: `overlayListElements` with sub-overlay callback**
+**Pattern: `overlayListElements` (`overlay_helpers.go`) with sub-overlay callback**
 
 ```go
 // In the top-level overlay:
@@ -157,7 +157,7 @@ Apply the same to Update. Read and ImportState continue using `populateState` (w
 
 The Read path detects **real** external changes while ignoring API normalization:
 
-**Sentinel restoration** (`mergeSentinelValues`): When the API strips user-provided sentinels (e.g. `[Service N/A]`), restore them if the API value is a substring of the state value.
+**Sentinel restoration** (`mergeSentinelValues`, `na_sentinel_helpers.go`): When the API strips user-provided sentinels (e.g. `[Service N/A]`), restore them if the API value is a substring of the state value.
 
 **Type alias normalization** (`normalizeDimensionsType`): When the API returns a canonical type name for a user-provided alias (e.g. `attribution` for `allocation_rule`), normalize back to the user's alias. Normalize the paired `id` too (`attribution` pairs with id `attribution`, `allocation_rule` with `allocation_rule`; the API rejects a mix), as `alert.go` and `dimension_data_source.go` do.
 

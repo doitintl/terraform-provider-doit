@@ -51,6 +51,24 @@ Data sources follow the same companion-file pattern when they have non-trivial h
 
 Simple data sources that only do a few scalar assignments may keep mapping logic inline in Read.
 
+### Shared Helpers
+
+A helper that more than one resource or data source family uses belongs in a shared file named after what it does, never in one entity's `<name>.go`, `_resource.go` or `_data_source.go`. A helper hidden in an entity file is hard to find, and an edit to that file silently changes every other entity that calls it. Before writing a helper, look for one in these files; when a second family starts using a helper from an entity file, move it here first.
+
+| File | Holds |
+|------|-------|
+| `mapping_helpers.go` | Generic API ↔ Terraform conversions: string lists, pointer slices, int/int64 pointers and nullables, case-preserving strings, object lists, Money attributes |
+| `time_helpers.go` | API timestamps → RFC 3339 strings |
+| `nullable_helpers.go` | `nullable.Nullable[T]` bridges (see [go-conventions](../go-conventions/SKILL.md#nullable-type-helpers-nullablenullablet)) |
+| `float64_decimal.go` | API floats → decimal Float64 values |
+| `freeform_json.go` | Free-form API maps → normalized JSON |
+| `generated_value_convert.go` | Values between the generated types of two schemas with the same shape |
+| `overlay_helpers.go`, `set_nested_overlay.go` | Element-wise overlay of nested lists and sets |
+| `na_sentinel_helpers.go`, `na_sentinel_validator.go` | NullFallback sentinels (`[Service N/A]`): restore on Read, warn in validators |
+| `idempotency.go` | `Idempotency-Key` values |
+| `notification_*.go`, `cost_anomaly.go` | Code shared by the notification and subscription resources |
+| `cloud_diagrams.go` | Code shared by the Cloud Diagrams data sources |
+
 ### Variable Initialization
 
 Always use `var` for plan/state variables, never `new()`:
@@ -261,7 +279,7 @@ Every new endpoint is in the v2 spec (`OpenAPI/openapi_spec_v2.yml`, api-specs `
   | GCP billing accounts: create, DELETE; Azure billing: create, `enable-amortized-cost` | yes | no (GCP billing accounts have no `etag`) |
   | `.../requirements` and `.../actions/verify` POSTs | no | no |
 
-- **`Idempotency-Key`**, where the operation declares it: mint it once per request with `newIdempotencyKey()` and put it in the generated params. Transport retries (429, 502–504, 409 `idempotency_request_in_progress`) resend the same request and key, which is what makes them safe. A request you change (a new `If-Match` after a 412) needs a new key: the API fingerprints the request and answers a reused key with a different request with `422 idempotency_key_reused`.
+- **`Idempotency-Key`**, where the operation declares it: mint it once per request with `newIdempotencyKey()` (`idempotency.go`) and put it in the generated params. Transport retries (429, 502–504, 409 `idempotency_request_in_progress`) resend the same request and key, which is what makes them safe. A request you change (a new `If-Match` after a 412) needs a new key: the API fingerprints the request and answers a reused key with a different request with `422 idempotency_key_reused`.
 - **Refusals that clear by themselves** (IAM access that has not propagated, a busy account): wrap the call in `retryOnProblemCodes(ctx, []string{"<service>.<code>"}, func(key string) error {...})`. It retries only 4xx refusals with a listed code and `"retryable": true` (never a 5xx, which does not guarantee the request had no effect), waits `Retry-After` or `problemRetryInterval`, and passes a new key per attempt, because the API's idempotency store replays a refused response for the same key for 24 hours. List codes deliberately: some retryable codes last far longer than an apply should wait.
 - **`If-Match`**, where the operation declares it: keep the strong `etag` from the response in state and send it. A stale one answers `412 precondition_failed`, which comes back as a response (see above): refetch the current `etag`, and retry a DELETE once with it and a new key; for a PATCH, report the conflict instead of retrying, so a concurrent change is not overwritten silently. A missing one answers `428`. An operation without `If-Match` (GCP billing DELETE) has no ETag to track.
 - **PATCH** bodies are `application/merge-patch+json`: use the generated `...WithApplicationMergePatchPlusJSONBody` method. An omitted key is untouched and `null` removes it (nullable fields are `nullable.Nullable`).
