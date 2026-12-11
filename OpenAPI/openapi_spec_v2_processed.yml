@@ -1880,6 +1880,69 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
   /onboarding/v2/billing/azure/subscriptions:
+    get:
+      operationId: listAzureBillingSubscriptions
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [Azure Billing]
+      summary: List Azure billing connections
+      description: |
+        Lists registered Microsoft Azure billing export connections for the
+        authenticated customer, sorted by `subscriptionId` ascending. Defaults
+        to `50` items per page (`maxResults` up to `500`) with keyset cursor
+        pagination via `pageToken`.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/MaxResults"
+        - $ref: "#/components/parameters/PageToken"
+      responses:
+        "200":
+          description: Page of Azure billing connections.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AzureBillingSubscriptionListResponse"
+              examples:
+                page:
+                  summary: Single Azure billing connection page
+                  value:
+                    items:
+                      - id: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
+                        etag: "\"a1b2c3d4e5f60718\""
+                        subscriptionId: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
+                        resourceGroup: doit-billing-data-export
+                        storageAccount: examplecustomer
+                        container: exportcontainer
+                        directoryPrefix: exportfiles
+                        directory: exportfiles/DoiT-BillingDataExport
+                        focusDirectory: exportfiles/DoiT-FocusCostExport
+                        amortizedCostEnabled: true
+                        isBillingIngested: true
+                        createTime: "2026-11-24T12:00:00Z"
+                    rowCount: 1
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
     post:
       operationId: createAzureBillingSubscription
       x-stability-level: beta
@@ -4708,6 +4771,39 @@ components:
           x-doit-confidentiality: customer-data
           examples:
             - exportfiles
+    AzureBillingSubscriptionListResponse:
+      description: Paginated list of Microsoft Azure billing connections.
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AzureBillingSubscription"
+        pageToken:
+          description: |
+            Opaque continuation token. Present only when more results are available;
+            absent on the final page. Clients pass this back verbatim as the
+            `pageToken` query parameter to fetch the next page.
+          type: string
+          examples:
+            - eyJvZmZzZXQiOjUwLCJzb3J0IjoiY3JlYXRlVGltZSJ9
+        rowCount:
+          description: |
+            Optional best-effort total-count hint. Servers include this when
+            computing it is cheap (indexed count) and MAY return `null` or omit it
+            for expensive-to-count endpoints. Clients MUST NOT assume this field
+            is present or non-null. When present, it is the total across all
+            pages, not just the current page.
+          type:
+            - integer
+            - "null"
+          format: int64
+          minimum: 0
+          examples:
+            - 137
+      additionalProperties: false
     AzureBillingSubscriptionPatch:
       type: object
       additionalProperties: false
