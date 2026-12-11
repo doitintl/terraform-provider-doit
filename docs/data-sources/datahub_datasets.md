@@ -42,6 +42,8 @@ output "dataset_details" {
     display_name = ds.display_name
     logo_name    = ds.logo_name
     records      = ds.records
+    dimensions   = [for d in ds.dimensions : "${d.type}:${d.key}"]
+    metrics      = { for m in ds.metrics : m.key => m.count }
 
     anomaly_detection = ds.anomaly_detection
   }]
@@ -74,9 +76,28 @@ Read-Only:
 
 - `anomaly_detection` (Boolean) Whether cost anomaly detection is turned on for the dataset.
 - `description` (String) The description of the dataset.
+- `dimensions` (Attributes List) Dimensions that DoiT's DataHub metadata pipeline has materialized for this dataset: the keys usable in Cloud Analytics filters, groupings and allocations. Empty until the pipeline has materialized any, and a new dataset has none. The list can change without a change to the configuration. (see [below for nested schema](#nestedatt--datasets--dimensions))
 - `display_name` (String) Human-readable name shown in the DoiT console and in report results instead of `name`. Absent when the dataset is displayed by its `name`. Does not affect ingest, which always uses `name` as the provider.
 - `last_updated` (String) The timestamp of the last update.
 - `logo_name` (String) The preset logo shown next to the dataset in the DoiT console. Absent when the dataset has no preset logo.
+- `metrics` (Attributes List) Metrics that DoiT's DataHub metadata pipeline has materialized for this dataset, with the number of ingested events that reported each. Includes the standard billing metrics (`cost`, `usage`, `savings`) and custom metric keys usable as extended metrics in Cloud Analytics reports and custom metrics. Empty until the pipeline has materialized any, and a new dataset has none. The list can change without a change to the configuration. (see [below for nested schema](#nestedatt--datasets--metrics))
 - `name` (String) The name of the dataset.
 - `records` (Number) The number of records in the dataset.
 - `updated_by` (String) The email of the user who last updated the dataset.
+
+<a id="nestedatt--datasets--dimensions"></a>
+### Nested Schema for `datasets.dimensions`
+
+Read-Only:
+
+- `key` (String) Dimension key name usable in Cloud Analytics filters, groupings, and allocations.
+- `type` (String) Dimension category. One of `fixed`, `label`, `project_label`, or `system_label`.
+
+
+<a id="nestedatt--datasets--metrics"></a>
+### Nested Schema for `datasets.metrics`
+
+Read-Only:
+
+- `count` (Number) Number of ingested events that reported this metric.
+- `key` (String) Ingested metric key name. Includes standard billing metrics (`cost`, `usage`, `savings`, used as basic metrics) as well as custom metric keys usable as extended metrics in Cloud Analytics reports and custom metrics.

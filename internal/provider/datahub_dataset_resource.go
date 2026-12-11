@@ -91,6 +91,17 @@ func (r *datahubDatasetResource) Schema(ctx context.Context, _ resource.SchemaRe
 		s.Attributes["anomaly_detection"] = attr
 	}
 
+	if attr, ok := s.Attributes["dimensions"].(schema.ListNestedAttribute); ok {
+		attr.Description = datahubDimensionsDescription
+		attr.MarkdownDescription = attr.Description
+		s.Attributes["dimensions"] = attr
+	}
+	if attr, ok := s.Attributes["metrics"].(schema.ListNestedAttribute); ok {
+		attr.Description = datahubMetricsDescription
+		attr.MarkdownDescription = attr.Description
+		s.Attributes["metrics"] = attr
+	}
+
 	s.Attributes["timeouts"] = timeouts.Attributes(ctx, timeouts.Opts{
 		Create: true,
 		Read:   true,
@@ -104,7 +115,7 @@ func (r *datahubDatasetResource) Schema(ctx context.Context, _ resource.SchemaRe
 // ModifyPlan marks the server-maintained attributes unknown on every update,
 // including one that only clears an attribute.
 func (r *datahubDatasetResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
-	planVolatileAttributesUnknownOnUpdate(ctx, req, resp, path.Root("records"), path.Root("updated_by"), path.Root("last_updated"))
+	planVolatileAttributesUnknownOnUpdate(ctx, req, resp, path.Root("records"), path.Root("updated_by"), path.Root("last_updated"), path.Root("dimensions"), path.Root("metrics"))
 }
 
 func (r *datahubDatasetResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -150,7 +161,21 @@ func (r *datahubDatasetResource) Create(ctx context.Context, req resource.Create
 		return
 	}
 
-	overlayDatahubDatasetComputedFields(createResp.JSON201.Name, createResp.JSON201.Description, createResp.JSON201.DisplayName, createResp.JSON201.LogoName, createResp.JSON201.AnomalyDetection, nullableToPointer(createResp.JSON201.Records), createResp.JSON201.UpdatedBy, createResp.JSON201.LastUpdated, &plan)
+	c := createResp.JSON201
+	// The create response carries no dimensions or metrics.
+	resp.Diagnostics.Append(overlayDatahubDatasetComputedFields(ctx, datahubDatasetFields{
+		Name:             c.Name,
+		Description:      c.Description,
+		DisplayName:      c.DisplayName,
+		LogoName:         c.LogoName,
+		AnomalyDetection: c.AnomalyDetection,
+		Records:          nullableToPointer(c.Records),
+		UpdatedBy:        c.UpdatedBy,
+		LastUpdated:      c.LastUpdated,
+	}, &plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
@@ -235,7 +260,26 @@ func (r *datahubDatasetResource) Update(ctx context.Context, req resource.Update
 		return
 	}
 
-	overlayDatahubDatasetComputedFields(updateResp.JSON200.Name, updateResp.JSON200.Description, updateResp.JSON200.DisplayName, updateResp.JSON200.LogoName, updateResp.JSON200.AnomalyDetection, nullableToPointer(updateResp.JSON200.Records), updateResp.JSON200.UpdatedBy, updateResp.JSON200.LastUpdated, &plan)
+	u := updateResp.JSON200
+	resp.Diagnostics.Append(overlayDatahubDatasetComputedFields(ctx, datahubDatasetFields{
+		Name:             u.Name,
+		Description:      u.Description,
+		DisplayName:      u.DisplayName,
+		LogoName:         u.LogoName,
+		AnomalyDetection: u.AnomalyDetection,
+		Records:          nullableToPointer(u.Records),
+		UpdatedBy:        u.UpdatedBy,
+		LastUpdated:      u.LastUpdated,
+		Dimensions: mapPtrSlice(u.Dimensions, func(i models.UpdateDatahubDataset200ResponseDimensionsItem) datahubDimension {
+			return datahubDimension(i)
+		}),
+		Metrics: mapPtrSlice(u.Metrics, func(i models.UpdateDatahubDataset200ResponseMetricsItem) datahubMetric {
+			return datahubMetric(i)
+		}),
+	}, &plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }

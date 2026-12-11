@@ -5409,6 +5409,41 @@ paths:
                           type: boolean
                           description: Whether cost anomaly detection is turned on for the dataset.
                           example: false
+                        dimensions:
+                          type: array
+                          description: Dimensions materialized for this dataset by the DataHub metadata pipeline. Absent when no dimensions are materialized for this dataset.
+                          items:
+                            type: object
+                            required:
+                              - type
+                              - key
+                            properties:
+                              type:
+                                type: string
+                                description: Dimension category. One of `fixed`, `label`, `project_label`, or `system_label`.
+                                example: "label"
+                              key:
+                                type: string
+                                description: Dimension key name usable in Cloud Analytics filters, groupings, and allocations.
+                                example: "service"
+                        metrics:
+                          type: array
+                          description: Metrics materialized for this dataset by the DataHub metadata pipeline. Absent when no metrics are materialized for this dataset.
+                          items:
+                            type: object
+                            required:
+                              - key
+                              - count
+                            properties:
+                              key:
+                                type: string
+                                description: Ingested metric key name. Includes standard billing metrics (`cost`, `usage`, `savings`, used as basic metrics) as well as custom metric keys usable as extended metrics in Cloud Analytics reports and custom metrics.
+                                example: "active_users"
+                              count:
+                                type: integer
+                                format: int64
+                                description: Number of ingested events that reported this metric.
+                                example: 1500
         "401":
           $ref: "#/components/responses/401"
         "403":
@@ -5634,6 +5669,41 @@ paths:
                     type: boolean
                     description: Whether cost anomaly detection is turned on for the dataset.
                     example: false
+                  dimensions:
+                    type: array
+                    description: Dimensions materialized for this dataset by the DataHub metadata pipeline. Absent when no dimensions are materialized for this dataset.
+                    items:
+                      type: object
+                      required:
+                        - type
+                        - key
+                      properties:
+                        type:
+                          type: string
+                          description: Dimension category. One of `fixed`, `label`, `project_label`, or `system_label`.
+                          example: "label"
+                        key:
+                          type: string
+                          description: Dimension key name usable in Cloud Analytics filters, groupings, and allocations.
+                          example: "service"
+                  metrics:
+                    type: array
+                    description: Metrics materialized for this dataset by the DataHub metadata pipeline. Absent when no metrics are materialized for this dataset.
+                    items:
+                      type: object
+                      required:
+                        - key
+                        - count
+                      properties:
+                        key:
+                          type: string
+                          description: Ingested metric key name. Includes standard billing metrics (`cost`, `usage`, `savings`, used as basic metrics) as well as custom metric keys usable as extended metrics in Cloud Analytics reports and custom metrics.
+                          example: "active_users"
+                        count:
+                          type: integer
+                          format: int64
+                          description: Number of ingested events that reported this metric.
+                          example: 1500
         "401":
           $ref: "#/components/responses/401"
         "403":
@@ -5800,6 +5870,41 @@ paths:
                     type: boolean
                     description: Whether cost anomaly detection is turned on for the dataset.
                     example: false
+                  dimensions:
+                    type: array
+                    description: Dimensions materialized for this dataset by the DataHub metadata pipeline. Absent when no dimensions are materialized for this dataset.
+                    items:
+                      type: object
+                      required:
+                        - type
+                        - key
+                      properties:
+                        type:
+                          type: string
+                          description: Dimension category. One of `fixed`, `label`, `project_label`, or `system_label`.
+                          example: "label"
+                        key:
+                          type: string
+                          description: Dimension key name usable in Cloud Analytics filters, groupings, and allocations.
+                          example: "service"
+                  metrics:
+                    type: array
+                    description: Metrics materialized for this dataset by the DataHub metadata pipeline. Absent when no metrics are materialized for this dataset.
+                    items:
+                      type: object
+                      required:
+                        - key
+                        - count
+                      properties:
+                        key:
+                          type: string
+                          description: Ingested metric key name. Includes standard billing metrics (`cost`, `usage`, `savings`, used as basic metrics) as well as custom metric keys usable as extended metrics in Cloud Analytics reports and custom metrics.
+                          example: "active_users"
+                        count:
+                          type: integer
+                          format: int64
+                          description: Number of ingested events that reported this metric.
+                          example: 1500
         "400":
           $ref: "#/components/responses/400"
         "401":

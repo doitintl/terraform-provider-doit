@@ -65,7 +65,9 @@ Possible values: `anthropic`, `atlassian`, `aws`, `azure`, `bifrost`, `chatgpt`,
 
 ### Read-Only
 
+- `dimensions` (Attributes List) Dimensions that DoiT's DataHub metadata pipeline has materialized for this dataset: the keys usable in Cloud Analytics filters, groupings and allocations. Empty until the pipeline has materialized any, and a new dataset has none. The list can change without a change to the configuration. (see [below for nested schema](#nestedatt--dimensions))
 - `last_updated` (String) The timestamp of the last update.
+- `metrics` (Attributes List) Metrics that DoiT's DataHub metadata pipeline has materialized for this dataset, with the number of ingested events that reported each. Includes the standard billing metrics (`cost`, `usage`, `savings`) and custom metric keys usable as extended metrics in Cloud Analytics reports and custom metrics. Empty until the pipeline has materialized any, and a new dataset has none. The list can change without a change to the configuration. (see [below for nested schema](#nestedatt--metrics))
 - `records` (Number) The number of records in the dataset.
 - `updated_by` (String) The email of the user who last updated the dataset.
 
@@ -78,6 +80,24 @@ Optional:
 - `delete` (String) A string that can be [parsed as a duration](https://pkg.go.dev/time#ParseDuration) consisting of numbers and unit suffixes, such as "30s" or "2h45m". Valid time units are "s" (seconds), "m" (minutes), "h" (hours). Setting a timeout for a Delete operation is only applicable if changes are saved into state before the destroy operation occurs.
 - `read` (String) A string that can be [parsed as a duration](https://pkg.go.dev/time#ParseDuration) consisting of numbers and unit suffixes, such as "30s" or "2h45m". Valid time units are "s" (seconds), "m" (minutes), "h" (hours). Read operations occur during any refresh or planning operation when refresh is enabled.
 - `update` (String) A string that can be [parsed as a duration](https://pkg.go.dev/time#ParseDuration) consisting of numbers and unit suffixes, such as "30s" or "2h45m". Valid time units are "s" (seconds), "m" (minutes), "h" (hours).
+
+
+<a id="nestedatt--dimensions"></a>
+### Nested Schema for `dimensions`
+
+Read-Only:
+
+- `key` (String) Dimension key name usable in Cloud Analytics filters, groupings, and allocations.
+- `type` (String) Dimension category. One of `fixed`, `label`, `project_label`, or `system_label`.
+
+
+<a id="nestedatt--metrics"></a>
+### Nested Schema for `metrics`
+
+Read-Only:
+
+- `count` (Number) Number of ingested events that reported this metric.
+- `key` (String) Ingested metric key name. Includes standard billing metrics (`cost`, `usage`, `savings`, used as basic metrics) as well as custom metric keys usable as extended metrics in Cloud Analytics reports and custom metrics.
 
 ## Import
 

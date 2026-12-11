@@ -17852,6 +17852,45 @@ components:
           type: boolean
           description: Whether cost anomaly detection is turned on for the dataset.
           example: false
+        dimensions:
+          type: array
+          description: Dimensions materialized for this dataset by the DataHub metadata pipeline. Absent when no dimensions are materialized for this dataset.
+          items:
+            $ref: '#/components/schemas/GetDatahubDataset200ResponseDimensionsItem'
+        metrics:
+          type: array
+          description: Metrics materialized for this dataset by the DataHub metadata pipeline. Absent when no metrics are materialized for this dataset.
+          items:
+            $ref: '#/components/schemas/GetDatahubDataset200ResponseMetricsItem'
+    GetDatahubDataset200ResponseDimensionsItem:
+      type: object
+      required:
+        - type
+        - key
+      properties:
+        type:
+          type: string
+          description: Dimension category. One of `fixed`, `label`, `project_label`, or `system_label`.
+          example: "label"
+        key:
+          type: string
+          description: Dimension key name usable in Cloud Analytics filters, groupings, and allocations.
+          example: "service"
+    GetDatahubDataset200ResponseMetricsItem:
+      type: object
+      required:
+        - key
+        - count
+      properties:
+        key:
+          type: string
+          description: Ingested metric key name. Includes standard billing metrics (`cost`, `usage`, `savings`, used as basic metrics) as well as custom metric keys usable as extended metrics in Cloud Analytics reports and custom metrics.
+          example: "active_users"
+        count:
+          type: integer
+          format: int64
+          description: Number of ingested events that reported this metric.
+          example: 1500
     GetInvoice200Response:
       type: object
       properties:
@@ -18474,6 +18513,45 @@ components:
           type: boolean
           description: Whether cost anomaly detection is turned on for the dataset.
           example: false
+        dimensions:
+          type: array
+          description: Dimensions materialized for this dataset by the DataHub metadata pipeline. Absent when no dimensions are materialized for this dataset.
+          items:
+            $ref: '#/components/schemas/ListDatahubDatasets200ResponseDatasetsItemDimensionsItem'
+        metrics:
+          type: array
+          description: Metrics materialized for this dataset by the DataHub metadata pipeline. Absent when no metrics are materialized for this dataset.
+          items:
+            $ref: '#/components/schemas/ListDatahubDatasets200ResponseDatasetsItemMetricsItem'
+    ListDatahubDatasets200ResponseDatasetsItemDimensionsItem:
+      type: object
+      required:
+        - type
+        - key
+      properties:
+        type:
+          type: string
+          description: Dimension category. One of `fixed`, `label`, `project_label`, or `system_label`.
+          example: "label"
+        key:
+          type: string
+          description: Dimension key name usable in Cloud Analytics filters, groupings, and allocations.
+          example: "service"
+    ListDatahubDatasets200ResponseDatasetsItemMetricsItem:
+      type: object
+      required:
+        - key
+        - count
+      properties:
+        key:
+          type: string
+          description: Ingested metric key name. Includes standard billing metrics (`cost`, `usage`, `savings`, used as basic metrics) as well as custom metric keys usable as extended metrics in Cloud Analytics reports and custom metrics.
+          example: "active_users"
+        count:
+          type: integer
+          format: int64
+          description: Number of ingested events that reported this metric.
+          example: 1500
     ListFolders200Response:
       type: object
       properties:
@@ -20343,6 +20421,45 @@ components:
           type: boolean
           description: Whether cost anomaly detection is turned on for the dataset.
           example: false
+        dimensions:
+          type: array
+          description: Dimensions materialized for this dataset by the DataHub metadata pipeline. Absent when no dimensions are materialized for this dataset.
+          items:
+            $ref: '#/components/schemas/UpdateDatahubDataset200ResponseDimensionsItem'
+        metrics:
+          type: array
+          description: Metrics materialized for this dataset by the DataHub metadata pipeline. Absent when no metrics are materialized for this dataset.
+          items:
+            $ref: '#/components/schemas/UpdateDatahubDataset200ResponseMetricsItem'
+    UpdateDatahubDataset200ResponseDimensionsItem:
+      type: object
+      required:
+        - type
+        - key
+      properties:
+        type:
+          type: string
+          description: Dimension category. One of `fixed`, `label`, `project_label`, or `system_label`.
+          example: "label"
+        key:
+          type: string
+          description: Dimension key name usable in Cloud Analytics filters, groupings, and allocations.
+          example: "service"
+    UpdateDatahubDataset200ResponseMetricsItem:
+      type: object
+      required:
+        - key
+        - count
+      properties:
+        key:
+          type: string
+          description: Ingested metric key name. Includes standard billing metrics (`cost`, `usage`, `savings`, used as basic metrics) as well as custom metric keys usable as extended metrics in Cloud Analytics reports and custom metrics.
+          example: "active_users"
+        count:
+          type: integer
+          format: int64
+          description: Number of ingested events that reported this metric.
+          example: 1500
     UpdateDatahubDatasetRequestBody:
       type: object
       additionalProperties: false

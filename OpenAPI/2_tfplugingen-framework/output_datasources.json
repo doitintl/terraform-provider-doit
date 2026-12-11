@@ -13443,6 +13443,31 @@
 						}
 					},
 					{
+						"name": "dimensions",
+						"list_nested": {
+							"computed_optional_required": "computed",
+							"nested_object": {
+								"attributes": [
+									{
+										"name": "key",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Dimension key name usable in Cloud Analytics filters, groupings, and allocations."
+										}
+									},
+									{
+										"name": "type",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Dimension category. One of `fixed`, `label`, `project_label`, or `system_label`."
+										}
+									}
+								]
+							},
+							"description": "Dimensions materialized for this dataset by the DataHub metadata pipeline. Absent when no dimensions are materialized for this dataset."
+						}
+					},
+					{
 						"name": "display_name",
 						"string": {
 							"computed_optional_required": "computed",
@@ -13461,6 +13486,31 @@
 						"string": {
 							"computed_optional_required": "computed",
 							"description": "The preset logo shown next to the dataset in the DoiT console. Absent when the dataset has no preset logo."
+						}
+					},
+					{
+						"name": "metrics",
+						"list_nested": {
+							"computed_optional_required": "computed",
+							"nested_object": {
+								"attributes": [
+									{
+										"name": "count",
+										"int64": {
+											"computed_optional_required": "computed",
+											"description": "Number of ingested events that reported this metric."
+										}
+									},
+									{
+										"name": "key",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Ingested metric key name. Includes standard billing metrics (`cost`, `usage`, `savings`, used as basic metrics) as well as custom metric keys usable as extended metrics in Cloud Analytics reports and custom metrics."
+										}
+									}
+								]
+							},
+							"description": "Metrics materialized for this dataset by the DataHub metadata pipeline. Absent when no metrics are materialized for this dataset."
 						}
 					},
 					{
@@ -13507,6 +13557,31 @@
 										}
 									},
 									{
+										"name": "dimensions",
+										"list_nested": {
+											"computed_optional_required": "computed",
+											"nested_object": {
+												"attributes": [
+													{
+														"name": "key",
+														"string": {
+															"computed_optional_required": "computed",
+															"description": "Dimension key name usable in Cloud Analytics filters, groupings, and allocations."
+														}
+													},
+													{
+														"name": "type",
+														"string": {
+															"computed_optional_required": "computed",
+															"description": "Dimension category. One of `fixed`, `label`, `project_label`, or `system_label`."
+														}
+													}
+												]
+											},
+											"description": "Dimensions materialized for this dataset by the DataHub metadata pipeline. Absent when no dimensions are materialized for this dataset."
+										}
+									},
+									{
 										"name": "display_name",
 										"string": {
 											"computed_optional_required": "computed",
@@ -13525,6 +13600,31 @@
 										"string": {
 											"computed_optional_required": "computed",
 											"description": "The preset logo shown next to the dataset in the DoiT console. Absent when the dataset has no preset logo."
+										}
+									},
+									{
+										"name": "metrics",
+										"list_nested": {
+											"computed_optional_required": "computed",
+											"nested_object": {
+												"attributes": [
+													{
+														"name": "count",
+														"int64": {
+															"computed_optional_required": "computed",
+															"description": "Number of ingested events that reported this metric."
+														}
+													},
+													{
+														"name": "key",
+														"string": {
+															"computed_optional_required": "computed",
+															"description": "Ingested metric key name. Includes standard billing metrics (`cost`, `usage`, `savings`, used as basic metrics) as well as custom metric keys usable as extended metrics in Cloud Analytics reports and custom metrics."
+														}
+													}
+												]
+											},
+											"description": "Metrics materialized for this dataset by the DataHub metadata pipeline. Absent when no metrics are materialized for this dataset."
 										}
 									},
 									{
