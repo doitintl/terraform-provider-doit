@@ -14,16 +14,10 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
-// Problem codes and details of the AWS billing API that the resource acts on.
-// Checked on the onboarding test tenant on 2026-12-10.
+// Problem codes and details of the AWS billing API that the resource acts on,
+// next to problemCodeBillingAccountBusy in billing_v2.go, which the billing
+// APIs share. Checked on the onboarding test tenant on 2026-12-10.
 const (
-	// problemCodeBillingAccountBusy refuses a create or delete while another
-	// operation (a stack callback, another create) holds the account. The spec
-	// documents it as "retry later, honouring Retry-After", but its body says
-	// "retryable": false (the spec's error rules force false for a 409), so it
-	// is retried with retryOnProblemCodesRegardlessOfFlag. It is not stored
-	// for the Idempotency-Key.
-	problemCodeBillingAccountBusy = "onboarding.billing_account_busy"
 	// problemCodeBillingActivationFailed answers a readyToActivate create that
 	// did not activate billing because of what DoiT found in AWS. The API
 	// keeps the account with the error recorded, and replays the 422 for the

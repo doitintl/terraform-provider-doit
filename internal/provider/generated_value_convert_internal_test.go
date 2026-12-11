@@ -47,6 +47,34 @@ func TestGeneratedValueConvert(t *testing.T) {
 	}
 }
 
+// TestConvertGeneratedAttrValue moves a framework attr.Value between two
+// schemas' generated types and fails on a shape mismatch.
+func TestConvertGeneratedAttrValue(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+
+	role := awsds.NewRolesValueMust(awsds.RolesValue{}.AttributeTypes(ctx), map[string]attr.Value{
+		"name":               types.StringValue("Reader"),
+		"role_definition_id": types.StringValue("acdd72a7-3385-48ef-bd42-f606fba81ae7"),
+	})
+	got, diags := convertGeneratedAttrValue[ds.RolesValue](ctx, role, ds.RolesValue{}.Type(ctx))
+	if diags.HasError() {
+		t.Fatal(diags)
+	}
+	want := ds.NewRolesValueMust(ds.RolesValue{}.AttributeTypes(ctx), map[string]attr.Value{
+		"name":               types.StringValue("Reader"),
+		"role_definition_id": types.StringValue("acdd72a7-3385-48ef-bd42-f606fba81ae7"),
+	})
+	if !got.Equal(want) {
+		t.Fatalf("got %s, want %s", got, want)
+	}
+
+	roles := types.ListValueMust(awsds.RolesValue{}.Type(ctx), []attr.Value{})
+	if _, diags := convertGeneratedAttrValue[types.List](ctx, roles, types.ListType{ElemType: ds.FeaturesValue{}.Type(ctx)}); !diags.HasError() {
+		t.Fatal("converting roles to features succeeded, want an error")
+	}
+}
+
 // TestGeneratedModelTerraformValue converts a generated model struct to its
 // Terraform value and back.
 func TestGeneratedModelTerraformValue(t *testing.T) {

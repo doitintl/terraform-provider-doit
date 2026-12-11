@@ -60,16 +60,17 @@ jobs:
       # Provider code that the acceptance tests below cover: everything under
       # internal/ except the code that only the onboarding acceptance tests
       # (onboarding-acceptance.yml, see onboarding_acc_test.go) exercise:
-      #   - billing_v2_*: the billing onboarding resources and data sources and
-      #     their generated packages. This suite's tenant, a reseller's
-      #     customer, gets 403 on every billing route, so all their acceptance
-      #     tests are TestAccOnboarding... and skip here.
+      #   - billing_v2.go and billing_v2_*: the billing onboarding resources,
+      #     data sources, shared constants and generated packages. This suite's
+      #     tenant, a reseller's customer, gets 403 on every billing route, so
+      #     all their acceptance tests are TestAccOnboarding... and skip here.
       #   - onboarding_*: test code shared by the onboarding tests.
-      # cloudconnect_v2_* stays in: this suite tests the Cloud Connect v2 AWS
-      # resources and data sources and the Azure requirements and management
-      # groups data sources, and the latter shares code with the onboarding-only
-      # management group resource. Unit tests still run for every internal/
-      # change (the code filter above).
+      # cloudconnect_v2_* (including cloudconnect_v2_requirements.go) stays in:
+      # this suite tests the Cloud Connect v2 AWS and GCP resources and data
+      # sources and the Azure requirements and management groups data sources,
+      # and the latter shares code with the onboarding-only management group
+      # resource. Unit tests still run for every internal/ change (the code
+      # filter above).
       # Negated patterns need predicate-quantifier: every (a file must match
       # all patterns), which applies to a whole step, hence a step of its own.
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -79,6 +80,7 @@ jobs:
           filters: |
             provider:
               - 'internal/**'
+              - '!internal/provider/billing_v2.go'
               - '!internal/provider/*billing_v2_*'
               - '!internal/provider/*billing_v2_*/**'
               - '!internal/provider/onboarding_*'

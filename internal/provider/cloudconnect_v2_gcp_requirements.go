@@ -38,10 +38,10 @@ func setCloudconnectV2GcpRequirementsUnknown(ctx context.Context, data *cloudcon
 //
 // The response shares its nested objects (features, artifacts, identity,
 // preconditions, follow-ups, additional scopes) with the AWS requirements.
-// They are mapped once with the AWS data source's mappers and converted to
-// this data source's generated types through their Terraform values
-// (convertGeneratedValue); the two schemas have the same shape there because
-// both are generated from the same components.
+// They are mapped once with the shared mappers in cloudconnect_v2_requirements.go
+// and converted to this data source's generated types through their Terraform
+// values (convertGeneratedAttrValue); the two schemas have the same shape there
+// because both are generated from the same components.
 func mapCloudconnectV2GcpRequirementsToModel(ctx context.Context, apiResp *modelsv2.GcpRequirementsResponse, data *cloudconnectV2GcpRequirementsDataSourceModel) diag.Diagnostics {
 	var diags diag.Diagnostics
 	var d diag.Diagnostics

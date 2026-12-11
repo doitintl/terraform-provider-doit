@@ -30,8 +30,9 @@ name: Onboarding Acceptance Tests
 # Locally: make testacc-onboarding CLOUD=aws|gcp|azure|all
 #
 # The other way round, tests.yml skips the main suite on a pull request that
-# changes only billing_v2_* and onboarding_* files (its "acc" filter). A new
-# onboarding product that the main suite does not test is added there too.
+# changes only billing_v2.go, billing_v2_* and onboarding_* files (its "acc"
+# filter). A new onboarding product that the main suite does not test is added
+# there too.
 #
 # A cloud's tests are named TestAccOnboarding<Cloud>..., call
 # testAccOnboardingPreCheck, and are configured by variables of the
@@ -75,12 +76,16 @@ jobs:
       # rule is in onboarding_acc_test.go): the files of an onboarding resource
       # or data source are named <product>_v2_<cloud>_..., in the provider
       # directory and in the generated packages, with <product> billing or
-      # cloudconnect; <product>_v2.go is code shared by the products' clouds;
-      # the shared test code starts with onboarding_. A new onboarding product
-      # adds its name to the patterns of each cloud. Code that nearly every
-      # change touches (provider.go, client.go, models/v2, api_problem.go) is
-      # left out on purpose: it would start a long run for almost every pull
-      # request. The weekly run covers a regression there.
+      # cloudconnect; <product>_v2.go and cloudconnect_v2_requirements.go hold
+      # code shared by the products' clouds; the shared test code starts with
+      # onboarding_. General provider helpers heavily used by onboarding
+      # (generated_value_convert.go across all clouds;
+      # planmodifier_requires_replace_unless_case_only.go for Azure) are listed
+      # explicitly. A new onboarding product adds its name to the patterns of
+      # each cloud. Code that nearly every change touches (provider.go,
+      # client.go, models/v2, api_problem.go) is left out on purpose: it would
+      # start a long run for almost every pull request. The weekly run covers a
+      # regression there.
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         if: github.event_name == 'pull_request' || github.event_name == 'push'
@@ -90,6 +95,8 @@ jobs:
               - 'internal/provider/onboarding_*'
               - 'internal/provider/billing_v2.go'
               - 'internal/provider/cloudconnect_v2.go'
+              - 'internal/provider/cloudconnect_v2_requirements.go'
+              - 'internal/provider/generated_value_convert.go'
               - '.github/workflows/onboarding-acceptance.yml'
             aws:
               - *shared
@@ -109,6 +116,7 @@ jobs:
               - 'internal/provider/*billing_v2_azure*/**'
               - 'internal/provider/*cloudconnect_v2_azure*'
               - 'internal/provider/*cloudconnect_v2_azure*/**'
+              - 'internal/provider/planmodifier_requires_replace_unless_case_only.go'
 
       - name: Select clouds
         id: clouds

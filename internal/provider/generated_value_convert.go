@@ -52,6 +52,19 @@ func convertGeneratedValue[T attr.Value](ctx context.Context, tv tftypes.Value, 
 	return converted, diags
 }
 
+// convertGeneratedAttrValue is convertGeneratedValue for a value of another
+// schema's generated types.
+func convertGeneratedAttrValue[T attr.Value](ctx context.Context, v attr.Value, dst attr.Type) (T, diag.Diagnostics) {
+	tv, err := v.ToTerraformValue(ctx)
+	if err != nil {
+		var zero T
+		var diags diag.Diagnostics
+		diags.AddError("Error Converting Value", "Could not convert "+v.Type(ctx).String()+" to a Terraform value: "+err.Error())
+		return zero, diags
+	}
+	return convertGeneratedValue[T](ctx, tv, dst)
+}
+
 // schemaAttrTypes returns the types of a generated schema's attributes, the
 // attribute types of its model struct. It takes the attributes of a resource
 // or a data source schema.
