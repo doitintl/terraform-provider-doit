@@ -126,10 +126,3 @@ func mapBudgetSuggestionScopeChips(ctx context.Context, chips *[]models.BudgetSu
 	diags.Append(d...)
 	return list, diags
 }
-
-func sliceFromPointer[T any](p *[]T) []T {
-	if p == nil {
-		return []T{}
-	}
-	return *p
-}

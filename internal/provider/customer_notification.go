@@ -116,15 +116,6 @@ func preserveCustomerNotificationEmail(prior []string, index int, apiEmail strin
 	return apiEmail
 }
 
-// nonNilStrings returns v, or an empty slice for nil: the API always sends
-// all three destination arrays, and Terraform needs [] rather than null.
-func nonNilStrings(v []string) []string {
-	if v == nil {
-		return []string{}
-	}
-	return v
-}
-
 // buildCustomerNotificationSettings maps the subscribed types. prior is the
 // cost-anomaly value currently in state; it only decides how amounts are spelled.
 func buildCustomerNotificationSettings(ctx context.Context, s *models.CustomerNotificationSettings, prior resource_customer_notification.CostAnomaliesValue) (resource_customer_notification.SettingsValue, diag.Diagnostics) {

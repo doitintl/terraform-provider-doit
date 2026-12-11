@@ -210,11 +210,3 @@ func mapActivityItems(ctx context.Context, items *[]models.CloudDiagramActivityI
 	diags.Append(listDiags...)
 	return list, diags
 }
-
-// mapStringList maps a *[]string to a Terraform list of strings.
-func mapStringList(ctx context.Context, tags *[]string) (types.List, diag.Diagnostics) {
-	if tags == nil || len(*tags) == 0 {
-		return types.ListValueFrom(ctx, types.StringType, []string{})
-	}
-	return types.ListValueFrom(ctx, types.StringType, *tags)
-}

@@ -10,7 +10,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	"github.com/oapi-codegen/nullable"
 )
 
 type userNotificationResourceModel struct {
@@ -223,13 +222,6 @@ func buildUserNotificationRepeat(ctx context.Context, repeat *models.CostAnomaly
 	diags.Append(d...)
 
 	return v, diags
-}
-
-func intPointerToInt64(v *int) types.Int64 {
-	if v == nil {
-		return types.Int64Null()
-	}
-	return types.Int64Value(int64(*v))
 }
 
 // overlayUserNotificationComputedFields applies the plan-first overlay for Create/Update.
@@ -548,22 +540,4 @@ func userNotificationAllocationIDs(ctx context.Context, allocations resource_use
 	ids := []string{}
 	diags := allocations.Ids.ElementsAs(ctx, &ids, false)
 	return ids, diags
-}
-
-// int64ToIntPointer returns nil for null and for unknown: an omitted resend
-// control that is not stored plans unknown, and there is nothing to send.
-func int64ToIntPointer(v types.Int64) *int {
-	if v.IsNull() || v.IsUnknown() {
-		return nil
-	}
-	return new(int(v.ValueInt64()))
-}
-
-// int64ToNullableInt returns an explicit null for null and for unknown (an
-// omitted control that is not stored).
-func int64ToNullableInt(v types.Int64) nullable.Nullable[int] {
-	if v.IsNull() || v.IsUnknown() {
-		return nullable.NewNullNullable[int]()
-	}
-	return valueToNullable(int(v.ValueInt64()))
 }
