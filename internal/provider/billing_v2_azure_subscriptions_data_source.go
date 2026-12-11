@@ -57,8 +57,7 @@ func (d *billingV2AzureSubscriptionsDataSource) Schema(ctx context.Context, _ da
 		"Without `max_results` every page is fetched; with it, a single page is returned together with the `page_token` of the next one. " +
 		"It lists connections made with `doit_billing_v2_azure_subscription` as well as in the DoiT console."
 
-	resp.Diagnostics.Append(setListPaginationDescriptions(ctx, &s, listRowCountTotal,
-		"An invalid `page_token` fails the read; read again without `page_token` to start over.")...)
+	resp.Diagnostics.Append(setListPaginationDescriptions(ctx, &s, listRowCountTotal, billingV2PageTokenNote)...)
 	setDataSourceAttributeDescriptions(s.Attributes, map[string]string{
 		"items": "The connections, with the same attributes as `doit_billing_v2_azure_subscription`.",
 	})

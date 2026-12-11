@@ -6,7 +6,6 @@ import (
 	awsds "github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_aws_requirements"
 	ds "github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_azure_requirements"
 	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
@@ -56,10 +55,10 @@ func setCloudconnectV2AzureRequirementsUnknown(ctx context.Context, data *cloudc
 //
 // The response shares its nested objects (features, artifacts, identity,
 // preconditions, follow-ups, roles) with the AWS requirements. They are
-// mapped once with the AWS data source's mappers and converted to this data
-// source's generated types through their Terraform values
-// (convertGeneratedValue); the two schemas have the same shape there because
-// both are generated from the same components.
+// mapped once with the shared mappers in cloudconnect_v2_requirements.go and
+// converted to this data source's generated types through their Terraform
+// values (convertGeneratedAttrValue); the two schemas have the same shape there
+// because both are generated from the same components.
 func mapCloudconnectV2AzureRequirementsToModel(ctx context.Context, apiResp *modelsv2.AzureRequirementsResponse, data *cloudconnectV2AzureRequirementsDataSourceModel) diag.Diagnostics {
 	var diags diag.Diagnostics
 	var d diag.Diagnostics
@@ -105,17 +104,4 @@ func mapCloudconnectV2AzureRequirementsToModel(ctx context.Context, apiResp *mod
 	diags.Append(d...)
 
 	return diags
-}
-
-// convertGeneratedAttrValue is convertGeneratedValue for a value of another
-// schema's generated types.
-func convertGeneratedAttrValue[T attr.Value](ctx context.Context, v attr.Value, dst attr.Type) (T, diag.Diagnostics) {
-	tv, err := v.ToTerraformValue(ctx)
-	if err != nil {
-		var zero T
-		var diags diag.Diagnostics
-		diags.AddError("Error Converting Value", "Could not convert "+v.Type(ctx).String()+" to a Terraform value: "+err.Error())
-		return zero, diags
-	}
-	return convertGeneratedValue[T](ctx, tv, dst)
 }

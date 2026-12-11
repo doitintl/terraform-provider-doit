@@ -157,17 +157,6 @@ func (d *cloudconnectV2AwsRequirementsDataSource) Schema(ctx context.Context, _ 
 	resp.Schema = s
 }
 
-// cloudconnectV2RequirementsEchoedInput is an input that the response
-// echoes: Optional+Computed, so an omitted input shows the API's value.
-func cloudconnectV2RequirementsEchoedInput(description string) schema.StringAttribute {
-	return schema.StringAttribute{
-		Optional:            true,
-		Computed:            true,
-		Description:         description,
-		MarkdownDescription: description,
-	}
-}
-
 func (d *cloudconnectV2AwsRequirementsDataSource) Configure(_ context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
 	clients, diags := dataSourceClients(req.ProviderData)
 	resp.Diagnostics.Append(diags...)

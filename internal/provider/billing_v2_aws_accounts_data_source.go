@@ -58,8 +58,7 @@ func (d *billingV2AwsAccountsDataSource) Schema(ctx context.Context, _ datasourc
 		"Without `max_results` every page is fetched; with it, a single page is returned together with the `page_token` of the next one. " +
 		"It lists accounts onboarded with `doit_billing_v2_aws_account` as well as with the CloudFormation stack or in the DoiT console."
 
-	resp.Diagnostics.Append(setListPaginationDescriptions(ctx, &s, listRowCountTotal,
-		"An invalid `page_token` fails the read; read again without `page_token` to start over.")...)
+	resp.Diagnostics.Append(setListPaginationDescriptions(ctx, &s, listRowCountTotal, billingV2PageTokenNote)...)
 	setDataSourceAttributeDescriptions(s.Attributes, map[string]string{
 		"items": "The accounts, with the same attributes as `doit_billing_v2_aws_account`.",
 	})

@@ -468,14 +468,3 @@ func TestCloudconnectV2AzureRequirementsSharedShapes(t *testing.T) {
 		}
 	}
 }
-
-// TestConvertGeneratedAttrValue_ShapeMismatch checks that a value of another
-// shape is an error, not a silently wrong value.
-func TestConvertGeneratedAttrValue_ShapeMismatch(t *testing.T) {
-	ctx := t.Context()
-	roles := types.ListValueMust(awsds.RolesValue{}.Type(ctx), []attr.Value{})
-	_, diags := convertGeneratedAttrValue[types.List](ctx, roles, types.ListType{ElemType: ds.FeaturesValue{}.Type(ctx)})
-	if !diags.HasError() {
-		t.Fatal("converting roles to features succeeded, want an error")
-	}
-}

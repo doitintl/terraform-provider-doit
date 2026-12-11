@@ -25,13 +25,21 @@ import (
 //
 //   - <product>_v2_<cloud>_...: the hand-written files of a resource or data
 //     source (billing_v2_aws_account.go) and, because the generator names them
-//     after it, its generated packages (resource_billing_v2_aws_account/),
-//   - <product>_v2.go: code shared by the clouds of a product, and
-//   - onboarding_...: shared test code.
+//     after it, its generated packages (resource_billing_v2_aws_account/). Keep
+//     these cloud-scoped with no helpers referenced by other clouds.
+//   - <product>_v2.go and cloudconnect_v2_requirements.go: code shared across
+//     the clouds of onboarding products (listed in onboarding-acceptance.yml's
+//     shared filter).
+//   - onboarding_...: shared onboarding test code (excluded from tests.yml's
+//     main acceptance suite).
 //
-// "v2" alone says nothing: other v2 APIs are not onboarding and run in the
-// main suite. Name new onboarding files accordingly, and the filter needs no
-// edit; only a new product adds its name to the filter's patterns.
+// General provider helpers heavily used by onboarding (generated_value_convert.go
+// across all clouds, planmodifier_requires_replace_unless_case_only.go for Azure)
+// use general provider filenames and are listed explicitly in
+// onboarding-acceptance.yml. "v2" alone says nothing: other v2 APIs are not
+// onboarding and run in the main suite. Name new onboarding files accordingly,
+// and the filter needs no edit; only a new product or a new shared helper file
+// adds its name to the filter's patterns.
 const onboardingTestPrefix = "TestAccOnboarding"
 
 // testAccOnboardingPreCheck is the PreCheck of an onboarding acceptance test
