@@ -618,6 +618,527 @@ paths:
           $ref: "#/components/responses/InternalServerError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /onboarding/v2/cloud-connect/gcp/requirements:
+    post:
+      operationId: resolveGcpCloudConnectRequirements
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [GCP Cloud Connect]
+      summary: Resolve GCP Cloud Connect requirements
+      description: |
+        Resolves customer-specific Google Cloud prerequisites, keyless service
+        account delegation, scoped IAM permissions, and setup artifacts for a
+        GCP organization, project, or BigQuery dataset. Read-only.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/DryRun"
+      requestBody:
+        description: Google Cloud scope, optional identity hints, and optional feature selection to evaluate.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GcpRequirementsRequest"
+            examples:
+              project:
+                summary: Project-scoped GCP requirements
+                value:
+                  scopeKind: gcp_project
+                  projectId: my-gcp-project
+                  featureIds: [core]
+      responses:
+        "200":
+          description: Resolved GCP Cloud Connect requirements and deployment artifacts.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GcpRequirementsResponse"
+              examples:
+                project:
+                  summary: Resolved GCP project requirements
+                  value:
+                    catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                    policyVersion: "2026-12-01"
+                    scopeKind: gcp_project
+                    organizationId: null
+                    projectId: my-gcp-project
+                    datasetId: null
+                    preconditions:
+                      status: satisfied
+                      findings: []
+                    identity:
+                      status: resolved
+                      kind: gcp_service_account
+                      serviceAccountEmail: doit-cloud-connect@my-gcp-project.iam.gserviceaccount.com
+                    features:
+                      - id: core
+                        status: available
+                        requirementsSatisfied: true
+                    artifacts:
+                      - artifactId: gcp-gcloud-setup
+                        kind: shell
+                        registration: manual
+                        requirementsSatisfied: true
+                    followUps: []
+                    permissions: []
+                    additionalScopes: []
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /onboarding/v2/cloud-connect/gcp/connections:
+    post:
+      operationId: createGcpCloudConnectConnection
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [GCP Cloud Connect]
+      summary: Register a GCP Cloud Connect connection
+      description: |
+        Registers a keyless Google Cloud service account for organization,
+        project, or BigQuery dataset Cloud Connect access. Each Google Cloud
+        service account (`serviceAccount.uniqueId`) holds at most one GCP
+        connection; registering a second scope with the same service account
+        returns `409 onboarding.connection_exists`. `scopeKind`,
+        `organizationId`, `projectId`, `datasetId`, and `serviceAccount` are
+        immutable after creation. With `dryRun=true`, runs the live
+        authentication and permission checks without persisting and returns
+        `200` with `GcpCloudConnectConnectionPreview` and `X-Dry-Run: true`, or
+        `422 onboarding.registration_gate_failed` if a gate fails.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/IfCatalogVersion"
+        - $ref: "#/components/parameters/DryRun"
+      requestBody:
+        description: Google Cloud scope, keyless service account identity, and feature selection to register.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GcpCloudConnectConnectionCreate"
+            examples:
+              project:
+                summary: Register GCP project connection
+                value:
+                  scopeKind: gcp_project
+                  projectId: my-gcp-project
+                  serviceAccount:
+                    email: doit-cloud-connect@my-gcp-project.iam.gserviceaccount.com
+                    uniqueId: "114422334455667788990"
+                    projectId: my-gcp-project
+                  featureIds: [core]
+      responses:
+        "201":
+          description: GCP Cloud Connect connection registered.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GcpCloudConnectConnection"
+              examples:
+                created:
+                  summary: Created GCP Cloud Connect connection
+                  value:
+                    id: google-cloud-114422334455667788990
+                    etag: '"1.c5d8e2f1"'
+                    revision: "1"
+                    scopeKind: gcp_project
+                    organizationId: null
+                    projectId: my-gcp-project
+                    datasetId: null
+                    serviceAccount:
+                      email: doit-cloud-connect@my-gcp-project.iam.gserviceaccount.com
+                      uniqueId: "114422334455667788990"
+                      projectId: my-gcp-project
+                    bindingId: binding_gcp_project_my-gcp-project
+                    featureIds: [core]
+                    catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                    registeredVia: api
+                    clientUserAgent: terraform-provider-doit/1.6.0
+                    registration:
+                      status: registered
+                      registrationTime: "2026-11-23T12:00:00Z"
+                    baselineChecks:
+                      status: passed
+                      checkTime: "2026-11-23T12:00:00Z"
+                    featureVerification:
+                      status: not_checked
+                    followUps: []
+        "200":
+          description: "Dry-run preview when `dryRun=true` (`X-Dry-Run: true`); generated fields (`id`, `etag`, `revision`) are `null`."
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GcpCloudConnectConnectionPreview"
+              examples:
+                dryRun:
+                  summary: Ready GCP create dry-run preview
+                  value:
+                    id: null
+                    etag: null
+                    revision: null
+                    scopeKind: gcp_project
+                    organizationId: null
+                    projectId: my-gcp-project
+                    datasetId: null
+                    serviceAccount:
+                      email: doit-cloud-connect@my-gcp-project.iam.gserviceaccount.com
+                      uniqueId: "114422334455667788990"
+                      projectId: my-gcp-project
+                    bindingId: binding_gcp_project_my-gcp-project
+                    featureIds: [core]
+                    featureInputs: null
+                    catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                    registeredVia: api
+                    clientUserAgent: terraform-provider-doit/1.6.0
+                    registration:
+                      status: registered
+                      registrationTime: null
+                    baselineChecks:
+                      status: passed
+                      checkTime: null
+                    featureVerification:
+                      status: not_checked
+                    followUps: []
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /onboarding/v2/cloud-connect/gcp/connections/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ResourceId"
+    get:
+      operationId: getGcpCloudConnectConnection
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [GCP Cloud Connect]
+      summary: Get a GCP Cloud Connect connection
+      description: Returns the stored state, desired features, and latest verification summary for a GCP Cloud Connect connection.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+      responses:
+        "200":
+          description: GCP Cloud Connect connection state.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GcpCloudConnectConnection"
+              examples:
+                connection:
+                  summary: Registered GCP Cloud Connect connection
+                  value:
+                    id: google-cloud-114422334455667788990
+                    etag: '"1.c5d8e2f1"'
+                    revision: "1"
+                    scopeKind: gcp_project
+                    organizationId: null
+                    projectId: my-gcp-project
+                    datasetId: null
+                    serviceAccount:
+                      email: doit-cloud-connect@my-gcp-project.iam.gserviceaccount.com
+                      uniqueId: "114422334455667788990"
+                      projectId: my-gcp-project
+                    bindingId: binding_gcp_project_my-gcp-project
+                    featureIds: [core]
+                    catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                    registeredVia: api
+                    clientUserAgent: terraform-provider-doit/1.6.0
+                    registration:
+                      status: registered
+                      registrationTime: "2026-11-23T12:00:00Z"
+                    baselineChecks:
+                      status: passed
+                      checkTime: "2026-11-23T12:00:00Z"
+                    featureVerification:
+                      status: not_checked
+                    followUps: []
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    patch:
+      operationId: updateGcpCloudConnectConnection
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [GCP Cloud Connect]
+      summary: Update a GCP Cloud Connect connection
+      description: |
+        Updates desired features for a GCP Cloud Connect connection using RFC
+        7396 JSON Merge Patch. Requires `If-Match`. When `dryRun=true`, returns
+        the projected resource with `X-Dry-Run: true` without mutating state.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/IfMatchRequired"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/IfCatalogVersion"
+        - $ref: "#/components/parameters/DryRun"
+      requestBody:
+        description: RFC 7396 JSON Merge Patch updating enabled GCP features.
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/GcpCloudConnectConnectionPatch"
+            examples:
+              updateFeatures:
+                summary: Add cloud-diagrams to a GCP connection
+                value:
+                  featureIds: [core, cloud-diagrams]
+      responses:
+        "200":
+          description: Updated GCP Cloud Connect connection (or projected state when `dryRun=true`).
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GcpCloudConnectConnection"
+              examples:
+                updated:
+                  summary: Updated GCP Cloud Connect connection
+                  value:
+                    id: google-cloud-114422334455667788990
+                    etag: '"2.d9e1f3a4"'
+                    revision: "2"
+                    scopeKind: gcp_project
+                    organizationId: null
+                    projectId: my-gcp-project
+                    datasetId: null
+                    serviceAccount:
+                      email: doit-cloud-connect@my-gcp-project.iam.gserviceaccount.com
+                      uniqueId: "114422334455667788990"
+                      projectId: my-gcp-project
+                    bindingId: binding_gcp_project_my-gcp-project
+                    featureIds: [core, cloud-diagrams]
+                    catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                    registeredVia: api
+                    clientUserAgent: terraform-provider-doit/1.6.0
+                    registration:
+                      status: registered
+                      registrationTime: "2026-11-23T12:00:00Z"
+                    baselineChecks:
+                      status: passed
+                      checkTime: "2026-11-23T12:00:00Z"
+                    featureVerification:
+                      status: not_checked
+                    followUps: []
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    delete:
+      operationId: deleteGcpCloudConnectConnection
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [GCP Cloud Connect]
+      summary: Disconnect a GCP Cloud Connect connection
+      description: |
+        Removes DoiT's GCP Cloud Connect record using `cleanupScope=doit_only`.
+        Does not delete customer GCP service accounts or IAM bindings. Requires
+        `If-Match`.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/IfMatchRequired"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/CleanupScope"
+        - $ref: "#/components/parameters/DryRun"
+      responses:
+        "204":
+          description: GCP Cloud Connect connection disconnected.
+          headers:
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+        "200":
+          description: Dry-run preview when `dryRun=true`.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MutationPreview"
+              examples:
+                deleteDryRun:
+                  summary: Ready GCP disconnect dry-run preview
+                  value:
+                    operation: delete
+                    wouldApply: true
+                    catalogVersion: sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+                    preconditions: []
+                    plannedFollowUps: []
+                    findings: []
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /onboarding/v2/cloud-connect/azure/requirements:
     post:
       operationId: resolveAzureCloudConnectRequirements
@@ -1791,6 +2312,342 @@ paths:
           $ref: "#/components/responses/UnprocessableContent"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /onboarding/v2/billing/gcp/requirements:
+    post:
+      operationId: resolveGcpBillingRequirements
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [GCP Billing]
+      summary: Resolve GCP billing onboarding requirements
+      description: |
+        Returns the DoiT service account the customer grants read access to,
+        the two IAM roles to grant and where, and the export prerequisite.
+        The first call for a customer reserves its DoiT service account, as
+        the Console does when onboarding starts; every later call, dry run or
+        not, returns the same account and changes nothing.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/DryRun"
+      responses:
+        "200":
+          description: Resolved GCP billing onboarding requirements.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GcpBillingRequirementsResponse"
+              examples:
+                requirements:
+                  summary: Resolved GCP billing requirements
+                  value:
+                    serviceAccountEmail: billing-reader@example-project.iam.gserviceaccount.com
+                    grants:
+                      - role: roles/billing.viewer
+                        target: billing_account
+                      - role: roles/bigquery.dataViewer
+                        target: export_dataset
+                    prerequisites:
+                      - >-
+                        Enable the Cloud Billing detailed usage cost export to a BigQuery dataset before connecting. Google offers no API for this step: https://cloud.google.com/billing/docs/how-to/export-data-bigquery-setup
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /onboarding/v2/billing/gcp/accounts:
+    post:
+      operationId: createGcpBillingAccount
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [GCP Billing]
+      summary: Connect a GCP billing account
+      description: |
+        Checks that DoiT's service account can read the billing account and
+        the detailed usage cost export table, records the connection as
+        `pending`, and activates it in the background. Poll the item until
+        `status` is `active` or `failed`; a connection reads `failed` at the
+        latest about 40 minutes after connect (up to 15 minutes before the
+        activation starts and up to 25 minutes while it runs). The billing
+        export's table layout is checked during the activation, so a wrong
+        table ends `failed` rather than refusing the connect.
+
+        Connect is idempotent on the billing account and export: it returns
+        the existing `pending` or `active` connection, including one made in
+        the Console, with `201`. A different
+        export returns `409 onboarding.billing_connection_activating`
+        (retryable) while the connection is `pending`, and
+        `409 onboarding.billing_connection_export_mismatch` once it is
+        `active`, until it is disconnected. A `failed` connection can be
+        connected again with any export. The billing account and export cannot
+        be changed in place: disconnect and connect again.
+
+        With `dryRun=true` the call answers `200` with what it would return,
+        after the same checks, without recording the connection or queuing its
+        activation. Like requirements, it reserves the customer's DoiT service
+        account when none is reserved yet.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/DryRun"
+      requestBody:
+        description: Billing account and its detailed usage cost export dataset.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GcpBillingAccountCreate"
+            examples:
+              create:
+                summary: Connect a billing account
+                value:
+                  billingAccountId: 012345-6789AB-CDEF01
+                  exportProjectId: example-billing-project
+                  exportDatasetId: billing_export
+      responses:
+        "201":
+          description: Billing account connection recorded; activation runs in the background.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GcpBillingAccount"
+              examples:
+                created:
+                  summary: Pending billing account connection
+                  value:
+                    id: 012345-6789AB-CDEF01
+                    billingAccountId: 012345-6789AB-CDEF01
+                    exportProjectId: example-billing-project
+                    exportDatasetId: billing_export
+                    status: pending
+        "200":
+          description: Dry-run preview of the connection when `dryRun=true`.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GcpBillingAccountPreview"
+              examples:
+                dryRun:
+                  summary: Dry-run preview of a billing account connection
+                  value:
+                    id: null
+                    billingAccountId: 012345-6789AB-CDEF01
+                    exportProjectId: example-billing-project
+                    exportDatasetId: billing_export
+                    status: pending
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /onboarding/v2/billing/gcp/accounts/{id}:
+    parameters:
+      - $ref: "#/components/parameters/GcpBillingAccountId"
+    get:
+      operationId: getGcpBillingAccount
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [GCP Billing]
+      summary: Get a GCP billing account connection
+      description: |
+        Returns the billing account connection.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+      responses:
+        "200":
+          description: Billing account connection.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GcpBillingAccount"
+              examples:
+                active:
+                  summary: Active billing account connection
+                  value:
+                    id: 012345-6789AB-CDEF01
+                    billingAccountId: 012345-6789AB-CDEF01
+                    exportProjectId: example-billing-project
+                    exportDatasetId: billing_export
+                    status: active
+                failed:
+                  summary: Failed billing account connection
+                  value:
+                    id: 012345-6789AB-CDEF01
+                    billingAccountId: 012345-6789AB-CDEF01
+                    exportProjectId: example-billing-project
+                    exportDatasetId: billing_export
+                    status: failed
+                    failureReason: >-
+                      DoiT's service account cannot read the billing export table; check that it has roles/bigquery.dataViewer on the export dataset and that the detailed usage cost export writes to that dataset, then connect again
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    delete:
+      operationId: deleteGcpBillingAccount
+      x-stability-level: beta
+      x-doit-confidentiality: customer-data
+      tags: [GCP Billing]
+      summary: Disconnect a GCP billing account
+      description: |
+        Disconnects the billing account with the same effect as the Console
+        offboarding. Returns `409 onboarding.billing_connection_activating`
+        (retryable) while the activation is still running. After a partial
+        failure the connection reads `failed` and the disconnect can be
+        repeated. Customer IAM grants and the export dataset remain untouched.
+
+        With `dryRun=true` the connection that would be disconnected comes back
+        with `200`, refused the same way, without removing anything. A
+        leftover DoiT asset of the billing account that a disconnect would
+        remove previews as a `failed` connection without `exportProjectId` and
+        `exportDatasetId`.
+
+        `422 idempotency_key_reused` means the `Idempotency-Key` was already
+        used with a different request; retry with a new key.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/DryRun"
+      responses:
+        "204":
+          description: Billing account disconnected.
+          headers:
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+        "200":
+          description: Dry-run preview of the connection that would be disconnected when `dryRun=true`.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GcpBillingAccount"
+              examples:
+                deleteDryRun:
+                  summary: Dry-run preview of a billing account disconnect
+                  value:
+                    id: 012345-6789AB-CDEF01
+                    billingAccountId: 012345-6789AB-CDEF01
+                    exportProjectId: example-billing-project
+                    exportDatasetId: billing_export
+                    status: active
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
         "429":
           $ref: "#/components/responses/RateLimited"
         "500":
@@ -5612,6 +6469,999 @@ components:
           oneOf:
             - $ref: "#/components/schemas/StepError"
             - type: "null"
+    GcpBigQueryFinOpsCreateInputs:
+      type: object
+      additionalProperties: false
+      description: BigQuery dataset configuration for the `bigquery-finops` feature on create.
+      examples:
+        - location: US
+      properties:
+        location:
+          type:
+            - string
+            - "null"
+          minLength: 1
+          default: US
+          description: >-
+            BigQuery location where the FinOps log-sink dataset is created (permanent default `US`). Validated server-side against the active catalog's supported BigQuery locations. When `bigquery-finops` is selected, omitting `location` or passing `null` resolves and stores `US`.
+          examples:
+            - US
+    GcpBigQueryFinOpsInputs:
+      type: object
+      additionalProperties: false
+      description: BigQuery dataset configuration for the `bigquery-finops` feature.
+      examples:
+        - location: US
+      properties:
+        location:
+          type:
+            - string
+            - "null"
+          minLength: 1
+          description: >-
+            BigQuery location where the FinOps log-sink dataset is created. Validated server-side against the active catalog's supported BigQuery locations. When `bigquery-finops` is selected on `PATCH`, passing `null` clears the custom override and resolves back to the permanent default `US`.
+          examples:
+            - US
+    GcpBillingAccount:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - billingAccountId
+        - status
+      description: Google Cloud billing account connection.
+      properties:
+        id:
+          type: string
+          readOnly: true
+          description: Stable resource identifier, equal to `billingAccountId`.
+          x-doit-confidentiality: customer-data
+          examples:
+            - 012345-6789AB-CDEF01
+        billingAccountId:
+          type: string
+          pattern: "^[0-9A-F]{6}-[0-9A-F]{6}-[0-9A-F]{6}$"
+          description: Google Cloud billing account ID.
+          x-doit-confidentiality: customer-data
+          examples:
+            - 012345-6789AB-CDEF01
+        exportProjectId:
+          type: string
+          description: |
+            Google Cloud project holding the detailed usage cost export dataset.
+            Absent only on a `failed` connection whose export is no longer known,
+            after a disconnect that removed its records did not complete.
+          x-doit-confidentiality: customer-data
+          examples:
+            - example-billing-project
+        exportDatasetId:
+          type: string
+          description: |
+            BigQuery dataset the detailed usage cost export writes to. Absent
+            whenever `exportProjectId` is absent.
+          x-doit-confidentiality: customer-data
+          examples:
+            - billing_export
+        status:
+          type: string
+          readOnly: true
+          enum:
+            - pending
+            - active
+            - failed
+          description: |
+            Activation state. `pending` while DoiT activates the connection in
+            the background, `active` once billing import is set up, `failed`
+            with `failureReason` when activation or a disconnect did not
+            finish. A `failed` connection can be connected again.
+          examples:
+            - active
+        failureReason:
+          type: string
+          readOnly: true
+          description: Why the connection is `failed` and what to do next. Present only when `status` is `failed`.
+          x-doit-confidentiality: customer-data
+          examples:
+            - DoiT could not finish checking the billing export, which is a problem on DoiT's side; connect again in a few minutes
+    GcpBillingAccountCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - billingAccountId
+        - exportProjectId
+        - exportDatasetId
+      description: Request payload to connect a Google Cloud billing account.
+      properties:
+        billingAccountId:
+          type: string
+          pattern: "^[0-9A-F]{6}-[0-9A-F]{6}-[0-9A-F]{6}$"
+          description: Google Cloud billing account ID. Cannot be changed in place; disconnect and connect again.
+          x-doit-confidentiality: customer-data
+          examples:
+            - 012345-6789AB-CDEF01
+        exportProjectId:
+          type: string
+          pattern: "^([a-z][a-z0-9.-]{0,61}:)?[a-z][a-z0-9-]{4,28}[a-z0-9]$"
+          description: Google Cloud project holding the detailed usage cost export dataset. Cannot be changed in place; disconnect and connect again.
+          x-doit-confidentiality: customer-data
+          examples:
+            - example-billing-project
+        exportDatasetId:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          pattern: "^[A-Za-z0-9_]+$"
+          description: BigQuery dataset the detailed usage cost export writes to. Cannot be changed in place; disconnect and connect again.
+          x-doit-confidentiality: customer-data
+          examples:
+            - billing_export
+    GcpBillingAccountPreview:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - billingAccountId
+        - exportProjectId
+        - exportDatasetId
+        - status
+      description: |
+        Dry-run preview of a GCP billing account connection returned by
+        `createGcpBillingAccount` with `dryRun=true` and `X-Dry-Run: true`.
+        Nothing is created, so `id` is `null`; the real connection's `id` is
+        its `billingAccountId`.
+      properties:
+        id:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Always `null` on a create dry-run preview.
+          examples:
+            - null
+        billingAccountId:
+          type: string
+          pattern: "^[0-9A-F]{6}-[0-9A-F]{6}-[0-9A-F]{6}$"
+          description: Google Cloud billing account ID.
+          x-doit-confidentiality: customer-data
+          examples:
+            - 012345-6789AB-CDEF01
+        exportProjectId:
+          type: string
+          description: Google Cloud project holding the detailed usage cost export dataset.
+          x-doit-confidentiality: customer-data
+          examples:
+            - example-billing-project
+        exportDatasetId:
+          type: string
+          description: BigQuery dataset the detailed usage cost export writes to.
+          x-doit-confidentiality: customer-data
+          examples:
+            - billing_export
+        status:
+          type: string
+          readOnly: true
+          enum:
+            - pending
+            - active
+          description: |
+            `pending` for a new connection. When the billing account is already
+            connected with the same export, the existing connection's status,
+            `pending` or `active`.
+          examples:
+            - pending
+    GcpBillingGrant:
+      type: object
+      additionalProperties: false
+      required:
+        - role
+        - target
+      description: IAM role the customer grants to DoiT's service account before connecting.
+      properties:
+        role:
+          type: string
+          description: Google Cloud IAM role to grant.
+          examples:
+            - roles/billing.viewer
+        target:
+          type: string
+          enum:
+            - billing_account
+            - export_dataset
+          description: Where to grant the role. `billing_account` is the billing account being connected; `export_dataset` is the BigQuery dataset holding its detailed usage cost export.
+          examples:
+            - billing_account
+    GcpBillingRequirementsResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - serviceAccountEmail
+        - grants
+        - prerequisites
+      description: GCP billing onboarding requirements for the authenticated customer.
+      properties:
+        serviceAccountEmail:
+          type: string
+          format: email
+          description: DoiT service account that reads the billing account and its export.
+          x-doit-confidentiality: customer-data
+          x-doit-pii: true
+          examples:
+            - billing-reader@example-project.iam.gserviceaccount.com
+        grants:
+          type: array
+          items:
+            $ref: "#/components/schemas/GcpBillingGrant"
+          description: IAM roles to grant to `serviceAccountEmail` before connecting, always in this order.
+          examples:
+            - [{role: roles/billing.viewer, target: billing_account}, {role: roles/bigquery.dataViewer, target: export_dataset}]
+        prerequisites:
+          type: array
+          items:
+            type: string
+          description: Setup steps Google offers no API for, to complete before connecting.
+          examples:
+            - [Enable the Cloud Billing detailed usage cost export to a BigQuery dataset before connecting.]
+    GcpCachedHealth:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+        - features
+      description: Cached native GCP health status from Firestore. May differ from v2 featureVerification; baselineChecks describes registration, not current health.
+      properties:
+        status:
+          type: string
+          description: Overall cached native health status.
+          examples:
+            - healthy
+          enum:
+            - not_configured
+            - healthy
+            - unhealthy
+            - critical
+            - partial
+            - unknown
+        workloadIdentityFederation:
+          type: string
+          description: Cached workload identity federation health status.
+          examples:
+            - healthy
+          enum:
+            - not_configured
+            - healthy
+            - unhealthy
+            - critical
+            - partial
+            - unknown
+        vpcServiceControls:
+          type: string
+          description: Cached VPC Service Controls access status for BigQuery Lens.
+          examples:
+            - critical
+          enum:
+            - not_configured
+            - healthy
+            - unhealthy
+            - critical
+            - partial
+            - unknown
+        features:
+          type: array
+          description: Cached native per-feature health statuses from Firestore.
+          items:
+            description: Cached native health status for one GCP feature.
+            allOf:
+              - $ref: '#/components/schemas/GcpCachedHealthFeaturesItem'
+    GcpCachedHealthFeaturesItem:
+      type: object
+      additionalProperties: false
+      required:
+        - featureId
+        - status
+      description: Cached native health status for one GCP feature.
+      properties:
+        featureId:
+          type: string
+          description: Canonical GCP Cloud Connect feature ID.
+          examples:
+            - core
+        status:
+          type: string
+          description: Cached native status for this feature.
+          examples:
+            - healthy
+          enum:
+            - not_configured
+            - healthy
+            - unhealthy
+            - critical
+            - partial
+            - unknown
+    GcpCloudConnectConnection:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - etag
+        - revision
+        - scopeKind
+        - serviceAccount
+        - bindingId
+        - featureIds
+        - registration
+        - baselineChecks
+        - featureVerification
+        - followUps
+      description: >-
+        Registered Google Cloud Connect resource. Each Google Cloud service account (`serviceAccount.uniqueId`) holds at most one connection (`409 onboarding.connection_exists` when registering a second scope with the same service account).
+      properties:
+        id:
+          type: string
+          readOnly: true
+          description: Opaque connection identifier.
+          examples:
+            - google-cloud-100000000000000000001
+        etag:
+          type: string
+          readOnly: true
+          pattern: '^"[!-~]+"$'
+          description: >-
+            Strong ETag matching the `ETag` response header for this GCP connection. Derived solely from configuration `revision` and document incarnation; background health checks, `verify` runs, and follow-up transitions do not change `etag`.
+          examples:
+            - '"1.b7c2d9e0"'
+        revision:
+          type: string
+          readOnly: true
+          description: Opaque configuration revision.
+          examples:
+            - "1"
+        scopeKind:
+          type: string
+          enum:
+            - gcp_organization
+            - gcp_project
+            - gcp_dataset
+          description: Google Cloud resource scope kind.
+          examples:
+            - gcp_project
+        organizationId:
+          type:
+            - string
+            - "null"
+          pattern: "^[1-9][0-9]{0,24}$"
+          description: Numeric GCP organization ID when `scopeKind` is `gcp_organization`, otherwise `null`.
+          x-doit-confidentiality: customer-data
+          examples:
+            - null
+        projectId:
+          type:
+            - string
+            - "null"
+          pattern: "^([a-z][a-z0-9.-]{0,61}:)?[a-z][a-z0-9-]{4,28}[a-z0-9]$"
+          description: GCP project ID when `scopeKind` is `gcp_project` or `gcp_dataset`, otherwise `null`.
+          x-doit-confidentiality: customer-data
+          examples:
+            - example-project
+        datasetId:
+          type:
+            - string
+            - "null"
+          pattern: "^[A-Za-z0-9_]+$"
+          maxLength: 1024
+          description: BigQuery dataset ID when `scopeKind` is `gcp_dataset`, otherwise `null`.
+          x-doit-confidentiality: customer-data
+          examples:
+            - null
+        serviceAccount:
+          $ref: "#/components/schemas/GcpServiceAccount"
+        roleId:
+          type:
+            - string
+            - "null"
+          pattern: "^[A-Za-z0-9_.]{3,64}$"
+          description: GCP IAM custom role ID associated with this connection, when recorded.
+          x-doit-confidentiality: customer-data
+          examples:
+            - doit_cmp_role
+        bindingId:
+          type: string
+          readOnly: true
+          description: >-
+            Read-only deterministic GCP scope binding key used to correlate entries in `followUps`, `plannedFollowUps`, and verification `checks` back to this connection.
+          examples:
+            - binding_gcp_project_0123456789abcdef0123456789abcdef
+        featureIds:
+          type: array
+          format: set
+          uniqueItems: true
+          items:
+            type: string
+          description: >-
+            Cloud Connect feature IDs enabled on this GCP scope, returned sorted in lexicographical ascending order (set semantics).
+          examples:
+            - [core, cloud-diagrams]
+        featureInputs:
+          oneOf:
+            - $ref: "#/components/schemas/GcpFeatureInputs"
+            - type: "null"
+          description: >-
+            Typed per-feature inputs stored on this GCP connection (for legacy pre-v2 connections with `bigquery-finops`, hydrated on read from log-sink metadata when `projectLocation` is recorded), or `null` for connections whose `scopeKind` is not `gcp_organization` or when none are stored.
+          examples:
+            - null
+        catalogVersion:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: >-
+            Server catalog version recorded when this GCP connection was last created or committed by a `PATCH` (a `PATCH` that changes desired state or retries a failed follow-up; a `PATCH` with no effective changes leaves `catalogVersion`, `revision`, and `etag` unchanged, and `verify` records its own version under `featureVerification.catalogVersion`), or `null` for legacy records not yet mutated via v2.
+          examples:
+            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+        registeredVia:
+          type: string
+          readOnly: true
+          enum:
+            - api
+            - console
+            - cloudformation_callback
+          description: Writer that created the current record.
+          examples:
+            - api
+        clientUserAgent:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Bounded User-Agent of the client that last mutated the record.
+          examples:
+            - terraform-provider-doit/1.6.0
+        registration:
+          allOf:
+            - $ref: "#/components/schemas/Registration"
+          readOnly: true
+          examples:
+            - status: registered
+              registrationTime: "2026-11-23T12:00:00Z"
+        baselineChecks:
+          allOf:
+            - $ref: "#/components/schemas/BaselineChecks"
+          readOnly: true
+          examples:
+            - status: passed
+              checkTime: "2026-11-23T12:00:00Z"
+        featureVerification:
+          allOf:
+            - $ref: "#/components/schemas/VerificationSummary"
+          readOnly: true
+          examples:
+            - status: not_checked
+        followUps:
+          type: array
+          readOnly: true
+          items:
+            $ref: "#/components/schemas/FollowUp"
+          examples:
+            - []
+        health:
+          oneOf:
+            - $ref: '#/components/schemas/GcpCachedHealth'
+            - type: "null"
+          description: Cached native GCP health status from Firestore, or `null` when unavailable.
+          examples:
+            - status: healthy
+              workloadIdentityFederation: healthy
+              vpcServiceControls: critical
+              features:
+                - featureId: core
+                  status: healthy
+    GcpCloudConnectConnectionCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - scopeKind
+        - serviceAccount
+        - featureIds
+      description: |
+        Request body to register a Google Cloud Connect connection. Set
+        `organizationId` for `gcp_organization`, `projectId` for `gcp_project`,
+        or `projectId` and `datasetId` for `gcp_dataset`. Scope fields,
+        `serviceAccount`, and `roleId` are immutable after creation.
+      properties:
+        scopeKind:
+          type: string
+          enum:
+            - gcp_organization
+            - gcp_project
+            - gcp_dataset
+          description: Google Cloud resource scope kind. Immutable after creation.
+          examples:
+            - gcp_project
+        organizationId:
+          type:
+            - string
+            - "null"
+          pattern: "^[1-9][0-9]{0,24}$"
+          description: Numeric GCP organization ID when `scopeKind` is `gcp_organization`.
+          x-doit-confidentiality: customer-data
+          examples:
+            - "123456789012"
+        projectId:
+          type:
+            - string
+            - "null"
+          pattern: "^([a-z][a-z0-9.-]{0,61}:)?[a-z][a-z0-9-]{4,28}[a-z0-9]$"
+          description: GCP project ID when `scopeKind` is `gcp_project` or `gcp_dataset`.
+          x-doit-confidentiality: customer-data
+          examples:
+            - example-project
+        datasetId:
+          type:
+            - string
+            - "null"
+          pattern: "^[A-Za-z0-9_]+$"
+          maxLength: 1024
+          description: BigQuery dataset ID when `scopeKind` is `gcp_dataset`.
+          x-doit-confidentiality: customer-data
+          examples:
+            - billing_export
+        serviceAccount:
+          $ref: "#/components/schemas/GcpServiceAccount"
+        roleId:
+          type:
+            - string
+            - "null"
+          pattern: "^[A-Za-z0-9_.]{3,64}$"
+          description: >-
+            Optional custom GCP IAM role ID created for this connection (create-only; immutable on PATCH). Defaults to `doit_cmp_role` for organization/project scopes or a dataset-scoped default for `gcp_dataset`.
+          examples:
+            - doit_cmp_role
+        featureIds:
+          type: array
+          format: set
+          uniqueItems: true
+          minItems: 1
+          items:
+            type: string
+          description: >-
+            GCP Cloud Connect feature IDs to enable (set semantics; duplicates return `400 validation_failed`, stored and returned sorted ascending). Valid IDs are dynamic per customer and scope; discover them by calling `resolveGcpCloudConnectRequirements` without `featureIds`.
+          examples:
+            - [core, cloud-diagrams]
+        featureInputs:
+          oneOf:
+            - $ref: "#/components/schemas/GcpCreateFeatureInputs"
+            - type: "null"
+          description: >-
+            Optional typed per-feature inputs (for example `bigqueryFinops.location`). Supplying inputs for a feature not present in `featureIds` is rejected with `422 validation_failed`. When `bigquery-finops` is selected and `location` is omitted or `null`, the server resolves and stores `US`.
+          examples:
+            - null
+    GcpCloudConnectConnectionPatch:
+      type: object
+      additionalProperties: false
+      description: JSON Merge Patch body to update desired features or feature inputs on a GCP Cloud Connect connection.
+      properties:
+        featureIds:
+          type: array
+          format: set
+          uniqueItems: true
+          minItems: 1
+          items:
+            type: string
+          description: >-
+            Full replacement set of desired GCP feature IDs (duplicates return `400 validation_failed`; stored and returned sorted ascending). Discover valid IDs via `resolveGcpCloudConnectRequirements`.
+          examples:
+            - [core, cloud-diagrams]
+        featureInputs:
+          oneOf:
+            - $ref: "#/components/schemas/GcpFeatureInputs"
+            - type: "null"
+          description: >-
+            Typed per-feature inputs merged into existing GCP inputs (set a property or `featureInputs` to `null` to clear; inputs for deselected features are dropped). When `bigquery-finops` remains selected, clearing a previously recorded `location` resolves back to `US`; for legacy pre-v2 connections with `bigquery-finops` and no recorded `projectLocation`, omitting `location` leaves it unset without defaulting to `US` or re-running `create_bigquery_lens_log_sink`. Re-sending the same `location` does not re-run `create_bigquery_lens_log_sink` unless retrying a failed follow-up; changing `location` re-runs the follow-up.
+          examples:
+            - null
+    GcpCloudConnectConnectionPreview:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - etag
+        - revision
+        - scopeKind
+        - serviceAccount
+        - bindingId
+        - featureIds
+        - registration
+        - baselineChecks
+        - featureVerification
+        - followUps
+      description: >-
+        Dry-run preview of a GCP Cloud Connect connection returned by `createGcpCloudConnectConnection` with `dryRun=true` and `X-Dry-Run: true`. Server-generated identity fields (`id`, `etag`, `revision`) are `null`.
+      properties:
+        id:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Always `null` on a create dry-run preview.
+          examples:
+            - null
+        etag:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Always `null` on a create dry-run preview.
+          examples:
+            - null
+        revision:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Always `null` on a create dry-run preview.
+          examples:
+            - null
+        scopeKind:
+          type: string
+          enum:
+            - gcp_organization
+            - gcp_project
+            - gcp_dataset
+          description: Google Cloud resource scope kind.
+          examples:
+            - gcp_project
+        organizationId:
+          type:
+            - string
+            - "null"
+          pattern: "^[1-9][0-9]{0,24}$"
+          description: Numeric GCP organization ID when `scopeKind` is `gcp_organization`, otherwise `null`.
+          x-doit-confidentiality: customer-data
+          examples:
+            - null
+        projectId:
+          type:
+            - string
+            - "null"
+          pattern: "^([a-z][a-z0-9.-]{0,61}:)?[a-z][a-z0-9-]{4,28}[a-z0-9]$"
+          description: GCP project ID when `scopeKind` is `gcp_project` or `gcp_dataset`, otherwise `null`.
+          x-doit-confidentiality: customer-data
+          examples:
+            - example-project
+        datasetId:
+          type:
+            - string
+            - "null"
+          pattern: "^[A-Za-z0-9_]+$"
+          maxLength: 1024
+          description: BigQuery dataset ID when `scopeKind` is `gcp_dataset`, otherwise `null`.
+          x-doit-confidentiality: customer-data
+          examples:
+            - null
+        serviceAccount:
+          $ref: "#/components/schemas/GcpServiceAccount"
+        roleId:
+          type:
+            - string
+            - "null"
+          pattern: "^[A-Za-z0-9_.]{3,64}$"
+          description: GCP IAM custom role ID associated with this connection, when recorded.
+          x-doit-confidentiality: customer-data
+          examples:
+            - doit_cmp_role
+        bindingId:
+          type: string
+          readOnly: true
+          description: Deterministic GCP scope binding key for this connection.
+          examples:
+            - binding_gcp_project_0123456789abcdef0123456789abcdef
+        featureIds:
+          type: array
+          format: set
+          uniqueItems: true
+          items:
+            type: string
+          description: GCP Cloud Connect feature IDs that would be enabled, sorted ascending (set semantics).
+          examples:
+            - [core, cloud-diagrams]
+        featureInputs:
+          oneOf:
+            - $ref: "#/components/schemas/GcpFeatureInputs"
+            - type: "null"
+          description: Typed per-feature inputs that would be stored, or `null` when none are set.
+          examples:
+            - null
+        catalogVersion:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Active server catalog version that would be recorded on commit.
+          examples:
+            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+        registeredVia:
+          type: string
+          readOnly: true
+          enum:
+            - api
+            - console
+            - cloudformation_callback
+          description: Writer that would create the record.
+          examples:
+            - api
+        clientUserAgent:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Bounded User-Agent of the calling client.
+          examples:
+            - terraform-provider-doit/1.6.0
+        registration:
+          allOf:
+            - $ref: "#/components/schemas/Registration"
+          readOnly: true
+          examples:
+            - status: registered
+              registrationTime: null
+        baselineChecks:
+          allOf:
+            - $ref: "#/components/schemas/BaselineChecks"
+          readOnly: true
+          examples:
+            - status: passed
+              checkTime: null
+        featureVerification:
+          allOf:
+            - $ref: "#/components/schemas/VerificationSummary"
+          readOnly: true
+          examples:
+            - status: not_checked
+        followUps:
+          type: array
+          readOnly: true
+          items:
+            $ref: "#/components/schemas/FollowUp"
+          examples:
+            - []
+    GcpCreateFeatureInputs:
+      type: object
+      additionalProperties: false
+      description: Typed per-feature inputs for Google Cloud Connect features on create.
+      examples:
+        - bigqueryFinops:
+            location: US
+      properties:
+        bigqueryFinops:
+          oneOf:
+            - $ref: "#/components/schemas/GcpBigQueryFinOpsCreateInputs"
+            - type: "null"
+          description: >-
+            Inputs for the `bigquery-finops` feature. Only valid when `scopeKind` is `gcp_organization` (the only scope that offers `bigquery-finops`) and `bigquery-finops` is in `featureIds`; otherwise rejected with `422 validation_failed`.
+          examples:
+            - location: US
+    GcpFeatureInputs:
+      type: object
+      additionalProperties: false
+      description: Typed per-feature inputs for Google Cloud Connect features.
+      examples:
+        - bigqueryFinops:
+            location: US
+      properties:
+        bigqueryFinops:
+          oneOf:
+            - $ref: "#/components/schemas/GcpBigQueryFinOpsInputs"
+            - type: "null"
+          description: >-
+            Inputs for the `bigquery-finops` feature. Only valid when `scopeKind` is `gcp_organization` (the only scope that offers `bigquery-finops`) and `bigquery-finops` is in `featureIds`; otherwise rejected with `422 validation_failed`. Pass `null` on `PATCH` to clear the override. On read, `null` for connections whose `scopeKind` is not `gcp_organization` or when no location is recorded.
+          examples:
+            - location: US
+    GcpRequirementsRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - scopeKind
+      description: >-
+        Request body to resolve Google Cloud Connect requirements. Scope identifiers (`organizationId`, `projectId`, `datasetId`) may be omitted to discover available catalog features before a target resource is selected.
+      properties:
+        scopeKind:
+          type: string
+          enum:
+            - gcp_organization
+            - gcp_project
+            - gcp_dataset
+          examples:
+            - gcp_project
+        organizationId:
+          type: string
+          pattern: "^[1-9][0-9]{0,24}$"
+          description: Numeric GCP organization ID when `scopeKind` is `gcp_organization` (optional when discovering catalog features before a target is selected).
+          x-doit-confidentiality: customer-data
+          examples:
+            - "123456789012"
+        projectId:
+          type: string
+          pattern: "^([a-z][a-z0-9.-]{0,61}:)?[a-z][a-z0-9-]{4,28}[a-z0-9]$"
+          description: GCP project ID when `scopeKind` is `gcp_project` or `gcp_dataset` (optional when discovering catalog features before a target is selected).
+          x-doit-confidentiality: customer-data
+          examples:
+            - example-project
+        datasetId:
+          type: string
+          pattern: "^[A-Za-z0-9_]+$"
+          maxLength: 1024
+          description: BigQuery dataset ID when `scopeKind` is `gcp_dataset` (optional when discovering catalog features before a target is selected).
+          x-doit-confidentiality: customer-data
+          examples:
+            - billing_export
+        featureIds:
+          type: array
+          format: set
+          uniqueItems: true
+          items:
+            type: string
+          examples:
+            - [core, cloud-diagrams]
+        featureInputs:
+          $ref: "#/components/schemas/GcpFeatureInputs"
+        identityInputs:
+          description: Optional GCP service-account placement inputs (`projectId` required for organization scope; `serviceAccountId` required for dataset scope).
+          allOf:
+            - $ref: '#/components/schemas/GcpRequirementsRequestIdentityInputs'
+        policyVersion:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          description: >-
+            Optional immutable policy snapshot version (`YYYY-MM-DD`). Omit to resolve against the latest published snapshot. Pin a specific version in Terraform modules to avoid unexpected IAM diffs when new permissions are added.
+          examples:
+            - "2026-12-01"
+    GcpRequirementsRequestIdentityInputs:
+      type: object
+      additionalProperties: false
+      description: Optional GCP service-account placement inputs (`projectId` required for organization scope; `serviceAccountId` required for dataset scope).
+      properties:
+        projectId:
+          type: string
+          pattern: "^([a-z][a-z0-9.-]{0,61}:)?[a-z][a-z0-9-]{4,28}[a-z0-9]$"
+          description: Host GCP project ID where the DoiT service account lives; required when `scopeKind` is `gcp_organization` to resolve setup artifacts.
+          x-doit-confidentiality: customer-data
+          examples:
+            - example-host-project
+        serviceAccountId:
+          type: string
+          pattern: "^[a-z][a-z0-9-]{4,28}[a-z0-9]$"
+          description: Custom GCP service-account ID prefix (`<id>@<project>.iam.gserviceaccount.com`); required when `scopeKind` is `gcp_dataset` (optional otherwise, defaults to `doit-cmp`).
+          x-doit-confidentiality: customer-data
+          examples:
+            - doit-cmp
+        roleId:
+          type: string
+          pattern: "^[A-Za-z0-9_.]{3,64}$"
+          description: Optional custom GCP IAM role ID to reuse when generating project or dataset setup instructions.
+          x-doit-confidentiality: customer-data
+          examples:
+            - doit_cmp_role
+    GcpRequirementsResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - catalogVersion
+        - policyVersion
+        - scopeKind
+        - preconditions
+        - identity
+        - features
+        - artifacts
+        - followUps
+        - permissions
+        - additionalScopes
+      description: Resolved Google Cloud Connect requirements.
+      properties:
+        catalogVersion:
+          type: string
+          examples:
+            - sha256:3f1b0c9d7e2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
+        policyVersion:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          description: Resolved immutable policy snapshot version (`YYYY-MM-DD`).
+          examples:
+            - "2026-12-01"
+        scopeKind:
+          type: string
+          enum:
+            - gcp_organization
+            - gcp_project
+            - gcp_dataset
+          examples:
+            - gcp_project
+        organizationId:
+          type:
+            - string
+            - "null"
+          x-doit-confidentiality: customer-data
+          examples:
+            - null
+        projectId:
+          type:
+            - string
+            - "null"
+          x-doit-confidentiality: customer-data
+          examples:
+            - example-project
+        datasetId:
+          type:
+            - string
+            - "null"
+          x-doit-confidentiality: customer-data
+          examples:
+            - null
+        preconditions:
+          $ref: "#/components/schemas/RequirementsPreconditions"
+        identity:
+          $ref: "#/components/schemas/RequirementsIdentity"
+        features:
+          type: array
+          items:
+            $ref: "#/components/schemas/RequirementsFeature"
+          examples:
+            - []
+        artifacts:
+          type: array
+          items:
+            $ref: "#/components/schemas/RequirementsArtifact"
+          examples:
+            - []
+        followUps:
+          type: array
+          items:
+            $ref: "#/components/schemas/RequirementsFollowUp"
+          examples:
+            - []
+        permissions:
+          type: array
+          items:
+            type: string
+          description: Deduplicated, canonically sorted union of required GCP IAM permissions across selected features (empty on discovery calls).
+          examples:
+            - []
+        additionalScopes:
+          type: array
+          items:
+            $ref: "#/components/schemas/PermissionFragment"
+          description: Deduplicated union of secondary-scope permission prerequisites across selected features (empty on discovery calls).
+          examples:
+            - []
+    GcpServiceAccount:
+      type: object
+      additionalProperties: false
+      required:
+        - email
+        - uniqueId
+        - projectId
+      description: Keyless Google Cloud service account descriptor authenticated through DoiT workload delegation.
+      properties:
+        email:
+          x-doit-pii: true
+          type: string
+          x-doit-confidentiality: customer-data
+          pattern: "^[a-z][a-z0-9-]{4,28}[a-z0-9]@[a-z][a-z0-9-]{4,28}[a-z0-9](\\.[a-z0-9-]+)*\\.iam\\.gserviceaccount\\.com$"
+          description: Customer service account email.
+          examples:
+            - doit-cmp@example-project.iam.gserviceaccount.com
+        uniqueId:
+          type: string
+          pattern: "^[0-9]{1,32}$"
+          description: Immutable numeric Google service account unique ID.
+          x-doit-confidentiality: customer-data
+          examples:
+            - "100000000000000000001"
+        projectId:
+          type: string
+          pattern: "^([a-z][a-z0-9.-]{0,61}:)?[a-z][a-z0-9-]{4,28}[a-z0-9]$"
+          description: Google Cloud project hosting the service account.
+          x-doit-confidentiality: customer-data
+          examples:
+            - example-project
     MutationPreview:
       type: object
       additionalProperties: false
@@ -7284,6 +9134,16 @@ components:
       examples:
         default:
           value: "123456789012"
+    GcpBillingAccountId:
+      name: id
+      in: path
+      required: true
+      description: Google Cloud billing account ID.
+      schema:
+        type: string
+      examples:
+        default:
+          value: 012345-6789AB-CDEF01
     AzureSubscriptionId:
       name: id
       in: path

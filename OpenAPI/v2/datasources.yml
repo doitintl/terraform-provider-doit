@@ -81,3 +81,21 @@ data_sources:
     read:
       path: /onboarding/v2/billing/azure/subscriptions
       method: GET
+  cloudconnect_v2_gcp_requirements:
+    read:
+      path: /onboarding/v2/cloud-connect/gcp/requirements
+      method: POST
+    schema:
+      ignores:
+        - dryRun
+  billing_v2_gcp_requirements:
+    read:
+      path: /onboarding/v2/billing/gcp/requirements
+      method: POST
+    schema:
+      ignores:
+        - dryRun
+  billing_v2_gcp_account:
+    read:
+      path: /onboarding/v2/billing/gcp/accounts/{id}
+      method: GET

@@ -107,12 +107,7 @@ func testCCV2AzureJSON(etag, featureIDs, followUps string) string {
 
 func newTestCCV2AzureResource(t *testing.T, server *httptest.Server) *cloudconnectV2AzureManagementGroupResource {
 	t.Helper()
-	httpClient := server.Client() // starts the server and sets server.URL
-	clients, err := newAPIClientsWithHTTPClient(server.URL, "token", "", "test", "dev", httpClient)
-	if err != nil {
-		t.Fatalf("client: %v", err)
-	}
-	return &cloudconnectV2AzureManagementGroupResource{client: clients.v2}
+	return &cloudconnectV2AzureManagementGroupResource{client: newTestV2Client(t, server)}
 }
 
 func testCCV2AzurePlan(t *testing.T, m cloudconnectV2AzureManagementGroupResourceModel) tfsdk.Plan {

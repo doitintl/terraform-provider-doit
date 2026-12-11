@@ -51,6 +51,73 @@ func CloudconnectV2AwsAccountEtagForTest(ctx context.Context, host, apiToken, cu
 	return *getResp.JSON200.Etag, nil
 }
 
+// DisconnectCloudconnectV2GcpConnectionForTest removes DoiT's record of the
+// Google Cloud connection id and leaves Google Cloud as it is. A connection
+// that does not exist is not an error.
+func DisconnectCloudconnectV2GcpConnectionForTest(ctx context.Context, host, apiToken, customerContext, id string) error {
+	clients, err := newAPIClients(host, apiToken, customerContext, "test", "dev", DefaultRequestTimeout)
+	if err != nil {
+		return err
+	}
+	getResp, err := clients.v2.GetGcpCloudConnectConnectionWithResponse(ctx, id, &modelsv2.GetGcpCloudConnectConnectionParams{})
+	if err != nil {
+		return err
+	}
+	if getResp.StatusCode() == 404 {
+		return nil
+	}
+	if getResp.JSON200 == nil || getResp.JSON200.Etag == nil {
+		return fmt.Errorf("reading GCP connection %s: status %d, body: %s", id, getResp.StatusCode(), string(getResp.Body))
+	}
+	r := &cloudconnectV2GcpConnectionResource{client: clients.v2}
+	deleteResp, err := r.disconnect(ctx, id, *getResp.JSON200.Etag)
+	if err != nil {
+		return err
+	}
+	if deleteResp.StatusCode() != 204 && deleteResp.StatusCode() != 404 {
+		return fmt.Errorf("disconnecting GCP connection %s: status %d, body: %s", id, deleteResp.StatusCode(), string(deleteResp.Body))
+	}
+	return nil
+}
+
+// BillingV2GcpAccountStatusForTest returns the status of the connection of the
+// Google Cloud billing account id, or "" when it is not connected.
+func BillingV2GcpAccountStatusForTest(ctx context.Context, host, apiToken, customerContext, id string) (string, error) {
+	clients, err := newAPIClients(host, apiToken, customerContext, "test", "dev", DefaultRequestTimeout)
+	if err != nil {
+		return "", err
+	}
+	getResp, err := clients.v2.GetGcpBillingAccountWithResponse(ctx, id, &modelsv2.GetGcpBillingAccountParams{})
+	if err != nil {
+		return "", err
+	}
+	if getResp.StatusCode() == 404 {
+		return "", nil
+	}
+	if getResp.JSON200 == nil || getResp.JSON200.Status == nil {
+		return "", fmt.Errorf("reading GCP billing account %s: status %d, body: %s", id, getResp.StatusCode(), string(getResp.Body))
+	}
+	return string(*getResp.JSON200.Status), nil
+}
+
+// DisconnectBillingV2GcpAccountForTest disconnects the Google Cloud billing
+// account id. A billing account that is not connected is not an error.
+func DisconnectBillingV2GcpAccountForTest(ctx context.Context, host, apiToken, customerContext, id string) error {
+	clients, err := newAPIClients(host, apiToken, customerContext, "test", "dev", DefaultRequestTimeout)
+	if err != nil {
+		return err
+	}
+	deleteResp, err := clients.v2.DeleteGcpBillingAccountWithResponse(ctx, id,
+		&modelsv2.DeleteGcpBillingAccountParams{IdempotencyKey: newIdempotencyKey()})
+	if err != nil {
+		return err
+	}
+	if deleteResp.StatusCode() != 204 && deleteResp.StatusCode() != 404 {
+		return fmt.Errorf("disconnecting GCP billing account %s: status %d, body: %s", id, deleteResp.StatusCode(), string(deleteResp.Body))
+	}
+	return nil
+}
+
 // CloudconnectV2AwsAccountsProbeForTest reads two AWS connections and returns
 // the API's row count, and whether the API supplied it. When the API omits
 // it, the items read stand in for it: two is enough for the pagination
