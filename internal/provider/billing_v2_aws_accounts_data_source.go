@@ -58,7 +58,8 @@ func (d *billingV2AwsAccountsDataSource) Schema(ctx context.Context, _ datasourc
 		"Without `max_results` every page is fetched; with it, a single page is returned together with the `page_token` of the next one. " +
 		"It lists accounts onboarded with `doit_billing_v2_aws_account` as well as with the CloudFormation stack or in the DoiT console."
 
-	resp.Diagnostics.Append(setListPaginationDescriptions(ctx, &s, listRowCountTotal, "")...)
+	resp.Diagnostics.Append(setListPaginationDescriptions(ctx, &s, listRowCountTotal,
+		"An invalid `page_token` fails the read; read again without `page_token` to start over.")...)
 	setDataSourceAttributeDescriptions(s.Attributes, map[string]string{
 		"items": "The accounts, with the same attributes as `doit_billing_v2_aws_account`.",
 	})
@@ -150,7 +151,9 @@ func (d *billingV2AwsAccountsDataSource) Read(ctx context.Context, req datasourc
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
-// listPage fetches one page and validates the response.
+// listPage fetches one page and validates the response. A page_token the API
+// did not issue, or one from another list, gets 400 pagination_token_invalid
+// (checked 2026-12-11).
 func (d *billingV2AwsAccountsDataSource) listPage(ctx context.Context, params *modelsv2.ListAwsBillingAccountsParams, diags *diag.Diagnostics) (*modelsv2.AwsBillingAccountListResponse, bool) {
 	apiResp, err := d.client.ListAwsBillingAccountsWithResponse(ctx, params)
 	if err != nil {

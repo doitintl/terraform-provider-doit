@@ -4,6 +4,7 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -204,6 +205,39 @@ func TestOnboardingDataSourceSchemasMatchResource(t *testing.T) {
 				if !gotType.Equal(want) {
 					t.Errorf("%s has type\n%s\nthe resource has\n%s", label, gotType, want)
 				}
+			}
+		})
+	}
+}
+
+// TestOnboardingListPageTokenDescriptions checks the page_token notes of the
+// onboarding list data sources: every list fails the read on an invalid
+// token, and the Cloud Connect lists also bind a token to its filter.
+func TestOnboardingListPageTokenDescriptions(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		newDS      func() datasource.DataSource
+		filterNote bool
+	}{
+		"cloudconnect_v2_aws_accounts":            {NewCloudconnectV2AwsAccountsDataSource, true},
+		"cloudconnect_v2_azure_management_groups": {NewCloudconnectV2AzureManagementGroupsDataSource, true},
+		"cloudconnect_v2_gcp_connections":         {NewCloudconnectV2GcpConnectionsDataSource, true},
+		"billing_v2_aws_accounts":                 {NewBillingV2AwsAccountsDataSource, false},
+		"billing_v2_azure_subscriptions":          {NewBillingV2AzureSubscriptionsDataSource, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var resp datasource.SchemaResponse
+			tc.newDS().Schema(t.Context(), datasource.SchemaRequest{}, &resp)
+			if resp.Diagnostics.HasError() {
+				t.Fatal(resp.Diagnostics)
+			}
+			got := resp.Schema.Attributes["page_token"].GetMarkdownDescription()
+			if !strings.Contains(got, "fails the read; read again without `page_token` to start over.") {
+				t.Errorf("page_token description %q does not say that an invalid token fails the read", got)
+			}
+			if gotFilter := strings.Contains(got, "works only with the `filter` it was returned for"); gotFilter != tc.filterNote {
+				t.Errorf("page_token description %q: filter note = %v, want %v", got, gotFilter, tc.filterNote)
 			}
 		})
 	}

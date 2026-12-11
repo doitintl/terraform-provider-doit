@@ -29,6 +29,10 @@ const (
 	// keeps the account with the error recorded, and replays the 422 for the
 	// same Idempotency-Key; a create with a new key discovers again.
 	problemCodeBillingActivationFailed = "onboarding.billing_activation_failed"
+
+	// billingV2AwsExportVersionLegacy is the export_version of a legacy Cost
+	// and Usage Report (CUR 1.0); 2.0 is a Data Export.
+	billingV2AwsExportVersionLegacy = "1.0"
 	// problemCodeBillingAccountAlreadyConnected refuses a create for an
 	// account connected to another DoiT customer.
 	problemCodeBillingAccountAlreadyConnected = "onboarding.billing_account_already_connected"
@@ -335,8 +339,9 @@ func (plan *billingV2AwsAccountResourceModel) toCreateRequest() modelsv2.AwsBill
 }
 
 // billingV2AwsCreateHint returns what the user can do about a refused create,
-// or "".
-func billingV2AwsCreateHint(err error, accountID string) string {
+// or "". exportVersion is the export_version of the request, nil when the
+// configuration leaves it to the API, which then uses 2.0.
+func billingV2AwsCreateHint(err error, accountID string, exportVersion *string) string {
 	problem, ok := problemFromError(err)
 	if !ok {
 		return ""
@@ -352,6 +357,24 @@ func billingV2AwsCreateHint(err error, accountID string) string {
 		if issues["role_not_assumable"] || issues["insufficient_permissions"] {
 			hint += " An IAM role or policy created in the same apply can take a while to propagate. " +
 				"DoiT retries a role it cannot assume once, after 30 seconds."
+		}
+		// DoiT leaves an export it finds invalid out of the exports it
+		// discovered, so export_not_found also stands for an export that
+		// exists but does not meet the requirements (doiteng/omni,
+		// updateCURs; confirmed by the API author 2026-12-11). The
+		// requirements are those of validateSingleExport (CUR 2.0) and
+		// validateSingleCUR (legacy CUR 1.0) in
+		// server/shared/billingonboarding/aws/aws_api.go.
+		if issues["export_not_found"] {
+			hint += " DoiT reports an export that exists but does not meet its requirements as not found too: "
+			if exportVersion != nil && *exportVersion == billingV2AwsExportVersionLegacy {
+				hint += "the Cost and Usage Report must write to s3bucket with time_unit HOURLY, format and compression " +
+					"textORcsv with GZIP or Parquet with Parquet, and RESOURCES in additional_schema_elements."
+			} else {
+				hint += "the Data Export must write to s3bucket with a prefix, use a format and compression pair of " +
+					"export.data_export.supported_formats of doit_billing_v2_aws_requirements, " +
+					"and select every column of export.data_export.required_columns."
+			}
 		}
 		return hint
 	case problem.Code == problemCodeConflict && (issues[problemIssueBillingActive] || issues[problemIssueDeleteRequired]):

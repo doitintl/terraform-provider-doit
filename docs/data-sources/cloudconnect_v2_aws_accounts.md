@@ -52,7 +52,7 @@ output "connection_id" {
 
 - `filter` (String) Returns only the connections that match. The keys are `accountId` (the 12-digit AWS account ID) and `featureIds` (connections whose `feature_ids` contain the feature). Write `key:value`; separate values of one key with `,` (any of them matches) and keys with `|` (all must match), for example `accountId:123456789012|featureIds:core,real-time-data`. Percent-encode a `,`, `|`, `:` or space inside a value as `%2C`, `%7C`, `%3A` or `%20`. Other keys are rejected.
 - `max_results` (Number) The maximum number of items to return. Setting it reads a single page and returns the `page_token` of the next one; omit it to fetch every page. Value must be between 1 and 500.
-- `page_token` (String) Token of the page to start at. With `max_results` set, a single page is read and `page_token` then holds the token of the next page, which is null after the last page. Without `max_results`, every page from this token on is fetched and `page_token` is null after the read.
+- `page_token` (String) Token of the page to start at. With `max_results` set, a single page is read and `page_token` then holds the token of the next page, which is null after the last page. Without `max_results`, every page from this token on is fetched and `page_token` is null after the read. A `page_token` works only with the `filter` it was returned for. An invalid one, or one returned for another `filter`, fails the read; read again without `page_token` to start over.
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))
 
 ### Read-Only

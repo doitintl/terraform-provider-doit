@@ -716,6 +716,36 @@ func (e GcpBillingGrantTarget) Valid() bool {
 	}
 }
 
+// Defines values for GcpBillingReaderMismatchCode.
+const (
+	GcpBillingReaderMismatchCodeOnboardingBillingReaderMismatch GcpBillingReaderMismatchCode = "onboarding.billing_reader_mismatch"
+)
+
+// Valid indicates whether the value is a known member of the GcpBillingReaderMismatchCode enum.
+func (e GcpBillingReaderMismatchCode) Valid() bool {
+	switch e {
+	case GcpBillingReaderMismatchCodeOnboardingBillingReaderMismatch:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GcpBillingReaderMismatchRetryable.
+const (
+	GcpBillingReaderMismatchRetryableFalse GcpBillingReaderMismatchRetryable = false
+)
+
+// Valid indicates whether the value is a known member of the GcpBillingReaderMismatchRetryable enum.
+func (e GcpBillingReaderMismatchRetryable) Valid() bool {
+	switch e {
+	case GcpBillingReaderMismatchRetryableFalse:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GcpCachedHealthStatus.
 const (
 	GcpCachedHealthStatusCritical      GcpCachedHealthStatus = "critical"
@@ -1859,6 +1889,52 @@ type AwsBillingConflictAllOf1DetailsItem struct {
 	AdditionalProperties map[string]any `json:"-"`
 }
 
+// AwsBillingDataExportConfig Recommended AWS Billing and Cost Management Data Exports (CUR 2.0) configuration. Discovery validates `supportedFormats` and `requiredColumns`; the other fields are recommended values.
+type AwsBillingDataExportConfig struct {
+	// OutputType Recommended S3 output type for the Data Export.
+	//
+	// Examples: CUSTOM
+	OutputType string `json:"outputType"`
+
+	// Overwrite Recommended S3 report overwrite behavior for the Data Export.
+	//
+	// Examples: OVERWRITE_REPORT
+	Overwrite string `json:"overwrite"`
+
+	// RecommendedFormat Supported billing export file format and matching compression pair.
+	RecommendedFormat *AwsBillingExportFormat `json:"recommendedFormat,omitempty"`
+
+	// RefreshCadence Recommended Data Export refresh cadence frequency.
+	//
+	// Examples: SYNCHRONOUS
+	RefreshCadence string `json:"refreshCadence"`
+
+	// RequiredColumns Minimum CUR 2.0 column names that must be present in the export query `SELECT` list.
+	//
+	// Examples: ["line_item_usage_account_id","line_item_product_code","tags"]
+	RequiredColumns []string `json:"requiredColumns"`
+
+	// S3BucketPolicyDocument Compact canonical S3 bucket policy JSON granting `bcm-data-exports.amazonaws.com` delivery access scoped to the account and bucket. Merge its `Statement` into an existing bucket policy rather than replacing it.
+	//
+	// Examples: {"Version":"2012-10-17","Statement":[{"Sid":"AllowDataExportsToWriteAndCheckPolicy","Effect":"Allow","Principal":{"Service":"bcm-data-exports.amazonaws.com"},"Action":["s3:PutObject","s3:GetBucketPolicy"],"Resource":["arn:aws:s3:::example-cur-bucket","arn:aws:s3:::example-cur-bucket/*"],"Condition":{"ArnLike":{"aws:SourceArn":"arn:aws:bcm-data-exports:us-east-1:123456789012:export/*"},"StringEquals":{"aws:SourceAccount":"123456789012"}}}]}
+	S3BucketPolicyDocument string `json:"s3BucketPolicyDocument"`
+
+	// SupportedFormats File format and compression pairs accepted by DoiT discovery.
+	//
+	// Examples: [{"compression":"PARQUET","format":"PARQUET"},{"compression":"GZIP","format":"TEXT_OR_CSV"}]
+	SupportedFormats []AwsBillingExportFormat `json:"supportedFormats"`
+
+	// Table AWS Data Exports source table name.
+	//
+	// Examples: COST_AND_USAGE_REPORT
+	Table string `json:"table"`
+
+	// TableConfigurations Recommended `COST_AND_USAGE_REPORT` table configuration key-value pairs.
+	//
+	// Examples: {"INCLUDE_CAPACITY_RESERVATION_DATA":"TRUE","INCLUDE_IAM_PRINCIPAL_DATA":"TRUE","INCLUDE_RESOURCES":"TRUE","TIME_GRANULARITY":"HOURLY"}
+	TableConfigurations map[string]string `json:"tableConfigurations"`
+}
+
 // AwsBillingExport A Data Export or legacy Cost and Usage Report discovered for the account.
 type AwsBillingExport struct {
 	// Bucket Examples: example-cur-bucket
@@ -1897,6 +1973,35 @@ type AwsBillingExport struct {
 	Version string `json:"version"`
 }
 
+// AwsBillingExportFormat Supported billing export file format and matching compression pair.
+type AwsBillingExportFormat struct {
+	// Compression Compression mode required for the file format.
+	//
+	// Examples: PARQUET
+	Compression string `json:"compression"`
+
+	// Format AWS Data Exports file format value.
+	//
+	// Examples: PARQUET
+	Format string `json:"format"`
+}
+
+// AwsBillingExportRequirements Recommended CUR 2.0 Data Export settings and delivery requirements for the destination S3 bucket.
+type AwsBillingExportRequirements struct {
+	// DataExport Recommended AWS Billing and Cost Management Data Exports (CUR 2.0) configuration. Discovery validates `supportedFormats` and `requiredColumns`; the other fields are recommended values.
+	DataExport *AwsBillingDataExportConfig `json:"dataExport,omitempty"`
+
+	// DefaultVersion Default billing export version.
+	//
+	// Examples: 2.0
+	DefaultVersion string `json:"defaultVersion"`
+
+	// S3Encryption Expected S3 server-side encryption algorithm, `AES256` (SSE-S3).
+	//
+	// Examples: AES256
+	S3Encryption string `json:"s3Encryption"`
+}
+
 // AwsBillingExports The exports the last discovery found in the account's bucket; absent before the first discovery.
 type AwsBillingExports struct {
 	Items []AwsBillingExport `json:"items"`
@@ -1907,6 +2012,29 @@ type AwsBillingExports struct {
 
 // AwsBillingExportsState Examples: valid
 type AwsBillingExportsState string
+
+// AwsBillingIamPolicyDocument Customer managed AWS IAM policy document ready to attach to the billing onboarding role.
+type AwsBillingIamPolicyDocument struct {
+	// Description Human-readable policy description.
+	//
+	// Examples: DoiT billing onboarding permissions, a customer managed policy attached to the role.
+	Description *string `json:"description,omitempty"`
+
+	// Document Compact canonical IAM policy JSON string.
+	//
+	// Examples: {"Version":"2012-10-17","Statement":[{"Sid":"BillingBucket","Effect":"Allow","Action":["s3:ListBucket"],"Resource":"arn:aws:s3:::example-cur-bucket"}]}
+	Document string `json:"document"`
+
+	// Name Exact name of the customer managed IAM policy to create.
+	//
+	// Examples: doitintl_cmp
+	Name string `json:"name"`
+
+	// Path IAM path where the customer managed policy must be created.
+	//
+	// Examples: /
+	Path string `json:"path"`
+}
 
 // AwsBillingIdempotencyInProgress A prior request with the same `Idempotency-Key` is still processing; retry with backoff.
 //
@@ -2069,8 +2197,11 @@ type AwsBillingRequirementsRequest struct {
 	S3Bucket string `json:"s3Bucket"`
 }
 
-// AwsBillingRequirementsResponse The IAM role DoiT assumes in the AWS management account to onboard its billing, and its policies.
+// AwsBillingRequirementsResponse The IAM role, policies and CUR 2.0 Data Export configuration DoiT requires in the AWS management account to onboard its billing.
 type AwsBillingRequirementsResponse struct {
+	// Export Recommended CUR 2.0 Data Export settings and delivery requirements for the destination S3 bucket.
+	Export *AwsBillingExportRequirements `json:"export,omitempty"`
+
 	// ExternalId The external ID the role's trust policy requires, the DoiT customer ID.
 	//
 	// Examples: EXAMPLECUSTOMERID
@@ -2078,18 +2209,28 @@ type AwsBillingRequirementsResponse struct {
 
 	// Policies The permission policies to create as customer managed policies and attach to the role; each `name` is the exact policy name, not a suffix.
 	//
-	// Examples: [{"description":"DoiT billing onboarding permissions, a customer managed policy attached to the role.","document":"{\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"BillingBucket\",\"Effect\":\"Allow\",\"Action\":[\"s3:ListBucket\"],\"Resource\":\"arn:aws:s3:::example-cur-bucket\"}]}","name":"doitintl_cmp"}]
-	Policies []AwsIamPolicyDocument `json:"policies"`
+	// Examples: [{"description":"DoiT billing onboarding permissions, a customer managed policy attached to the role.","document":"{\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"BillingBucket\",\"Effect\":\"Allow\",\"Action\":[\"s3:ListBucket\"],\"Resource\":\"arn:aws:s3:::example-cur-bucket\"}]}","name":"doitintl_cmp","path":"/"}]
+	Policies []AwsBillingIamPolicyDocument `json:"policies"`
 
-	// Prerequisites The steps to take in AWS before creating the account with `readyToActivate`.
+	// Prerequisites Ordered setup steps to complete in AWS before creating the account with `readyToActivate`.
 	//
-	// Examples: ["Create the IAM role doitintl_cmp with trustPolicyDocument, and create and attach each of policies as a customer managed policy of the same name."]
+	// Examples: ["Create the IAM role doitintl_cmp at path / with trustPolicyDocument in the AWS Organizations management (payer) account, and create and attach each policy in policies as a customer managed policy of the same name and path.","Configure s3Bucket with SSE-S3 (AES256) encryption (not a customer-managed KMS key) and apply export.dataExport.s3BucketPolicyDocument, merging its Statement into any existing bucket policy so existing statements are not overwritten.","Create a Data Export (2.0) writing to s3Bucket matching export.dataExport (selecting all requiredColumns), then create the account with exportName and readyToActivate set to true."]
 	Prerequisites []string `json:"prerequisites"`
+
+	// RoleDescription Description to set on the IAM role.
+	//
+	// Examples: DoiT International SaaS Console
+	RoleDescription string `json:"roleDescription"`
 
 	// RoleName The name of the IAM role to create.
 	//
 	// Examples: doitintl_cmp
 	RoleName string `json:"roleName"`
+
+	// RolePath IAM path where the role must be created.
+	//
+	// Examples: /
+	RolePath string `json:"rolePath"`
 
 	// TrustPolicyDocument Compact canonical assume-role trust policy JSON string for the role.
 	//
@@ -3513,6 +3654,80 @@ type GcpBillingGrant struct {
 // Examples: billing_account
 type GcpBillingGrantTarget string
 
+// GcpBillingReaderMismatch DoiT's record of the customer's DoiT service account is inconsistent. Retrying does not help: contact DoiT support.
+//
+// Examples: {"code":"validation_failed","detail":"sortBy: field not sortable on this endpoint","details":[{"allowed":["create_time","update_time","name","status"],"field":"sortBy","issue":"value_not_in_enum"}],"docsUrl":"https://developer.doit.com/docs/errors/validation_failed","instance":"https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS","retryable":false,"status":400,"title":"The request body or parameters failed validation","type":"https://developer.doit.com/errors/validation_failed"}
+type GcpBillingReaderMismatch struct {
+	Code GcpBillingReaderMismatchCode `json:"code"`
+
+	// Detail Human-readable explanation specific to this occurrence. English,
+	// present tense, complete sentence.
+	//
+	//
+	// Examples: sortBy must be one of [create_time, update_time, name, status]; got 'foo'
+	Detail string `json:"detail"`
+
+	// Details DoiT extension. Optional structured breakdown when the top-level `detail`
+	// needs field-level context. Strongly recommended on 400/422 responses;
+	// clients SHOULD treat as advisory. Every diagnostic object carries a
+	// stable snake_case `issue` identifier; objects describing a specific
+	// request field also carry a `field` JSON pointer or dotted path.
+	// Additional properties beyond `issue` and `field` are open so each error
+	// code can attach its own structured context (the unsupported key, the
+	// conflicting blockers, the rejected value).
+	Details *[]ProblemDetailsDetailsItem `json:"details,omitempty"`
+
+	// DocsUrl DoiT extension. Human-facing documentation page explaining causes and
+	// remedies; MAY be more specific than `type` for context-specific
+	// guidance.
+	//
+	//
+	// Examples: https://developer.doit.com/docs/errors/validation_failed
+	DocsUrl nullable.Nullable[string] `json:"docsUrl,omitempty"`
+
+	// Instance Per RFC 9457 §3.1 with a DoiT-specific shape: a URI of the form
+	// `https://api.doit.com/requests/{requestId}`. The trailing path
+	// segment is the DoiT request ID (`req_<ULID>`) and MUST equal the
+	// Request-Id response header — the request ID is derived from
+	// `instance`, never duplicated in a separate payload field. Not
+	// guaranteed to be dereferenceable by external clients.
+	//
+	//
+	// Examples: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+	Instance  string                            `json:"instance"`
+	Retryable GcpBillingReaderMismatchRetryable `json:"retryable"`
+
+	// Status The HTTP status code originally generated by the origin server for
+	// this occurrence of the problem. Matches the response's HTTP status.
+	//
+	//
+	// Examples: 400
+	Status int `json:"status"`
+
+	// Title Short, human-readable summary of the problem class. Stable enough for
+	// docs, but consumers must not branch on it — branch on `code` instead.
+	//
+	//
+	// Examples: The request body or parameters failed validation
+	Title string `json:"title"`
+
+	// Type Per RFC 9457 §3.1. Dereferenceable URI identifying the problem class.
+	// DoiT convention is `https://developer.doit.com/errors/<code>` — for
+	// service-specific codes the dotted code is a single path segment,
+	// e.g. `https://developer.doit.com/errors/cloudflow.execution_deadlock`.
+	//
+	//
+	// Examples: https://developer.doit.com/errors/validation_failed
+	Type                 string         `json:"type"`
+	AdditionalProperties map[string]any `json:"-"`
+}
+
+// GcpBillingReaderMismatchCode defines model for GcpBillingReaderMismatch.Code.
+type GcpBillingReaderMismatchCode string
+
+// GcpBillingReaderMismatchRetryable defines model for GcpBillingReaderMismatch.Retryable.
+type GcpBillingReaderMismatchRetryable bool
+
 // GcpBillingRequirementsResponse GCP billing onboarding requirements for the authenticated customer.
 type GcpBillingRequirementsResponse struct {
 	// Grants IAM roles to grant to `serviceAccountEmail` before connecting, always in this order.
@@ -4446,7 +4661,7 @@ type RequirementsIdentity struct {
 	// Examples: 22222222-2222-4222-8222-222222222222
 	ApplicationId *string `json:"applicationId,omitempty"`
 
-	// CustomerBinding Required Azure role assignment description marker (`doit-cloud-connect:<sha256>`).
+	// CustomerBinding Required Azure role assignment description marker (`doit-cloud-connect:<sha256>`). For Google Cloud, the required service account description marker (`doit-cloud-connect-owner:<sha256>`).
 	//
 	// Examples: doit-cloud-connect:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 	CustomerBinding *string `json:"customerBinding,omitempty"`
@@ -7174,6 +7389,180 @@ func (a AwsBillingIdempotencyKeyReused) MarshalJSON() ([]byte, error) {
 	return runtime.JSONMarshal(object)
 }
 
+// Getter for additional properties for GcpBillingReaderMismatch. Returns the specified
+// element and whether it was found
+func (a GcpBillingReaderMismatch) Get(fieldName string) (value any, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for GcpBillingReaderMismatch
+func (a *GcpBillingReaderMismatch) Set(fieldName string, value any) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]any)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for GcpBillingReaderMismatch to handle AdditionalProperties
+func (a *GcpBillingReaderMismatch) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["code"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Code)
+		if err != nil {
+			return fmt.Errorf("error reading 'code': %w", err)
+		}
+		delete(object, "code")
+	}
+
+	if raw, found := object["detail"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Detail)
+		if err != nil {
+			return fmt.Errorf("error reading 'detail': %w", err)
+		}
+		delete(object, "detail")
+	}
+
+	if raw, found := object["details"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Details)
+		if err != nil {
+			return fmt.Errorf("error reading 'details': %w", err)
+		}
+		delete(object, "details")
+	}
+
+	if raw, found := object["docsUrl"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.DocsUrl)
+		if err != nil {
+			return fmt.Errorf("error reading 'docsUrl': %w", err)
+		}
+		delete(object, "docsUrl")
+	}
+
+	if raw, found := object["instance"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Instance)
+		if err != nil {
+			return fmt.Errorf("error reading 'instance': %w", err)
+		}
+		delete(object, "instance")
+	}
+
+	if raw, found := object["retryable"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Retryable)
+		if err != nil {
+			return fmt.Errorf("error reading 'retryable': %w", err)
+		}
+		delete(object, "retryable")
+	}
+
+	if raw, found := object["status"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Status)
+		if err != nil {
+			return fmt.Errorf("error reading 'status': %w", err)
+		}
+		delete(object, "status")
+	}
+
+	if raw, found := object["title"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Title)
+		if err != nil {
+			return fmt.Errorf("error reading 'title': %w", err)
+		}
+		delete(object, "title")
+	}
+
+	if raw, found := object["type"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Type)
+		if err != nil {
+			return fmt.Errorf("error reading 'type': %w", err)
+		}
+		delete(object, "type")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]any)
+		for fieldName, fieldBuf := range object {
+			var fieldVal any
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for GcpBillingReaderMismatch to handle AdditionalProperties
+func (a GcpBillingReaderMismatch) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	object["code"], err = runtime.JSONMarshal(a.Code)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'code': %w", err)
+	}
+
+	object["detail"], err = runtime.JSONMarshal(a.Detail)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'detail': %w", err)
+	}
+
+	if a.Details != nil {
+		object["details"], err = runtime.JSONMarshal(a.Details)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'details': %w", err)
+		}
+	}
+
+	if a.DocsUrl != nil {
+		object["docsUrl"], err = runtime.JSONMarshal(a.DocsUrl)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'docsUrl': %w", err)
+		}
+	}
+
+	object["instance"], err = runtime.JSONMarshal(a.Instance)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'instance': %w", err)
+	}
+
+	object["retryable"], err = runtime.JSONMarshal(a.Retryable)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'retryable': %w", err)
+	}
+
+	object["status"], err = runtime.JSONMarshal(a.Status)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'status': %w", err)
+	}
+
+	object["title"], err = runtime.JSONMarshal(a.Title)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'title': %w", err)
+	}
+
+	object["type"], err = runtime.JSONMarshal(a.Type)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'type': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
+
 // Getter for additional properties for ProblemDetails. Returns the specified
 // element and whether it was found
 func (a ProblemDetails) Get(fieldName string) (value any, found bool) {
@@ -7994,14 +8383,21 @@ type ClientInterface interface {
 	//
 	// Returns what DoiT needs in an AWS management (payer) account to
 	// onboard its billing without the CloudFormation stack, for example with
-	// Terraform: the IAM role to create (`roleName`), the external ID its
-	// trust policy requires (`externalId`), the trust policy document
-	// (`trustPolicyDocument`), the permission policies to attach to the role
+	// Terraform: the IAM role to create (`roleName`, `rolePath`,
+	// `roleDescription`), the external ID its trust policy requires
+	// (`externalId`), the trust policy document (`trustPolicyDocument`), the
+	// customer managed permission policies to attach to the role
 	// (`policies`), with their resources scoped to `accountId` and
-	// `s3Bucket`, and the steps to take in AWS (`prerequisites`). The role
-	// and policies are the ones the stack that `createAwsBillingAccount`
-	// returns would create. Once the role, policies and the export exist,
-	// create the account with `exportName` and `readyToActivate: true`. Read-only; `dryRun=true` returns the same
+	// `s3Bucket`, the recommended CUR 2.0 Data Export configuration and
+	// bucket delivery policy (`export`), and the steps to take in AWS
+	// (`prerequisites`). The role and policies match those created by the
+	// stack returned by `createAwsBillingAccount`. Legacy Cost and Usage
+	// Reports (`1.0`) are still supported when creating an account with
+	// `exportVersion: "1.0"`, though this endpoint only returns the
+	// structured specification for CUR 2.0 Data Exports (`export.dataExport`)
+	// and does not expose a legacy CUR 1.0 format definition. Once the role,
+	// policies and the export exist, create the account with `exportName` and
+	// `readyToActivate: true`. Read-only; `dryRun=true` returns the same
 	// response with `X-Dry-Run: true`.
 	//
 	// Takes any type of body and a specified content type.
@@ -8013,14 +8409,21 @@ type ClientInterface interface {
 	//
 	// Returns what DoiT needs in an AWS management (payer) account to
 	// onboard its billing without the CloudFormation stack, for example with
-	// Terraform: the IAM role to create (`roleName`), the external ID its
-	// trust policy requires (`externalId`), the trust policy document
-	// (`trustPolicyDocument`), the permission policies to attach to the role
+	// Terraform: the IAM role to create (`roleName`, `rolePath`,
+	// `roleDescription`), the external ID its trust policy requires
+	// (`externalId`), the trust policy document (`trustPolicyDocument`), the
+	// customer managed permission policies to attach to the role
 	// (`policies`), with their resources scoped to `accountId` and
-	// `s3Bucket`, and the steps to take in AWS (`prerequisites`). The role
-	// and policies are the ones the stack that `createAwsBillingAccount`
-	// returns would create. Once the role, policies and the export exist,
-	// create the account with `exportName` and `readyToActivate: true`. Read-only; `dryRun=true` returns the same
+	// `s3Bucket`, the recommended CUR 2.0 Data Export configuration and
+	// bucket delivery policy (`export`), and the steps to take in AWS
+	// (`prerequisites`). The role and policies match those created by the
+	// stack returned by `createAwsBillingAccount`. Legacy Cost and Usage
+	// Reports (`1.0`) are still supported when creating an account with
+	// `exportVersion: "1.0"`, though this endpoint only returns the
+	// structured specification for CUR 2.0 Data Exports (`export.dataExport`)
+	// and does not expose a legacy CUR 1.0 format definition. Once the role,
+	// policies and the export exist, create the account with `exportName` and
+	// `readyToActivate: true`. Read-only; `dryRun=true` returns the same
 	// response with `X-Dry-Run: true`.
 	//
 	// Takes a body of the `application/json` content type.
@@ -8171,7 +8574,9 @@ type ClientInterface interface {
 	// With `dryRun=true` the call answers `200` with what it would return,
 	// after the same checks, without recording the connection or queuing its
 	// activation. Like requirements, it reserves the customer's DoiT service
-	// account when none is reserved yet.
+	// account when none is reserved yet, and returns
+	// `409 onboarding.billing_reader_mismatch` when DoiT's record of that
+	// account is inconsistent.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -8202,7 +8607,9 @@ type ClientInterface interface {
 	// With `dryRun=true` the call answers `200` with what it would return,
 	// after the same checks, without recording the connection or queuing its
 	// activation. Like requirements, it reserves the customer's DoiT service
-	// account when none is reserved yet.
+	// account when none is reserved yet, and returns
+	// `409 onboarding.billing_reader_mismatch` when DoiT's record of that
+	// account is inconsistent.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -8243,6 +8650,10 @@ type ClientInterface interface {
 	// The first call for a customer reserves its DoiT service account, as
 	// the Console does when onboarding starts; every later call, dry run or
 	// not, returns the same account and changes nothing.
+	//
+	// Returns `409 onboarding.billing_reader_mismatch` when DoiT's record of
+	// the customer's DoiT service account is inconsistent. Retrying does not
+	// help: contact DoiT support.
 	//
 	// Corresponds with POST /onboarding/v2/billing/gcp/requirements (the `ResolveGcpBillingRequirements` operationId).
 	ResolveGcpBillingRequirements(ctx context.Context, params *ResolveGcpBillingRequirementsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -8485,6 +8896,12 @@ type ClientInterface interface {
 	// `200` with `GcpCloudConnectConnectionPreview` and `X-Dry-Run: true`, or
 	// `422 onboarding.registration_gate_failed` if a gate fails.
 	//
+	// The service account's description must contain, on its own line, the
+	// marker that `resolveGcpCloudConnectRequirements` returns in
+	// `identity.customerBinding`. Without it, or with another customer's
+	// marker, the request returns `422 onboarding.registration_gate_failed`
+	// with the detail `gcp_identity_ownership_required`.
+	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /onboarding/v2/cloud-connect/gcp/connections (the `CreateGcpCloudConnectConnection` operationId).
@@ -8502,6 +8919,12 @@ type ClientInterface interface {
 	// authentication and permission checks without persisting and returns
 	// `200` with `GcpCloudConnectConnectionPreview` and `X-Dry-Run: true`, or
 	// `422 onboarding.registration_gate_failed` if a gate fails.
+	//
+	// The service account's description must contain, on its own line, the
+	// marker that `resolveGcpCloudConnectRequirements` returns in
+	// `identity.customerBinding`. Without it, or with another customer's
+	// marker, the request returns `422 onboarding.registration_gate_failed`
+	// with the detail `gcp_identity_ownership_required`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -8552,6 +8975,35 @@ type ClientInterface interface {
 	// account delegation, scoped IAM permissions, and setup artifacts for a
 	// GCP organization, project, or BigQuery dataset. Read-only.
 	//
+	// `identity.customerBinding` is a marker
+	// (`doit-cloud-connect-owner:<sha256>`) that binds the service account
+	// to the DoiT customer. It is not a credential and does not change
+	// between calls. Put it on its own line in the service account's
+	// description before registering the connection.
+	//
+	// The `gcp-gcloud-setup` artifact returns the values to set up in
+	// `parameters`:
+	// - `schemaVersion` (number) — version of this set of keys, currently `2`.
+	// - `scopeKind` — the requested scope kind.
+	// - `projectId` — project that hosts the service account.
+	// - `serviceAccountId` — service account ID, the part of its email before `@`.
+	// - `customerBinding` — the same marker as `identity.customerBinding`.
+	// - `roleId` — ID of the custom IAM role granted to the service account on the organization, project or dataset.
+	// - `permissions` (array of strings) — IAM permissions of that role.
+	// - `impersonationMember` — DoiT principal to grant `roles/iam.serviceAccountTokenCreator` on the service account.
+	// - `descriptorFile` — file name the setup script writes the service account descriptor to.
+	// - `organizationId` — the requested organization. Organization scope only.
+	// - `datasetId` — the requested BigQuery dataset. Dataset scope only.
+	// - `enableServices` (array of strings) — Google Cloud APIs to enable in the service account's project. Organization and project scopes only.
+	// - `prerequisiteRoleId` — ID of a second custom IAM role, granted to the service account on the project. Dataset scope only, when a
+	//   selected feature needs project permissions.
+	// - `prerequisitePermissions` (array of strings) — IAM permissions of that second role.
+	//
+	// `identity.customerBinding` and `parameters` are returned only when the
+	// artifact's `requirementsSatisfied` is `true`. They are omitted
+	// otherwise, for example when no `featureIds` are selected or a selected
+	// feature is not in the customer's plan.
+	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /onboarding/v2/cloud-connect/gcp/requirements (the `ResolveGcpCloudConnectRequirements` operationId).
@@ -8562,6 +9014,35 @@ type ClientInterface interface {
 	// Resolves customer-specific Google Cloud prerequisites, keyless service
 	// account delegation, scoped IAM permissions, and setup artifacts for a
 	// GCP organization, project, or BigQuery dataset. Read-only.
+	//
+	// `identity.customerBinding` is a marker
+	// (`doit-cloud-connect-owner:<sha256>`) that binds the service account
+	// to the DoiT customer. It is not a credential and does not change
+	// between calls. Put it on its own line in the service account's
+	// description before registering the connection.
+	//
+	// The `gcp-gcloud-setup` artifact returns the values to set up in
+	// `parameters`:
+	// - `schemaVersion` (number) — version of this set of keys, currently `2`.
+	// - `scopeKind` — the requested scope kind.
+	// - `projectId` — project that hosts the service account.
+	// - `serviceAccountId` — service account ID, the part of its email before `@`.
+	// - `customerBinding` — the same marker as `identity.customerBinding`.
+	// - `roleId` — ID of the custom IAM role granted to the service account on the organization, project or dataset.
+	// - `permissions` (array of strings) — IAM permissions of that role.
+	// - `impersonationMember` — DoiT principal to grant `roles/iam.serviceAccountTokenCreator` on the service account.
+	// - `descriptorFile` — file name the setup script writes the service account descriptor to.
+	// - `organizationId` — the requested organization. Organization scope only.
+	// - `datasetId` — the requested BigQuery dataset. Dataset scope only.
+	// - `enableServices` (array of strings) — Google Cloud APIs to enable in the service account's project. Organization and project scopes only.
+	// - `prerequisiteRoleId` — ID of a second custom IAM role, granted to the service account on the project. Dataset scope only, when a
+	//   selected feature needs project permissions.
+	// - `prerequisitePermissions` (array of strings) — IAM permissions of that second role.
+	//
+	// `identity.customerBinding` and `parameters` are returned only when the
+	// artifact's `requirementsSatisfied` is `true`. They are omitted
+	// otherwise, for example when no `featureIds` are selected or a selected
+	// feature is not in the customer's plan.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -8836,14 +9317,21 @@ func (c *Client) GetAwsBillingAccount(ctx context.Context, id AwsBillingAccountI
 //
 // Returns what DoiT needs in an AWS management (payer) account to
 // onboard its billing without the CloudFormation stack, for example with
-// Terraform: the IAM role to create (`roleName`), the external ID its
-// trust policy requires (`externalId`), the trust policy document
-// (`trustPolicyDocument`), the permission policies to attach to the role
+// Terraform: the IAM role to create (`roleName`, `rolePath`,
+// `roleDescription`), the external ID its trust policy requires
+// (`externalId`), the trust policy document (`trustPolicyDocument`), the
+// customer managed permission policies to attach to the role
 // (`policies`), with their resources scoped to `accountId` and
-// `s3Bucket`, and the steps to take in AWS (`prerequisites`). The role
-// and policies are the ones the stack that `createAwsBillingAccount`
-// returns would create. Once the role, policies and the export exist,
-// create the account with `exportName` and `readyToActivate: true`. Read-only; `dryRun=true` returns the same
+// `s3Bucket`, the recommended CUR 2.0 Data Export configuration and
+// bucket delivery policy (`export`), and the steps to take in AWS
+// (`prerequisites`). The role and policies match those created by the
+// stack returned by `createAwsBillingAccount`. Legacy Cost and Usage
+// Reports (`1.0`) are still supported when creating an account with
+// `exportVersion: "1.0"`, though this endpoint only returns the
+// structured specification for CUR 2.0 Data Exports (`export.dataExport`)
+// and does not expose a legacy CUR 1.0 format definition. Once the role,
+// policies and the export exist, create the account with `exportName` and
+// `readyToActivate: true`. Read-only; `dryRun=true` returns the same
 // response with `X-Dry-Run: true`.
 //
 // Takes any type of body and a specified content type.
@@ -8865,14 +9353,21 @@ func (c *Client) ResolveAwsBillingRequirementsWithBody(ctx context.Context, para
 //
 // Returns what DoiT needs in an AWS management (payer) account to
 // onboard its billing without the CloudFormation stack, for example with
-// Terraform: the IAM role to create (`roleName`), the external ID its
-// trust policy requires (`externalId`), the trust policy document
-// (`trustPolicyDocument`), the permission policies to attach to the role
+// Terraform: the IAM role to create (`roleName`, `rolePath`,
+// `roleDescription`), the external ID its trust policy requires
+// (`externalId`), the trust policy document (`trustPolicyDocument`), the
+// customer managed permission policies to attach to the role
 // (`policies`), with their resources scoped to `accountId` and
-// `s3Bucket`, and the steps to take in AWS (`prerequisites`). The role
-// and policies are the ones the stack that `createAwsBillingAccount`
-// returns would create. Once the role, policies and the export exist,
-// create the account with `exportName` and `readyToActivate: true`. Read-only; `dryRun=true` returns the same
+// `s3Bucket`, the recommended CUR 2.0 Data Export configuration and
+// bucket delivery policy (`export`), and the steps to take in AWS
+// (`prerequisites`). The role and policies match those created by the
+// stack returned by `createAwsBillingAccount`. Legacy Cost and Usage
+// Reports (`1.0`) are still supported when creating an account with
+// `exportVersion: "1.0"`, though this endpoint only returns the
+// structured specification for CUR 2.0 Data Exports (`export.dataExport`)
+// and does not expose a legacy CUR 1.0 format definition. Once the role,
+// policies and the export exist, create the account with `exportName` and
+// `readyToActivate: true`. Read-only; `dryRun=true` returns the same
 // response with `X-Dry-Run: true`.
 //
 // Takes a body of the `application/json` content type.
@@ -9113,7 +9608,9 @@ func (c *Client) PatchAzureBillingSubscriptionWithApplicationMergePatchPlusJSONB
 // With `dryRun=true` the call answers `200` with what it would return,
 // after the same checks, without recording the connection or queuing its
 // activation. Like requirements, it reserves the customer's DoiT service
-// account when none is reserved yet.
+// account when none is reserved yet, and returns
+// `409 onboarding.billing_reader_mismatch` when DoiT's record of that
+// account is inconsistent.
 //
 // Takes any type of body and a specified content type.
 //
@@ -9154,7 +9651,9 @@ func (c *Client) CreateGcpBillingAccountWithBody(ctx context.Context, params *Cr
 // With `dryRun=true` the call answers `200` with what it would return,
 // after the same checks, without recording the connection or queuing its
 // activation. Like requirements, it reserves the customer's DoiT service
-// account when none is reserved yet.
+// account when none is reserved yet, and returns
+// `409 onboarding.billing_reader_mismatch` when DoiT's record of that
+// account is inconsistent.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -9225,6 +9724,10 @@ func (c *Client) GetGcpBillingAccount(ctx context.Context, id GcpBillingAccountI
 // The first call for a customer reserves its DoiT service account, as
 // the Console does when onboarding starts; every later call, dry run or
 // not, returns the same account and changes nothing.
+//
+// Returns `409 onboarding.billing_reader_mismatch` when DoiT's record of
+// the customer's DoiT service account is inconsistent. Retrying does not
+// help: contact DoiT support.
 //
 // Corresponds with POST /onboarding/v2/billing/gcp/requirements (the `ResolveGcpBillingRequirements` operationId).
 func (c *Client) ResolveGcpBillingRequirements(ctx context.Context, params *ResolveGcpBillingRequirementsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -9667,6 +10170,12 @@ func (c *Client) ListGcpCloudConnectConnections(ctx context.Context, params *Lis
 // `200` with `GcpCloudConnectConnectionPreview` and `X-Dry-Run: true`, or
 // `422 onboarding.registration_gate_failed` if a gate fails.
 //
+// The service account's description must contain, on its own line, the
+// marker that `resolveGcpCloudConnectRequirements` returns in
+// `identity.customerBinding`. Without it, or with another customer's
+// marker, the request returns `422 onboarding.registration_gate_failed`
+// with the detail `gcp_identity_ownership_required`.
+//
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /onboarding/v2/cloud-connect/gcp/connections (the `CreateGcpCloudConnectConnection` operationId).
@@ -9694,6 +10203,12 @@ func (c *Client) CreateGcpCloudConnectConnectionWithBody(ctx context.Context, pa
 // authentication and permission checks without persisting and returns
 // `200` with `GcpCloudConnectConnectionPreview` and `X-Dry-Run: true`, or
 // `422 onboarding.registration_gate_failed` if a gate fails.
+//
+// The service account's description must contain, on its own line, the
+// marker that `resolveGcpCloudConnectRequirements` returns in
+// `identity.customerBinding`. Without it, or with another customer's
+// marker, the request returns `422 onboarding.registration_gate_failed`
+// with the detail `gcp_identity_ownership_required`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -9794,6 +10309,35 @@ func (c *Client) UpdateGcpCloudConnectConnectionWithApplicationMergePatchPlusJSO
 // account delegation, scoped IAM permissions, and setup artifacts for a
 // GCP organization, project, or BigQuery dataset. Read-only.
 //
+// `identity.customerBinding` is a marker
+// (`doit-cloud-connect-owner:<sha256>`) that binds the service account
+// to the DoiT customer. It is not a credential and does not change
+// between calls. Put it on its own line in the service account's
+// description before registering the connection.
+//
+// The `gcp-gcloud-setup` artifact returns the values to set up in
+// `parameters`:
+//   - `schemaVersion` (number) — version of this set of keys, currently `2`.
+//   - `scopeKind` — the requested scope kind.
+//   - `projectId` — project that hosts the service account.
+//   - `serviceAccountId` — service account ID, the part of its email before `@`.
+//   - `customerBinding` — the same marker as `identity.customerBinding`.
+//   - `roleId` — ID of the custom IAM role granted to the service account on the organization, project or dataset.
+//   - `permissions` (array of strings) — IAM permissions of that role.
+//   - `impersonationMember` — DoiT principal to grant `roles/iam.serviceAccountTokenCreator` on the service account.
+//   - `descriptorFile` — file name the setup script writes the service account descriptor to.
+//   - `organizationId` — the requested organization. Organization scope only.
+//   - `datasetId` — the requested BigQuery dataset. Dataset scope only.
+//   - `enableServices` (array of strings) — Google Cloud APIs to enable in the service account's project. Organization and project scopes only.
+//   - `prerequisiteRoleId` — ID of a second custom IAM role, granted to the service account on the project. Dataset scope only, when a
+//     selected feature needs project permissions.
+//   - `prerequisitePermissions` (array of strings) — IAM permissions of that second role.
+//
+// `identity.customerBinding` and `parameters` are returned only when the
+// artifact's `requirementsSatisfied` is `true`. They are omitted
+// otherwise, for example when no `featureIds` are selected or a selected
+// feature is not in the customer's plan.
+//
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /onboarding/v2/cloud-connect/gcp/requirements (the `ResolveGcpCloudConnectRequirements` operationId).
@@ -9814,6 +10358,35 @@ func (c *Client) ResolveGcpCloudConnectRequirementsWithBody(ctx context.Context,
 // Resolves customer-specific Google Cloud prerequisites, keyless service
 // account delegation, scoped IAM permissions, and setup artifacts for a
 // GCP organization, project, or BigQuery dataset. Read-only.
+//
+// `identity.customerBinding` is a marker
+// (`doit-cloud-connect-owner:<sha256>`) that binds the service account
+// to the DoiT customer. It is not a credential and does not change
+// between calls. Put it on its own line in the service account's
+// description before registering the connection.
+//
+// The `gcp-gcloud-setup` artifact returns the values to set up in
+// `parameters`:
+//   - `schemaVersion` (number) — version of this set of keys, currently `2`.
+//   - `scopeKind` — the requested scope kind.
+//   - `projectId` — project that hosts the service account.
+//   - `serviceAccountId` — service account ID, the part of its email before `@`.
+//   - `customerBinding` — the same marker as `identity.customerBinding`.
+//   - `roleId` — ID of the custom IAM role granted to the service account on the organization, project or dataset.
+//   - `permissions` (array of strings) — IAM permissions of that role.
+//   - `impersonationMember` — DoiT principal to grant `roles/iam.serviceAccountTokenCreator` on the service account.
+//   - `descriptorFile` — file name the setup script writes the service account descriptor to.
+//   - `organizationId` — the requested organization. Organization scope only.
+//   - `datasetId` — the requested BigQuery dataset. Dataset scope only.
+//   - `enableServices` (array of strings) — Google Cloud APIs to enable in the service account's project. Organization and project scopes only.
+//   - `prerequisiteRoleId` — ID of a second custom IAM role, granted to the service account on the project. Dataset scope only, when a
+//     selected feature needs project permissions.
+//   - `prerequisitePermissions` (array of strings) — IAM permissions of that second role.
+//
+// `identity.customerBinding` and `parameters` are returned only when the
+// artifact's `requirementsSatisfied` is `true`. They are omitted
+// otherwise, for example when no `featureIds` are selected or a selected
+// feature is not in the customer's plan.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -12917,14 +13490,21 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns what DoiT needs in an AWS management (payer) account to
 	// onboard its billing without the CloudFormation stack, for example with
-	// Terraform: the IAM role to create (`roleName`), the external ID its
-	// trust policy requires (`externalId`), the trust policy document
-	// (`trustPolicyDocument`), the permission policies to attach to the role
+	// Terraform: the IAM role to create (`roleName`, `rolePath`,
+	// `roleDescription`), the external ID its trust policy requires
+	// (`externalId`), the trust policy document (`trustPolicyDocument`), the
+	// customer managed permission policies to attach to the role
 	// (`policies`), with their resources scoped to `accountId` and
-	// `s3Bucket`, and the steps to take in AWS (`prerequisites`). The role
-	// and policies are the ones the stack that `createAwsBillingAccount`
-	// returns would create. Once the role, policies and the export exist,
-	// create the account with `exportName` and `readyToActivate: true`. Read-only; `dryRun=true` returns the same
+	// `s3Bucket`, the recommended CUR 2.0 Data Export configuration and
+	// bucket delivery policy (`export`), and the steps to take in AWS
+	// (`prerequisites`). The role and policies match those created by the
+	// stack returned by `createAwsBillingAccount`. Legacy Cost and Usage
+	// Reports (`1.0`) are still supported when creating an account with
+	// `exportVersion: "1.0"`, though this endpoint only returns the
+	// structured specification for CUR 2.0 Data Exports (`export.dataExport`)
+	// and does not expose a legacy CUR 1.0 format definition. Once the role,
+	// policies and the export exist, create the account with `exportName` and
+	// `readyToActivate: true`. Read-only; `dryRun=true` returns the same
 	// response with `X-Dry-Run: true`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -12936,14 +13516,21 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns what DoiT needs in an AWS management (payer) account to
 	// onboard its billing without the CloudFormation stack, for example with
-	// Terraform: the IAM role to create (`roleName`), the external ID its
-	// trust policy requires (`externalId`), the trust policy document
-	// (`trustPolicyDocument`), the permission policies to attach to the role
+	// Terraform: the IAM role to create (`roleName`, `rolePath`,
+	// `roleDescription`), the external ID its trust policy requires
+	// (`externalId`), the trust policy document (`trustPolicyDocument`), the
+	// customer managed permission policies to attach to the role
 	// (`policies`), with their resources scoped to `accountId` and
-	// `s3Bucket`, and the steps to take in AWS (`prerequisites`). The role
-	// and policies are the ones the stack that `createAwsBillingAccount`
-	// returns would create. Once the role, policies and the export exist,
-	// create the account with `exportName` and `readyToActivate: true`. Read-only; `dryRun=true` returns the same
+	// `s3Bucket`, the recommended CUR 2.0 Data Export configuration and
+	// bucket delivery policy (`export`), and the steps to take in AWS
+	// (`prerequisites`). The role and policies match those created by the
+	// stack returned by `createAwsBillingAccount`. Legacy Cost and Usage
+	// Reports (`1.0`) are still supported when creating an account with
+	// `exportVersion: "1.0"`, though this endpoint only returns the
+	// structured specification for CUR 2.0 Data Exports (`export.dataExport`)
+	// and does not expose a legacy CUR 1.0 format definition. Once the role,
+	// policies and the export exist, create the account with `exportName` and
+	// `readyToActivate: true`. Read-only; `dryRun=true` returns the same
 	// response with `X-Dry-Run: true`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -13102,7 +13689,9 @@ type ClientWithResponsesInterface interface {
 	// With `dryRun=true` the call answers `200` with what it would return,
 	// after the same checks, without recording the connection or queuing its
 	// activation. Like requirements, it reserves the customer's DoiT service
-	// account when none is reserved yet.
+	// account when none is reserved yet, and returns
+	// `409 onboarding.billing_reader_mismatch` when DoiT's record of that
+	// account is inconsistent.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -13133,7 +13722,9 @@ type ClientWithResponsesInterface interface {
 	// With `dryRun=true` the call answers `200` with what it would return,
 	// after the same checks, without recording the connection or queuing its
 	// activation. Like requirements, it reserves the customer's DoiT service
-	// account when none is reserved yet.
+	// account when none is reserved yet, and returns
+	// `409 onboarding.billing_reader_mismatch` when DoiT's record of that
+	// account is inconsistent.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -13178,6 +13769,10 @@ type ClientWithResponsesInterface interface {
 	// The first call for a customer reserves its DoiT service account, as
 	// the Console does when onboarding starts; every later call, dry run or
 	// not, returns the same account and changes nothing.
+	//
+	// Returns `409 onboarding.billing_reader_mismatch` when DoiT's record of
+	// the customer's DoiT service account is inconsistent. Retrying does not
+	// help: contact DoiT support.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -13436,6 +14031,12 @@ type ClientWithResponsesInterface interface {
 	// `200` with `GcpCloudConnectConnectionPreview` and `X-Dry-Run: true`, or
 	// `422 onboarding.registration_gate_failed` if a gate fails.
 	//
+	// The service account's description must contain, on its own line, the
+	// marker that `resolveGcpCloudConnectRequirements` returns in
+	// `identity.customerBinding`. Without it, or with another customer's
+	// marker, the request returns `422 onboarding.registration_gate_failed`
+	// with the detail `gcp_identity_ownership_required`.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /onboarding/v2/cloud-connect/gcp/connections (the `CreateGcpCloudConnectConnection` operationId).
@@ -13453,6 +14054,12 @@ type ClientWithResponsesInterface interface {
 	// authentication and permission checks without persisting and returns
 	// `200` with `GcpCloudConnectConnectionPreview` and `X-Dry-Run: true`, or
 	// `422 onboarding.registration_gate_failed` if a gate fails.
+	//
+	// The service account's description must contain, on its own line, the
+	// marker that `resolveGcpCloudConnectRequirements` returns in
+	// `identity.customerBinding`. Without it, or with another customer's
+	// marker, the request returns `422 onboarding.registration_gate_failed`
+	// with the detail `gcp_identity_ownership_required`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -13507,6 +14114,35 @@ type ClientWithResponsesInterface interface {
 	// account delegation, scoped IAM permissions, and setup artifacts for a
 	// GCP organization, project, or BigQuery dataset. Read-only.
 	//
+	// `identity.customerBinding` is a marker
+	// (`doit-cloud-connect-owner:<sha256>`) that binds the service account
+	// to the DoiT customer. It is not a credential and does not change
+	// between calls. Put it on its own line in the service account's
+	// description before registering the connection.
+	//
+	// The `gcp-gcloud-setup` artifact returns the values to set up in
+	// `parameters`:
+	// - `schemaVersion` (number) — version of this set of keys, currently `2`.
+	// - `scopeKind` — the requested scope kind.
+	// - `projectId` — project that hosts the service account.
+	// - `serviceAccountId` — service account ID, the part of its email before `@`.
+	// - `customerBinding` — the same marker as `identity.customerBinding`.
+	// - `roleId` — ID of the custom IAM role granted to the service account on the organization, project or dataset.
+	// - `permissions` (array of strings) — IAM permissions of that role.
+	// - `impersonationMember` — DoiT principal to grant `roles/iam.serviceAccountTokenCreator` on the service account.
+	// - `descriptorFile` — file name the setup script writes the service account descriptor to.
+	// - `organizationId` — the requested organization. Organization scope only.
+	// - `datasetId` — the requested BigQuery dataset. Dataset scope only.
+	// - `enableServices` (array of strings) — Google Cloud APIs to enable in the service account's project. Organization and project scopes only.
+	// - `prerequisiteRoleId` — ID of a second custom IAM role, granted to the service account on the project. Dataset scope only, when a
+	//   selected feature needs project permissions.
+	// - `prerequisitePermissions` (array of strings) — IAM permissions of that second role.
+	//
+	// `identity.customerBinding` and `parameters` are returned only when the
+	// artifact's `requirementsSatisfied` is `true`. They are omitted
+	// otherwise, for example when no `featureIds` are selected or a selected
+	// feature is not in the customer's plan.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /onboarding/v2/cloud-connect/gcp/requirements (the `ResolveGcpCloudConnectRequirements` operationId).
@@ -13517,6 +14153,35 @@ type ClientWithResponsesInterface interface {
 	// Resolves customer-specific Google Cloud prerequisites, keyless service
 	// account delegation, scoped IAM permissions, and setup artifacts for a
 	// GCP organization, project, or BigQuery dataset. Read-only.
+	//
+	// `identity.customerBinding` is a marker
+	// (`doit-cloud-connect-owner:<sha256>`) that binds the service account
+	// to the DoiT customer. It is not a credential and does not change
+	// between calls. Put it on its own line in the service account's
+	// description before registering the connection.
+	//
+	// The `gcp-gcloud-setup` artifact returns the values to set up in
+	// `parameters`:
+	// - `schemaVersion` (number) — version of this set of keys, currently `2`.
+	// - `scopeKind` — the requested scope kind.
+	// - `projectId` — project that hosts the service account.
+	// - `serviceAccountId` — service account ID, the part of its email before `@`.
+	// - `customerBinding` — the same marker as `identity.customerBinding`.
+	// - `roleId` — ID of the custom IAM role granted to the service account on the organization, project or dataset.
+	// - `permissions` (array of strings) — IAM permissions of that role.
+	// - `impersonationMember` — DoiT principal to grant `roles/iam.serviceAccountTokenCreator` on the service account.
+	// - `descriptorFile` — file name the setup script writes the service account descriptor to.
+	// - `organizationId` — the requested organization. Organization scope only.
+	// - `datasetId` — the requested BigQuery dataset. Dataset scope only.
+	// - `enableServices` (array of strings) — Google Cloud APIs to enable in the service account's project. Organization and project scopes only.
+	// - `prerequisiteRoleId` — ID of a second custom IAM role, granted to the service account on the project. Dataset scope only, when a
+	//   selected feature needs project permissions.
+	// - `prerequisitePermissions` (array of strings) — IAM permissions of that second role.
+	//
+	// `identity.customerBinding` and `parameters` are returned only when the
+	// artifact's `requirementsSatisfied` is `true`. They are omitted
+	// otherwise, for example when no `featureIds` are selected or a selected
+	// feature is not in the customer's plan.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -16602,6 +17267,15 @@ type ResolveGcpBillingRequirementsResp403Headers struct {
 	XRateLimitReset     *int
 }
 
+// ResolveGcpBillingRequirementsResp409Headers the declared response headers of an HTTP 409 response for ResolveGcpBillingRequirements
+type ResolveGcpBillingRequirementsResp409Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
 // ResolveGcpBillingRequirementsResp429Headers the declared response headers of an HTTP 429 response for ResolveGcpBillingRequirements
 type ResolveGcpBillingRequirementsResp429Headers struct {
 	ContentLanguage     *string
@@ -16642,6 +17316,8 @@ type ResolveGcpBillingRequirementsResp struct {
 	ApplicationproblemJSON401 *Unauthorized
 	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
 	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *GcpBillingReaderMismatch
 	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
 	ApplicationproblemJSON429 *RateLimited
 	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
@@ -16656,6 +17332,8 @@ type ResolveGcpBillingRequirementsResp struct {
 	Headers401 *ResolveGcpBillingRequirementsResp401Headers
 	// Headers403 the parsed response headers for an HTTP 403 response
 	Headers403 *ResolveGcpBillingRequirementsResp403Headers
+	// Headers409 the parsed response headers for an HTTP 409 response
+	Headers409 *ResolveGcpBillingRequirementsResp409Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *ResolveGcpBillingRequirementsResp429Headers
 	// Headers500 the parsed response headers for an HTTP 500 response
@@ -16682,6 +17360,11 @@ func (r ResolveGcpBillingRequirementsResp) GetApplicationproblemJSON401() *Unaut
 // GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
 func (r ResolveGcpBillingRequirementsResp) GetApplicationproblemJSON403() *Forbidden {
 	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r ResolveGcpBillingRequirementsResp) GetApplicationproblemJSON409() *GcpBillingReaderMismatch {
+	return r.ApplicationproblemJSON409
 }
 
 // GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
@@ -21163,14 +21846,21 @@ func (c *ClientWithResponses) GetAwsBillingAccountWithResponse(ctx context.Conte
 //
 // Returns what DoiT needs in an AWS management (payer) account to
 // onboard its billing without the CloudFormation stack, for example with
-// Terraform: the IAM role to create (`roleName`), the external ID its
-// trust policy requires (`externalId`), the trust policy document
-// (`trustPolicyDocument`), the permission policies to attach to the role
+// Terraform: the IAM role to create (`roleName`, `rolePath`,
+// `roleDescription`), the external ID its trust policy requires
+// (`externalId`), the trust policy document (`trustPolicyDocument`), the
+// customer managed permission policies to attach to the role
 // (`policies`), with their resources scoped to `accountId` and
-// `s3Bucket`, and the steps to take in AWS (`prerequisites`). The role
-// and policies are the ones the stack that `createAwsBillingAccount`
-// returns would create. Once the role, policies and the export exist,
-// create the account with `exportName` and `readyToActivate: true`. Read-only; `dryRun=true` returns the same
+// `s3Bucket`, the recommended CUR 2.0 Data Export configuration and
+// bucket delivery policy (`export`), and the steps to take in AWS
+// (`prerequisites`). The role and policies match those created by the
+// stack returned by `createAwsBillingAccount`. Legacy Cost and Usage
+// Reports (`1.0`) are still supported when creating an account with
+// `exportVersion: "1.0"`, though this endpoint only returns the
+// structured specification for CUR 2.0 Data Exports (`export.dataExport`)
+// and does not expose a legacy CUR 1.0 format definition. Once the role,
+// policies and the export exist, create the account with `exportName` and
+// `readyToActivate: true`. Read-only; `dryRun=true` returns the same
 // response with `X-Dry-Run: true`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -21188,14 +21878,21 @@ func (c *ClientWithResponses) ResolveAwsBillingRequirementsWithBodyWithResponse(
 //
 // Returns what DoiT needs in an AWS management (payer) account to
 // onboard its billing without the CloudFormation stack, for example with
-// Terraform: the IAM role to create (`roleName`), the external ID its
-// trust policy requires (`externalId`), the trust policy document
-// (`trustPolicyDocument`), the permission policies to attach to the role
+// Terraform: the IAM role to create (`roleName`, `rolePath`,
+// `roleDescription`), the external ID its trust policy requires
+// (`externalId`), the trust policy document (`trustPolicyDocument`), the
+// customer managed permission policies to attach to the role
 // (`policies`), with their resources scoped to `accountId` and
-// `s3Bucket`, and the steps to take in AWS (`prerequisites`). The role
-// and policies are the ones the stack that `createAwsBillingAccount`
-// returns would create. Once the role, policies and the export exist,
-// create the account with `exportName` and `readyToActivate: true`. Read-only; `dryRun=true` returns the same
+// `s3Bucket`, the recommended CUR 2.0 Data Export configuration and
+// bucket delivery policy (`export`), and the steps to take in AWS
+// (`prerequisites`). The role and policies match those created by the
+// stack returned by `createAwsBillingAccount`. Legacy Cost and Usage
+// Reports (`1.0`) are still supported when creating an account with
+// `exportVersion: "1.0"`, though this endpoint only returns the
+// structured specification for CUR 2.0 Data Exports (`export.dataExport`)
+// and does not expose a legacy CUR 1.0 format definition. Once the role,
+// policies and the export exist, create the account with `exportName` and
+// `readyToActivate: true`. Read-only; `dryRun=true` returns the same
 // response with `X-Dry-Run: true`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -21408,7 +22105,9 @@ func (c *ClientWithResponses) PatchAzureBillingSubscriptionWithApplicationMergeP
 // With `dryRun=true` the call answers `200` with what it would return,
 // after the same checks, without recording the connection or queuing its
 // activation. Like requirements, it reserves the customer's DoiT service
-// account when none is reserved yet.
+// account when none is reserved yet, and returns
+// `409 onboarding.billing_reader_mismatch` when DoiT's record of that
+// account is inconsistent.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -21445,7 +22144,9 @@ func (c *ClientWithResponses) CreateGcpBillingAccountWithBodyWithResponse(ctx co
 // With `dryRun=true` the call answers `200` with what it would return,
 // after the same checks, without recording the connection or queuing its
 // activation. Like requirements, it reserves the customer's DoiT service
-// account when none is reserved yet.
+// account when none is reserved yet, and returns
+// `409 onboarding.billing_reader_mismatch` when DoiT's record of that
+// account is inconsistent.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -21508,6 +22209,10 @@ func (c *ClientWithResponses) GetGcpBillingAccountWithResponse(ctx context.Conte
 // The first call for a customer reserves its DoiT service account, as
 // the Console does when onboarding starts; every later call, dry run or
 // not, returns the same account and changes nothing.
+//
+// Returns `409 onboarding.billing_reader_mismatch` when DoiT's record of
+// the customer's DoiT service account is inconsistent. Retrying does not
+// help: contact DoiT support.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -21886,6 +22591,12 @@ func (c *ClientWithResponses) ListGcpCloudConnectConnectionsWithResponse(ctx con
 // `200` with `GcpCloudConnectConnectionPreview` and `X-Dry-Run: true`, or
 // `422 onboarding.registration_gate_failed` if a gate fails.
 //
+// The service account's description must contain, on its own line, the
+// marker that `resolveGcpCloudConnectRequirements` returns in
+// `identity.customerBinding`. Without it, or with another customer's
+// marker, the request returns `422 onboarding.registration_gate_failed`
+// with the detail `gcp_identity_ownership_required`.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /onboarding/v2/cloud-connect/gcp/connections (the `CreateGcpCloudConnectConnection` operationId).
@@ -21909,6 +22620,12 @@ func (c *ClientWithResponses) CreateGcpCloudConnectConnectionWithBodyWithRespons
 // authentication and permission checks without persisting and returns
 // `200` with `GcpCloudConnectConnectionPreview` and `X-Dry-Run: true`, or
 // `422 onboarding.registration_gate_failed` if a gate fails.
+//
+// The service account's description must contain, on its own line, the
+// marker that `resolveGcpCloudConnectRequirements` returns in
+// `identity.customerBinding`. Without it, or with another customer's
+// marker, the request returns `422 onboarding.registration_gate_failed`
+// with the detail `gcp_identity_ownership_required`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -21993,6 +22710,35 @@ func (c *ClientWithResponses) UpdateGcpCloudConnectConnectionWithApplicationMerg
 // account delegation, scoped IAM permissions, and setup artifacts for a
 // GCP organization, project, or BigQuery dataset. Read-only.
 //
+// `identity.customerBinding` is a marker
+// (`doit-cloud-connect-owner:<sha256>`) that binds the service account
+// to the DoiT customer. It is not a credential and does not change
+// between calls. Put it on its own line in the service account's
+// description before registering the connection.
+//
+// The `gcp-gcloud-setup` artifact returns the values to set up in
+// `parameters`:
+//   - `schemaVersion` (number) — version of this set of keys, currently `2`.
+//   - `scopeKind` — the requested scope kind.
+//   - `projectId` — project that hosts the service account.
+//   - `serviceAccountId` — service account ID, the part of its email before `@`.
+//   - `customerBinding` — the same marker as `identity.customerBinding`.
+//   - `roleId` — ID of the custom IAM role granted to the service account on the organization, project or dataset.
+//   - `permissions` (array of strings) — IAM permissions of that role.
+//   - `impersonationMember` — DoiT principal to grant `roles/iam.serviceAccountTokenCreator` on the service account.
+//   - `descriptorFile` — file name the setup script writes the service account descriptor to.
+//   - `organizationId` — the requested organization. Organization scope only.
+//   - `datasetId` — the requested BigQuery dataset. Dataset scope only.
+//   - `enableServices` (array of strings) — Google Cloud APIs to enable in the service account's project. Organization and project scopes only.
+//   - `prerequisiteRoleId` — ID of a second custom IAM role, granted to the service account on the project. Dataset scope only, when a
+//     selected feature needs project permissions.
+//   - `prerequisitePermissions` (array of strings) — IAM permissions of that second role.
+//
+// `identity.customerBinding` and `parameters` are returned only when the
+// artifact's `requirementsSatisfied` is `true`. They are omitted
+// otherwise, for example when no `featureIds` are selected or a selected
+// feature is not in the customer's plan.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /onboarding/v2/cloud-connect/gcp/requirements (the `ResolveGcpCloudConnectRequirements` operationId).
@@ -22009,6 +22755,35 @@ func (c *ClientWithResponses) ResolveGcpCloudConnectRequirementsWithBodyWithResp
 // Resolves customer-specific Google Cloud prerequisites, keyless service
 // account delegation, scoped IAM permissions, and setup artifacts for a
 // GCP organization, project, or BigQuery dataset. Read-only.
+//
+// `identity.customerBinding` is a marker
+// (`doit-cloud-connect-owner:<sha256>`) that binds the service account
+// to the DoiT customer. It is not a credential and does not change
+// between calls. Put it on its own line in the service account's
+// description before registering the connection.
+//
+// The `gcp-gcloud-setup` artifact returns the values to set up in
+// `parameters`:
+//   - `schemaVersion` (number) — version of this set of keys, currently `2`.
+//   - `scopeKind` — the requested scope kind.
+//   - `projectId` — project that hosts the service account.
+//   - `serviceAccountId` — service account ID, the part of its email before `@`.
+//   - `customerBinding` — the same marker as `identity.customerBinding`.
+//   - `roleId` — ID of the custom IAM role granted to the service account on the organization, project or dataset.
+//   - `permissions` (array of strings) — IAM permissions of that role.
+//   - `impersonationMember` — DoiT principal to grant `roles/iam.serviceAccountTokenCreator` on the service account.
+//   - `descriptorFile` — file name the setup script writes the service account descriptor to.
+//   - `organizationId` — the requested organization. Organization scope only.
+//   - `datasetId` — the requested BigQuery dataset. Dataset scope only.
+//   - `enableServices` (array of strings) — Google Cloud APIs to enable in the service account's project. Organization and project scopes only.
+//   - `prerequisiteRoleId` — ID of a second custom IAM role, granted to the service account on the project. Dataset scope only, when a
+//     selected feature needs project permissions.
+//   - `prerequisitePermissions` (array of strings) — IAM permissions of that second role.
+//
+// `identity.customerBinding` and `parameters` are returned only when the
+// artifact's `requirementsSatisfied` is `true`. They are omitted
+// otherwise, for example when no `featureIds` are selected or a selected
+// feature is not in the customer's plan.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -29114,6 +29889,13 @@ func ParseResolveGcpBillingRequirementsResp(rsp *http.Response) (*ResolveGcpBill
 		}
 		response.ApplicationproblemJSON403 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest GcpBillingReaderMismatch
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest RateLimited
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -29304,6 +30086,44 @@ func ParseResolveGcpBillingRequirementsResp(rsp *http.Response) (*ResolveGcpBill
 			headers.XRateLimitReset = &value
 		}
 		response.Headers403 = &headers
+	case rsp.StatusCode == 409:
+		var headers ResolveGcpBillingRequirementsResp409Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers409 = &headers
 	case rsp.StatusCode == 429:
 		var headers ResolveGcpBillingRequirementsResp429Headers
 		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {

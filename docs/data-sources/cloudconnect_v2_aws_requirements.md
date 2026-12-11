@@ -346,7 +346,7 @@ Read-Only:
 Read-Only:
 
 - `application_id` (String) DoiT multi-tenant Microsoft Entra application UUID for Azure Cloud Connect.
-- `customer_binding` (String) Required Azure role assignment description marker (`doit-cloud-connect:<sha256>`).
+- `customer_binding` (String) Required Azure role assignment description marker (`doit-cloud-connect:<sha256>`). For Google Cloud, the required service account description marker (`doit-cloud-connect-owner:<sha256>`).
 - `external_id` (String) Customer External ID for AWS IAM trust policy.
 - `findings` (Attributes List) (see [below for nested schema](#nestedatt--identity--findings))
 - `impersonation_principal` (String)

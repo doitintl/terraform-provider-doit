@@ -57,7 +57,8 @@ func (d *billingV2AzureSubscriptionsDataSource) Schema(ctx context.Context, _ da
 		"Without `max_results` every page is fetched; with it, a single page is returned together with the `page_token` of the next one. " +
 		"It lists connections made with `doit_billing_v2_azure_subscription` as well as in the DoiT console."
 
-	resp.Diagnostics.Append(setListPaginationDescriptions(ctx, &s, listRowCountTotal, "")...)
+	resp.Diagnostics.Append(setListPaginationDescriptions(ctx, &s, listRowCountTotal,
+		"An invalid `page_token` fails the read; read again without `page_token` to start over.")...)
 	setDataSourceAttributeDescriptions(s.Attributes, map[string]string{
 		"items": "The connections, with the same attributes as `doit_billing_v2_azure_subscription`.",
 	})
@@ -154,8 +155,9 @@ func (d *billingV2AzureSubscriptionsDataSource) Read(ctx context.Context, req da
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
-// listPage fetches one page and validates the response. A page_token that
-// cannot be decoded gets 400 pagination_token_invalid (checked 2026-12-11).
+// listPage fetches one page and validates the response. A page_token the API
+// did not issue, or one from another list, gets 400 pagination_token_invalid
+// (checked 2026-12-11).
 func (d *billingV2AzureSubscriptionsDataSource) listPage(ctx context.Context, params *modelsv2.ListAzureBillingSubscriptionsParams, diags *diag.Diagnostics) (*modelsv2.AzureBillingSubscriptionListResponse, bool) {
 	apiResp, err := d.client.ListAzureBillingSubscriptionsWithResponse(ctx, params)
 	if err != nil {

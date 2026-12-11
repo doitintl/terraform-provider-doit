@@ -3,15 +3,24 @@
 page_title: "doit_billing_v2_aws_requirements Data Source - terraform-provider-doit"
 subcategory: ""
 description: |-
-  Resolves what DoiT needs in an AWS management (payer) account to onboard its billing without the CloudFormation stack (onboarding API v2): the IAM role to create, the external ID and trust policy of the role, and the customer managed policies to attach to it, scoped to account_id and s3_bucket. The output is the same for the same inputs, and the read has no side effects.
-  Create the role and policies from the output with the aws provider (aws_iam_role, aws_iam_policy, aws_iam_role_policy_attachment), then the Data Export (or legacy Cost and Usage Report) writing to s3_bucket, then the billing account.
+  Resolves what DoiT needs in an AWS management (payer) account to onboard its billing without the CloudFormation stack (onboarding API v2): the IAM role to create with its path and description, the external ID and trust policy of the role, the customer managed policies to attach to it, scoped to account_id and s3_bucket, and the CUR 2.0 Data Export configuration, bucket encryption and bucket policy DoiT expects (export). The output is the same for the same inputs, and the read has no side effects.
+  With the aws provider, in this order:
+  Create the role and policies (aws_iam_role, aws_iam_policy, aws_iam_role_policy_attachment).Configure s3_bucket with SSE-S3 encryption (aws_s3_bucket_server_side_encryption_configuration) and the bucket policy of export.data_export (aws_s3_bucket_policy).Create the Data Export (aws_bcmdataexports_export) as export.data_export describes it.Create the billing account (doit_billing_v2_aws_account).
+  export describes a CUR 2.0 Data Export only. An account can still use a legacy Cost and Usage Report (CUR 1.0), but this data source does not describe one.
 ---
 
 # doit_billing_v2_aws_requirements (Data Source)
 
-Resolves what DoiT needs in an AWS management (payer) account to onboard its billing without the CloudFormation stack (onboarding API v2): the IAM role to create, the external ID and trust policy of the role, and the customer managed policies to attach to it, scoped to `account_id` and `s3_bucket`. The output is the same for the same inputs, and the read has no side effects.
+Resolves what DoiT needs in an AWS management (payer) account to onboard its billing without the CloudFormation stack (onboarding API v2): the IAM role to create with its path and description, the external ID and trust policy of the role, the customer managed policies to attach to it, scoped to `account_id` and `s3_bucket`, and the CUR 2.0 Data Export configuration, bucket encryption and bucket policy DoiT expects (`export`). The output is the same for the same inputs, and the read has no side effects.
 
-Create the role and policies from the output with the `aws` provider (`aws_iam_role`, `aws_iam_policy`, `aws_iam_role_policy_attachment`), then the Data Export (or legacy Cost and Usage Report) writing to `s3_bucket`, then the billing account.
+With the `aws` provider, in this order:
+
+1. Create the role and policies (`aws_iam_role`, `aws_iam_policy`, `aws_iam_role_policy_attachment`).
+2. Configure `s3_bucket` with SSE-S3 encryption (`aws_s3_bucket_server_side_encryption_configuration`) and the bucket policy of `export.data_export` (`aws_s3_bucket_policy`).
+3. Create the Data Export (`aws_bcmdataexports_export`) as `export.data_export` describes it.
+4. Create the billing account (`doit_billing_v2_aws_account`).
+
+`export` describes a CUR 2.0 Data Export only. An account can still use a legacy Cost and Usage Report (CUR 1.0), but this data source does not describe one.
 
 ## Example Usage
 
@@ -19,6 +28,8 @@ Create the role and policies from the output with the `aws` provider (`aws_iam_r
 # Resolve the IAM role DoiT needs in an AWS management (payer) account to
 # onboard its billing, and create it with the aws provider. The bucket is the
 # one the account's Data Export writes to; it does not need to exist yet.
+# doit_billing_v2_aws_account shows the whole onboarding, including the bucket
+# and the Data Export that `export` describes.
 data "doit_billing_v2_aws_requirements" "this" {
   account_id = "123456789012"
   s3_bucket  = "example-cur-bucket"
@@ -26,6 +37,8 @@ data "doit_billing_v2_aws_requirements" "this" {
 
 resource "aws_iam_role" "doit_billing" {
   name               = data.doit_billing_v2_aws_requirements.this.role_name
+  path               = data.doit_billing_v2_aws_requirements.this.role_path
+  description        = data.doit_billing_v2_aws_requirements.this.role_description
   assume_role_policy = data.doit_billing_v2_aws_requirements.this.trust_policy_document
 }
 
@@ -34,6 +47,7 @@ resource "aws_iam_policy" "doit_billing" {
   for_each = { for p in data.doit_billing_v2_aws_requirements.this.policies : p.name => p }
 
   name        = each.value.name
+  path        = each.value.path
   description = each.value.description
   policy      = each.value.document
 }
@@ -43,6 +57,11 @@ resource "aws_iam_role_policy_attachment" "doit_billing" {
 
   role       = aws_iam_role.doit_billing.name
   policy_arn = each.value.arn
+}
+
+# The columns the Data Export must select, at least.
+output "required_columns" {
+  value = data.doit_billing_v2_aws_requirements.this.export.data_export.required_columns
 }
 
 output "prerequisites" {
@@ -64,10 +83,13 @@ output "prerequisites" {
 
 ### Read-Only
 
+- `export` (Attributes) CUR 2.0 Data Export configuration DoiT recommends, and what the destination bucket needs: its server-side encryption and a bucket policy that lets AWS Data Exports write to it. (see [below for nested schema](#nestedatt--export))
 - `external_id` (String) External ID that the trust policy of the role requires: the DoiT customer ID.
 - `policies` (Attributes List) Permission policies to create as customer managed policies and attach to the role. Each `name` is the exact policy name, not a suffix. (see [below for nested schema](#nestedatt--policies))
-- `prerequisites` (List of String) Steps to take in AWS before creating the billing account with the role already in place.
+- `prerequisites` (List of String) Steps to take in AWS, in order, before creating the billing account.
+- `role_description` (String) Description to set on the role, the `description` of `aws_iam_role`.
 - `role_name` (String) The name of the IAM role to create.
+- `role_path` (String) IAM path to create the role at, the `path` of `aws_iam_role`.
 - `trust_policy_document` (String) Assume-role trust policy of the role, as a compact JSON string that can be used as `assume_role_policy` as it is. It names DoiT's principals and requires `external_id`.
 
 <a id="nestedatt--timeouts"></a>
@@ -78,6 +100,50 @@ Optional:
 - `read` (String) A string that can be [parsed as a duration](https://pkg.go.dev/time#ParseDuration) consisting of numbers and unit suffixes, such as "30s" or "2h45m". Valid time units are "s" (seconds), "m" (minutes), "h" (hours).
 
 
+<a id="nestedatt--export"></a>
+### Nested Schema for `export`
+
+Read-Only:
+
+- `data_export` (Attributes) Data Export (CUR 2.0) configuration for `aws_bcmdataexports_export`. DoiT enforces only `supported_formats` and `required_columns`; the other values are recommendations. (see [below for nested schema](#nestedatt--export--data_export))
+- `default_version` (String) Export version DoiT expects by default: `2.0`, a CUR 2.0 Data Export.
+- `s3encryption` (String) Server-side encryption `s3_bucket` must use, the `sse_algorithm` of `aws_s3_bucket_server_side_encryption_configuration`: `AES256` (SSE-S3), not a customer managed KMS key.
+
+<a id="nestedatt--export--data_export"></a>
+### Nested Schema for `export.data_export`
+
+Read-Only:
+
+- `output_type` (String) Recommended `output_type` of `s3_output_configurations`.
+- `overwrite` (String) Recommended `overwrite` of `s3_output_configurations`.
+- `recommended_format` (Attributes) File format and compression pair DoiT recommends. (see [below for nested schema](#nestedatt--export--data_export--recommended_format))
+- `refresh_cadence` (String) Recommended `frequency` of `refresh_cadence`.
+- `required_columns` (List of String) Columns the export's `SELECT` list must include, at least. DoiT finds the export only when it includes all of them; more columns are allowed.
+- `s3bucket_policy_document` (String) Bucket policy that lets AWS Data Exports write to `s3_bucket`, as a compact JSON string, scoped to `account_id` and the bucket. For a new bucket, use it as the `policy` of `aws_s3_bucket_policy` as it is. For a bucket that already has a policy, merge its `Statement` into that policy rather than replacing it.
+- `supported_formats` (Attributes List) File format and compression pairs DoiT can read. DoiT finds the export only with one of these pairs. (see [below for nested schema](#nestedatt--export--data_export--supported_formats))
+- `table` (String) Source table of the export, the table to select from in the `query_statement` of `aws_bcmdataexports_export`.
+- `table_configurations` (Map of String) Recommended table configuration of `table`, for `table_configurations` of `aws_bcmdataexports_export`. It holds only the keys DoiT recommends a value for, not every key the table accepts.
+
+<a id="nestedatt--export--data_export--recommended_format"></a>
+### Nested Schema for `export.data_export.recommended_format`
+
+Read-Only:
+
+- `compression` (String) Compression that goes with `format`, the `compression` of `s3_output_configurations`.
+- `format` (String) File format, the `format` of `s3_output_configurations` in `aws_bcmdataexports_export`.
+
+
+<a id="nestedatt--export--data_export--supported_formats"></a>
+### Nested Schema for `export.data_export.supported_formats`
+
+Read-Only:
+
+- `compression` (String) Compression that goes with `format`, the `compression` of `s3_output_configurations`.
+- `format` (String) File format, the `format` of `s3_output_configurations` in `aws_bcmdataexports_export`.
+
+
+
+
 <a id="nestedatt--policies"></a>
 ### Nested Schema for `policies`
 
@@ -86,3 +152,4 @@ Read-Only:
 - `description` (String) Description of the policy.
 - `document` (String) Policy document, as a compact JSON string that can be used as the `policy` of `aws_iam_policy` as it is.
 - `name` (String) Exact name of the customer managed policy.
+- `path` (String) IAM path to create the policy at, the `path` of `aws_iam_policy`.

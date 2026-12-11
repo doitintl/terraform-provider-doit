@@ -29,21 +29,44 @@ const testBillingV2AwsReqPath = "/onboarding/v2/billing/aws/requirements"
 // documents so that a mapping that re-encodes or normalizes them fails.
 const testBillingV2AwsReqResponse = `{
   "roleName": "doitintl_cmp",
+  "rolePath": "/",
+  "roleDescription": "DoiT International SaaS Console",
   "externalId": "EXAMPLECUSTOMERID",
   "trustPolicyDocument": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"Management\",\"Effect\":\"Allow\",\"Principal\":{\"AWS\":[\"arn:aws:iam::068664126052:role/doitintl_cmp_prod\"]},\"Action\":\"sts:AssumeRole\",\"Condition\":{\"StringEquals\":{\"sts:ExternalId\":\"EXAMPLECUSTOMERID\"}}}]}",
   "policies": [
     {
       "name": "doitintl_cmp",
+      "path": "/",
       "description": "DoiT billing onboarding permissions, a customer managed policy attached to the role.",
       "document": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"BillingBucket\",\"Effect\":\"Allow\",\"Action\":[\"s3:ListBucket\"],\"Resource\":\"arn:aws:s3:::example-cur-bucket\"}]}"
     },
     {
       "name": "doitintl_cmp_extra",
+      "path": "/doit/",
       "document": "{\"Version\":\"2012-10-17\",\"Statement\":[]}"
     }
   ],
+  "export": {
+    "defaultVersion": "2.0",
+    "s3Encryption": "AES256",
+    "dataExport": {
+      "table": "COST_AND_USAGE_REPORT",
+      "supportedFormats": [
+        {"format": "PARQUET", "compression": "PARQUET"},
+        {"format": "TEXT_OR_CSV", "compression": "GZIP"}
+      ],
+      "recommendedFormat": {"format": "PARQUET", "compression": "PARQUET"},
+      "overwrite": "OVERWRITE_REPORT",
+      "outputType": "CUSTOM",
+      "refreshCadence": "SYNCHRONOUS",
+      "tableConfigurations": {"TIME_GRANULARITY": "HOURLY", "INCLUDE_RESOURCES": "TRUE"},
+      "requiredColumns": ["line_item_usage_account_id", "product", "tags"],
+      "s3BucketPolicyDocument": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"AllowDataExportsToWriteAndCheckPolicy\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"bcm-data-exports.amazonaws.com\"}}]}"
+    }
+  },
   "prerequisites": [
-    "Create the IAM role doitintl_cmp with trustPolicyDocument.",
+    "Create the IAM role doitintl_cmp at path / with trustPolicyDocument.",
+    "Configure s3Bucket with SSE-S3 (AES256) encryption.",
     "Create a Data Export (2.0) writing to s3Bucket."
   ]
 }`
@@ -139,43 +162,133 @@ func TestBillingV2AwsRequirementsRead_RequestAndMapping(t *testing.T) {
 		"s3_bucket":             "example-cur-bucket",
 		"timeouts":              nil,
 		"role_name":             "doitintl_cmp",
+		"role_path":             "/",
+		"role_description":      "DoiT International SaaS Console",
 		"external_id":           "EXAMPLECUSTOMERID",
 		"trust_policy_document": `{"Version":"2012-10-17","Statement":[{"Sid":"Management","Effect":"Allow","Principal":{"AWS":["arn:aws:iam::068664126052:role/doitintl_cmp_prod"]},"Action":"sts:AssumeRole","Condition":{"StringEquals":{"sts:ExternalId":"EXAMPLECUSTOMERID"}}}]}`,
 		"policies": []any{
 			map[string]any{
 				"name":        "doitintl_cmp",
+				"path":        "/",
 				"description": "DoiT billing onboarding permissions, a customer managed policy attached to the role.",
 				"document":    `{"Version":"2012-10-17","Statement":[{"Sid":"BillingBucket","Effect":"Allow","Action":["s3:ListBucket"],"Resource":"arn:aws:s3:::example-cur-bucket"}]}`,
 			},
 			map[string]any{
 				"name":        "doitintl_cmp_extra",
+				"path":        "/doit/",
 				"description": nil,
 				"document":    `{"Version":"2012-10-17","Statement":[]}`,
 			},
 		},
+		"export": map[string]any{
+			"default_version": "2.0",
+			"s3encryption":    "AES256",
+			"data_export": map[string]any{
+				"table": "COST_AND_USAGE_REPORT",
+				"supported_formats": []any{
+					map[string]any{"format": "PARQUET", "compression": "PARQUET"},
+					map[string]any{"format": "TEXT_OR_CSV", "compression": "GZIP"},
+				},
+				"recommended_format":       map[string]any{"format": "PARQUET", "compression": "PARQUET"},
+				"overwrite":                "OVERWRITE_REPORT",
+				"output_type":              "CUSTOM",
+				"refresh_cadence":          "SYNCHRONOUS",
+				"table_configurations":     map[string]any{"TIME_GRANULARITY": "HOURLY", "INCLUDE_RESOURCES": "TRUE"},
+				"required_columns":         []any{"line_item_usage_account_id", "product", "tags"},
+				"s3bucket_policy_document": `{"Version":"2012-10-17","Statement":[{"Sid":"AllowDataExportsToWriteAndCheckPolicy","Effect":"Allow","Principal":{"Service":"bcm-data-exports.amazonaws.com"}}]}`,
+			},
+		},
 		"prerequisites": []any{
-			"Create the IAM role doitintl_cmp with trustPolicyDocument.",
+			"Create the IAM role doitintl_cmp at path / with trustPolicyDocument.",
+			"Configure s3Bucket with SSE-S3 (AES256) encryption.",
 			"Create a Data Export (2.0) writing to s3Bucket.",
 		},
 	}
 	assertCCV2ReqEqualJSON(t, "state", testCCV2ReqJSON(t, resp.State.Raw), want)
 }
 
-// TestBillingV2AwsRequirementsRead_EmptyLists checks that lists the API sends
-// empty are [] in state, not null, so they can be iterated.
+// TestBillingV2AwsRequirementsRead_EmptyLists checks that lists and maps the
+// API sends empty, null or not at all are [] and {} in state, not null, so they
+// can be iterated.
 func TestBillingV2AwsRequirementsRead_EmptyLists(t *testing.T) {
 	s := testBillingV2AwsReqSchema(t)
-	server := newTestBillingV2AwsReqServer(t, http.StatusOK, "application/json",
-		`{"roleName":"doitintl_cmp","externalId":"X","trustPolicyDocument":"{}","policies":[],"prerequisites":[]}`)
-	resp := testBillingV2AwsReqRead(t, server.Server, testCCV2ReqConfig(t, s, testBillingV2AwsReqInputs()))
-	if resp.Diagnostics.HasError() {
-		t.Fatal(resp.Diagnostics)
+	emptyDataExport := map[string]any{
+		"table": "COST_AND_USAGE_REPORT", "supported_formats": []any{}, "recommended_format": map[string]any{"format": "PARQUET", "compression": "PARQUET"},
+		"overwrite": "OVERWRITE_REPORT", "output_type": "CUSTOM", "refresh_cadence": "SYNCHRONOUS",
+		"table_configurations": map[string]any{}, "required_columns": []any{}, "s3bucket_policy_document": "{}",
 	}
-	assertCCV2ReqEqualJSON(t, "state", testCCV2ReqJSON(t, resp.State.Raw), map[string]any{
-		"account_id": "123456789012", "s3_bucket": "example-cur-bucket", "timeouts": nil,
-		"role_name": "doitintl_cmp", "external_id": "X", "trust_policy_document": "{}",
-		"policies": []any{}, "prerequisites": []any{},
-	})
+	for name, collections := range map[string]string{
+		"empty":   `"supportedFormats":[],"tableConfigurations":{},"requiredColumns":[]`,
+		"null":    `"supportedFormats":null,"tableConfigurations":null,"requiredColumns":null`,
+		"omitted": ``,
+	} {
+		t.Run(name, func(t *testing.T) {
+			if collections != "" {
+				collections += ","
+			}
+			server := newTestBillingV2AwsReqServer(t, http.StatusOK, "application/json",
+				`{"roleName":"doitintl_cmp","rolePath":"/","roleDescription":"D","externalId":"X","trustPolicyDocument":"{}","policies":[],`+
+					`"export":{"defaultVersion":"2.0","s3Encryption":"AES256","dataExport":{"table":"COST_AND_USAGE_REPORT",`+collections+
+					`"recommendedFormat":{"format":"PARQUET","compression":"PARQUET"},"overwrite":"OVERWRITE_REPORT","outputType":"CUSTOM",`+
+					`"refreshCadence":"SYNCHRONOUS","s3BucketPolicyDocument":"{}"}},"prerequisites":[]}`)
+			resp := testBillingV2AwsReqRead(t, server.Server, testCCV2ReqConfig(t, s, testBillingV2AwsReqInputs()))
+			if resp.Diagnostics.HasError() {
+				t.Fatal(resp.Diagnostics)
+			}
+			assertCCV2ReqEqualJSON(t, "state", testCCV2ReqJSON(t, resp.State.Raw), map[string]any{
+				"account_id": "123456789012", "s3_bucket": "example-cur-bucket", "timeouts": nil,
+				"role_name": "doitintl_cmp", "role_path": "/", "role_description": "D", "external_id": "X", "trust_policy_document": "{}",
+				"policies": []any{}, "prerequisites": []any{},
+				"export": map[string]any{"default_version": "2.0", "s3encryption": "AES256", "data_export": emptyDataExport},
+			})
+		})
+	}
+}
+
+// TestBillingV2AwsRequirementsRead_MissingExportObjects checks that a response
+// without one of the objects the spec requires (the generated model has
+// pointers for them) maps it to null instead of failing the read.
+func TestBillingV2AwsRequirementsRead_MissingExportObjects(t *testing.T) {
+	s := testBillingV2AwsReqSchema(t)
+	const base = `{"roleName":"doitintl_cmp","rolePath":"/","roleDescription":"D","externalId":"X","trustPolicyDocument":"{}",` +
+		`"policies":[],"prerequisites":[]`
+	for _, tc := range []struct {
+		name   string
+		export string
+		want   any
+	}{
+		{name: "export omitted", export: ``, want: nil},
+		{name: "export null", export: `,"export":null`, want: nil},
+		{
+			name:   "dataExport omitted",
+			export: `,"export":{"defaultVersion":"2.0","s3Encryption":"AES256"}`,
+			want:   map[string]any{"default_version": "2.0", "s3encryption": "AES256", "data_export": nil},
+		},
+		{
+			name: "recommendedFormat omitted",
+			export: `,"export":{"defaultVersion":"2.0","s3Encryption":"AES256","dataExport":{"table":"T",` +
+				`"supportedFormats":[{"format":"PARQUET","compression":"PARQUET"}],"overwrite":"O","outputType":"C","refreshCadence":"S",` +
+				`"tableConfigurations":{"K":"V"},"requiredColumns":["c"],"s3BucketPolicyDocument":"{}"}}`,
+			want: map[string]any{"default_version": "2.0", "s3encryption": "AES256", "data_export": map[string]any{
+				"table": "T", "supported_formats": []any{map[string]any{"format": "PARQUET", "compression": "PARQUET"}},
+				"recommended_format": nil, "overwrite": "O", "output_type": "C", "refresh_cadence": "S",
+				"table_configurations": map[string]any{"K": "V"}, "required_columns": []any{"c"}, "s3bucket_policy_document": "{}",
+			}},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := newTestBillingV2AwsReqServer(t, http.StatusOK, "application/json", base+tc.export+`}`)
+			resp := testBillingV2AwsReqRead(t, server.Server, testCCV2ReqConfig(t, s, testBillingV2AwsReqInputs()))
+			if resp.Diagnostics.HasError() {
+				t.Fatal(resp.Diagnostics)
+			}
+			assertCCV2ReqEqualJSON(t, "state", testCCV2ReqJSON(t, resp.State.Raw), map[string]any{
+				"account_id": "123456789012", "s3_bucket": "example-cur-bucket", "timeouts": nil,
+				"role_name": "doitintl_cmp", "role_path": "/", "role_description": "D", "external_id": "X", "trust_policy_document": "{}",
+				"policies": []any{}, "prerequisites": []any{}, "export": tc.want,
+			})
+		})
+	}
 }
 
 func TestBillingV2AwsRequirementsRead_Errors(t *testing.T) {
@@ -248,8 +361,9 @@ func TestBillingV2AwsRequirementsRead_Errors(t *testing.T) {
 func TestBillingV2AwsRequirementsRead_UnknownConfig(t *testing.T) {
 	s := testBillingV2AwsReqSchema(t)
 	results := map[string]any{
-		"role_name": testCCV2ReqUnknown, "external_id": testCCV2ReqUnknown, "trust_policy_document": testCCV2ReqUnknown,
-		"policies": testCCV2ReqUnknown, "prerequisites": testCCV2ReqUnknown,
+		"role_name": testCCV2ReqUnknown, "role_path": testCCV2ReqUnknown, "role_description": testCCV2ReqUnknown,
+		"external_id": testCCV2ReqUnknown, "trust_policy_document": testCCV2ReqUnknown,
+		"policies": testCCV2ReqUnknown, "export": testCCV2ReqUnknown, "prerequisites": testCCV2ReqUnknown,
 	}
 	unknownTimeouts := timeouts.Value{Object: types.ObjectValueMust(
 		map[string]attr.Type{"read": types.StringType},
@@ -302,9 +416,12 @@ func TestBillingV2AwsRequirementsSchema_Attributes(t *testing.T) {
 		"account_id":            {required: true},
 		"s3_bucket":             {required: true},
 		"role_name":             {computed: true},
+		"role_path":             {computed: true},
+		"role_description":      {computed: true},
 		"external_id":           {computed: true},
 		"trust_policy_document": {computed: true},
 		"policies":              {computed: true},
+		"export":                {computed: true},
 		"prerequisites":         {computed: true},
 		"timeouts":              {optional: true},
 	} {
@@ -317,7 +434,7 @@ func TestBillingV2AwsRequirementsSchema_Attributes(t *testing.T) {
 			t.Errorf("%s: required=%v optional=%v computed=%v, want %+v", name, a.IsRequired(), a.IsOptional(), a.IsComputed(), want)
 		}
 	}
-	if got, want := len(s.Attributes), 8; got != want {
+	if got, want := len(s.Attributes), 11; got != want {
 		t.Errorf("attributes = %d, want %d", got, want)
 	}
 
@@ -327,6 +444,51 @@ func TestBillingV2AwsRequirementsSchema_Attributes(t *testing.T) {
 	}
 	if got := policies.NestedObject.Attributes["name"].GetDescription(); strings.Contains(got, "suffix") {
 		t.Errorf("policies.name description %q describes a suffix; billing policy names are exact", got)
+	}
+	if _, ok := policies.NestedObject.Attributes["path"]; !ok {
+		t.Error("policies.path: missing")
+	}
+}
+
+// TestBillingV2AwsRequirementsSchema_ExportDescriptions checks the statements
+// the export descriptions make that the API documents: what DoiT enforces,
+// that required_columns is a minimum, and that the bucket policy is merged
+// into an existing one.
+func TestBillingV2AwsRequirementsSchema_ExportDescriptions(t *testing.T) {
+	s := testBillingV2AwsReqSchema(t)
+	export, ok := s.Attributes["export"].(schema.SingleNestedAttribute)
+	if !ok {
+		t.Fatalf("export is %T", s.Attributes["export"])
+	}
+	dataExport, ok := export.Attributes["data_export"].(schema.SingleNestedAttribute)
+	if !ok {
+		t.Fatalf("export.data_export is %T", export.Attributes["data_export"])
+	}
+	for _, tc := range []struct {
+		path        string
+		description string
+		want        []string
+	}{
+		{"export.s3encryption", export.Attributes["s3encryption"].GetMarkdownDescription(), []string{"`AES256`", "sse_algorithm"}},
+		{"export.data_export", export.Attributes["data_export"].GetMarkdownDescription(),
+			[]string{"enforces only `supported_formats` and `required_columns`", "recommendations"}},
+		{"export.data_export.required_columns", dataExport.Attributes["required_columns"].GetMarkdownDescription(),
+			[]string{"at least", "more columns are allowed"}},
+		{"export.data_export.s3bucket_policy_document", dataExport.Attributes["s3bucket_policy_document"].GetMarkdownDescription(),
+			[]string{"`aws_s3_bucket_policy`", "merge its `Statement`"}},
+	} {
+		for _, want := range tc.want {
+			if !strings.Contains(tc.description, want) {
+				t.Errorf("%s description %q does not contain %q", tc.path, tc.description, want)
+			}
+		}
+	}
+	// The generated descriptions are written for API clients; every
+	// attribute below export gets one that names the aws provider argument.
+	for name, a := range dataExport.Attributes {
+		if a.GetDescription() == "" {
+			t.Errorf("export.data_export.%s has no description", name)
+		}
 	}
 }
 

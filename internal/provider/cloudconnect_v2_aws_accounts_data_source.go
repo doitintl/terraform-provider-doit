@@ -57,7 +57,7 @@ func (d *cloudconnectV2AwsAccountsDataSource) Schema(ctx context.Context, _ data
 		"Without `max_results` every page is fetched; with it, a single page is returned together with the `page_token` of the next one. " +
 		"These are the same connections that `doit_cloudconnect_aws_account` reads."
 
-	resp.Diagnostics.Append(setListPaginationDescriptions(ctx, &s, listRowCountTotal, "")...)
+	resp.Diagnostics.Append(setListPaginationDescriptions(ctx, &s, listRowCountTotal, cloudconnectV2PageTokenNote)...)
 	setDataSourceAttributeDescriptions(s.Attributes, map[string]string{
 		"filter": cloudconnectV2FilterDescription(
 			"The keys are `accountId` (the 12-digit AWS account ID) and `featureIds` (connections whose `feature_ids` contain the feature).",

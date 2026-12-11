@@ -138,7 +138,9 @@ func (d *cloudconnectV2GcpRequirementsDataSource) Schema(ctx context.Context, _ 
 	// Cloud identity fields without a description.
 	identity := s.Attributes["identity"].(schema.SingleNestedAttribute) //nolint:forcetypeassert // The generated schema defines it.
 	for name, description := range map[string]string{
-		"customer_binding":           "Marker (`doit-cloud-connect-owner:<sha256>`) that ties the service account to your DoiT account. Set it as the description of the service account: DoiT refuses the registration without it. Null when `preconditions.status` is not `satisfied` or no `feature_ids` are selected.",
+		"customer_binding": "Marker (`doit-cloud-connect-owner:<sha256>`) that ties the service account to your DoiT account. It is not a credential and does not change between reads. " +
+			"Put it on its own line in the description of the service account (it can be the whole description): DoiT refuses the registration without it. " +
+			"Null unless the artifacts' `requirements_satisfied` is true, for example when no `feature_ids` are selected or a selected feature is not in your plan.",
 		"service_account_project_id": "Project that hosts the service account DoiT impersonates.",
 		"service_account_id":         "Account ID of the service account (the part of the email before `@`).",
 		"impersonation_principal":    "DoiT principal to grant `impersonation_role` on the service account, as an IAM member (`serviceAccount:<email>`).",
@@ -148,6 +150,22 @@ func (d *cloudconnectV2GcpRequirementsDataSource) Schema(ctx context.Context, _ 
 		a.Description, a.MarkdownDescription = description, description
 		identity.Attributes[name] = a
 	}
+
+	// The spec lists the keys of the gcp-gcloud-setup artifact's parameters in
+	// the operation description only; the schema keeps them free-form.
+	artifacts := s.Attributes["artifacts"].(schema.ListNestedAttribute) //nolint:forcetypeassert // The generated schema defines it.
+	setDataSourceAttributeDescriptions(artifacts.NestedObject.Attributes, map[string]string{
+		"parameters": "Values to set up, as a JSON object string; decode it with `jsondecode`. " +
+			"For the `gcp-gcloud-setup` artifact the keys are `schemaVersion` (currently `2`), `scopeKind`, `projectId` (the project that hosts the service account), " +
+			"`serviceAccountId`, `customerBinding` (the same marker as `identity.customer_binding`), " +
+			"`roleId` and `permissions` (the custom role granted on the organization, project or dataset), " +
+			"`impersonationMember` (the DoiT principal to grant `roles/iam.serviceAccountTokenCreator` on the service account) and `descriptorFile`; " +
+			"`organizationId` for an organization, `datasetId` for a dataset, " +
+			"`enableServices` (APIs to enable in the service account's project) for an organization or project, " +
+			"and `prerequisiteRoleId` and `prerequisitePermissions` (a second custom role, granted on the project) for a dataset when a selected feature needs project permissions. " +
+			"Null unless `requirements_satisfied` is true.",
+	})
+	s.Attributes["artifacts"] = artifacts
 
 	setDataSourceAttributeDescriptions(s.Attributes, map[string]string{
 		"catalog_version": "Version of the Cloud Connect feature catalog the requirements were resolved against.",

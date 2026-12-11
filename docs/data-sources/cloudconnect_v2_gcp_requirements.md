@@ -139,7 +139,7 @@ Read-Only:
 - `findings` (Attributes List) (see [below for nested schema](#nestedatt--artifacts--findings))
 - `inline_content` (String)
 - `kind` (String)
-- `parameters` (String) Resolved artifact parameters keyed by parameter name. Value is JSON-encoded.
+- `parameters` (String) Values to set up, as a JSON object string; decode it with `jsondecode`. For the `gcp-gcloud-setup` artifact the keys are `schemaVersion` (currently `2`), `scopeKind`, `projectId` (the project that hosts the service account), `serviceAccountId`, `customerBinding` (the same marker as `identity.customer_binding`), `roleId` and `permissions` (the custom role granted on the organization, project or dataset), `impersonationMember` (the DoiT principal to grant `roles/iam.serviceAccountTokenCreator` on the service account) and `descriptorFile`; `organizationId` for an organization, `datasetId` for a dataset, `enableServices` (APIs to enable in the service account's project) for an organization or project, and `prerequisiteRoleId` and `prerequisitePermissions` (a second custom role, granted on the project) for a dataset when a selected feature needs project permissions. Null unless `requirements_satisfied` is true.
 - `registration` (String)
 - `registration_handoff` (Attributes) Registration step to call after manual or shell artifact deployment. (see [below for nested schema](#nestedatt--artifacts--registration_handoff))
 - `required_tools` (List of String)
@@ -327,7 +327,7 @@ Read-Only:
 Read-Only:
 
 - `application_id` (String) DoiT multi-tenant Microsoft Entra application UUID for Azure Cloud Connect.
-- `customer_binding` (String) Marker (`doit-cloud-connect-owner:<sha256>`) that ties the service account to your DoiT account. Set it as the description of the service account: DoiT refuses the registration without it. Null when `preconditions.status` is not `satisfied` or no `feature_ids` are selected.
+- `customer_binding` (String) Marker (`doit-cloud-connect-owner:<sha256>`) that ties the service account to your DoiT account. It is not a credential and does not change between reads. Put it on its own line in the description of the service account (it can be the whole description): DoiT refuses the registration without it. Null unless the artifacts' `requirements_satisfied` is true, for example when no `feature_ids` are selected or a selected feature is not in your plan.
 - `external_id` (String) Customer External ID for AWS IAM trust policy.
 - `findings` (Attributes List) (see [below for nested schema](#nestedatt--identity--findings))
 - `impersonation_principal` (String) DoiT principal to grant `impersonation_role` on the service account, as an IAM member (`serviceAccount:<email>`).

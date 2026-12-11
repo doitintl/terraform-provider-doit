@@ -584,6 +584,141 @@
 			"schema": {
 				"attributes": [
 					{
+						"name": "export",
+						"single_nested": {
+							"computed_optional_required": "computed",
+							"attributes": [
+								{
+									"name": "data_export",
+									"single_nested": {
+										"computed_optional_required": "computed",
+										"attributes": [
+											{
+												"name": "output_type",
+												"string": {
+													"computed_optional_required": "computed",
+													"description": "Recommended S3 output type for the Data Export."
+												}
+											},
+											{
+												"name": "overwrite",
+												"string": {
+													"computed_optional_required": "computed",
+													"description": "Recommended S3 report overwrite behavior for the Data Export."
+												}
+											},
+											{
+												"name": "recommended_format",
+												"single_nested": {
+													"computed_optional_required": "computed",
+													"attributes": [
+														{
+															"name": "compression",
+															"string": {
+																"computed_optional_required": "computed",
+																"description": "Compression mode required for the file format."
+															}
+														},
+														{
+															"name": "format",
+															"string": {
+																"computed_optional_required": "computed",
+																"description": "AWS Data Exports file format value."
+															}
+														}
+													],
+													"description": "Supported billing export file format and matching compression pair."
+												}
+											},
+											{
+												"name": "refresh_cadence",
+												"string": {
+													"computed_optional_required": "computed",
+													"description": "Recommended Data Export refresh cadence frequency."
+												}
+											},
+											{
+												"name": "required_columns",
+												"list": {
+													"computed_optional_required": "computed",
+													"element_type": {
+														"string": {}
+													},
+													"description": "Minimum CUR 2.0 column names that must be present in the export query `SELECT` list."
+												}
+											},
+											{
+												"name": "s3bucket_policy_document",
+												"string": {
+													"computed_optional_required": "computed",
+													"description": "Compact canonical S3 bucket policy JSON granting `bcm-data-exports.amazonaws.com` delivery access scoped to the account and bucket. Merge its `Statement` into an existing bucket policy rather than replacing it."
+												}
+											},
+											{
+												"name": "supported_formats",
+												"list_nested": {
+													"computed_optional_required": "computed",
+													"nested_object": {
+														"attributes": [
+															{
+																"name": "compression",
+																"string": {
+																	"computed_optional_required": "computed",
+																	"description": "Compression mode required for the file format."
+																}
+															},
+															{
+																"name": "format",
+																"string": {
+																	"computed_optional_required": "computed",
+																	"description": "AWS Data Exports file format value."
+																}
+															}
+														]
+													},
+													"description": "File format and compression pairs accepted by DoiT discovery."
+												}
+											},
+											{
+												"name": "table",
+												"string": {
+													"computed_optional_required": "computed",
+													"description": "AWS Data Exports source table name."
+												}
+											},
+											{
+												"name": "table_configurations",
+												"map": {
+													"computed_optional_required": "computed",
+													"element_type": {
+														"string": {}
+													},
+													"description": "Recommended `COST_AND_USAGE_REPORT` table configuration key-value pairs."
+												}
+											}
+										],
+										"description": "Recommended AWS Billing and Cost Management Data Exports (CUR 2.0) configuration. Discovery validates `supportedFormats` and `requiredColumns`; the other fields are recommended values."
+									}
+								},
+								{
+									"name": "default_version",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "Default billing export version."
+									}
+								},
+								{
+									"name": "s3encryption",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "Expected S3 server-side encryption algorithm, `AES256` (SSE-S3)."
+									}
+								}
+							],
+							"description": "Recommended CUR 2.0 Data Export settings and delivery requirements for the destination S3 bucket."
+						}
+					},
+					{
 						"name": "external_id",
 						"string": {
 							"computed_optional_required": "computed",
@@ -614,7 +749,14 @@
 										"name": "name",
 										"string": {
 											"computed_optional_required": "computed",
-											"description": "Policy name suffix or inline policy name."
+											"description": "Exact name of the customer managed IAM policy to create."
+										}
+									},
+									{
+										"name": "path",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "IAM path where the customer managed policy must be created."
 										}
 									}
 								]
@@ -629,7 +771,14 @@
 							"element_type": {
 								"string": {}
 							},
-							"description": "The steps to take in AWS before creating the account with `readyToActivate`."
+							"description": "Ordered setup steps to complete in AWS before creating the account with `readyToActivate`."
+						}
+					},
+					{
+						"name": "role_description",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Description to set on the IAM role."
 						}
 					},
 					{
@@ -637,6 +786,13 @@
 						"string": {
 							"computed_optional_required": "computed",
 							"description": "The name of the IAM role to create."
+						}
+					},
+					{
+						"name": "role_path",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "IAM path where the role must be created."
 						}
 					},
 					{
@@ -2726,7 +2882,7 @@
 									"name": "customer_binding",
 									"string": {
 										"computed_optional_required": "computed",
-										"description": "Required Azure role assignment description marker (`doit-cloud-connect:\u003csha256\u003e`)."
+										"description": "Required Azure role assignment description marker (`doit-cloud-connect:\u003csha256\u003e`). For Google Cloud, the required service account description marker (`doit-cloud-connect-owner:\u003csha256\u003e`)."
 									}
 								},
 								{
@@ -4373,7 +4529,7 @@
 									"name": "customer_binding",
 									"string": {
 										"computed_optional_required": "computed",
-										"description": "Required Azure role assignment description marker (`doit-cloud-connect:\u003csha256\u003e`)."
+										"description": "Required Azure role assignment description marker (`doit-cloud-connect:\u003csha256\u003e`). For Google Cloud, the required service account description marker (`doit-cloud-connect-owner:\u003csha256\u003e`)."
 									}
 								},
 								{
@@ -6202,7 +6358,7 @@
 									"name": "customer_binding",
 									"string": {
 										"computed_optional_required": "computed",
-										"description": "Required Azure role assignment description marker (`doit-cloud-connect:\u003csha256\u003e`)."
+										"description": "Required Azure role assignment description marker (`doit-cloud-connect:\u003csha256\u003e`). For Google Cloud, the required service account description marker (`doit-cloud-connect-owner:\u003csha256\u003e`)."
 									}
 								},
 								{

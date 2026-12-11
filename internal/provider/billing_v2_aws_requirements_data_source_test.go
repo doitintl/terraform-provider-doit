@@ -13,6 +13,8 @@ import (
 
 const testBillingV2AwsRequirementsAddr = "data.doit_billing_v2_aws_requirements.this"
 
+var testBillingV2AwsRequirementsDataExport = tfjsonpath.New("export").AtMapKey("data_export")
+
 // TestAccOnboardingAwsBillingRequirements resolves the requirements for the
 // billing test account. Every AWS billing route answers 403
 // onboarding.billing_customer_type_unsupported for customers of a reseller
@@ -39,13 +41,31 @@ data "doit_billing_v2_aws_requirements" "this" {
 					statecheck.ExpectKnownValue(testBillingV2AwsRequirementsAddr, tfjsonpath.New("account_id"), knownvalue.StringExact(accountID)),
 					statecheck.ExpectKnownValue(testBillingV2AwsRequirementsAddr, tfjsonpath.New("s3_bucket"), knownvalue.StringExact(bucket)),
 					statecheck.ExpectKnownValue(testBillingV2AwsRequirementsAddr, tfjsonpath.New("role_name"), knownvalue.NotNull()),
+					statecheck.ExpectKnownValue(testBillingV2AwsRequirementsAddr, tfjsonpath.New("role_path"), knownvalue.NotNull()),
+					statecheck.ExpectKnownValue(testBillingV2AwsRequirementsAddr, tfjsonpath.New("role_description"), knownvalue.NotNull()),
 					statecheck.ExpectKnownValue(testBillingV2AwsRequirementsAddr, tfjsonpath.New("external_id"), knownvalue.NotNull()),
 					statecheck.ExpectKnownValue(testBillingV2AwsRequirementsAddr, tfjsonpath.New("trust_policy_document"), knownvalue.NotNull()),
 					statecheck.ExpectKnownValue(testBillingV2AwsRequirementsAddr, tfjsonpath.New("policies"),
 						anyListElement{knownvalue.ObjectPartial(map[string]knownvalue.Check{
 							"name":     knownvalue.NotNull(),
+							"path":     knownvalue.NotNull(),
 							"document": knownvalue.NotNull(),
 						})}),
+					statecheck.ExpectKnownValue(testBillingV2AwsRequirementsAddr, tfjsonpath.New("export").AtMapKey("s3encryption"), knownvalue.NotNull()),
+					statecheck.ExpectKnownValue(testBillingV2AwsRequirementsAddr, testBillingV2AwsRequirementsDataExport.AtMapKey("table"), knownvalue.NotNull()),
+					statecheck.ExpectKnownValue(testBillingV2AwsRequirementsAddr, testBillingV2AwsRequirementsDataExport.AtMapKey("supported_formats"),
+						anyListElement{knownvalue.ObjectExact(map[string]knownvalue.Check{
+							"format":      knownvalue.NotNull(),
+							"compression": knownvalue.NotNull(),
+						})}),
+					statecheck.ExpectKnownValue(testBillingV2AwsRequirementsAddr, testBillingV2AwsRequirementsDataExport.AtMapKey("recommended_format"),
+						knownvalue.ObjectExact(map[string]knownvalue.Check{
+							"format":      knownvalue.NotNull(),
+							"compression": knownvalue.NotNull(),
+						})),
+					statecheck.ExpectKnownValue(testBillingV2AwsRequirementsAddr, testBillingV2AwsRequirementsDataExport.AtMapKey("table_configurations"), knownvalue.NotNull()),
+					statecheck.ExpectKnownValue(testBillingV2AwsRequirementsAddr, testBillingV2AwsRequirementsDataExport.AtMapKey("required_columns"), nonEmptyList{}),
+					statecheck.ExpectKnownValue(testBillingV2AwsRequirementsAddr, testBillingV2AwsRequirementsDataExport.AtMapKey("s3bucket_policy_document"), knownvalue.NotNull()),
 					statecheck.ExpectKnownValue(testBillingV2AwsRequirementsAddr, tfjsonpath.New("prerequisites"), nonEmptyList{}),
 				},
 			},
