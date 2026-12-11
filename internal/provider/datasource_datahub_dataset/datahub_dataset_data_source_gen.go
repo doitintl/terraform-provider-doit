@@ -4,7 +4,13 @@ package datasource_datahub_dataset
 
 import (
 	"context"
+	"fmt"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 )
@@ -22,6 +28,30 @@ func DatahubDatasetDataSourceSchema(ctx context.Context) schema.Schema {
 				Description:         "The description of the dataset.",
 				MarkdownDescription: "The description of the dataset.",
 			},
+			"dimensions": schema.ListNestedAttribute{
+				NestedObject: schema.NestedAttributeObject{
+					Attributes: map[string]schema.Attribute{
+						"key": schema.StringAttribute{
+							Computed:            true,
+							Description:         "Dimension key name usable in Cloud Analytics filters, groupings, and allocations.",
+							MarkdownDescription: "Dimension key name usable in Cloud Analytics filters, groupings, and allocations.",
+						},
+						"type": schema.StringAttribute{
+							Computed:            true,
+							Description:         "Dimension category. One of `fixed`, `label`, `project_label`, or `system_label`.",
+							MarkdownDescription: "Dimension category. One of `fixed`, `label`, `project_label`, or `system_label`.",
+						},
+					},
+					CustomType: DimensionsType{
+						ObjectType: types.ObjectType{
+							AttrTypes: DimensionsValue{}.AttributeTypes(ctx),
+						},
+					},
+				},
+				Computed:            true,
+				Description:         "Dimensions materialized for this dataset by the DataHub metadata pipeline. Absent when no dimensions are materialized for this dataset.",
+				MarkdownDescription: "Dimensions materialized for this dataset by the DataHub metadata pipeline. Absent when no dimensions are materialized for this dataset.",
+			},
 			"display_name": schema.StringAttribute{
 				Computed:            true,
 				Description:         "Human-readable name shown in the DoiT console and in report results instead of `name`. Absent when the dataset is displayed by its `name`. Does not affect ingest, which always uses `name` as the provider.",
@@ -36,6 +66,30 @@ func DatahubDatasetDataSourceSchema(ctx context.Context) schema.Schema {
 				Computed:            true,
 				Description:         "The preset logo shown next to the dataset in the DoiT console. Absent when the dataset has no preset logo.",
 				MarkdownDescription: "The preset logo shown next to the dataset in the DoiT console. Absent when the dataset has no preset logo.",
+			},
+			"metrics": schema.ListNestedAttribute{
+				NestedObject: schema.NestedAttributeObject{
+					Attributes: map[string]schema.Attribute{
+						"count": schema.Int64Attribute{
+							Computed:            true,
+							Description:         "Number of ingested events that reported this metric.",
+							MarkdownDescription: "Number of ingested events that reported this metric.",
+						},
+						"key": schema.StringAttribute{
+							Computed:            true,
+							Description:         "Ingested metric key name. Includes standard billing metrics (`cost`, `usage`, `savings`, used as basic metrics) as well as custom metric keys usable as extended metrics in Cloud Analytics reports and custom metrics.",
+							MarkdownDescription: "Ingested metric key name. Includes standard billing metrics (`cost`, `usage`, `savings`, used as basic metrics) as well as custom metric keys usable as extended metrics in Cloud Analytics reports and custom metrics.",
+						},
+					},
+					CustomType: MetricsType{
+						ObjectType: types.ObjectType{
+							AttrTypes: MetricsValue{}.AttributeTypes(ctx),
+						},
+					},
+				},
+				Computed:            true,
+				Description:         "Metrics materialized for this dataset by the DataHub metadata pipeline. Absent when no metrics are materialized for this dataset.",
+				MarkdownDescription: "Metrics materialized for this dataset by the DataHub metadata pipeline. Absent when no metrics are materialized for this dataset.",
 			},
 			"name": schema.StringAttribute{
 				Required:            true,
@@ -61,10 +115,786 @@ func DatahubDatasetDataSourceSchema(ctx context.Context) schema.Schema {
 type DatahubDatasetModel struct {
 	AnomalyDetection types.Bool   `tfsdk:"anomaly_detection"`
 	Description      types.String `tfsdk:"description"`
+	Dimensions       types.List   `tfsdk:"dimensions"`
 	DisplayName      types.String `tfsdk:"display_name"`
 	LastUpdated      types.String `tfsdk:"last_updated"`
 	LogoName         types.String `tfsdk:"logo_name"`
+	Metrics          types.List   `tfsdk:"metrics"`
 	Name             types.String `tfsdk:"name"`
 	Records          types.Int64  `tfsdk:"records"`
 	UpdatedBy        types.String `tfsdk:"updated_by"`
+}
+
+var _ basetypes.ObjectTypable = DimensionsType{}
+
+type DimensionsType struct {
+	basetypes.ObjectType
+}
+
+func (t DimensionsType) Equal(o attr.Type) bool {
+	other, ok := o.(DimensionsType)
+
+	if !ok {
+		return false
+	}
+
+	return t.ObjectType.Equal(other.ObjectType)
+}
+
+func (t DimensionsType) String() string {
+	return "DimensionsType"
+}
+
+func (t DimensionsType) ValueFromObject(ctx context.Context, in basetypes.ObjectValue) (basetypes.ObjectValuable, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	if in.IsNull() {
+		return NewDimensionsValueNull(), diags
+	}
+
+	if in.IsUnknown() {
+		return NewDimensionsValueUnknown(), diags
+	}
+
+	attributes := in.Attributes()
+
+	keyAttribute, ok := attributes["key"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`key is missing from object`)
+
+		return nil, diags
+	}
+
+	keyVal, ok := keyAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`key expected to be basetypes.StringValue, was: %T`, keyAttribute))
+	}
+
+	typeAttribute, ok := attributes["type"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`type is missing from object`)
+
+		return nil, diags
+	}
+
+	typeVal, ok := typeAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`type expected to be basetypes.StringValue, was: %T`, typeAttribute))
+	}
+
+	if diags.HasError() {
+		return nil, diags
+	}
+
+	return DimensionsValue{
+		Key:            keyVal,
+		DimensionsType: typeVal,
+		state:          attr.ValueStateKnown,
+	}, diags
+}
+
+func NewDimensionsValueNull() DimensionsValue {
+	return DimensionsValue{
+		state: attr.ValueStateNull,
+	}
+}
+
+func NewDimensionsValueUnknown() DimensionsValue {
+	return DimensionsValue{
+		state: attr.ValueStateUnknown,
+	}
+}
+
+func NewDimensionsValue(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) (DimensionsValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	// Reference: https://github.com/hashicorp/terraform-plugin-framework/issues/521
+	ctx := context.Background()
+
+	for name, attributeType := range attributeTypes {
+		attribute, ok := attributes[name]
+
+		if !ok {
+			diags.AddError(
+				"Missing DimensionsValue Attribute Value",
+				"While creating a DimensionsValue value, a missing attribute value was detected. "+
+					"A DimensionsValue must contain values for all attributes, even if null or unknown. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("DimensionsValue Attribute Name (%s) Expected Type: %s", name, attributeType.String()),
+			)
+
+			continue
+		}
+
+		if !attributeType.Equal(attribute.Type(ctx)) {
+			diags.AddError(
+				"Invalid DimensionsValue Attribute Type",
+				"While creating a DimensionsValue value, an invalid attribute value was detected. "+
+					"A DimensionsValue must use a matching attribute type for the value. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("DimensionsValue Attribute Name (%s) Expected Type: %s\n", name, attributeType.String())+
+					fmt.Sprintf("DimensionsValue Attribute Name (%s) Given Type: %s", name, attribute.Type(ctx)),
+			)
+		}
+	}
+
+	for name := range attributes {
+		_, ok := attributeTypes[name]
+
+		if !ok {
+			diags.AddError(
+				"Extra DimensionsValue Attribute Value",
+				"While creating a DimensionsValue value, an extra attribute value was detected. "+
+					"A DimensionsValue must not contain values beyond the expected attribute types. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("Extra DimensionsValue Attribute Name: %s", name),
+			)
+		}
+	}
+
+	if diags.HasError() {
+		return NewDimensionsValueUnknown(), diags
+	}
+
+	keyAttribute, ok := attributes["key"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`key is missing from object`)
+
+		return NewDimensionsValueUnknown(), diags
+	}
+
+	keyVal, ok := keyAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`key expected to be basetypes.StringValue, was: %T`, keyAttribute))
+	}
+
+	typeAttribute, ok := attributes["type"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`type is missing from object`)
+
+		return NewDimensionsValueUnknown(), diags
+	}
+
+	typeVal, ok := typeAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`type expected to be basetypes.StringValue, was: %T`, typeAttribute))
+	}
+
+	if diags.HasError() {
+		return NewDimensionsValueUnknown(), diags
+	}
+
+	return DimensionsValue{
+		Key:            keyVal,
+		DimensionsType: typeVal,
+		state:          attr.ValueStateKnown,
+	}, diags
+}
+
+func NewDimensionsValueMust(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) DimensionsValue {
+	object, diags := NewDimensionsValue(attributeTypes, attributes)
+
+	if diags.HasError() {
+		// This could potentially be added to the diag package.
+		diagsStrings := make([]string, 0, len(diags))
+
+		for _, diagnostic := range diags {
+			diagsStrings = append(diagsStrings, fmt.Sprintf(
+				"%s | %s | %s",
+				diagnostic.Severity(),
+				diagnostic.Summary(),
+				diagnostic.Detail()))
+		}
+
+		panic("NewDimensionsValueMust received error(s): " + strings.Join(diagsStrings, "\n"))
+	}
+
+	return object
+}
+
+func (t DimensionsType) ValueFromTerraform(ctx context.Context, in tftypes.Value) (attr.Value, error) {
+	if in.Type() == nil {
+		return NewDimensionsValueNull(), nil
+	}
+
+	if !in.Type().Equal(t.TerraformType(ctx)) {
+		return nil, fmt.Errorf("expected %s, got %s", t.TerraformType(ctx), in.Type())
+	}
+
+	if !in.IsKnown() {
+		return NewDimensionsValueUnknown(), nil
+	}
+
+	if in.IsNull() {
+		return NewDimensionsValueNull(), nil
+	}
+
+	attributes := map[string]attr.Value{}
+
+	val := map[string]tftypes.Value{}
+
+	err := in.As(&val)
+
+	if err != nil {
+		return nil, err
+	}
+
+	for k, v := range val {
+		a, err := t.AttrTypes[k].ValueFromTerraform(ctx, v)
+
+		if err != nil {
+			return nil, err
+		}
+
+		attributes[k] = a
+	}
+
+	return NewDimensionsValueMust(DimensionsValue{}.AttributeTypes(ctx), attributes), nil
+}
+
+func (t DimensionsType) ValueType(ctx context.Context) attr.Value {
+	return DimensionsValue{}
+}
+
+var _ basetypes.ObjectValuable = DimensionsValue{}
+
+type DimensionsValue struct {
+	Key            basetypes.StringValue `tfsdk:"key"`
+	DimensionsType basetypes.StringValue `tfsdk:"type"`
+	state          attr.ValueState
+}
+
+func (v DimensionsValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
+	attrTypes := make(map[string]tftypes.Type, 2)
+
+	var val tftypes.Value
+	var err error
+
+	attrTypes["key"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["type"] = basetypes.StringType{}.TerraformType(ctx)
+
+	objectType := tftypes.Object{AttributeTypes: attrTypes}
+
+	switch v.state {
+	case attr.ValueStateKnown:
+		vals := make(map[string]tftypes.Value, 2)
+
+		val, err = v.Key.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["key"] = val
+
+		val, err = v.DimensionsType.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["type"] = val
+
+		if err := tftypes.ValidateValue(objectType, vals); err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		return tftypes.NewValue(objectType, vals), nil
+	case attr.ValueStateNull:
+		return tftypes.NewValue(objectType, nil), nil
+	case attr.ValueStateUnknown:
+		return tftypes.NewValue(objectType, tftypes.UnknownValue), nil
+	default:
+		panic(fmt.Sprintf("unhandled Object state in ToTerraformValue: %s", v.state))
+	}
+}
+
+func (v DimensionsValue) IsNull() bool {
+	return v.state == attr.ValueStateNull
+}
+
+func (v DimensionsValue) IsUnknown() bool {
+	return v.state == attr.ValueStateUnknown
+}
+
+func (v DimensionsValue) String() string {
+	return "DimensionsValue"
+}
+
+func (v DimensionsValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	attributeTypes := map[string]attr.Type{
+		"key":  basetypes.StringType{},
+		"type": basetypes.StringType{},
+	}
+
+	if v.IsNull() {
+		return types.ObjectNull(attributeTypes), diags
+	}
+
+	if v.IsUnknown() {
+		return types.ObjectUnknown(attributeTypes), diags
+	}
+
+	objVal, diags := types.ObjectValue(
+		attributeTypes,
+		map[string]attr.Value{
+			"key":  v.Key,
+			"type": v.DimensionsType,
+		})
+
+	return objVal, diags
+}
+
+func (v DimensionsValue) Equal(o attr.Value) bool {
+	other, ok := o.(DimensionsValue)
+
+	if !ok {
+		return false
+	}
+
+	if v.state != other.state {
+		return false
+	}
+
+	if v.state != attr.ValueStateKnown {
+		return true
+	}
+
+	if !v.Key.Equal(other.Key) {
+		return false
+	}
+
+	if !v.DimensionsType.Equal(other.DimensionsType) {
+		return false
+	}
+
+	return true
+}
+
+func (v DimensionsValue) Type(ctx context.Context) attr.Type {
+	return DimensionsType{
+		basetypes.ObjectType{
+			AttrTypes: v.AttributeTypes(ctx),
+		},
+	}
+}
+
+func (v DimensionsValue) AttributeTypes(ctx context.Context) map[string]attr.Type {
+	return map[string]attr.Type{
+		"key":  basetypes.StringType{},
+		"type": basetypes.StringType{},
+	}
+}
+
+var _ basetypes.ObjectTypable = MetricsType{}
+
+type MetricsType struct {
+	basetypes.ObjectType
+}
+
+func (t MetricsType) Equal(o attr.Type) bool {
+	other, ok := o.(MetricsType)
+
+	if !ok {
+		return false
+	}
+
+	return t.ObjectType.Equal(other.ObjectType)
+}
+
+func (t MetricsType) String() string {
+	return "MetricsType"
+}
+
+func (t MetricsType) ValueFromObject(ctx context.Context, in basetypes.ObjectValue) (basetypes.ObjectValuable, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	if in.IsNull() {
+		return NewMetricsValueNull(), diags
+	}
+
+	if in.IsUnknown() {
+		return NewMetricsValueUnknown(), diags
+	}
+
+	attributes := in.Attributes()
+
+	countAttribute, ok := attributes["count"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`count is missing from object`)
+
+		return nil, diags
+	}
+
+	countVal, ok := countAttribute.(basetypes.Int64Value)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`count expected to be basetypes.Int64Value, was: %T`, countAttribute))
+	}
+
+	keyAttribute, ok := attributes["key"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`key is missing from object`)
+
+		return nil, diags
+	}
+
+	keyVal, ok := keyAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`key expected to be basetypes.StringValue, was: %T`, keyAttribute))
+	}
+
+	if diags.HasError() {
+		return nil, diags
+	}
+
+	return MetricsValue{
+		Count: countVal,
+		Key:   keyVal,
+		state: attr.ValueStateKnown,
+	}, diags
+}
+
+func NewMetricsValueNull() MetricsValue {
+	return MetricsValue{
+		state: attr.ValueStateNull,
+	}
+}
+
+func NewMetricsValueUnknown() MetricsValue {
+	return MetricsValue{
+		state: attr.ValueStateUnknown,
+	}
+}
+
+func NewMetricsValue(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) (MetricsValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	// Reference: https://github.com/hashicorp/terraform-plugin-framework/issues/521
+	ctx := context.Background()
+
+	for name, attributeType := range attributeTypes {
+		attribute, ok := attributes[name]
+
+		if !ok {
+			diags.AddError(
+				"Missing MetricsValue Attribute Value",
+				"While creating a MetricsValue value, a missing attribute value was detected. "+
+					"A MetricsValue must contain values for all attributes, even if null or unknown. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("MetricsValue Attribute Name (%s) Expected Type: %s", name, attributeType.String()),
+			)
+
+			continue
+		}
+
+		if !attributeType.Equal(attribute.Type(ctx)) {
+			diags.AddError(
+				"Invalid MetricsValue Attribute Type",
+				"While creating a MetricsValue value, an invalid attribute value was detected. "+
+					"A MetricsValue must use a matching attribute type for the value. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("MetricsValue Attribute Name (%s) Expected Type: %s\n", name, attributeType.String())+
+					fmt.Sprintf("MetricsValue Attribute Name (%s) Given Type: %s", name, attribute.Type(ctx)),
+			)
+		}
+	}
+
+	for name := range attributes {
+		_, ok := attributeTypes[name]
+
+		if !ok {
+			diags.AddError(
+				"Extra MetricsValue Attribute Value",
+				"While creating a MetricsValue value, an extra attribute value was detected. "+
+					"A MetricsValue must not contain values beyond the expected attribute types. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("Extra MetricsValue Attribute Name: %s", name),
+			)
+		}
+	}
+
+	if diags.HasError() {
+		return NewMetricsValueUnknown(), diags
+	}
+
+	countAttribute, ok := attributes["count"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`count is missing from object`)
+
+		return NewMetricsValueUnknown(), diags
+	}
+
+	countVal, ok := countAttribute.(basetypes.Int64Value)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`count expected to be basetypes.Int64Value, was: %T`, countAttribute))
+	}
+
+	keyAttribute, ok := attributes["key"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`key is missing from object`)
+
+		return NewMetricsValueUnknown(), diags
+	}
+
+	keyVal, ok := keyAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`key expected to be basetypes.StringValue, was: %T`, keyAttribute))
+	}
+
+	if diags.HasError() {
+		return NewMetricsValueUnknown(), diags
+	}
+
+	return MetricsValue{
+		Count: countVal,
+		Key:   keyVal,
+		state: attr.ValueStateKnown,
+	}, diags
+}
+
+func NewMetricsValueMust(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) MetricsValue {
+	object, diags := NewMetricsValue(attributeTypes, attributes)
+
+	if diags.HasError() {
+		// This could potentially be added to the diag package.
+		diagsStrings := make([]string, 0, len(diags))
+
+		for _, diagnostic := range diags {
+			diagsStrings = append(diagsStrings, fmt.Sprintf(
+				"%s | %s | %s",
+				diagnostic.Severity(),
+				diagnostic.Summary(),
+				diagnostic.Detail()))
+		}
+
+		panic("NewMetricsValueMust received error(s): " + strings.Join(diagsStrings, "\n"))
+	}
+
+	return object
+}
+
+func (t MetricsType) ValueFromTerraform(ctx context.Context, in tftypes.Value) (attr.Value, error) {
+	if in.Type() == nil {
+		return NewMetricsValueNull(), nil
+	}
+
+	if !in.Type().Equal(t.TerraformType(ctx)) {
+		return nil, fmt.Errorf("expected %s, got %s", t.TerraformType(ctx), in.Type())
+	}
+
+	if !in.IsKnown() {
+		return NewMetricsValueUnknown(), nil
+	}
+
+	if in.IsNull() {
+		return NewMetricsValueNull(), nil
+	}
+
+	attributes := map[string]attr.Value{}
+
+	val := map[string]tftypes.Value{}
+
+	err := in.As(&val)
+
+	if err != nil {
+		return nil, err
+	}
+
+	for k, v := range val {
+		a, err := t.AttrTypes[k].ValueFromTerraform(ctx, v)
+
+		if err != nil {
+			return nil, err
+		}
+
+		attributes[k] = a
+	}
+
+	return NewMetricsValueMust(MetricsValue{}.AttributeTypes(ctx), attributes), nil
+}
+
+func (t MetricsType) ValueType(ctx context.Context) attr.Value {
+	return MetricsValue{}
+}
+
+var _ basetypes.ObjectValuable = MetricsValue{}
+
+type MetricsValue struct {
+	Count basetypes.Int64Value  `tfsdk:"count"`
+	Key   basetypes.StringValue `tfsdk:"key"`
+	state attr.ValueState
+}
+
+func (v MetricsValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
+	attrTypes := make(map[string]tftypes.Type, 2)
+
+	var val tftypes.Value
+	var err error
+
+	attrTypes["count"] = basetypes.Int64Type{}.TerraformType(ctx)
+	attrTypes["key"] = basetypes.StringType{}.TerraformType(ctx)
+
+	objectType := tftypes.Object{AttributeTypes: attrTypes}
+
+	switch v.state {
+	case attr.ValueStateKnown:
+		vals := make(map[string]tftypes.Value, 2)
+
+		val, err = v.Count.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["count"] = val
+
+		val, err = v.Key.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["key"] = val
+
+		if err := tftypes.ValidateValue(objectType, vals); err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		return tftypes.NewValue(objectType, vals), nil
+	case attr.ValueStateNull:
+		return tftypes.NewValue(objectType, nil), nil
+	case attr.ValueStateUnknown:
+		return tftypes.NewValue(objectType, tftypes.UnknownValue), nil
+	default:
+		panic(fmt.Sprintf("unhandled Object state in ToTerraformValue: %s", v.state))
+	}
+}
+
+func (v MetricsValue) IsNull() bool {
+	return v.state == attr.ValueStateNull
+}
+
+func (v MetricsValue) IsUnknown() bool {
+	return v.state == attr.ValueStateUnknown
+}
+
+func (v MetricsValue) String() string {
+	return "MetricsValue"
+}
+
+func (v MetricsValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	attributeTypes := map[string]attr.Type{
+		"count": basetypes.Int64Type{},
+		"key":   basetypes.StringType{},
+	}
+
+	if v.IsNull() {
+		return types.ObjectNull(attributeTypes), diags
+	}
+
+	if v.IsUnknown() {
+		return types.ObjectUnknown(attributeTypes), diags
+	}
+
+	objVal, diags := types.ObjectValue(
+		attributeTypes,
+		map[string]attr.Value{
+			"count": v.Count,
+			"key":   v.Key,
+		})
+
+	return objVal, diags
+}
+
+func (v MetricsValue) Equal(o attr.Value) bool {
+	other, ok := o.(MetricsValue)
+
+	if !ok {
+		return false
+	}
+
+	if v.state != other.state {
+		return false
+	}
+
+	if v.state != attr.ValueStateKnown {
+		return true
+	}
+
+	if !v.Count.Equal(other.Count) {
+		return false
+	}
+
+	if !v.Key.Equal(other.Key) {
+		return false
+	}
+
+	return true
+}
+
+func (v MetricsValue) Type(ctx context.Context) attr.Type {
+	return MetricsType{
+		basetypes.ObjectType{
+			AttrTypes: v.AttributeTypes(ctx),
+		},
+	}
+}
+
+func (v MetricsValue) AttributeTypes(ctx context.Context) map[string]attr.Type {
+	return map[string]attr.Type{
+		"count": basetypes.Int64Type{},
+		"key":   basetypes.StringType{},
+	}
 }

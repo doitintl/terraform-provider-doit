@@ -33,7 +33,13 @@ func TestMapDatahubDatasetToModel_AnomalyDetection(t *testing.T) {
 			var state datahubDatasetResourceModel
 			name, description, displayName, logoName := "n", "d", "dn", "ln"
 			updatedBy, lastUpdated := "ub", "lu"
-			mapDatahubDatasetToModel(&name, &description, &displayName, &logoName, tt.in, &records, &updatedBy, &lastUpdated, &state)
+			diags := mapDatahubDatasetToModel(t.Context(), datahubDatasetFields{
+				Name: &name, Description: &description, DisplayName: &displayName, LogoName: &logoName,
+				AnomalyDetection: tt.in, Records: &records, UpdatedBy: &updatedBy, LastUpdated: &lastUpdated,
+			}, &state)
+			if diags.HasError() {
+				t.Fatalf("unexpected diagnostics: %v", diags)
+			}
 
 			if !state.AnomalyDetection.Equal(tt.want) {
 				t.Errorf("AnomalyDetection = %v, want %v", state.AnomalyDetection, tt.want)
@@ -66,7 +72,9 @@ func TestOverlayDatahubDatasetComputedFields_AnomalyDetection(t *testing.T) {
 				AnomalyDetection: tt.plan,
 			})
 			name := "n"
-			overlayDatahubDatasetComputedFields(&name, nil, nil, nil, tt.api, nil, nil, nil, &plan)
+			if diags := overlayDatahubDatasetComputedFields(t.Context(), datahubDatasetFields{Name: &name, AnomalyDetection: tt.api}, &plan); diags.HasError() {
+				t.Fatalf("unexpected diagnostics: %v", diags)
+			}
 			if !plan.AnomalyDetection.Equal(tt.want) {
 				t.Errorf("AnomalyDetection = %v, want %v", plan.AnomalyDetection, tt.want)
 			}

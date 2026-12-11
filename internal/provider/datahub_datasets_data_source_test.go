@@ -7,8 +7,11 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 )
 
 // TestAccDatahubDatasetsDataSource_Basic tests basic DataHub datasets list retrieval.
@@ -117,6 +120,11 @@ func TestAccDatahubDatasetDataSource_Basic(t *testing.T) {
 					resource.TestCheckResourceAttr("data.doit_datahub_dataset.test", "anomaly_detection", "true"),
 					resource.TestCheckResourceAttrSet("data.doit_datahub_dataset.test", "last_updated"),
 				),
+				// Nothing is materialized for a dataset created in this test.
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("data.doit_datahub_dataset.test", tfjsonpath.New("dimensions"), knownvalue.ListExact([]knownvalue.Check{})),
+					statecheck.ExpectKnownValue("data.doit_datahub_dataset.test", tfjsonpath.New("metrics"), knownvalue.ListExact([]knownvalue.Check{})),
+				},
 			},
 			// Drift verification: re-apply the same config should produce an empty plan
 			{

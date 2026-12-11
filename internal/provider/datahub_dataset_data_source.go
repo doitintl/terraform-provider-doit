@@ -7,7 +7,10 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_datahub_dataset"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
+	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -43,6 +46,17 @@ func (ds *datahubDatasetDataSource) Configure(_ context.Context, req datasource.
 func (ds *datahubDatasetDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	s := datasource_datahub_dataset.DatahubDatasetDataSourceSchema(ctx)
 
+	if attr, ok := s.Attributes["dimensions"].(schema.ListNestedAttribute); ok {
+		attr.Description = datahubDimensionsDescription
+		attr.MarkdownDescription = attr.Description
+		s.Attributes["dimensions"] = attr
+	}
+	if attr, ok := s.Attributes["metrics"].(schema.ListNestedAttribute); ok {
+		attr.Description = datahubMetricsDescription
+		attr.MarkdownDescription = attr.Description
+		s.Attributes["metrics"] = attr
+	}
+
 	s.Attributes["timeouts"] = timeouts.Attributes(ctx)
 
 	resp.Schema = s
@@ -75,6 +89,8 @@ func (ds *datahubDatasetDataSource) Read(ctx context.Context, req datasource.Rea
 		state.Records = types.Int64Unknown()
 		state.UpdatedBy = types.StringUnknown()
 		state.LastUpdated = types.StringUnknown()
+		state.Dimensions = types.ListUnknown(datasource_datahub_dataset.DimensionsValue{}.Type(ctx))
+		state.Metrics = types.ListUnknown(datasource_datahub_dataset.MetricsValue{}.Type(ctx))
 		resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 		return
 	}
@@ -107,6 +123,33 @@ func (ds *datahubDatasetDataSource) Read(ctx context.Context, req datasource.Rea
 	state.Records = types.Int64PointerValue(dataset.Records)
 	state.UpdatedBy = types.StringPointerValue(dataset.UpdatedBy)
 	state.LastUpdated = types.StringPointerValue(dataset.LastUpdated)
+
+	var d diag.Diagnostics
+	state.Dimensions, d = datahubValueList(ctx, datasource_datahub_dataset.DimensionsValue{}.Type(ctx),
+		mapPtrSlice(dataset.Dimensions, func(i models.GetDatahubDataset200ResponseDimensionsItem) datahubDimension {
+			return datahubDimension(i)
+		}),
+		func(dim datahubDimension) (datasource_datahub_dataset.DimensionsValue, diag.Diagnostics) {
+			return datasource_datahub_dataset.NewDimensionsValue(datasource_datahub_dataset.DimensionsValue{}.AttributeTypes(ctx), map[string]attr.Value{
+				"key":  types.StringValue(dim.Key),
+				"type": types.StringValue(dim.Type),
+			})
+		})
+	resp.Diagnostics.Append(d...)
+	state.Metrics, d = datahubValueList(ctx, datasource_datahub_dataset.MetricsValue{}.Type(ctx),
+		mapPtrSlice(dataset.Metrics, func(i models.GetDatahubDataset200ResponseMetricsItem) datahubMetric {
+			return datahubMetric(i)
+		}),
+		func(m datahubMetric) (datasource_datahub_dataset.MetricsValue, diag.Diagnostics) {
+			return datasource_datahub_dataset.NewMetricsValue(datasource_datahub_dataset.MetricsValue{}.AttributeTypes(ctx), map[string]attr.Value{
+				"count": types.Int64Value(m.Count),
+				"key":   types.StringValue(m.Key),
+			})
+		})
+	resp.Diagnostics.Append(d...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }

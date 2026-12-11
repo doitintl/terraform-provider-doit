@@ -27,6 +27,8 @@ output "dataset_details" {
     display_name = ds.display_name
     logo_name    = ds.logo_name
     records      = ds.records
+    dimensions   = [for d in ds.dimensions : "${d.type}:${d.key}"]
+    metrics      = { for m in ds.metrics : m.key => m.count }
 
     anomaly_detection = ds.anomaly_detection
   }]

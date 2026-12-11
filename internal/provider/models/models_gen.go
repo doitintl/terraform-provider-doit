@@ -12790,6 +12790,9 @@ type GetDatahubDataset200Response struct {
 	// Example: Dataset for tracking custom business metrics
 	Description *string `json:"description,omitempty"`
 
+	// Dimensions Dimensions materialized for this dataset by the DataHub metadata pipeline. Absent when no dimensions are materialized for this dataset.
+	Dimensions *[]GetDatahubDataset200ResponseDimensionsItem `json:"dimensions,omitempty"`
+
 	// DisplayName Human-readable name shown in the DoiT console and in report results instead of `name`. Absent when the dataset is displayed by its `name`. Does not affect ingest, which always uses `name` as the provider.
 	//
 	// Example: Datadog (prod)
@@ -12805,6 +12808,9 @@ type GetDatahubDataset200Response struct {
 	// Example: litellm
 	LogoName *string `json:"logoName,omitempty"`
 
+	// Metrics Metrics materialized for this dataset by the DataHub metadata pipeline. Absent when no metrics are materialized for this dataset.
+	Metrics *[]GetDatahubDataset200ResponseMetricsItem `json:"metrics,omitempty"`
+
 	// Name The name of the dataset.
 	//
 	// Example: My Custom Dataset
@@ -12819,6 +12825,32 @@ type GetDatahubDataset200Response struct {
 	//
 	// Example: user@example.com
 	UpdatedBy *string `json:"updatedBy,omitempty"`
+}
+
+// GetDatahubDataset200ResponseDimensionsItem defines model for GetDatahubDataset200ResponseDimensionsItem.
+type GetDatahubDataset200ResponseDimensionsItem struct {
+	// Key Dimension key name usable in Cloud Analytics filters, groupings, and allocations.
+	//
+	// Example: service
+	Key string `json:"key"`
+
+	// Type Dimension category. One of `fixed`, `label`, `project_label`, or `system_label`.
+	//
+	// Example: label
+	Type string `json:"type"`
+}
+
+// GetDatahubDataset200ResponseMetricsItem defines model for GetDatahubDataset200ResponseMetricsItem.
+type GetDatahubDataset200ResponseMetricsItem struct {
+	// Count Number of ingested events that reported this metric.
+	//
+	// Example: 1500
+	Count int64 `json:"count"`
+
+	// Key Ingested metric key name. Includes standard billing metrics (`cost`, `usage`, `savings`, used as basic metrics) as well as custom metric keys usable as extended metrics in Cloud Analytics reports and custom metrics.
+	//
+	// Example: active_users
+	Key string `json:"key"`
 }
 
 // GetInvoice200Response defines model for GetInvoice200Response.
@@ -13289,6 +13321,9 @@ type ListDatahubDatasets200ResponseDatasetsItem struct {
 	// Example: Dataset for tracking custom business metrics
 	Description *string `json:"description,omitempty"`
 
+	// Dimensions Dimensions materialized for this dataset by the DataHub metadata pipeline. Absent when no dimensions are materialized for this dataset.
+	Dimensions *[]ListDatahubDatasets200ResponseDatasetsItemDimensionsItem `json:"dimensions,omitempty"`
+
 	// DisplayName Human-readable name shown in the DoiT console and in report results instead of `name`. Absent when the dataset is displayed by its `name`. Does not affect ingest, which always uses `name` as the provider.
 	//
 	// Example: Datadog (prod)
@@ -13304,6 +13339,9 @@ type ListDatahubDatasets200ResponseDatasetsItem struct {
 	// Example: litellm
 	LogoName *string `json:"logoName,omitempty"`
 
+	// Metrics Metrics materialized for this dataset by the DataHub metadata pipeline. Absent when no metrics are materialized for this dataset.
+	Metrics *[]ListDatahubDatasets200ResponseDatasetsItemMetricsItem `json:"metrics,omitempty"`
+
 	// Name The name of the dataset.
 	//
 	// Example: My Custom Dataset
@@ -13318,6 +13356,32 @@ type ListDatahubDatasets200ResponseDatasetsItem struct {
 	//
 	// Example: user@example.com
 	UpdatedBy *string `json:"updatedBy,omitempty"`
+}
+
+// ListDatahubDatasets200ResponseDatasetsItemDimensionsItem defines model for ListDatahubDatasets200ResponseDatasetsItemDimensionsItem.
+type ListDatahubDatasets200ResponseDatasetsItemDimensionsItem struct {
+	// Key Dimension key name usable in Cloud Analytics filters, groupings, and allocations.
+	//
+	// Example: service
+	Key string `json:"key"`
+
+	// Type Dimension category. One of `fixed`, `label`, `project_label`, or `system_label`.
+	//
+	// Example: label
+	Type string `json:"type"`
+}
+
+// ListDatahubDatasets200ResponseDatasetsItemMetricsItem defines model for ListDatahubDatasets200ResponseDatasetsItemMetricsItem.
+type ListDatahubDatasets200ResponseDatasetsItemMetricsItem struct {
+	// Count Number of ingested events that reported this metric.
+	//
+	// Example: 1500
+	Count int64 `json:"count"`
+
+	// Key Ingested metric key name. Includes standard billing metrics (`cost`, `usage`, `savings`, used as basic metrics) as well as custom metric keys usable as extended metrics in Cloud Analytics reports and custom metrics.
+	//
+	// Example: active_users
+	Key string `json:"key"`
 }
 
 // ListFolders200Response defines model for ListFolders200Response.
@@ -14606,6 +14670,9 @@ type UpdateDatahubDataset200Response struct {
 	// Example: Updated description for the dataset
 	Description *string `json:"description,omitempty"`
 
+	// Dimensions Dimensions materialized for this dataset by the DataHub metadata pipeline. Absent when no dimensions are materialized for this dataset.
+	Dimensions *[]UpdateDatahubDataset200ResponseDimensionsItem `json:"dimensions,omitempty"`
+
 	// DisplayName Human-readable name shown in the DoiT console and in report results instead of `name`. Absent when the dataset is displayed by its `name`. Does not affect ingest, which always uses `name` as the provider.
 	//
 	// Example: Datadog (prod)
@@ -14621,6 +14688,9 @@ type UpdateDatahubDataset200Response struct {
 	// Example: litellm
 	LogoName *string `json:"logoName,omitempty"`
 
+	// Metrics Metrics materialized for this dataset by the DataHub metadata pipeline. Absent when no metrics are materialized for this dataset.
+	Metrics *[]UpdateDatahubDataset200ResponseMetricsItem `json:"metrics,omitempty"`
+
 	// Name The name of the dataset.
 	//
 	// Example: My Custom Dataset
@@ -14635,6 +14705,32 @@ type UpdateDatahubDataset200Response struct {
 	//
 	// Example: user@example.com
 	UpdatedBy *string `json:"updatedBy,omitempty"`
+}
+
+// UpdateDatahubDataset200ResponseDimensionsItem defines model for UpdateDatahubDataset200ResponseDimensionsItem.
+type UpdateDatahubDataset200ResponseDimensionsItem struct {
+	// Key Dimension key name usable in Cloud Analytics filters, groupings, and allocations.
+	//
+	// Example: service
+	Key string `json:"key"`
+
+	// Type Dimension category. One of `fixed`, `label`, `project_label`, or `system_label`.
+	//
+	// Example: label
+	Type string `json:"type"`
+}
+
+// UpdateDatahubDataset200ResponseMetricsItem defines model for UpdateDatahubDataset200ResponseMetricsItem.
+type UpdateDatahubDataset200ResponseMetricsItem struct {
+	// Count Number of ingested events that reported this metric.
+	//
+	// Example: 1500
+	Count int64 `json:"count"`
+
+	// Key Ingested metric key name. Includes standard billing metrics (`cost`, `usage`, `savings`, used as basic metrics) as well as custom metric keys usable as extended metrics in Cloud Analytics reports and custom metrics.
+	//
+	// Example: active_users
+	Key string `json:"key"`
 }
 
 // UpdateDatahubDatasetRequestBody defines model for UpdateDatahubDatasetRequestBody.

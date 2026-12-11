@@ -28,6 +28,12 @@ func TestAccDatahubDatasetResource(t *testing.T) {
 					resource.TestCheckResourceAttrSet("doit_datahub_dataset.test", "last_updated"),
 					resource.TestCheckNoResourceAttr("doit_datahub_dataset.test", "display_name"),
 				),
+				// A new dataset has nothing materialized: the create response has no
+				// dimensions or metrics and both read back as empty lists, not null.
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("doit_datahub_dataset.test", tfjsonpath.New("dimensions"), knownvalue.ListExact([]knownvalue.Check{})),
+					statecheck.ExpectKnownValue("doit_datahub_dataset.test", tfjsonpath.New("metrics"), knownvalue.ListExact([]knownvalue.Check{})),
+				},
 			},
 			// Step 2: Drift check (minimal config)
 			{
@@ -237,6 +243,8 @@ func testAccDatahubDatasetClearOnlyUpdateChecks() []plancheck.PlanCheck {
 		plancheck.ExpectUnknownValue(addr, tfjsonpath.New("records")),
 		plancheck.ExpectUnknownValue(addr, tfjsonpath.New("updated_by")),
 		plancheck.ExpectUnknownValue(addr, tfjsonpath.New("last_updated")),
+		plancheck.ExpectUnknownValue(addr, tfjsonpath.New("dimensions")),
+		plancheck.ExpectUnknownValue(addr, tfjsonpath.New("metrics")),
 	}
 }
 
