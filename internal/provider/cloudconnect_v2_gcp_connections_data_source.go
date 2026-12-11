@@ -59,7 +59,7 @@ func (d *cloudconnectV2GcpConnectionsDataSource) Schema(ctx context.Context, _ d
 	s.MarkdownDescription = "Lists the Google Cloud connections of DoiT Cloud Connect (onboarding API v2), ordered by `id`.\n\n" +
 		"Without `max_results` every page is fetched; with it, a single page is returned together with the `page_token` of the next one."
 
-	resp.Diagnostics.Append(setListPaginationDescriptions(ctx, &s, listRowCountTotal, "")...)
+	resp.Diagnostics.Append(setListPaginationDescriptions(ctx, &s, listRowCountTotal, cloudconnectV2PageTokenNote)...)
 	setDataSourceAttributeDescriptions(s.Attributes, map[string]string{
 		"filter": cloudconnectV2FilterDescription(
 			"The keys are `scopeKind` (`gcp_organization`, `gcp_project` or `gcp_dataset`), `organizationId`, `projectId`, `datasetId` "+

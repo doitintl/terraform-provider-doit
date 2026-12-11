@@ -629,6 +629,35 @@ paths:
         Resolves customer-specific Google Cloud prerequisites, keyless service
         account delegation, scoped IAM permissions, and setup artifacts for a
         GCP organization, project, or BigQuery dataset. Read-only.
+
+        `identity.customerBinding` is a marker
+        (`doit-cloud-connect-owner:<sha256>`) that binds the service account
+        to the DoiT customer. It is not a credential and does not change
+        between calls. Put it on its own line in the service account's
+        description before registering the connection.
+
+        The `gcp-gcloud-setup` artifact returns the values to set up in
+        `parameters`:
+        - `schemaVersion` (number) — version of this set of keys, currently `2`.
+        - `scopeKind` — the requested scope kind.
+        - `projectId` — project that hosts the service account.
+        - `serviceAccountId` — service account ID, the part of its email before `@`.
+        - `customerBinding` — the same marker as `identity.customerBinding`.
+        - `roleId` — ID of the custom IAM role granted to the service account on the organization, project or dataset.
+        - `permissions` (array of strings) — IAM permissions of that role.
+        - `impersonationMember` — DoiT principal to grant `roles/iam.serviceAccountTokenCreator` on the service account.
+        - `descriptorFile` — file name the setup script writes the service account descriptor to.
+        - `organizationId` — the requested organization. Organization scope only.
+        - `datasetId` — the requested BigQuery dataset. Dataset scope only.
+        - `enableServices` (array of strings) — Google Cloud APIs to enable in the service account's project. Organization and project scopes only.
+        - `prerequisiteRoleId` — ID of a second custom IAM role, granted to the service account on the project. Dataset scope only, when a
+          selected feature needs project permissions.
+        - `prerequisitePermissions` (array of strings) — IAM permissions of that second role.
+
+        `identity.customerBinding` and `parameters` are returned only when the
+        artifact's `requirementsSatisfied` is `true`. They are omitted
+        otherwise, for example when no `featureIds` are selected or a selected
+        feature is not in the customer's plan.
       parameters:
         - $ref: "#/components/parameters/XTenantIDOptional"
         - $ref: "#/components/parameters/DryRun"
@@ -682,7 +711,12 @@ paths:
                     identity:
                       status: resolved
                       kind: gcp_service_account
+                      customerBinding: doit-cloud-connect-owner:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
                       serviceAccountEmail: doit-cloud-connect@my-gcp-project.iam.gserviceaccount.com
+                      serviceAccountProjectId: my-gcp-project
+                      serviceAccountId: doit-cloud-connect
+                      impersonationPrincipal: serviceAccount:doit-connect@example-doit-project.iam.gserviceaccount.com
+                      impersonationRole: roles/iam.serviceAccountTokenCreator
                     features:
                       - id: core
                         status: available
@@ -692,8 +726,25 @@ paths:
                         kind: shell
                         registration: manual
                         requirementsSatisfied: true
+                        parameters:
+                          schemaVersion: 2
+                          scopeKind: gcp_project
+                          projectId: my-gcp-project
+                          serviceAccountId: doit-cloud-connect
+                          customerBinding: doit-cloud-connect-owner:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+                          roleId: doit_cmp_role
+                          permissions:
+                            - compute.commitments.list
+                            - resourcemanager.projects.get
+                          impersonationMember: serviceAccount:doit-connect@example-doit-project.iam.gserviceaccount.com
+                          descriptorFile: doit_cmp_sa_details.json
+                          enableServices:
+                            - cloudresourcemanager.googleapis.com
+                            - serviceusage.googleapis.com
                     followUps: []
-                    permissions: []
+                    permissions:
+                      - compute.commitments.list
+                      - resourcemanager.projects.get
                     additionalScopes: []
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -813,6 +864,12 @@ paths:
         authentication and permission checks without persisting and returns
         `200` with `GcpCloudConnectConnectionPreview` and `X-Dry-Run: true`, or
         `422 onboarding.registration_gate_failed` if a gate fails.
+
+        The service account's description must contain, on its own line, the
+        marker that `resolveGcpCloudConnectRequirements` returns in
+        `identity.customerBinding`. Without it, or with another customer's
+        marker, the request returns `422 onboarding.registration_gate_failed`
+        with the detail `gcp_identity_ownership_required`.
       parameters:
         - $ref: "#/components/parameters/XTenantIDOptional"
         - $ref: "#/components/parameters/IdempotencyKeyRequired"
@@ -1800,14 +1857,21 @@ paths:
       description: |
         Returns what DoiT needs in an AWS management (payer) account to
         onboard its billing without the CloudFormation stack, for example with
-        Terraform: the IAM role to create (`roleName`), the external ID its
-        trust policy requires (`externalId`), the trust policy document
-        (`trustPolicyDocument`), the permission policies to attach to the role
+        Terraform: the IAM role to create (`roleName`, `rolePath`,
+        `roleDescription`), the external ID its trust policy requires
+        (`externalId`), the trust policy document (`trustPolicyDocument`), the
+        customer managed permission policies to attach to the role
         (`policies`), with their resources scoped to `accountId` and
-        `s3Bucket`, and the steps to take in AWS (`prerequisites`). The role
-        and policies are the ones the stack that `createAwsBillingAccount`
-        returns would create. Once the role, policies and the export exist,
-        create the account with `exportName` and `readyToActivate: true`. Read-only; `dryRun=true` returns the same
+        `s3Bucket`, the recommended CUR 2.0 Data Export configuration and
+        bucket delivery policy (`export`), and the steps to take in AWS
+        (`prerequisites`). The role and policies match those created by the
+        stack returned by `createAwsBillingAccount`. Legacy Cost and Usage
+        Reports (`1.0`) are still supported when creating an account with
+        `exportVersion: "1.0"`, though this endpoint only returns the
+        structured specification for CUR 2.0 Data Exports (`export.dataExport`)
+        and does not expose a legacy CUR 1.0 format definition. Once the role,
+        policies and the export exist, create the account with `exportName` and
+        `readyToActivate: true`. Read-only; `dryRun=true` returns the same
         response with `X-Dry-Run: true`.
       parameters:
         - $ref: "#/components/parameters/XTenantIDOptional"
@@ -1847,18 +1911,64 @@ paths:
                 $ref: "#/components/schemas/AwsBillingRequirementsResponse"
               examples:
                 requirements:
-                  summary: Role, trust policy and permissions for the account
+                  summary: Role, trust policy, permissions and CUR 2.0 Data Export settings for the account
                   value:
                     roleName: doitintl_cmp
+                    rolePath: "/"
+                    roleDescription: DoiT International SaaS Console
                     externalId: EXAMPLECUSTOMERID
                     trustPolicyDocument: '{"Version":"2012-10-17","Statement":[{"Sid":"Management","Effect":"Allow","Principal":{"AWS":["arn:aws:iam::068664126052:role/doitintl_cmp_prod","arn:aws:iam::068664126052:role/cmp-aws-payer-prod"]},"Action":"sts:AssumeRole","Condition":{"StringEquals":{"sts:ExternalId":"EXAMPLECUSTOMERID"}}}]}'
                     policies:
                       - name: doitintl_cmp
+                        path: "/"
                         description: DoiT billing onboarding permissions, a customer managed policy attached to the role.
                         document: '{"Version":"2012-10-17","Statement":[{"Sid":"Organization","Effect":"Allow","Action":["organizations:DescribeAccount","organizations:DescribeHandshake","organizations:DescribeOrganization","organizations:ListAccounts*","organizations:ListHandshakes*","organizations:ListParents","organizations:ListTagsForResource"],"Resource":"*"},{"Sid":"HealthKnownIssues","Effect":"Allow","Action":["health:EnableHealthServiceAccessForOrganization","health:DescribeEventsForOrganization","health:DescribeEvents"],"Resource":"*"},{"Sid":"Finops","Effect":"Allow","Action":["ec2:DescribeReservedInstances","savingsplans:DescribeSavingsPlans","ce:Get*","ce:List*","ce:Describe*","cur:DescribeReportDefinitions","bcm-data-exports:ListExports","bcm-data-exports:GetExport","ce:UpdateCostAllocationTagsStatus"],"Resource":"*"},{"Sid":"Onboarding","Effect":"Allow","Action":["iam:GetRole","iam:GetPolicy"],"Resource":["arn:aws:iam::123456789012:role/doitintl_cmp","arn:aws:iam::123456789012:policy/doitintl_cmp"]},{"Sid":"BillingBucket","Effect":"Allow","Action":["s3:ListBucket"],"Resource":"arn:aws:s3:::example-cur-bucket"},{"Sid":"BillingObject","Effect":"Allow","Action":["s3:GetObject"],"Resource":"arn:aws:s3:::example-cur-bucket/*"}]}'
+                    export:
+                      defaultVersion: "2.0"
+                      s3Encryption: AES256
+                      dataExport:
+                        table: COST_AND_USAGE_REPORT
+                        supportedFormats:
+                          - format: PARQUET
+                            compression: PARQUET
+                          - format: TEXT_OR_CSV
+                            compression: GZIP
+                        recommendedFormat:
+                          format: PARQUET
+                          compression: PARQUET
+                        overwrite: OVERWRITE_REPORT
+                        outputType: CUSTOM
+                        refreshCadence: SYNCHRONOUS
+                        tableConfigurations:
+                          TIME_GRANULARITY: HOURLY
+                          INCLUDE_RESOURCES: "TRUE"
+                          INCLUDE_CAPACITY_RESERVATION_DATA: "TRUE"
+                          INCLUDE_IAM_PRINCIPAL_DATA: "TRUE"
+                        requiredColumns:
+                          - line_item_usage_account_id
+                          - line_item_product_code
+                          - line_item_usage_type
+                          - line_item_usage_start_date
+                          - line_item_usage_end_date
+                          - line_item_availability_zone
+                          - line_item_unblended_cost
+                          - line_item_usage_amount
+                          - bill_billing_period_start_date
+                          - bill_billing_entity
+                          - line_item_line_item_type
+                          - line_item_operation
+                          - pricing_unit
+                          - line_item_line_item_description
+                          - product
+                          - tags
+                        s3BucketPolicyDocument: '{"Version":"2012-10-17","Statement":[{"Sid":"AllowDataExportsToWriteAndCheckPolicy","Effect":"Allow","Principal":{"Service":"bcm-data-exports.amazonaws.com"},"Action":["s3:PutObject","s3:GetBucketPolicy"],"Resource":["arn:aws:s3:::example-cur-bucket","arn:aws:s3:::example-cur-bucket/*"],"Condition":{"ArnLike":{"aws:SourceArn":"arn:aws:bcm-data-exports:us-east-1:123456789012:export/*"},"StringEquals":{"aws:SourceAccount":"123456789012"}}}]}'
                     prerequisites:
-                      - Create the IAM role doitintl_cmp with trustPolicyDocument, and create and attach each of policies as a customer managed policy of the same name.
-                      - Create a Data Export (2.0) or legacy Cost and Usage Report (1.0) writing to s3Bucket, then create the account with exportName and readyToActivate set to true.
+                      - >-
+                        Create the IAM role doitintl_cmp at path / with trustPolicyDocument in the AWS Organizations management (payer) account, and create and attach each policy in policies as a customer managed policy of the same name and path.
+                      - >-
+                        Configure s3Bucket with SSE-S3 (AES256) encryption (not a customer-managed KMS key) and apply export.dataExport.s3BucketPolicyDocument, merging its Statement into any existing bucket policy so existing statements are not overwritten.
+                      - >-
+                        Create a Data Export (2.0) writing to s3Bucket matching export.dataExport (selecting all requiredColumns), then create the account with exportName and readyToActivate set to true.
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -2411,6 +2521,10 @@ paths:
         The first call for a customer reserves its DoiT service account, as
         the Console does when onboarding starts; every later call, dry run or
         not, returns the same account and changes nothing.
+
+        Returns `409 onboarding.billing_reader_mismatch` when DoiT's record of
+        the customer's DoiT service account is inconsistent. Retrying does not
+        help: contact DoiT support.
       parameters:
         - $ref: "#/components/parameters/XTenantIDOptional"
         - $ref: "#/components/parameters/DryRun"
@@ -2453,6 +2567,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/GcpBillingReaderMismatch"
         "429":
           $ref: "#/components/responses/RateLimited"
         "500":
@@ -2489,7 +2605,9 @@ paths:
         With `dryRun=true` the call answers `200` with what it would return,
         after the same checks, without recording the connection or queuing its
         activation. Like requirements, it reserves the customer's DoiT service
-        account when none is reserved yet.
+        account when none is reserved yet, and returns
+        `409 onboarding.billing_reader_mismatch` when DoiT's record of that
+        account is inconsistent.
       parameters:
         - $ref: "#/components/parameters/XTenantIDOptional"
         - $ref: "#/components/parameters/IdempotencyKeyRequired"
@@ -4106,6 +4224,81 @@ components:
             The field that differs: `s3Bucket`, `exportName` or `readyToActivate`.
           examples:
             - s3Bucket
+    AwsBillingDataExportConfig:
+      type: object
+      additionalProperties: false
+      readOnly: true
+      required:
+        - table
+        - supportedFormats
+        - recommendedFormat
+        - overwrite
+        - outputType
+        - refreshCadence
+        - tableConfigurations
+        - requiredColumns
+        - s3BucketPolicyDocument
+      description: >-
+        Recommended AWS Billing and Cost Management Data Exports (CUR 2.0) configuration. Discovery validates `supportedFormats` and `requiredColumns`; the other fields are recommended values.
+      properties:
+        table:
+          type: string
+          description: AWS Data Exports source table name.
+          examples:
+            - COST_AND_USAGE_REPORT
+        supportedFormats:
+          type: array
+          description: File format and compression pairs accepted by DoiT discovery.
+          items:
+            $ref: "#/components/schemas/AwsBillingExportFormat"
+          examples:
+            - - format: PARQUET
+                compression: PARQUET
+              - format: TEXT_OR_CSV
+                compression: GZIP
+        recommendedFormat:
+          $ref: "#/components/schemas/AwsBillingExportFormat"
+        overwrite:
+          type: string
+          description: Recommended S3 report overwrite behavior for the Data Export.
+          examples:
+            - OVERWRITE_REPORT
+        outputType:
+          type: string
+          description: Recommended S3 output type for the Data Export.
+          examples:
+            - CUSTOM
+        refreshCadence:
+          type: string
+          description: Recommended Data Export refresh cadence frequency.
+          examples:
+            - SYNCHRONOUS
+        tableConfigurations:
+          type: object
+          additionalProperties:
+            type: string
+          description: Recommended `COST_AND_USAGE_REPORT` table configuration key-value pairs.
+          examples:
+            - TIME_GRANULARITY: HOURLY
+              INCLUDE_RESOURCES: "TRUE"
+              INCLUDE_CAPACITY_RESERVATION_DATA: "TRUE"
+              INCLUDE_IAM_PRINCIPAL_DATA: "TRUE"
+        requiredColumns:
+          type: array
+          description: Minimum CUR 2.0 column names that must be present in the export query `SELECT` list.
+          items:
+            type: string
+          examples:
+            - - line_item_usage_account_id
+              - line_item_product_code
+              - tags
+        s3BucketPolicyDocument:
+          type: string
+          description: >-
+            Compact canonical S3 bucket policy JSON granting `bcm-data-exports.amazonaws.com` delivery access scoped to the account and bucket. Merge its `Statement` into an existing bucket policy rather than replacing it.
+          x-doit-confidentiality: customer-data
+          examples:
+            - '{"Version":"2012-10-17","Statement":[{"Sid":"AllowDataExportsToWriteAndCheckPolicy","Effect":"Allow","Principal":{"Service":"bcm-data-exports.amazonaws.com"},"Action":["s3:PutObject","s3:GetBucketPolicy"],"Resource":["arn:aws:s3:::example-cur-bucket","arn:aws:s3:::example-cur-bucket/*"],"Condition":{"ArnLike":{"aws:SourceArn":"arn:aws:bcm-data-exports:us-east-1:123456789012:export/*"},"StringEquals":{"aws:SourceAccount":"123456789012"}}}]}'
     AwsBillingExport:
       type: object
       additionalProperties: false
@@ -4166,6 +4359,47 @@ components:
             type: string
           examples:
             - []
+    AwsBillingExportFormat:
+      type: object
+      additionalProperties: false
+      readOnly: true
+      required:
+        - format
+        - compression
+      description: Supported billing export file format and matching compression pair.
+      properties:
+        format:
+          type: string
+          description: AWS Data Exports file format value.
+          examples:
+            - PARQUET
+        compression:
+          type: string
+          description: Compression mode required for the file format.
+          examples:
+            - PARQUET
+    AwsBillingExportRequirements:
+      type: object
+      additionalProperties: false
+      readOnly: true
+      required:
+        - defaultVersion
+        - s3Encryption
+        - dataExport
+      description: Recommended CUR 2.0 Data Export settings and delivery requirements for the destination S3 bucket.
+      properties:
+        defaultVersion:
+          type: string
+          description: Default billing export version.
+          examples:
+            - "2.0"
+        s3Encryption:
+          type: string
+          description: Expected S3 server-side encryption algorithm, `AES256` (SSE-S3).
+          examples:
+            - AES256
+        dataExport:
+          $ref: "#/components/schemas/AwsBillingDataExportConfig"
     AwsBillingExports:
       type: object
       additionalProperties: false
@@ -4187,6 +4421,37 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AwsBillingExport"
+    AwsBillingIamPolicyDocument:
+      type: object
+      additionalProperties: false
+      readOnly: true
+      required:
+        - name
+        - path
+        - document
+      description: Customer managed AWS IAM policy document ready to attach to the billing onboarding role.
+      properties:
+        name:
+          type: string
+          description: Exact name of the customer managed IAM policy to create.
+          examples:
+            - doitintl_cmp
+        path:
+          type: string
+          description: IAM path where the customer managed policy must be created.
+          examples:
+            - "/"
+        description:
+          type: string
+          description: Human-readable policy description.
+          examples:
+            - DoiT billing onboarding permissions, a customer managed policy attached to the role.
+        document:
+          type: string
+          description: Compact canonical IAM policy JSON string.
+          x-doit-confidentiality: customer-data
+          examples:
+            - '{"Version":"2012-10-17","Statement":[{"Sid":"BillingBucket","Effect":"Allow","Action":["s3:ListBucket"],"Resource":"arn:aws:s3:::example-cur-bucket"}]}'
     AwsBillingIdempotencyInProgress:
       description: >-
         A prior request with the same `Idempotency-Key` is still processing; retry with backoff.
@@ -4422,17 +4687,30 @@ components:
       readOnly: true
       required:
         - roleName
+        - rolePath
+        - roleDescription
         - externalId
         - trustPolicyDocument
         - policies
+        - export
         - prerequisites
-      description: The IAM role DoiT assumes in the AWS management account to onboard its billing, and its policies.
+      description: The IAM role, policies and CUR 2.0 Data Export configuration DoiT requires in the AWS management account to onboard its billing.
       properties:
         roleName:
           type: string
           description: The name of the IAM role to create.
           examples:
             - doitintl_cmp
+        rolePath:
+          type: string
+          description: IAM path where the role must be created.
+          examples:
+            - "/"
+        roleDescription:
+          type: string
+          description: Description to set on the IAM role.
+          examples:
+            - DoiT International SaaS Console
         externalId:
           type: string
           description: The external ID the role's trust policy requires, the DoiT customer ID.
@@ -4450,18 +4728,26 @@ components:
           description: >-
             The permission policies to create as customer managed policies and attach to the role; each `name` is the exact policy name, not a suffix.
           items:
-            $ref: "#/components/schemas/AwsIamPolicyDocument"
+            $ref: "#/components/schemas/AwsBillingIamPolicyDocument"
           examples:
             - - name: doitintl_cmp
+                path: "/"
                 description: DoiT billing onboarding permissions, a customer managed policy attached to the role.
                 document: '{"Version":"2012-10-17","Statement":[{"Sid":"BillingBucket","Effect":"Allow","Action":["s3:ListBucket"],"Resource":"arn:aws:s3:::example-cur-bucket"}]}'
+        export:
+          $ref: "#/components/schemas/AwsBillingExportRequirements"
         prerequisites:
           type: array
-          description: The steps to take in AWS before creating the account with `readyToActivate`.
+          description: Ordered setup steps to complete in AWS before creating the account with `readyToActivate`.
           items:
             type: string
           examples:
-            - - Create the IAM role doitintl_cmp with trustPolicyDocument, and create and attach each of policies as a customer managed policy of the same name.
+            - - >-
+                Create the IAM role doitintl_cmp at path / with trustPolicyDocument in the AWS Organizations management (payer) account, and create and attach each policy in policies as a customer managed policy of the same name and path.
+              - >-
+                Configure s3Bucket with SSE-S3 (AES256) encryption (not a customer-managed KMS key) and apply export.dataExport.s3BucketPolicyDocument, merging its Statement into any existing bucket policy so existing statements are not overwritten.
+              - >-
+                Create a Data Export (2.0) writing to s3Bucket matching export.dataExport (selecting all requiredColumns), then create the account with exportName and readyToActivate set to true.
     AwsBillingStack:
       type: object
       additionalProperties: false
@@ -6750,6 +7036,108 @@ components:
           description: Where to grant the role. `billing_account` is the billing account being connected; `export_dataset` is the BigQuery dataset holding its detailed usage cost export.
           examples:
             - billing_account
+    GcpBillingReaderMismatch:
+      description: >-
+        DoiT's record of the customer's DoiT service account is inconsistent. Retrying does not help: contact DoiT support.
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - detail
+        - instance
+        - code
+        - retryable
+      properties:
+        type:
+          description: |
+            Per RFC 9457 §3.1. Dereferenceable URI identifying the problem class.
+            DoiT convention is `https://developer.doit.com/errors/<code>` — for
+            service-specific codes the dotted code is a single path segment,
+            e.g. `https://developer.doit.com/errors/cloudflow.execution_deadlock`.
+          type: string
+          format: uri
+          examples:
+            - https://developer.doit.com/errors/validation_failed
+        title:
+          description: |
+            Short, human-readable summary of the problem class. Stable enough for
+            docs, but consumers must not branch on it — branch on `code` instead.
+          type: string
+          examples:
+            - The request body or parameters failed validation
+        status:
+          description: |
+            The HTTP status code originally generated by the origin server for
+            this occurrence of the problem. Matches the response's HTTP status.
+          type: integer
+          minimum: 100
+          maximum: 599
+          examples:
+            - 400
+        detail:
+          description: |
+            Human-readable explanation specific to this occurrence. English,
+            present tense, complete sentence.
+          type: string
+          examples:
+            - sortBy must be one of [create_time, update_time, name, status]; got 'foo'
+        instance:
+          description: |
+            Per RFC 9457 §3.1 with a DoiT-specific shape: a URI of the form
+            `https://api.doit.com/requests/{requestId}`. The trailing path
+            segment is the DoiT request ID (`req_<ULID>`) and MUST equal the
+            Request-Id response header — the request ID is derived from
+            `instance`, never duplicated in a separate payload field. Not
+            guaranteed to be dereferenceable by external clients.
+          type: string
+          format: uri
+          examples:
+            - https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+        code:
+          type: string
+          const: onboarding.billing_reader_mismatch
+        retryable:
+          type: boolean
+          const: false
+        details:
+          description: |
+            DoiT extension. Optional structured breakdown when the top-level `detail`
+            needs field-level context. Strongly recommended on 400/422 responses;
+            clients SHOULD treat as advisory. Every diagnostic object carries a
+            stable snake_case `issue` identifier; objects describing a specific
+            request field also carry a `field` JSON pointer or dotted path.
+            Additional properties beyond `issue` and `field` are open so each error
+            code can attach its own structured context (the unsupported key, the
+            conflicting blockers, the rejected value).
+          type: array
+          items:
+            $ref: '#/components/schemas/ProblemDetailsDetailsItem'
+        docsUrl:
+          description: |
+            DoiT extension. Human-facing documentation page explaining causes and
+            remedies; MAY be more specific than `type` for context-specific
+            guidance.
+          type:
+            - string
+            - "null"
+          format: uri
+          examples:
+            - https://developer.doit.com/docs/errors/validation_failed
+      additionalProperties: true
+      examples:
+        - type: https://developer.doit.com/errors/validation_failed
+          title: The request body or parameters failed validation
+          status: 400
+          detail: "sortBy: field not sortable on this endpoint"
+          instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+          code: validation_failed
+          retryable: false
+          details:
+            - issue: value_not_in_enum
+              field: sortBy
+              allowed: [create_time, update_time, name, status]
+          docsUrl: https://developer.doit.com/docs/errors/validation_failed
     GcpBillingRequirementsResponse:
       type: object
       additionalProperties: false
@@ -8251,7 +8639,8 @@ components:
             - 22222222-2222-4222-8222-222222222222
         customerBinding:
           type: string
-          description: Required Azure role assignment description marker (`doit-cloud-connect:<sha256>`).
+          description: >-
+            Required Azure role assignment description marker (`doit-cloud-connect:<sha256>`). For Google Cloud, the required service account description marker (`doit-cloud-connect-owner:<sha256>`).
           x-doit-confidentiality: customer-data
           examples:
             - doit-cloud-connect:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
@@ -9078,6 +9467,35 @@ components:
                 details:
                   - issue: role_not_assumable
                     step: export_discovery
+    GcpBillingReaderMismatch:
+      description: >-
+        `409 onboarding.billing_reader_mismatch`. DoiT's record of the customer's DoiT service account is inconsistent. Retrying does not help: contact DoiT support.
+      headers:
+        Request-Id:
+          $ref: "#/components/headers/RequestID"
+        Content-Language:
+          $ref: "#/components/headers/ContentLanguage"
+        X-RateLimit-Limit:
+          $ref: "#/components/headers/XRateLimitLimit"
+        X-RateLimit-Remaining:
+          $ref: "#/components/headers/XRateLimitRemaining"
+        X-RateLimit-Reset:
+          $ref: "#/components/headers/XRateLimitReset"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/GcpBillingReaderMismatch"
+          examples:
+            readerMismatch:
+              summary: "DoiT's record of the customer's DoiT service account is inconsistent"
+              value:
+                type: https://developer.doit.com/errors/onboarding.billing_reader_mismatch
+                title: "DoiT's record of the customer's billing service account is inconsistent; contact DoiT support"
+                status: 409
+                detail: "the DoiT service account recorded for this customer is not the one DoiT reserved for it; contact DoiT support"
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: onboarding.billing_reader_mismatch
+                retryable: false
   parameters:
     XTenantIDOptional:
       name: X-Tenant-Id

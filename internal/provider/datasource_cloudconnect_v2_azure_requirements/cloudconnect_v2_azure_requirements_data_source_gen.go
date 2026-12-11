@@ -508,8 +508,8 @@ func CloudconnectV2AzureRequirementsDataSourceSchema(ctx context.Context) schema
 					},
 					"customer_binding": schema.StringAttribute{
 						Computed:            true,
-						Description:         "Required Azure role assignment description marker (`doit-cloud-connect:<sha256>`).",
-						MarkdownDescription: "Required Azure role assignment description marker (`doit-cloud-connect:<sha256>`).",
+						Description:         "Required Azure role assignment description marker (`doit-cloud-connect:<sha256>`). For Google Cloud, the required service account description marker (`doit-cloud-connect-owner:<sha256>`).",
+						MarkdownDescription: "Required Azure role assignment description marker (`doit-cloud-connect:<sha256>`). For Google Cloud, the required service account description marker (`doit-cloud-connect-owner:<sha256>`).",
 					},
 					"external_id": schema.StringAttribute{
 						Computed:            true,

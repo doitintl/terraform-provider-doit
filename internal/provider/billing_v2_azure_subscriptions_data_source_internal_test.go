@@ -70,13 +70,13 @@ func TestBillingV2AzureSubscriptionsDataSourceReadErrors(t *testing.T) {
 		wantNone   []string
 	}{
 		{
-			// The API answers a token it did not issue with 400
-			// pagination_token_invalid (checked 2026-12-11).
+			// The API answers a token it did not issue, or one from another
+			// list, with 400 pagination_token_invalid (checked 2026-12-11).
 			name:       "invalid page token",
 			status:     http.StatusBadRequest,
-			body:       `{"title": "Bad token", "status": 400, "code": "pagination_token_invalid", "detail": "pageToken is invalid."}`,
+			body:       `{"title": "Bad token", "status": 400, "code": "pagination_token_invalid", "detail": "pageToken is not a valid pagination token; restart from the first page"}`,
 			config:     map[string]tftypes.Value{"page_token": tftypes.NewValue(tftypes.String, "garbage")},
-			wantDetail: []string{"400", "pageToken is invalid.", "The page_token may be invalid or expired."},
+			wantDetail: []string{"400", "pageToken is not a valid pagination token", "The page_token may be invalid or expired."},
 			wantNone:   []string{"Azure."},
 		},
 		{

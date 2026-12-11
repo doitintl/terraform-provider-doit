@@ -61,6 +61,8 @@ With manual pagination:
 
 ~> **Note:** Guard each chained read with `count` as shown above. A `null` `page_token` together with `max_results` reads the **first** page, so an unguarded `page2` would start over at the beginning of the list once `page1` is the last page.
 
+Pass a `page_token` to a read with the same `filter` and other inputs as the read that returned it. Some data sources accept a token only with the inputs it was returned for, and an invalid token fails the read; each data source's `page_token` description says which. To start over, read again without `page_token`.
+
 A page can hold fewer items than `max_results`, or even none, while `page_token` is set, for example when a filter removes most of the items the API scanned for that page. Only a `null` `page_token` marks the end of the list, so keep following it until it is `null`.
 
 ## Row Count

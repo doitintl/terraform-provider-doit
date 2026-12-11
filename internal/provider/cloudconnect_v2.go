@@ -29,6 +29,13 @@ const (
 	problemCodeConnectionBusy = "onboarding.connection_busy"
 )
 
+// cloudconnectV2PageTokenNote completes the page_token description of the
+// Cloud Connect v2 list data sources. A token is bound to its list and to the
+// filter it was returned for; a garbage token, or one from another list or
+// filter, gets 400 pagination_token_invalid (checked 2026-12-11).
+const cloudconnectV2PageTokenNote = "A `page_token` works only with the `filter` it was returned for. " +
+	"An invalid one, or one returned for another `filter`, fails the read; read again without `page_token` to start over."
+
 // cloudconnectV2FilterDescription is the description of the filter of a
 // Cloud Connect v2 list data source: keys says which keys the endpoint takes
 // and example is a filter that uses them. The grammar is the API's (the

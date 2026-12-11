@@ -18,6 +18,123 @@ import (
 func BillingV2AwsRequirementsDataSourceSchema(ctx context.Context) schema.Schema {
 	return schema.Schema{
 		Attributes: map[string]schema.Attribute{
+			"export": schema.SingleNestedAttribute{
+				Attributes: map[string]schema.Attribute{
+					"data_export": schema.SingleNestedAttribute{
+						Attributes: map[string]schema.Attribute{
+							"output_type": schema.StringAttribute{
+								Computed:            true,
+								Description:         "Recommended S3 output type for the Data Export.",
+								MarkdownDescription: "Recommended S3 output type for the Data Export.",
+							},
+							"overwrite": schema.StringAttribute{
+								Computed:            true,
+								Description:         "Recommended S3 report overwrite behavior for the Data Export.",
+								MarkdownDescription: "Recommended S3 report overwrite behavior for the Data Export.",
+							},
+							"recommended_format": schema.SingleNestedAttribute{
+								Attributes: map[string]schema.Attribute{
+									"compression": schema.StringAttribute{
+										Computed:            true,
+										Description:         "Compression mode required for the file format.",
+										MarkdownDescription: "Compression mode required for the file format.",
+									},
+									"format": schema.StringAttribute{
+										Computed:            true,
+										Description:         "AWS Data Exports file format value.",
+										MarkdownDescription: "AWS Data Exports file format value.",
+									},
+								},
+								CustomType: RecommendedFormatType{
+									ObjectType: types.ObjectType{
+										AttrTypes: RecommendedFormatValue{}.AttributeTypes(ctx),
+									},
+								},
+								Computed:            true,
+								Description:         "Supported billing export file format and matching compression pair.",
+								MarkdownDescription: "Supported billing export file format and matching compression pair.",
+							},
+							"refresh_cadence": schema.StringAttribute{
+								Computed:            true,
+								Description:         "Recommended Data Export refresh cadence frequency.",
+								MarkdownDescription: "Recommended Data Export refresh cadence frequency.",
+							},
+							"required_columns": schema.ListAttribute{
+								ElementType:         types.StringType,
+								Computed:            true,
+								Description:         "Minimum CUR 2.0 column names that must be present in the export query `SELECT` list.",
+								MarkdownDescription: "Minimum CUR 2.0 column names that must be present in the export query `SELECT` list.",
+							},
+							"s3bucket_policy_document": schema.StringAttribute{
+								Computed:            true,
+								Description:         "Compact canonical S3 bucket policy JSON granting `bcm-data-exports.amazonaws.com` delivery access scoped to the account and bucket. Merge its `Statement` into an existing bucket policy rather than replacing it.",
+								MarkdownDescription: "Compact canonical S3 bucket policy JSON granting `bcm-data-exports.amazonaws.com` delivery access scoped to the account and bucket. Merge its `Statement` into an existing bucket policy rather than replacing it.",
+							},
+							"supported_formats": schema.ListNestedAttribute{
+								NestedObject: schema.NestedAttributeObject{
+									Attributes: map[string]schema.Attribute{
+										"compression": schema.StringAttribute{
+											Computed:            true,
+											Description:         "Compression mode required for the file format.",
+											MarkdownDescription: "Compression mode required for the file format.",
+										},
+										"format": schema.StringAttribute{
+											Computed:            true,
+											Description:         "AWS Data Exports file format value.",
+											MarkdownDescription: "AWS Data Exports file format value.",
+										},
+									},
+									CustomType: SupportedFormatsType{
+										ObjectType: types.ObjectType{
+											AttrTypes: SupportedFormatsValue{}.AttributeTypes(ctx),
+										},
+									},
+								},
+								Computed:            true,
+								Description:         "File format and compression pairs accepted by DoiT discovery.",
+								MarkdownDescription: "File format and compression pairs accepted by DoiT discovery.",
+							},
+							"table": schema.StringAttribute{
+								Computed:            true,
+								Description:         "AWS Data Exports source table name.",
+								MarkdownDescription: "AWS Data Exports source table name.",
+							},
+							"table_configurations": schema.MapAttribute{
+								ElementType:         types.StringType,
+								Computed:            true,
+								Description:         "Recommended `COST_AND_USAGE_REPORT` table configuration key-value pairs.",
+								MarkdownDescription: "Recommended `COST_AND_USAGE_REPORT` table configuration key-value pairs.",
+							},
+						},
+						CustomType: DataExportType{
+							ObjectType: types.ObjectType{
+								AttrTypes: DataExportValue{}.AttributeTypes(ctx),
+							},
+						},
+						Computed:            true,
+						Description:         "Recommended AWS Billing and Cost Management Data Exports (CUR 2.0) configuration. Discovery validates `supportedFormats` and `requiredColumns`; the other fields are recommended values.",
+						MarkdownDescription: "Recommended AWS Billing and Cost Management Data Exports (CUR 2.0) configuration. Discovery validates `supportedFormats` and `requiredColumns`; the other fields are recommended values.",
+					},
+					"default_version": schema.StringAttribute{
+						Computed:            true,
+						Description:         "Default billing export version.",
+						MarkdownDescription: "Default billing export version.",
+					},
+					"s3encryption": schema.StringAttribute{
+						Computed:            true,
+						Description:         "Expected S3 server-side encryption algorithm, `AES256` (SSE-S3).",
+						MarkdownDescription: "Expected S3 server-side encryption algorithm, `AES256` (SSE-S3).",
+					},
+				},
+				CustomType: ExportType{
+					ObjectType: types.ObjectType{
+						AttrTypes: ExportValue{}.AttributeTypes(ctx),
+					},
+				},
+				Computed:            true,
+				Description:         "Recommended CUR 2.0 Data Export settings and delivery requirements for the destination S3 bucket.",
+				MarkdownDescription: "Recommended CUR 2.0 Data Export settings and delivery requirements for the destination S3 bucket.",
+			},
 			"external_id": schema.StringAttribute{
 				Computed:            true,
 				Description:         "The external ID the role's trust policy requires, the DoiT customer ID.",
@@ -38,8 +155,13 @@ func BillingV2AwsRequirementsDataSourceSchema(ctx context.Context) schema.Schema
 						},
 						"name": schema.StringAttribute{
 							Computed:            true,
-							Description:         "Policy name suffix or inline policy name.",
-							MarkdownDescription: "Policy name suffix or inline policy name.",
+							Description:         "Exact name of the customer managed IAM policy to create.",
+							MarkdownDescription: "Exact name of the customer managed IAM policy to create.",
+						},
+						"path": schema.StringAttribute{
+							Computed:            true,
+							Description:         "IAM path where the customer managed policy must be created.",
+							MarkdownDescription: "IAM path where the customer managed policy must be created.",
 						},
 					},
 					CustomType: PoliciesType{
@@ -55,13 +177,23 @@ func BillingV2AwsRequirementsDataSourceSchema(ctx context.Context) schema.Schema
 			"prerequisites": schema.ListAttribute{
 				ElementType:         types.StringType,
 				Computed:            true,
-				Description:         "The steps to take in AWS before creating the account with `readyToActivate`.",
-				MarkdownDescription: "The steps to take in AWS before creating the account with `readyToActivate`.",
+				Description:         "Ordered setup steps to complete in AWS before creating the account with `readyToActivate`.",
+				MarkdownDescription: "Ordered setup steps to complete in AWS before creating the account with `readyToActivate`.",
+			},
+			"role_description": schema.StringAttribute{
+				Computed:            true,
+				Description:         "Description to set on the IAM role.",
+				MarkdownDescription: "Description to set on the IAM role.",
 			},
 			"role_name": schema.StringAttribute{
 				Computed:            true,
 				Description:         "The name of the IAM role to create.",
 				MarkdownDescription: "The name of the IAM role to create.",
+			},
+			"role_path": schema.StringAttribute{
+				Computed:            true,
+				Description:         "IAM path where the role must be created.",
+				MarkdownDescription: "IAM path where the role must be created.",
 			},
 			"trust_policy_document": schema.StringAttribute{
 				Computed:            true,
@@ -75,11 +207,2186 @@ func BillingV2AwsRequirementsDataSourceSchema(ctx context.Context) schema.Schema
 }
 
 type BillingV2AwsRequirementsModel struct {
+	Export              ExportValue  `tfsdk:"export"`
 	ExternalId          types.String `tfsdk:"external_id"`
 	Policies            types.List   `tfsdk:"policies"`
 	Prerequisites       types.List   `tfsdk:"prerequisites"`
+	RoleDescription     types.String `tfsdk:"role_description"`
 	RoleName            types.String `tfsdk:"role_name"`
+	RolePath            types.String `tfsdk:"role_path"`
 	TrustPolicyDocument types.String `tfsdk:"trust_policy_document"`
+}
+
+var _ basetypes.ObjectTypable = ExportType{}
+
+type ExportType struct {
+	basetypes.ObjectType
+}
+
+func (t ExportType) Equal(o attr.Type) bool {
+	other, ok := o.(ExportType)
+
+	if !ok {
+		return false
+	}
+
+	return t.ObjectType.Equal(other.ObjectType)
+}
+
+func (t ExportType) String() string {
+	return "ExportType"
+}
+
+func (t ExportType) ValueFromObject(ctx context.Context, in basetypes.ObjectValue) (basetypes.ObjectValuable, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	if in.IsNull() {
+		return NewExportValueNull(), diags
+	}
+
+	if in.IsUnknown() {
+		return NewExportValueUnknown(), diags
+	}
+
+	attributes := in.Attributes()
+
+	dataExportAttribute, ok := attributes["data_export"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`data_export is missing from object`)
+
+		return nil, diags
+	}
+
+	dataExportValuable, ok := dataExportAttribute.(basetypes.ObjectValuable)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`data_export expected to be basetypes.ObjectValuable, was: %T`, dataExportAttribute))
+
+		return nil, diags
+	}
+
+	dataExportObjVal, dataExportObjValDiags := dataExportValuable.ToObjectValue(ctx)
+	diags.Append(dataExportObjValDiags...)
+
+	dataExportTypable, ok := t.AttrTypes["data_export"].(basetypes.ObjectTypable)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`data_export expected type to be basetypes.ObjectTypable, was: %T`, t.AttrTypes["data_export"]))
+
+		return nil, diags
+	}
+
+	dataExportConverted, dataExportConvertedDiags := dataExportTypable.ValueFromObject(ctx, dataExportObjVal)
+	diags.Append(dataExportConvertedDiags...)
+
+	dataExportVal, ok := dataExportConverted.(DataExportValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`data_export expected to be DataExportValue, was: %T`, dataExportConverted))
+	}
+
+	defaultVersionAttribute, ok := attributes["default_version"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`default_version is missing from object`)
+
+		return nil, diags
+	}
+
+	defaultVersionVal, ok := defaultVersionAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`default_version expected to be basetypes.StringValue, was: %T`, defaultVersionAttribute))
+	}
+
+	s3encryptionAttribute, ok := attributes["s3encryption"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`s3encryption is missing from object`)
+
+		return nil, diags
+	}
+
+	s3encryptionVal, ok := s3encryptionAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`s3encryption expected to be basetypes.StringValue, was: %T`, s3encryptionAttribute))
+	}
+
+	if diags.HasError() {
+		return nil, diags
+	}
+
+	return ExportValue{
+		DataExport:     dataExportVal,
+		DefaultVersion: defaultVersionVal,
+		S3encryption:   s3encryptionVal,
+		state:          attr.ValueStateKnown,
+	}, diags
+}
+
+func NewExportValueNull() ExportValue {
+	return ExportValue{
+		state: attr.ValueStateNull,
+	}
+}
+
+func NewExportValueUnknown() ExportValue {
+	return ExportValue{
+		state: attr.ValueStateUnknown,
+	}
+}
+
+func NewExportValue(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) (ExportValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	// Reference: https://github.com/hashicorp/terraform-plugin-framework/issues/521
+	ctx := context.Background()
+
+	for name, attributeType := range attributeTypes {
+		attribute, ok := attributes[name]
+
+		if !ok {
+			diags.AddError(
+				"Missing ExportValue Attribute Value",
+				"While creating a ExportValue value, a missing attribute value was detected. "+
+					"A ExportValue must contain values for all attributes, even if null or unknown. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("ExportValue Attribute Name (%s) Expected Type: %s", name, attributeType.String()),
+			)
+
+			continue
+		}
+
+		if !attributeType.Equal(attribute.Type(ctx)) {
+			diags.AddError(
+				"Invalid ExportValue Attribute Type",
+				"While creating a ExportValue value, an invalid attribute value was detected. "+
+					"A ExportValue must use a matching attribute type for the value. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("ExportValue Attribute Name (%s) Expected Type: %s\n", name, attributeType.String())+
+					fmt.Sprintf("ExportValue Attribute Name (%s) Given Type: %s", name, attribute.Type(ctx)),
+			)
+		}
+	}
+
+	for name := range attributes {
+		_, ok := attributeTypes[name]
+
+		if !ok {
+			diags.AddError(
+				"Extra ExportValue Attribute Value",
+				"While creating a ExportValue value, an extra attribute value was detected. "+
+					"A ExportValue must not contain values beyond the expected attribute types. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("Extra ExportValue Attribute Name: %s", name),
+			)
+		}
+	}
+
+	if diags.HasError() {
+		return NewExportValueUnknown(), diags
+	}
+
+	dataExportAttribute, ok := attributes["data_export"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`data_export is missing from object`)
+
+		return NewExportValueUnknown(), diags
+	}
+
+	dataExportVal, ok := dataExportAttribute.(DataExportValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`data_export expected to be DataExportValue, was: %T`, dataExportAttribute))
+	}
+
+	defaultVersionAttribute, ok := attributes["default_version"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`default_version is missing from object`)
+
+		return NewExportValueUnknown(), diags
+	}
+
+	defaultVersionVal, ok := defaultVersionAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`default_version expected to be basetypes.StringValue, was: %T`, defaultVersionAttribute))
+	}
+
+	s3encryptionAttribute, ok := attributes["s3encryption"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`s3encryption is missing from object`)
+
+		return NewExportValueUnknown(), diags
+	}
+
+	s3encryptionVal, ok := s3encryptionAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`s3encryption expected to be basetypes.StringValue, was: %T`, s3encryptionAttribute))
+	}
+
+	if diags.HasError() {
+		return NewExportValueUnknown(), diags
+	}
+
+	return ExportValue{
+		DataExport:     dataExportVal,
+		DefaultVersion: defaultVersionVal,
+		S3encryption:   s3encryptionVal,
+		state:          attr.ValueStateKnown,
+	}, diags
+}
+
+func NewExportValueMust(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) ExportValue {
+	object, diags := NewExportValue(attributeTypes, attributes)
+
+	if diags.HasError() {
+		// This could potentially be added to the diag package.
+		diagsStrings := make([]string, 0, len(diags))
+
+		for _, diagnostic := range diags {
+			diagsStrings = append(diagsStrings, fmt.Sprintf(
+				"%s | %s | %s",
+				diagnostic.Severity(),
+				diagnostic.Summary(),
+				diagnostic.Detail()))
+		}
+
+		panic("NewExportValueMust received error(s): " + strings.Join(diagsStrings, "\n"))
+	}
+
+	return object
+}
+
+func (t ExportType) ValueFromTerraform(ctx context.Context, in tftypes.Value) (attr.Value, error) {
+	if in.Type() == nil {
+		return NewExportValueNull(), nil
+	}
+
+	if !in.Type().Equal(t.TerraformType(ctx)) {
+		return nil, fmt.Errorf("expected %s, got %s", t.TerraformType(ctx), in.Type())
+	}
+
+	if !in.IsKnown() {
+		return NewExportValueUnknown(), nil
+	}
+
+	if in.IsNull() {
+		return NewExportValueNull(), nil
+	}
+
+	attributes := map[string]attr.Value{}
+
+	val := map[string]tftypes.Value{}
+
+	err := in.As(&val)
+
+	if err != nil {
+		return nil, err
+	}
+
+	for k, v := range val {
+		a, err := t.AttrTypes[k].ValueFromTerraform(ctx, v)
+
+		if err != nil {
+			return nil, err
+		}
+
+		attributes[k] = a
+	}
+
+	return NewExportValueMust(ExportValue{}.AttributeTypes(ctx), attributes), nil
+}
+
+func (t ExportType) ValueType(ctx context.Context) attr.Value {
+	return ExportValue{}
+}
+
+var _ basetypes.ObjectValuable = ExportValue{}
+
+type ExportValue struct {
+	DataExport     DataExportValue       `tfsdk:"data_export"`
+	DefaultVersion basetypes.StringValue `tfsdk:"default_version"`
+	S3encryption   basetypes.StringValue `tfsdk:"s3encryption"`
+	state          attr.ValueState
+}
+
+func (v ExportValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
+	attrTypes := make(map[string]tftypes.Type, 3)
+
+	var val tftypes.Value
+	var err error
+
+	attrTypes["data_export"] = DataExportType{
+		basetypes.ObjectType{
+			AttrTypes: DataExportValue{}.AttributeTypes(ctx),
+		},
+	}.TerraformType(ctx)
+	attrTypes["default_version"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["s3encryption"] = basetypes.StringType{}.TerraformType(ctx)
+
+	objectType := tftypes.Object{AttributeTypes: attrTypes}
+
+	switch v.state {
+	case attr.ValueStateKnown:
+		vals := make(map[string]tftypes.Value, 3)
+
+		val, err = v.DataExport.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["data_export"] = val
+
+		val, err = v.DefaultVersion.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["default_version"] = val
+
+		val, err = v.S3encryption.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["s3encryption"] = val
+
+		if err := tftypes.ValidateValue(objectType, vals); err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		return tftypes.NewValue(objectType, vals), nil
+	case attr.ValueStateNull:
+		return tftypes.NewValue(objectType, nil), nil
+	case attr.ValueStateUnknown:
+		return tftypes.NewValue(objectType, tftypes.UnknownValue), nil
+	default:
+		panic(fmt.Sprintf("unhandled Object state in ToTerraformValue: %s", v.state))
+	}
+}
+
+func (v ExportValue) IsNull() bool {
+	return v.state == attr.ValueStateNull
+}
+
+func (v ExportValue) IsUnknown() bool {
+	return v.state == attr.ValueStateUnknown
+}
+
+func (v ExportValue) String() string {
+	return "ExportValue"
+}
+
+func (v ExportValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	var dataExport attr.Value
+
+	{
+		dataExport = v.DataExport
+	}
+
+	attributeTypes := map[string]attr.Type{
+		"data_export": DataExportType{
+			basetypes.ObjectType{
+				AttrTypes: DataExportValue{}.AttributeTypes(ctx),
+			},
+		},
+		"default_version": basetypes.StringType{},
+		"s3encryption":    basetypes.StringType{},
+	}
+
+	if v.IsNull() {
+		return types.ObjectNull(attributeTypes), diags
+	}
+
+	if v.IsUnknown() {
+		return types.ObjectUnknown(attributeTypes), diags
+	}
+
+	objVal, diags := types.ObjectValue(
+		attributeTypes,
+		map[string]attr.Value{
+			"data_export":     dataExport,
+			"default_version": v.DefaultVersion,
+			"s3encryption":    v.S3encryption,
+		})
+
+	return objVal, diags
+}
+
+func (v ExportValue) Equal(o attr.Value) bool {
+	other, ok := o.(ExportValue)
+
+	if !ok {
+		return false
+	}
+
+	if v.state != other.state {
+		return false
+	}
+
+	if v.state != attr.ValueStateKnown {
+		return true
+	}
+
+	if !v.DataExport.Equal(other.DataExport) {
+		return false
+	}
+
+	if !v.DefaultVersion.Equal(other.DefaultVersion) {
+		return false
+	}
+
+	if !v.S3encryption.Equal(other.S3encryption) {
+		return false
+	}
+
+	return true
+}
+
+func (v ExportValue) Type(ctx context.Context) attr.Type {
+	return ExportType{
+		basetypes.ObjectType{
+			AttrTypes: v.AttributeTypes(ctx),
+		},
+	}
+}
+
+func (v ExportValue) AttributeTypes(ctx context.Context) map[string]attr.Type {
+	return map[string]attr.Type{
+		"data_export": DataExportType{
+			basetypes.ObjectType{
+				AttrTypes: DataExportValue{}.AttributeTypes(ctx),
+			},
+		},
+		"default_version": basetypes.StringType{},
+		"s3encryption":    basetypes.StringType{},
+	}
+}
+
+var _ basetypes.ObjectTypable = DataExportType{}
+
+type DataExportType struct {
+	basetypes.ObjectType
+}
+
+func (t DataExportType) Equal(o attr.Type) bool {
+	other, ok := o.(DataExportType)
+
+	if !ok {
+		return false
+	}
+
+	return t.ObjectType.Equal(other.ObjectType)
+}
+
+func (t DataExportType) String() string {
+	return "DataExportType"
+}
+
+func (t DataExportType) ValueFromObject(ctx context.Context, in basetypes.ObjectValue) (basetypes.ObjectValuable, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	if in.IsNull() {
+		return NewDataExportValueNull(), diags
+	}
+
+	if in.IsUnknown() {
+		return NewDataExportValueUnknown(), diags
+	}
+
+	attributes := in.Attributes()
+
+	outputTypeAttribute, ok := attributes["output_type"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`output_type is missing from object`)
+
+		return nil, diags
+	}
+
+	outputTypeVal, ok := outputTypeAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`output_type expected to be basetypes.StringValue, was: %T`, outputTypeAttribute))
+	}
+
+	overwriteAttribute, ok := attributes["overwrite"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`overwrite is missing from object`)
+
+		return nil, diags
+	}
+
+	overwriteVal, ok := overwriteAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`overwrite expected to be basetypes.StringValue, was: %T`, overwriteAttribute))
+	}
+
+	recommendedFormatAttribute, ok := attributes["recommended_format"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`recommended_format is missing from object`)
+
+		return nil, diags
+	}
+
+	recommendedFormatValuable, ok := recommendedFormatAttribute.(basetypes.ObjectValuable)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`recommended_format expected to be basetypes.ObjectValuable, was: %T`, recommendedFormatAttribute))
+
+		return nil, diags
+	}
+
+	recommendedFormatObjVal, recommendedFormatObjValDiags := recommendedFormatValuable.ToObjectValue(ctx)
+	diags.Append(recommendedFormatObjValDiags...)
+
+	recommendedFormatTypable, ok := t.AttrTypes["recommended_format"].(basetypes.ObjectTypable)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`recommended_format expected type to be basetypes.ObjectTypable, was: %T`, t.AttrTypes["recommended_format"]))
+
+		return nil, diags
+	}
+
+	recommendedFormatConverted, recommendedFormatConvertedDiags := recommendedFormatTypable.ValueFromObject(ctx, recommendedFormatObjVal)
+	diags.Append(recommendedFormatConvertedDiags...)
+
+	recommendedFormatVal, ok := recommendedFormatConverted.(RecommendedFormatValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`recommended_format expected to be RecommendedFormatValue, was: %T`, recommendedFormatConverted))
+	}
+
+	refreshCadenceAttribute, ok := attributes["refresh_cadence"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`refresh_cadence is missing from object`)
+
+		return nil, diags
+	}
+
+	refreshCadenceVal, ok := refreshCadenceAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`refresh_cadence expected to be basetypes.StringValue, was: %T`, refreshCadenceAttribute))
+	}
+
+	requiredColumnsAttribute, ok := attributes["required_columns"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`required_columns is missing from object`)
+
+		return nil, diags
+	}
+
+	requiredColumnsVal, ok := requiredColumnsAttribute.(basetypes.ListValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`required_columns expected to be basetypes.ListValue, was: %T`, requiredColumnsAttribute))
+	}
+
+	s3bucketPolicyDocumentAttribute, ok := attributes["s3bucket_policy_document"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`s3bucket_policy_document is missing from object`)
+
+		return nil, diags
+	}
+
+	s3bucketPolicyDocumentVal, ok := s3bucketPolicyDocumentAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`s3bucket_policy_document expected to be basetypes.StringValue, was: %T`, s3bucketPolicyDocumentAttribute))
+	}
+
+	supportedFormatsAttribute, ok := attributes["supported_formats"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`supported_formats is missing from object`)
+
+		return nil, diags
+	}
+
+	supportedFormatsVal, ok := supportedFormatsAttribute.(basetypes.ListValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`supported_formats expected to be basetypes.ListValue, was: %T`, supportedFormatsAttribute))
+	}
+
+	tableAttribute, ok := attributes["table"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`table is missing from object`)
+
+		return nil, diags
+	}
+
+	tableVal, ok := tableAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`table expected to be basetypes.StringValue, was: %T`, tableAttribute))
+	}
+
+	tableConfigurationsAttribute, ok := attributes["table_configurations"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`table_configurations is missing from object`)
+
+		return nil, diags
+	}
+
+	tableConfigurationsVal, ok := tableConfigurationsAttribute.(basetypes.MapValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`table_configurations expected to be basetypes.MapValue, was: %T`, tableConfigurationsAttribute))
+	}
+
+	if diags.HasError() {
+		return nil, diags
+	}
+
+	return DataExportValue{
+		OutputType:             outputTypeVal,
+		Overwrite:              overwriteVal,
+		RecommendedFormat:      recommendedFormatVal,
+		RefreshCadence:         refreshCadenceVal,
+		RequiredColumns:        requiredColumnsVal,
+		S3bucketPolicyDocument: s3bucketPolicyDocumentVal,
+		SupportedFormats:       supportedFormatsVal,
+		Table:                  tableVal,
+		TableConfigurations:    tableConfigurationsVal,
+		state:                  attr.ValueStateKnown,
+	}, diags
+}
+
+func NewDataExportValueNull() DataExportValue {
+	return DataExportValue{
+		state: attr.ValueStateNull,
+	}
+}
+
+func NewDataExportValueUnknown() DataExportValue {
+	return DataExportValue{
+		state: attr.ValueStateUnknown,
+	}
+}
+
+func NewDataExportValue(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) (DataExportValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	// Reference: https://github.com/hashicorp/terraform-plugin-framework/issues/521
+	ctx := context.Background()
+
+	for name, attributeType := range attributeTypes {
+		attribute, ok := attributes[name]
+
+		if !ok {
+			diags.AddError(
+				"Missing DataExportValue Attribute Value",
+				"While creating a DataExportValue value, a missing attribute value was detected. "+
+					"A DataExportValue must contain values for all attributes, even if null or unknown. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("DataExportValue Attribute Name (%s) Expected Type: %s", name, attributeType.String()),
+			)
+
+			continue
+		}
+
+		if !attributeType.Equal(attribute.Type(ctx)) {
+			diags.AddError(
+				"Invalid DataExportValue Attribute Type",
+				"While creating a DataExportValue value, an invalid attribute value was detected. "+
+					"A DataExportValue must use a matching attribute type for the value. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("DataExportValue Attribute Name (%s) Expected Type: %s\n", name, attributeType.String())+
+					fmt.Sprintf("DataExportValue Attribute Name (%s) Given Type: %s", name, attribute.Type(ctx)),
+			)
+		}
+	}
+
+	for name := range attributes {
+		_, ok := attributeTypes[name]
+
+		if !ok {
+			diags.AddError(
+				"Extra DataExportValue Attribute Value",
+				"While creating a DataExportValue value, an extra attribute value was detected. "+
+					"A DataExportValue must not contain values beyond the expected attribute types. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("Extra DataExportValue Attribute Name: %s", name),
+			)
+		}
+	}
+
+	if diags.HasError() {
+		return NewDataExportValueUnknown(), diags
+	}
+
+	outputTypeAttribute, ok := attributes["output_type"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`output_type is missing from object`)
+
+		return NewDataExportValueUnknown(), diags
+	}
+
+	outputTypeVal, ok := outputTypeAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`output_type expected to be basetypes.StringValue, was: %T`, outputTypeAttribute))
+	}
+
+	overwriteAttribute, ok := attributes["overwrite"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`overwrite is missing from object`)
+
+		return NewDataExportValueUnknown(), diags
+	}
+
+	overwriteVal, ok := overwriteAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`overwrite expected to be basetypes.StringValue, was: %T`, overwriteAttribute))
+	}
+
+	recommendedFormatAttribute, ok := attributes["recommended_format"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`recommended_format is missing from object`)
+
+		return NewDataExportValueUnknown(), diags
+	}
+
+	recommendedFormatVal, ok := recommendedFormatAttribute.(RecommendedFormatValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`recommended_format expected to be RecommendedFormatValue, was: %T`, recommendedFormatAttribute))
+	}
+
+	refreshCadenceAttribute, ok := attributes["refresh_cadence"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`refresh_cadence is missing from object`)
+
+		return NewDataExportValueUnknown(), diags
+	}
+
+	refreshCadenceVal, ok := refreshCadenceAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`refresh_cadence expected to be basetypes.StringValue, was: %T`, refreshCadenceAttribute))
+	}
+
+	requiredColumnsAttribute, ok := attributes["required_columns"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`required_columns is missing from object`)
+
+		return NewDataExportValueUnknown(), diags
+	}
+
+	requiredColumnsVal, ok := requiredColumnsAttribute.(basetypes.ListValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`required_columns expected to be basetypes.ListValue, was: %T`, requiredColumnsAttribute))
+	}
+
+	s3bucketPolicyDocumentAttribute, ok := attributes["s3bucket_policy_document"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`s3bucket_policy_document is missing from object`)
+
+		return NewDataExportValueUnknown(), diags
+	}
+
+	s3bucketPolicyDocumentVal, ok := s3bucketPolicyDocumentAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`s3bucket_policy_document expected to be basetypes.StringValue, was: %T`, s3bucketPolicyDocumentAttribute))
+	}
+
+	supportedFormatsAttribute, ok := attributes["supported_formats"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`supported_formats is missing from object`)
+
+		return NewDataExportValueUnknown(), diags
+	}
+
+	supportedFormatsVal, ok := supportedFormatsAttribute.(basetypes.ListValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`supported_formats expected to be basetypes.ListValue, was: %T`, supportedFormatsAttribute))
+	}
+
+	tableAttribute, ok := attributes["table"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`table is missing from object`)
+
+		return NewDataExportValueUnknown(), diags
+	}
+
+	tableVal, ok := tableAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`table expected to be basetypes.StringValue, was: %T`, tableAttribute))
+	}
+
+	tableConfigurationsAttribute, ok := attributes["table_configurations"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`table_configurations is missing from object`)
+
+		return NewDataExportValueUnknown(), diags
+	}
+
+	tableConfigurationsVal, ok := tableConfigurationsAttribute.(basetypes.MapValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`table_configurations expected to be basetypes.MapValue, was: %T`, tableConfigurationsAttribute))
+	}
+
+	if diags.HasError() {
+		return NewDataExportValueUnknown(), diags
+	}
+
+	return DataExportValue{
+		OutputType:             outputTypeVal,
+		Overwrite:              overwriteVal,
+		RecommendedFormat:      recommendedFormatVal,
+		RefreshCadence:         refreshCadenceVal,
+		RequiredColumns:        requiredColumnsVal,
+		S3bucketPolicyDocument: s3bucketPolicyDocumentVal,
+		SupportedFormats:       supportedFormatsVal,
+		Table:                  tableVal,
+		TableConfigurations:    tableConfigurationsVal,
+		state:                  attr.ValueStateKnown,
+	}, diags
+}
+
+func NewDataExportValueMust(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) DataExportValue {
+	object, diags := NewDataExportValue(attributeTypes, attributes)
+
+	if diags.HasError() {
+		// This could potentially be added to the diag package.
+		diagsStrings := make([]string, 0, len(diags))
+
+		for _, diagnostic := range diags {
+			diagsStrings = append(diagsStrings, fmt.Sprintf(
+				"%s | %s | %s",
+				diagnostic.Severity(),
+				diagnostic.Summary(),
+				diagnostic.Detail()))
+		}
+
+		panic("NewDataExportValueMust received error(s): " + strings.Join(diagsStrings, "\n"))
+	}
+
+	return object
+}
+
+func (t DataExportType) ValueFromTerraform(ctx context.Context, in tftypes.Value) (attr.Value, error) {
+	if in.Type() == nil {
+		return NewDataExportValueNull(), nil
+	}
+
+	if !in.Type().Equal(t.TerraformType(ctx)) {
+		return nil, fmt.Errorf("expected %s, got %s", t.TerraformType(ctx), in.Type())
+	}
+
+	if !in.IsKnown() {
+		return NewDataExportValueUnknown(), nil
+	}
+
+	if in.IsNull() {
+		return NewDataExportValueNull(), nil
+	}
+
+	attributes := map[string]attr.Value{}
+
+	val := map[string]tftypes.Value{}
+
+	err := in.As(&val)
+
+	if err != nil {
+		return nil, err
+	}
+
+	for k, v := range val {
+		a, err := t.AttrTypes[k].ValueFromTerraform(ctx, v)
+
+		if err != nil {
+			return nil, err
+		}
+
+		attributes[k] = a
+	}
+
+	return NewDataExportValueMust(DataExportValue{}.AttributeTypes(ctx), attributes), nil
+}
+
+func (t DataExportType) ValueType(ctx context.Context) attr.Value {
+	return DataExportValue{}
+}
+
+var _ basetypes.ObjectValuable = DataExportValue{}
+
+type DataExportValue struct {
+	OutputType             basetypes.StringValue  `tfsdk:"output_type"`
+	Overwrite              basetypes.StringValue  `tfsdk:"overwrite"`
+	RecommendedFormat      RecommendedFormatValue `tfsdk:"recommended_format"`
+	RefreshCadence         basetypes.StringValue  `tfsdk:"refresh_cadence"`
+	RequiredColumns        basetypes.ListValue    `tfsdk:"required_columns"`
+	S3bucketPolicyDocument basetypes.StringValue  `tfsdk:"s3bucket_policy_document"`
+	SupportedFormats       basetypes.ListValue    `tfsdk:"supported_formats"`
+	Table                  basetypes.StringValue  `tfsdk:"table"`
+	TableConfigurations    basetypes.MapValue     `tfsdk:"table_configurations"`
+	state                  attr.ValueState
+}
+
+func (v DataExportValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
+	attrTypes := make(map[string]tftypes.Type, 9)
+
+	var val tftypes.Value
+	var err error
+
+	attrTypes["output_type"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["overwrite"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["recommended_format"] = RecommendedFormatType{
+		basetypes.ObjectType{
+			AttrTypes: RecommendedFormatValue{}.AttributeTypes(ctx),
+		},
+	}.TerraformType(ctx)
+	attrTypes["refresh_cadence"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["required_columns"] = basetypes.ListType{
+		ElemType: types.StringType,
+	}.TerraformType(ctx)
+	attrTypes["s3bucket_policy_document"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["supported_formats"] = basetypes.ListType{
+		ElemType: SupportedFormatsValue{}.Type(ctx),
+	}.TerraformType(ctx)
+	attrTypes["table"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["table_configurations"] = basetypes.MapType{
+		ElemType: types.StringType,
+	}.TerraformType(ctx)
+
+	objectType := tftypes.Object{AttributeTypes: attrTypes}
+
+	switch v.state {
+	case attr.ValueStateKnown:
+		vals := make(map[string]tftypes.Value, 9)
+
+		val, err = v.OutputType.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["output_type"] = val
+
+		val, err = v.Overwrite.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["overwrite"] = val
+
+		val, err = v.RecommendedFormat.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["recommended_format"] = val
+
+		val, err = v.RefreshCadence.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["refresh_cadence"] = val
+
+		val, err = v.RequiredColumns.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["required_columns"] = val
+
+		val, err = v.S3bucketPolicyDocument.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["s3bucket_policy_document"] = val
+
+		val, err = v.SupportedFormats.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["supported_formats"] = val
+
+		val, err = v.Table.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["table"] = val
+
+		val, err = v.TableConfigurations.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["table_configurations"] = val
+
+		if err := tftypes.ValidateValue(objectType, vals); err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		return tftypes.NewValue(objectType, vals), nil
+	case attr.ValueStateNull:
+		return tftypes.NewValue(objectType, nil), nil
+	case attr.ValueStateUnknown:
+		return tftypes.NewValue(objectType, tftypes.UnknownValue), nil
+	default:
+		panic(fmt.Sprintf("unhandled Object state in ToTerraformValue: %s", v.state))
+	}
+}
+
+func (v DataExportValue) IsNull() bool {
+	return v.state == attr.ValueStateNull
+}
+
+func (v DataExportValue) IsUnknown() bool {
+	return v.state == attr.ValueStateUnknown
+}
+
+func (v DataExportValue) String() string {
+	return "DataExportValue"
+}
+
+func (v DataExportValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	var recommendedFormat attr.Value
+
+	{
+		recommendedFormat = v.RecommendedFormat
+	}
+
+	var supportedFormats attr.Value
+
+	{
+		supportedFormats = v.SupportedFormats
+	}
+
+	var requiredColumnsVal basetypes.ListValue
+	switch {
+	case v.RequiredColumns.IsUnknown():
+		requiredColumnsVal = types.ListUnknown(types.StringType)
+	case v.RequiredColumns.IsNull():
+		requiredColumnsVal = types.ListNull(types.StringType)
+	default:
+		var d diag.Diagnostics
+		requiredColumnsVal, d = types.ListValue(types.StringType, v.RequiredColumns.Elements())
+		diags.Append(d...)
+	}
+
+	if diags.HasError() {
+		return types.ObjectUnknown(map[string]attr.Type{
+			"output_type": basetypes.StringType{},
+			"overwrite":   basetypes.StringType{},
+			"recommended_format": RecommendedFormatType{
+				basetypes.ObjectType{
+					AttrTypes: RecommendedFormatValue{}.AttributeTypes(ctx),
+				},
+			},
+			"refresh_cadence": basetypes.StringType{},
+			"required_columns": basetypes.ListType{
+				ElemType: types.StringType,
+			},
+			"s3bucket_policy_document": basetypes.StringType{},
+			"supported_formats": basetypes.ListType{
+				ElemType: SupportedFormatsValue{}.Type(ctx),
+			},
+			"table": basetypes.StringType{},
+			"table_configurations": basetypes.MapType{
+				ElemType: types.StringType,
+			},
+		}), diags
+	}
+
+	var tableConfigurationsVal basetypes.MapValue
+	switch {
+	case v.TableConfigurations.IsUnknown():
+		tableConfigurationsVal = types.MapUnknown(types.StringType)
+	case v.TableConfigurations.IsNull():
+		tableConfigurationsVal = types.MapNull(types.StringType)
+	default:
+		var d diag.Diagnostics
+		tableConfigurationsVal, d = types.MapValue(types.StringType, v.TableConfigurations.Elements())
+		diags.Append(d...)
+	}
+
+	if diags.HasError() {
+		return types.ObjectUnknown(map[string]attr.Type{
+			"output_type": basetypes.StringType{},
+			"overwrite":   basetypes.StringType{},
+			"recommended_format": RecommendedFormatType{
+				basetypes.ObjectType{
+					AttrTypes: RecommendedFormatValue{}.AttributeTypes(ctx),
+				},
+			},
+			"refresh_cadence": basetypes.StringType{},
+			"required_columns": basetypes.ListType{
+				ElemType: types.StringType,
+			},
+			"s3bucket_policy_document": basetypes.StringType{},
+			"supported_formats": basetypes.ListType{
+				ElemType: SupportedFormatsValue{}.Type(ctx),
+			},
+			"table": basetypes.StringType{},
+			"table_configurations": basetypes.MapType{
+				ElemType: types.StringType,
+			},
+		}), diags
+	}
+
+	attributeTypes := map[string]attr.Type{
+		"output_type": basetypes.StringType{},
+		"overwrite":   basetypes.StringType{},
+		"recommended_format": RecommendedFormatType{
+			basetypes.ObjectType{
+				AttrTypes: RecommendedFormatValue{}.AttributeTypes(ctx),
+			},
+		},
+		"refresh_cadence": basetypes.StringType{},
+		"required_columns": basetypes.ListType{
+			ElemType: types.StringType,
+		},
+		"s3bucket_policy_document": basetypes.StringType{},
+		"supported_formats": basetypes.ListType{
+			ElemType: SupportedFormatsValue{}.Type(ctx),
+		},
+		"table": basetypes.StringType{},
+		"table_configurations": basetypes.MapType{
+			ElemType: types.StringType,
+		},
+	}
+
+	if v.IsNull() {
+		return types.ObjectNull(attributeTypes), diags
+	}
+
+	if v.IsUnknown() {
+		return types.ObjectUnknown(attributeTypes), diags
+	}
+
+	objVal, diags := types.ObjectValue(
+		attributeTypes,
+		map[string]attr.Value{
+			"output_type":              v.OutputType,
+			"overwrite":                v.Overwrite,
+			"recommended_format":       recommendedFormat,
+			"refresh_cadence":          v.RefreshCadence,
+			"required_columns":         requiredColumnsVal,
+			"s3bucket_policy_document": v.S3bucketPolicyDocument,
+			"supported_formats":        supportedFormats,
+			"table":                    v.Table,
+			"table_configurations":     tableConfigurationsVal,
+		})
+
+	return objVal, diags
+}
+
+func (v DataExportValue) Equal(o attr.Value) bool {
+	other, ok := o.(DataExportValue)
+
+	if !ok {
+		return false
+	}
+
+	if v.state != other.state {
+		return false
+	}
+
+	if v.state != attr.ValueStateKnown {
+		return true
+	}
+
+	if !v.OutputType.Equal(other.OutputType) {
+		return false
+	}
+
+	if !v.Overwrite.Equal(other.Overwrite) {
+		return false
+	}
+
+	if !v.RecommendedFormat.Equal(other.RecommendedFormat) {
+		return false
+	}
+
+	if !v.RefreshCadence.Equal(other.RefreshCadence) {
+		return false
+	}
+
+	if !v.RequiredColumns.Equal(other.RequiredColumns) {
+		return false
+	}
+
+	if !v.S3bucketPolicyDocument.Equal(other.S3bucketPolicyDocument) {
+		return false
+	}
+
+	if !v.SupportedFormats.Equal(other.SupportedFormats) {
+		return false
+	}
+
+	if !v.Table.Equal(other.Table) {
+		return false
+	}
+
+	if !v.TableConfigurations.Equal(other.TableConfigurations) {
+		return false
+	}
+
+	return true
+}
+
+func (v DataExportValue) Type(ctx context.Context) attr.Type {
+	return DataExportType{
+		basetypes.ObjectType{
+			AttrTypes: v.AttributeTypes(ctx),
+		},
+	}
+}
+
+func (v DataExportValue) AttributeTypes(ctx context.Context) map[string]attr.Type {
+	return map[string]attr.Type{
+		"output_type": basetypes.StringType{},
+		"overwrite":   basetypes.StringType{},
+		"recommended_format": RecommendedFormatType{
+			basetypes.ObjectType{
+				AttrTypes: RecommendedFormatValue{}.AttributeTypes(ctx),
+			},
+		},
+		"refresh_cadence": basetypes.StringType{},
+		"required_columns": basetypes.ListType{
+			ElemType: types.StringType,
+		},
+		"s3bucket_policy_document": basetypes.StringType{},
+		"supported_formats": basetypes.ListType{
+			ElemType: SupportedFormatsValue{}.Type(ctx),
+		},
+		"table": basetypes.StringType{},
+		"table_configurations": basetypes.MapType{
+			ElemType: types.StringType,
+		},
+	}
+}
+
+var _ basetypes.ObjectTypable = RecommendedFormatType{}
+
+type RecommendedFormatType struct {
+	basetypes.ObjectType
+}
+
+func (t RecommendedFormatType) Equal(o attr.Type) bool {
+	other, ok := o.(RecommendedFormatType)
+
+	if !ok {
+		return false
+	}
+
+	return t.ObjectType.Equal(other.ObjectType)
+}
+
+func (t RecommendedFormatType) String() string {
+	return "RecommendedFormatType"
+}
+
+func (t RecommendedFormatType) ValueFromObject(ctx context.Context, in basetypes.ObjectValue) (basetypes.ObjectValuable, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	if in.IsNull() {
+		return NewRecommendedFormatValueNull(), diags
+	}
+
+	if in.IsUnknown() {
+		return NewRecommendedFormatValueUnknown(), diags
+	}
+
+	attributes := in.Attributes()
+
+	compressionAttribute, ok := attributes["compression"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`compression is missing from object`)
+
+		return nil, diags
+	}
+
+	compressionVal, ok := compressionAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`compression expected to be basetypes.StringValue, was: %T`, compressionAttribute))
+	}
+
+	formatAttribute, ok := attributes["format"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`format is missing from object`)
+
+		return nil, diags
+	}
+
+	formatVal, ok := formatAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`format expected to be basetypes.StringValue, was: %T`, formatAttribute))
+	}
+
+	if diags.HasError() {
+		return nil, diags
+	}
+
+	return RecommendedFormatValue{
+		Compression: compressionVal,
+		Format:      formatVal,
+		state:       attr.ValueStateKnown,
+	}, diags
+}
+
+func NewRecommendedFormatValueNull() RecommendedFormatValue {
+	return RecommendedFormatValue{
+		state: attr.ValueStateNull,
+	}
+}
+
+func NewRecommendedFormatValueUnknown() RecommendedFormatValue {
+	return RecommendedFormatValue{
+		state: attr.ValueStateUnknown,
+	}
+}
+
+func NewRecommendedFormatValue(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) (RecommendedFormatValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	// Reference: https://github.com/hashicorp/terraform-plugin-framework/issues/521
+	ctx := context.Background()
+
+	for name, attributeType := range attributeTypes {
+		attribute, ok := attributes[name]
+
+		if !ok {
+			diags.AddError(
+				"Missing RecommendedFormatValue Attribute Value",
+				"While creating a RecommendedFormatValue value, a missing attribute value was detected. "+
+					"A RecommendedFormatValue must contain values for all attributes, even if null or unknown. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("RecommendedFormatValue Attribute Name (%s) Expected Type: %s", name, attributeType.String()),
+			)
+
+			continue
+		}
+
+		if !attributeType.Equal(attribute.Type(ctx)) {
+			diags.AddError(
+				"Invalid RecommendedFormatValue Attribute Type",
+				"While creating a RecommendedFormatValue value, an invalid attribute value was detected. "+
+					"A RecommendedFormatValue must use a matching attribute type for the value. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("RecommendedFormatValue Attribute Name (%s) Expected Type: %s\n", name, attributeType.String())+
+					fmt.Sprintf("RecommendedFormatValue Attribute Name (%s) Given Type: %s", name, attribute.Type(ctx)),
+			)
+		}
+	}
+
+	for name := range attributes {
+		_, ok := attributeTypes[name]
+
+		if !ok {
+			diags.AddError(
+				"Extra RecommendedFormatValue Attribute Value",
+				"While creating a RecommendedFormatValue value, an extra attribute value was detected. "+
+					"A RecommendedFormatValue must not contain values beyond the expected attribute types. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("Extra RecommendedFormatValue Attribute Name: %s", name),
+			)
+		}
+	}
+
+	if diags.HasError() {
+		return NewRecommendedFormatValueUnknown(), diags
+	}
+
+	compressionAttribute, ok := attributes["compression"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`compression is missing from object`)
+
+		return NewRecommendedFormatValueUnknown(), diags
+	}
+
+	compressionVal, ok := compressionAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`compression expected to be basetypes.StringValue, was: %T`, compressionAttribute))
+	}
+
+	formatAttribute, ok := attributes["format"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`format is missing from object`)
+
+		return NewRecommendedFormatValueUnknown(), diags
+	}
+
+	formatVal, ok := formatAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`format expected to be basetypes.StringValue, was: %T`, formatAttribute))
+	}
+
+	if diags.HasError() {
+		return NewRecommendedFormatValueUnknown(), diags
+	}
+
+	return RecommendedFormatValue{
+		Compression: compressionVal,
+		Format:      formatVal,
+		state:       attr.ValueStateKnown,
+	}, diags
+}
+
+func NewRecommendedFormatValueMust(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) RecommendedFormatValue {
+	object, diags := NewRecommendedFormatValue(attributeTypes, attributes)
+
+	if diags.HasError() {
+		// This could potentially be added to the diag package.
+		diagsStrings := make([]string, 0, len(diags))
+
+		for _, diagnostic := range diags {
+			diagsStrings = append(diagsStrings, fmt.Sprintf(
+				"%s | %s | %s",
+				diagnostic.Severity(),
+				diagnostic.Summary(),
+				diagnostic.Detail()))
+		}
+
+		panic("NewRecommendedFormatValueMust received error(s): " + strings.Join(diagsStrings, "\n"))
+	}
+
+	return object
+}
+
+func (t RecommendedFormatType) ValueFromTerraform(ctx context.Context, in tftypes.Value) (attr.Value, error) {
+	if in.Type() == nil {
+		return NewRecommendedFormatValueNull(), nil
+	}
+
+	if !in.Type().Equal(t.TerraformType(ctx)) {
+		return nil, fmt.Errorf("expected %s, got %s", t.TerraformType(ctx), in.Type())
+	}
+
+	if !in.IsKnown() {
+		return NewRecommendedFormatValueUnknown(), nil
+	}
+
+	if in.IsNull() {
+		return NewRecommendedFormatValueNull(), nil
+	}
+
+	attributes := map[string]attr.Value{}
+
+	val := map[string]tftypes.Value{}
+
+	err := in.As(&val)
+
+	if err != nil {
+		return nil, err
+	}
+
+	for k, v := range val {
+		a, err := t.AttrTypes[k].ValueFromTerraform(ctx, v)
+
+		if err != nil {
+			return nil, err
+		}
+
+		attributes[k] = a
+	}
+
+	return NewRecommendedFormatValueMust(RecommendedFormatValue{}.AttributeTypes(ctx), attributes), nil
+}
+
+func (t RecommendedFormatType) ValueType(ctx context.Context) attr.Value {
+	return RecommendedFormatValue{}
+}
+
+var _ basetypes.ObjectValuable = RecommendedFormatValue{}
+
+type RecommendedFormatValue struct {
+	Compression basetypes.StringValue `tfsdk:"compression"`
+	Format      basetypes.StringValue `tfsdk:"format"`
+	state       attr.ValueState
+}
+
+func (v RecommendedFormatValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
+	attrTypes := make(map[string]tftypes.Type, 2)
+
+	var val tftypes.Value
+	var err error
+
+	attrTypes["compression"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["format"] = basetypes.StringType{}.TerraformType(ctx)
+
+	objectType := tftypes.Object{AttributeTypes: attrTypes}
+
+	switch v.state {
+	case attr.ValueStateKnown:
+		vals := make(map[string]tftypes.Value, 2)
+
+		val, err = v.Compression.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["compression"] = val
+
+		val, err = v.Format.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["format"] = val
+
+		if err := tftypes.ValidateValue(objectType, vals); err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		return tftypes.NewValue(objectType, vals), nil
+	case attr.ValueStateNull:
+		return tftypes.NewValue(objectType, nil), nil
+	case attr.ValueStateUnknown:
+		return tftypes.NewValue(objectType, tftypes.UnknownValue), nil
+	default:
+		panic(fmt.Sprintf("unhandled Object state in ToTerraformValue: %s", v.state))
+	}
+}
+
+func (v RecommendedFormatValue) IsNull() bool {
+	return v.state == attr.ValueStateNull
+}
+
+func (v RecommendedFormatValue) IsUnknown() bool {
+	return v.state == attr.ValueStateUnknown
+}
+
+func (v RecommendedFormatValue) String() string {
+	return "RecommendedFormatValue"
+}
+
+func (v RecommendedFormatValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	attributeTypes := map[string]attr.Type{
+		"compression": basetypes.StringType{},
+		"format":      basetypes.StringType{},
+	}
+
+	if v.IsNull() {
+		return types.ObjectNull(attributeTypes), diags
+	}
+
+	if v.IsUnknown() {
+		return types.ObjectUnknown(attributeTypes), diags
+	}
+
+	objVal, diags := types.ObjectValue(
+		attributeTypes,
+		map[string]attr.Value{
+			"compression": v.Compression,
+			"format":      v.Format,
+		})
+
+	return objVal, diags
+}
+
+func (v RecommendedFormatValue) Equal(o attr.Value) bool {
+	other, ok := o.(RecommendedFormatValue)
+
+	if !ok {
+		return false
+	}
+
+	if v.state != other.state {
+		return false
+	}
+
+	if v.state != attr.ValueStateKnown {
+		return true
+	}
+
+	if !v.Compression.Equal(other.Compression) {
+		return false
+	}
+
+	if !v.Format.Equal(other.Format) {
+		return false
+	}
+
+	return true
+}
+
+func (v RecommendedFormatValue) Type(ctx context.Context) attr.Type {
+	return RecommendedFormatType{
+		basetypes.ObjectType{
+			AttrTypes: v.AttributeTypes(ctx),
+		},
+	}
+}
+
+func (v RecommendedFormatValue) AttributeTypes(ctx context.Context) map[string]attr.Type {
+	return map[string]attr.Type{
+		"compression": basetypes.StringType{},
+		"format":      basetypes.StringType{},
+	}
+}
+
+var _ basetypes.ObjectTypable = SupportedFormatsType{}
+
+type SupportedFormatsType struct {
+	basetypes.ObjectType
+}
+
+func (t SupportedFormatsType) Equal(o attr.Type) bool {
+	other, ok := o.(SupportedFormatsType)
+
+	if !ok {
+		return false
+	}
+
+	return t.ObjectType.Equal(other.ObjectType)
+}
+
+func (t SupportedFormatsType) String() string {
+	return "SupportedFormatsType"
+}
+
+func (t SupportedFormatsType) ValueFromObject(ctx context.Context, in basetypes.ObjectValue) (basetypes.ObjectValuable, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	if in.IsNull() {
+		return NewSupportedFormatsValueNull(), diags
+	}
+
+	if in.IsUnknown() {
+		return NewSupportedFormatsValueUnknown(), diags
+	}
+
+	attributes := in.Attributes()
+
+	compressionAttribute, ok := attributes["compression"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`compression is missing from object`)
+
+		return nil, diags
+	}
+
+	compressionVal, ok := compressionAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`compression expected to be basetypes.StringValue, was: %T`, compressionAttribute))
+	}
+
+	formatAttribute, ok := attributes["format"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`format is missing from object`)
+
+		return nil, diags
+	}
+
+	formatVal, ok := formatAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`format expected to be basetypes.StringValue, was: %T`, formatAttribute))
+	}
+
+	if diags.HasError() {
+		return nil, diags
+	}
+
+	return SupportedFormatsValue{
+		Compression: compressionVal,
+		Format:      formatVal,
+		state:       attr.ValueStateKnown,
+	}, diags
+}
+
+func NewSupportedFormatsValueNull() SupportedFormatsValue {
+	return SupportedFormatsValue{
+		state: attr.ValueStateNull,
+	}
+}
+
+func NewSupportedFormatsValueUnknown() SupportedFormatsValue {
+	return SupportedFormatsValue{
+		state: attr.ValueStateUnknown,
+	}
+}
+
+func NewSupportedFormatsValue(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) (SupportedFormatsValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	// Reference: https://github.com/hashicorp/terraform-plugin-framework/issues/521
+	ctx := context.Background()
+
+	for name, attributeType := range attributeTypes {
+		attribute, ok := attributes[name]
+
+		if !ok {
+			diags.AddError(
+				"Missing SupportedFormatsValue Attribute Value",
+				"While creating a SupportedFormatsValue value, a missing attribute value was detected. "+
+					"A SupportedFormatsValue must contain values for all attributes, even if null or unknown. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("SupportedFormatsValue Attribute Name (%s) Expected Type: %s", name, attributeType.String()),
+			)
+
+			continue
+		}
+
+		if !attributeType.Equal(attribute.Type(ctx)) {
+			diags.AddError(
+				"Invalid SupportedFormatsValue Attribute Type",
+				"While creating a SupportedFormatsValue value, an invalid attribute value was detected. "+
+					"A SupportedFormatsValue must use a matching attribute type for the value. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("SupportedFormatsValue Attribute Name (%s) Expected Type: %s\n", name, attributeType.String())+
+					fmt.Sprintf("SupportedFormatsValue Attribute Name (%s) Given Type: %s", name, attribute.Type(ctx)),
+			)
+		}
+	}
+
+	for name := range attributes {
+		_, ok := attributeTypes[name]
+
+		if !ok {
+			diags.AddError(
+				"Extra SupportedFormatsValue Attribute Value",
+				"While creating a SupportedFormatsValue value, an extra attribute value was detected. "+
+					"A SupportedFormatsValue must not contain values beyond the expected attribute types. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("Extra SupportedFormatsValue Attribute Name: %s", name),
+			)
+		}
+	}
+
+	if diags.HasError() {
+		return NewSupportedFormatsValueUnknown(), diags
+	}
+
+	compressionAttribute, ok := attributes["compression"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`compression is missing from object`)
+
+		return NewSupportedFormatsValueUnknown(), diags
+	}
+
+	compressionVal, ok := compressionAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`compression expected to be basetypes.StringValue, was: %T`, compressionAttribute))
+	}
+
+	formatAttribute, ok := attributes["format"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`format is missing from object`)
+
+		return NewSupportedFormatsValueUnknown(), diags
+	}
+
+	formatVal, ok := formatAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`format expected to be basetypes.StringValue, was: %T`, formatAttribute))
+	}
+
+	if diags.HasError() {
+		return NewSupportedFormatsValueUnknown(), diags
+	}
+
+	return SupportedFormatsValue{
+		Compression: compressionVal,
+		Format:      formatVal,
+		state:       attr.ValueStateKnown,
+	}, diags
+}
+
+func NewSupportedFormatsValueMust(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) SupportedFormatsValue {
+	object, diags := NewSupportedFormatsValue(attributeTypes, attributes)
+
+	if diags.HasError() {
+		// This could potentially be added to the diag package.
+		diagsStrings := make([]string, 0, len(diags))
+
+		for _, diagnostic := range diags {
+			diagsStrings = append(diagsStrings, fmt.Sprintf(
+				"%s | %s | %s",
+				diagnostic.Severity(),
+				diagnostic.Summary(),
+				diagnostic.Detail()))
+		}
+
+		panic("NewSupportedFormatsValueMust received error(s): " + strings.Join(diagsStrings, "\n"))
+	}
+
+	return object
+}
+
+func (t SupportedFormatsType) ValueFromTerraform(ctx context.Context, in tftypes.Value) (attr.Value, error) {
+	if in.Type() == nil {
+		return NewSupportedFormatsValueNull(), nil
+	}
+
+	if !in.Type().Equal(t.TerraformType(ctx)) {
+		return nil, fmt.Errorf("expected %s, got %s", t.TerraformType(ctx), in.Type())
+	}
+
+	if !in.IsKnown() {
+		return NewSupportedFormatsValueUnknown(), nil
+	}
+
+	if in.IsNull() {
+		return NewSupportedFormatsValueNull(), nil
+	}
+
+	attributes := map[string]attr.Value{}
+
+	val := map[string]tftypes.Value{}
+
+	err := in.As(&val)
+
+	if err != nil {
+		return nil, err
+	}
+
+	for k, v := range val {
+		a, err := t.AttrTypes[k].ValueFromTerraform(ctx, v)
+
+		if err != nil {
+			return nil, err
+		}
+
+		attributes[k] = a
+	}
+
+	return NewSupportedFormatsValueMust(SupportedFormatsValue{}.AttributeTypes(ctx), attributes), nil
+}
+
+func (t SupportedFormatsType) ValueType(ctx context.Context) attr.Value {
+	return SupportedFormatsValue{}
+}
+
+var _ basetypes.ObjectValuable = SupportedFormatsValue{}
+
+type SupportedFormatsValue struct {
+	Compression basetypes.StringValue `tfsdk:"compression"`
+	Format      basetypes.StringValue `tfsdk:"format"`
+	state       attr.ValueState
+}
+
+func (v SupportedFormatsValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
+	attrTypes := make(map[string]tftypes.Type, 2)
+
+	var val tftypes.Value
+	var err error
+
+	attrTypes["compression"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["format"] = basetypes.StringType{}.TerraformType(ctx)
+
+	objectType := tftypes.Object{AttributeTypes: attrTypes}
+
+	switch v.state {
+	case attr.ValueStateKnown:
+		vals := make(map[string]tftypes.Value, 2)
+
+		val, err = v.Compression.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["compression"] = val
+
+		val, err = v.Format.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["format"] = val
+
+		if err := tftypes.ValidateValue(objectType, vals); err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		return tftypes.NewValue(objectType, vals), nil
+	case attr.ValueStateNull:
+		return tftypes.NewValue(objectType, nil), nil
+	case attr.ValueStateUnknown:
+		return tftypes.NewValue(objectType, tftypes.UnknownValue), nil
+	default:
+		panic(fmt.Sprintf("unhandled Object state in ToTerraformValue: %s", v.state))
+	}
+}
+
+func (v SupportedFormatsValue) IsNull() bool {
+	return v.state == attr.ValueStateNull
+}
+
+func (v SupportedFormatsValue) IsUnknown() bool {
+	return v.state == attr.ValueStateUnknown
+}
+
+func (v SupportedFormatsValue) String() string {
+	return "SupportedFormatsValue"
+}
+
+func (v SupportedFormatsValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	attributeTypes := map[string]attr.Type{
+		"compression": basetypes.StringType{},
+		"format":      basetypes.StringType{},
+	}
+
+	if v.IsNull() {
+		return types.ObjectNull(attributeTypes), diags
+	}
+
+	if v.IsUnknown() {
+		return types.ObjectUnknown(attributeTypes), diags
+	}
+
+	objVal, diags := types.ObjectValue(
+		attributeTypes,
+		map[string]attr.Value{
+			"compression": v.Compression,
+			"format":      v.Format,
+		})
+
+	return objVal, diags
+}
+
+func (v SupportedFormatsValue) Equal(o attr.Value) bool {
+	other, ok := o.(SupportedFormatsValue)
+
+	if !ok {
+		return false
+	}
+
+	if v.state != other.state {
+		return false
+	}
+
+	if v.state != attr.ValueStateKnown {
+		return true
+	}
+
+	if !v.Compression.Equal(other.Compression) {
+		return false
+	}
+
+	if !v.Format.Equal(other.Format) {
+		return false
+	}
+
+	return true
+}
+
+func (v SupportedFormatsValue) Type(ctx context.Context) attr.Type {
+	return SupportedFormatsType{
+		basetypes.ObjectType{
+			AttrTypes: v.AttributeTypes(ctx),
+		},
+	}
+}
+
+func (v SupportedFormatsValue) AttributeTypes(ctx context.Context) map[string]attr.Type {
+	return map[string]attr.Type{
+		"compression": basetypes.StringType{},
+		"format":      basetypes.StringType{},
+	}
 }
 
 var _ basetypes.ObjectTypable = PoliciesType{}
@@ -169,6 +2476,24 @@ func (t PoliciesType) ValueFromObject(ctx context.Context, in basetypes.ObjectVa
 			fmt.Sprintf(`name expected to be basetypes.StringValue, was: %T`, nameAttribute))
 	}
 
+	pathAttribute, ok := attributes["path"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`path is missing from object`)
+
+		return nil, diags
+	}
+
+	pathVal, ok := pathAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`path expected to be basetypes.StringValue, was: %T`, pathAttribute))
+	}
+
 	if diags.HasError() {
 		return nil, diags
 	}
@@ -177,6 +2502,7 @@ func (t PoliciesType) ValueFromObject(ctx context.Context, in basetypes.ObjectVa
 		Description: descriptionVal,
 		Document:    documentVal,
 		Name:        nameVal,
+		Path:        pathVal,
 		state:       attr.ValueStateKnown,
 	}, diags
 }
@@ -298,6 +2624,24 @@ func NewPoliciesValue(attributeTypes map[string]attr.Type, attributes map[string
 			fmt.Sprintf(`name expected to be basetypes.StringValue, was: %T`, nameAttribute))
 	}
 
+	pathAttribute, ok := attributes["path"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`path is missing from object`)
+
+		return NewPoliciesValueUnknown(), diags
+	}
+
+	pathVal, ok := pathAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`path expected to be basetypes.StringValue, was: %T`, pathAttribute))
+	}
+
 	if diags.HasError() {
 		return NewPoliciesValueUnknown(), diags
 	}
@@ -306,6 +2650,7 @@ func NewPoliciesValue(attributeTypes map[string]attr.Type, attributes map[string
 		Description: descriptionVal,
 		Document:    documentVal,
 		Name:        nameVal,
+		Path:        pathVal,
 		state:       attr.ValueStateKnown,
 	}, diags
 }
@@ -381,11 +2726,12 @@ type PoliciesValue struct {
 	Description basetypes.StringValue `tfsdk:"description"`
 	Document    basetypes.StringValue `tfsdk:"document"`
 	Name        basetypes.StringValue `tfsdk:"name"`
+	Path        basetypes.StringValue `tfsdk:"path"`
 	state       attr.ValueState
 }
 
 func (v PoliciesValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
-	attrTypes := make(map[string]tftypes.Type, 3)
+	attrTypes := make(map[string]tftypes.Type, 4)
 
 	var val tftypes.Value
 	var err error
@@ -393,12 +2739,13 @@ func (v PoliciesValue) ToTerraformValue(ctx context.Context) (tftypes.Value, err
 	attrTypes["description"] = basetypes.StringType{}.TerraformType(ctx)
 	attrTypes["document"] = basetypes.StringType{}.TerraformType(ctx)
 	attrTypes["name"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["path"] = basetypes.StringType{}.TerraformType(ctx)
 
 	objectType := tftypes.Object{AttributeTypes: attrTypes}
 
 	switch v.state {
 	case attr.ValueStateKnown:
-		vals := make(map[string]tftypes.Value, 3)
+		vals := make(map[string]tftypes.Value, 4)
 
 		val, err = v.Description.ToTerraformValue(ctx)
 
@@ -423,6 +2770,14 @@ func (v PoliciesValue) ToTerraformValue(ctx context.Context) (tftypes.Value, err
 		}
 
 		vals["name"] = val
+
+		val, err = v.Path.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["path"] = val
 
 		if err := tftypes.ValidateValue(objectType, vals); err != nil {
 			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
@@ -457,6 +2812,7 @@ func (v PoliciesValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue
 		"description": basetypes.StringType{},
 		"document":    basetypes.StringType{},
 		"name":        basetypes.StringType{},
+		"path":        basetypes.StringType{},
 	}
 
 	if v.IsNull() {
@@ -473,6 +2829,7 @@ func (v PoliciesValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue
 			"description": v.Description,
 			"document":    v.Document,
 			"name":        v.Name,
+			"path":        v.Path,
 		})
 
 	return objVal, diags
@@ -505,6 +2862,10 @@ func (v PoliciesValue) Equal(o attr.Value) bool {
 		return false
 	}
 
+	if !v.Path.Equal(other.Path) {
+		return false
+	}
+
 	return true
 }
 
@@ -521,5 +2882,6 @@ func (v PoliciesValue) AttributeTypes(ctx context.Context) map[string]attr.Type 
 		"description": basetypes.StringType{},
 		"document":    basetypes.StringType{},
 		"name":        basetypes.StringType{},
+		"path":        basetypes.StringType{},
 	}
 }

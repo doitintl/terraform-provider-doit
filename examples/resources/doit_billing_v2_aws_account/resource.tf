@@ -1,17 +1,20 @@
-# Onboard an AWS management (payer) account for DoiT billing. The IAM role and
-# its policy come from doit_billing_v2_aws_requirements; the Data Export writes
-# the Cost and Usage Report (CUR 2.0) to the bucket that DoiT reads.
+# Onboard an AWS management (payer) account for DoiT billing. The IAM role, its
+# policy, the bucket's encryption and policy, and the Data Export settings come
+# from doit_billing_v2_aws_requirements; the Data Export writes the Cost and
+# Usage Report (CUR 2.0) to the bucket that DoiT reads.
 locals {
   account_id = "123456789012"
   bucket     = "example-cur-bucket"
 
-  # The CUR 2.0 columns of the export. DoiT only discovers an export that
-  # includes them (with resource IDs, hourly, Parquet, overwritten in place).
-  cur_columns = [
+  requirements = data.doit_billing_v2_aws_requirements.this
+  data_export  = local.requirements.export.data_export
+
+  # Columns selected in addition to data_export.required_columns, the minimum
+  # DoiT needs to find the export: resource IDs, pricing, and reservation and
+  # Savings Plans details, among others.
+  extra_columns = [
     "bill_bill_type",
-    "bill_billing_entity",
     "bill_billing_period_end_date",
-    "bill_billing_period_start_date",
     "bill_invoice_id",
     "bill_invoicing_entity",
     "bill_payer_account_id",
@@ -22,29 +25,18 @@ locals {
     "discount_total_discount",
     "identity_line_item_id",
     "identity_time_interval",
-    "line_item_availability_zone",
     "line_item_blended_cost",
     "line_item_blended_rate",
     "line_item_currency_code",
     "line_item_legal_entity",
-    "line_item_line_item_description",
-    "line_item_line_item_type",
     "line_item_net_unblended_cost",
     "line_item_net_unblended_rate",
     "line_item_normalization_factor",
     "line_item_normalized_usage_amount",
-    "line_item_operation",
-    "line_item_product_code",
     "line_item_resource_id",
     "line_item_tax_type",
-    "line_item_unblended_cost",
     "line_item_unblended_rate",
-    "line_item_usage_account_id",
     "line_item_usage_account_name",
-    "line_item_usage_amount",
-    "line_item_usage_end_date",
-    "line_item_usage_start_date",
-    "line_item_usage_type",
     "line_item_user_identifier",
     "pricing_currency",
     "pricing_lease_contract_length",
@@ -55,8 +47,6 @@ locals {
     "pricing_rate_code",
     "pricing_rate_id",
     "pricing_term",
-    "pricing_unit",
-    "product",
     "product_comment",
     "product_fee_code",
     "product_fee_description",
@@ -123,7 +113,6 @@ locals {
     "savings_plan_start_time",
     "savings_plan_total_commitment_to_date",
     "savings_plan_used_commitment",
-    "tags",
   ]
 }
 
@@ -133,14 +122,17 @@ data "doit_billing_v2_aws_requirements" "this" {
 }
 
 resource "aws_iam_role" "doit_billing" {
-  name               = data.doit_billing_v2_aws_requirements.this.role_name
-  assume_role_policy = data.doit_billing_v2_aws_requirements.this.trust_policy_document
+  name               = local.requirements.role_name
+  path               = local.requirements.role_path
+  description        = local.requirements.role_description
+  assume_role_policy = local.requirements.trust_policy_document
 }
 
 resource "aws_iam_policy" "doit_billing" {
-  for_each = { for p in data.doit_billing_v2_aws_requirements.this.policies : p.name => p }
+  for_each = { for p in local.requirements.policies : p.name => p }
 
   name        = each.value.name
+  path        = each.value.path
   description = each.value.description
   policy      = each.value.document
 }
@@ -156,38 +148,33 @@ resource "aws_s3_bucket" "billing" {
   bucket = local.bucket
 }
 
-# Lets AWS Data Exports write to the bucket. The source ARNs name us-east-1
-# whatever the bucket's region: Cost and Usage Reports and Data Exports run
-# there.
+# SSE-S3, not a customer managed KMS key.
+resource "aws_s3_bucket_server_side_encryption_configuration" "billing" {
+  bucket = aws_s3_bucket.billing.id
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = local.requirements.export.s3encryption
+    }
+  }
+}
+
+# Lets AWS Data Exports write to the bucket. The bucket is new, so the policy is
+# used as it is; for a bucket that already has a policy, merge its Statement
+# into that policy instead.
 resource "aws_s3_bucket_policy" "billing" {
   bucket = aws_s3_bucket.billing.id
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect    = "Allow"
-      Principal = { Service = ["billingreports.amazonaws.com", "bcm-data-exports.amazonaws.com"] }
-      Action    = ["s3:PutObject", "s3:GetBucketPolicy"]
-      Resource  = [aws_s3_bucket.billing.arn, "${aws_s3_bucket.billing.arn}/*"]
-      Condition = {
-        StringLike = {
-          "aws:SourceArn" = [
-            "arn:aws:cur:us-east-1:${local.account_id}:definition/*",
-            "arn:aws:bcm-data-exports:us-east-1:${local.account_id}:export/*",
-          ]
-          "aws:SourceAccount" = local.account_id
-        }
-      }
-    }]
-  })
+  policy = local.data_export.s3bucket_policy_document
 }
 
 resource "aws_bcmdataexports_export" "billing" {
   export {
     name = "doit-billing"
     data_query {
-      query_statement = "SELECT ${join(", ", local.cur_columns)} FROM COST_AND_USAGE_REPORT"
+      query_statement = "SELECT ${join(", ", distinct(concat(local.data_export.required_columns, local.extra_columns)))} FROM ${local.data_export.table}"
+      # The table's configuration keys, with the values DoiT recommends on top.
       table_configurations = {
-        COST_AND_USAGE_REPORT = {
+        (local.data_export.table) = merge({
           INCLUDE_RESOURCES                     = "TRUE"
           INCLUDE_SPLIT_COST_ALLOCATION_DATA    = "FALSE"
           INCLUDE_CAPACITY_RESERVATION_DATA     = "FALSE"
@@ -196,7 +183,7 @@ resource "aws_bcmdataexports_export" "billing" {
           INCLUDE_STANDARDIZED_COST_AND_RATE    = "FALSE"
           TIME_GRANULARITY                      = "HOURLY"
           BILLING_VIEW_ARN                      = "arn:aws:billing::${local.account_id}:billingview/primary"
-        }
+        }, local.data_export.table_configurations)
       }
     }
     destination_configurations {
@@ -205,18 +192,21 @@ resource "aws_bcmdataexports_export" "billing" {
         s3_prefix = "doit"
         s3_region = aws_s3_bucket.billing.bucket_region
         s3_output_configurations {
-          output_type = "CUSTOM"
-          format      = "PARQUET"
-          compression = "PARQUET"
-          overwrite   = "OVERWRITE_REPORT"
+          output_type = local.data_export.output_type
+          format      = local.data_export.recommended_format.format
+          compression = local.data_export.recommended_format.compression
+          overwrite   = local.data_export.overwrite
         }
       }
     }
     refresh_cadence {
-      frequency = "SYNCHRONOUS"
+      frequency = local.data_export.refresh_cadence
     }
   }
-  depends_on = [aws_s3_bucket_policy.billing]
+  depends_on = [
+    aws_s3_bucket_policy.billing,
+    aws_s3_bucket_server_side_encryption_configuration.billing,
+  ]
 }
 
 # DoiT assumes the role, finds the export and activates billing during the
