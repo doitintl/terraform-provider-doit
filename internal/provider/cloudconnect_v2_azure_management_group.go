@@ -110,13 +110,13 @@ func mapCloudconnectV2AzureManagementGroupToModel(ctx context.Context, apiResp *
 // (convertGeneratedValue), so all three read the API the same way. The model
 // starts empty, so tenant_id and management_group_id are the API's spelling
 // (lower case).
-func cloudconnectV2AzureManagementGroupTerraformValue(ctx context.Context, apiResp *modelsv2.AzureCloudConnectManagementGroup, attrTypes map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
+func cloudconnectV2AzureManagementGroupTerraformValue(ctx context.Context, apiResp *modelsv2.AzureCloudConnectManagementGroup) (tftypes.Value, diag.Diagnostics) {
 	var model cloudconnectV2AzureManagementGroupResourceModel
 	diags := mapCloudconnectV2AzureManagementGroupToModel(ctx, apiResp, &model)
 	if diags.HasError() {
 		return tftypes.Value{}, diags
 	}
-	tv, d := generatedModelTerraformValue(ctx, model.CloudconnectV2AzureManagementGroupModel, attrTypes)
+	tv, d := generatedModelTerraformValue(ctx, model.CloudconnectV2AzureManagementGroupModel, cloudconnectV2AzureManagementGroupAttrTypes(ctx))
 	diags.Append(d...)
 	return tv, diags
 }
@@ -125,12 +125,7 @@ func cloudconnectV2AzureManagementGroupTerraformValue(ctx context.Context, apiRe
 // the resource's generated schema (without timeouts, which Schema adds), the
 // source shape of cloudconnectV2AzureManagementGroupTerraformValue.
 func cloudconnectV2AzureManagementGroupAttrTypes(ctx context.Context) map[string]attr.Type {
-	s := resource_cloudconnect_v2_azure_management_group.CloudconnectV2AzureManagementGroupResourceSchema(ctx)
-	attrTypes := make(map[string]attr.Type, len(s.Attributes))
-	for name, a := range s.Attributes {
-		attrTypes[name] = a.GetType()
-	}
-	return attrTypes
+	return schemaAttrTypes(resource_cloudconnect_v2_azure_management_group.CloudconnectV2AzureManagementGroupResourceSchema(ctx).Attributes)
 }
 
 // keepSpellingIfEqualFold returns prior when it is known and equals apiValue

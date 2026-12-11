@@ -8,7 +8,6 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_billing_v2_aws_account"
 	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -168,24 +167,14 @@ func mapBillingV2AwsAccountToDataSourceModel(ctx context.Context, apiResp *model
 	if diags.HasError() {
 		return diags
 	}
-	obj, d := convertGeneratedValue[basetypes.ObjectValue](ctx, tv, billingV2AwsAccountDataSourceObjectType(ctx))
-	diags.Append(d...)
-	if diags.HasError() {
-		return diags
-	}
-	diags.Append(obj.As(ctx, data, basetypes.ObjectAsOptions{})...)
+	diags.Append(convertGeneratedModel(ctx, tv, billingV2AwsAccountDataSourceObjectType(ctx).AttrTypes, data)...)
 	return diags
 }
 
 // billingV2AwsAccountDataSourceObjectType is the object type of the data
 // source's generated schema (without timeouts).
 func billingV2AwsAccountDataSourceObjectType(ctx context.Context) basetypes.ObjectType {
-	s := datasource_billing_v2_aws_account.BillingV2AwsAccountDataSourceSchema(ctx)
-	attrTypes := make(map[string]attr.Type, len(s.Attributes))
-	for name, a := range s.Attributes {
-		attrTypes[name] = a.GetType()
-	}
-	return basetypes.ObjectType{AttrTypes: attrTypes}
+	return basetypes.ObjectType{AttrTypes: schemaAttrTypes(datasource_billing_v2_aws_account.BillingV2AwsAccountDataSourceSchema(ctx).Attributes)}
 }
 
 // setBillingV2AwsAccountDataSourceUnknown marks every attribute that a read

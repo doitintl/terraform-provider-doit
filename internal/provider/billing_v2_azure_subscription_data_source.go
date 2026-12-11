@@ -8,7 +8,6 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_billing_v2_azure_subscription"
 	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -160,12 +159,7 @@ func mapBillingV2AzureSubscriptionToDataSourceModel(ctx context.Context, apiResp
 	if diags.HasError() {
 		return diags
 	}
-	obj, d := convertGeneratedValue[basetypes.ObjectValue](ctx, tv, billingV2AzureSubscriptionDataSourceObjectType(ctx))
-	diags.Append(d...)
-	if diags.HasError() {
-		return diags
-	}
-	diags.Append(obj.As(ctx, data, basetypes.ObjectAsOptions{})...)
+	diags.Append(convertGeneratedModel(ctx, tv, billingV2AzureSubscriptionDataSourceObjectType(ctx).AttrTypes, data)...)
 	data.Id = configuredID
 	return diags
 }
@@ -173,12 +167,7 @@ func mapBillingV2AzureSubscriptionToDataSourceModel(ctx context.Context, apiResp
 // billingV2AzureSubscriptionDataSourceObjectType is the object type of the
 // data source's generated schema (without timeouts).
 func billingV2AzureSubscriptionDataSourceObjectType(ctx context.Context) basetypes.ObjectType {
-	s := datasource_billing_v2_azure_subscription.BillingV2AzureSubscriptionDataSourceSchema(ctx)
-	attrTypes := make(map[string]attr.Type, len(s.Attributes))
-	for name, a := range s.Attributes {
-		attrTypes[name] = a.GetType()
-	}
-	return basetypes.ObjectType{AttrTypes: attrTypes}
+	return basetypes.ObjectType{AttrTypes: schemaAttrTypes(datasource_billing_v2_azure_subscription.BillingV2AzureSubscriptionDataSourceSchema(ctx).Attributes)}
 }
 
 // setBillingV2AzureSubscriptionDataSourceUnknown marks every attribute that a

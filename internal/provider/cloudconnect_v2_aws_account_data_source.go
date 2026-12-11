@@ -8,7 +8,6 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_aws_account"
 	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -142,28 +141,18 @@ func (d *cloudconnectV2AwsAccountDataSource) Read(ctx context.Context, req datas
 // mapCloudconnectV2AwsAccountToDataSourceModel maps a connection with the
 // resource's mapper and converts the result into the data source's types.
 func mapCloudconnectV2AwsAccountToDataSourceModel(ctx context.Context, apiResp *modelsv2.AwsCloudConnectAccount, data *datasource_cloudconnect_v2_aws_account.CloudconnectV2AwsAccountModel) diag.Diagnostics {
-	tv, diags := cloudconnectV2AwsAccountTerraformValue(ctx, apiResp, cloudconnectV2AwsAccountAttrTypes(ctx))
+	tv, diags := cloudconnectV2AwsAccountTerraformValue(ctx, apiResp)
 	if diags.HasError() {
 		return diags
 	}
-	obj, d := convertGeneratedValue[basetypes.ObjectValue](ctx, tv, cloudconnectV2AwsAccountDataSourceObjectType(ctx))
-	diags.Append(d...)
-	if diags.HasError() {
-		return diags
-	}
-	diags.Append(obj.As(ctx, data, basetypes.ObjectAsOptions{})...)
+	diags.Append(convertGeneratedModel(ctx, tv, cloudconnectV2AwsAccountDataSourceObjectType(ctx).AttrTypes, data)...)
 	return diags
 }
 
 // cloudconnectV2AwsAccountDataSourceObjectType is the object type of the data
 // source's generated schema (without timeouts).
 func cloudconnectV2AwsAccountDataSourceObjectType(ctx context.Context) basetypes.ObjectType {
-	s := datasource_cloudconnect_v2_aws_account.CloudconnectV2AwsAccountDataSourceSchema(ctx)
-	attrTypes := make(map[string]attr.Type, len(s.Attributes))
-	for name, a := range s.Attributes {
-		attrTypes[name] = a.GetType()
-	}
-	return basetypes.ObjectType{AttrTypes: attrTypes}
+	return basetypes.ObjectType{AttrTypes: schemaAttrTypes(datasource_cloudconnect_v2_aws_account.CloudconnectV2AwsAccountDataSourceSchema(ctx).Attributes)}
 }
 
 // setCloudconnectV2AwsAccountDataSourceUnknown marks every attribute that a

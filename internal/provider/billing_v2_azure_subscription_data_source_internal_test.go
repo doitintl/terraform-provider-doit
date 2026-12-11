@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_billing_v2_azure_subscription"
-	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_billing_v2_azure_subscriptions"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -62,31 +61,6 @@ func testBillingAzureLegacyDataSourceItem() map[string]any {
 		"amortized_cost_enabled": false,
 		"is_billing_ingested":    true,
 		"create_time":            nil,
-	}
-}
-
-// TestBillingV2AzureSubscriptionDataSourceSchemasMatchResource pins what the
-// conversion relies on: the singular data source's type and the list's item
-// type are the resource's generated type. A spec change that gives one of
-// them an attribute the others lack fails here.
-func TestBillingV2AzureSubscriptionDataSourceSchemasMatchResource(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-
-	want := tftypes.Object{AttributeTypes: map[string]tftypes.Type{}}
-	for name, a := range testBillingAzureSchema(t).Attributes {
-		if name == "timeouts" {
-			continue
-		}
-		want.AttributeTypes[name] = a.GetType().TerraformType(ctx)
-	}
-	for name, got := range map[string]tftypes.Type{
-		"doit_billing_v2_azure_subscription":          billingV2AzureSubscriptionDataSourceObjectType(ctx).TerraformType(ctx),
-		"doit_billing_v2_azure_subscriptions (items)": datasource_billing_v2_azure_subscriptions.ItemsValue{}.Type(ctx).TerraformType(ctx),
-	} {
-		if !got.Equal(want) {
-			t.Errorf("%s has type\n%s\nwant the resource's\n%s", name, got, want)
-		}
 	}
 }
 

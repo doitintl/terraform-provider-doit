@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
+	"github.com/oapi-codegen/nullable"
 )
 
 // This file exports helpers to the acceptance tests (package provider_test).
@@ -142,10 +143,8 @@ func probeCloudconnectV2AwsAccounts(ctx context.Context, client *modelsv2.Client
 	if listResp.JSON200 == nil {
 		return 0, false, fmt.Errorf("listing AWS connections: status %d, body: %s", listResp.StatusCode(), string(listResp.Body))
 	}
-	if rowCount := nullableToPointer(listResp.JSON200.RowCount); rowCount != nil {
-		return int(*rowCount), true, nil
-	}
-	return len(listResp.JSON200.Items), false, nil
+	count, apiTotal = listProbeCount(listResp.JSON200.RowCount, len(listResp.JSON200.Items))
+	return count, apiTotal, nil
 }
 
 // BillingV2AwsAccountExistsForTest reports whether the AWS billing account
@@ -214,10 +213,8 @@ func probeCloudconnectV2AzureManagementGroups(ctx context.Context, client *model
 	if listResp.JSON200 == nil {
 		return 0, false, fmt.Errorf("listing Azure connections: status %d, body: %s", listResp.StatusCode(), string(listResp.Body))
 	}
-	if rowCount := nullableToPointer(listResp.JSON200.RowCount); rowCount != nil {
-		return int(*rowCount), true, nil
-	}
-	return len(listResp.JSON200.Items), false, nil
+	count, apiTotal = listProbeCount(listResp.JSON200.RowCount, len(listResp.JSON200.Items))
+	return count, apiTotal, nil
 }
 
 // BillingV2AwsAccountsProbeForTest reads two AWS billing accounts and returns
@@ -244,8 +241,15 @@ func probeBillingV2AwsAccounts(ctx context.Context, client *modelsv2.ClientWithR
 	if listResp.JSON200 == nil {
 		return 0, false, fmt.Errorf("listing AWS billing accounts: status %d, body: %s", listResp.StatusCode(), string(listResp.Body))
 	}
-	if rowCount := nullableToPointer(listResp.JSON200.RowCount); rowCount != nil {
-		return int(*rowCount), true, nil
+	count, apiTotal = listProbeCount(listResp.JSON200.RowCount, len(listResp.JSON200.Items))
+	return count, apiTotal, nil
+}
+
+// listProbeCount returns the count of a list probe: the API's row count when it
+// sent one (apiTotal), otherwise the number of items read.
+func listProbeCount(rowCount nullable.Nullable[int64], items int) (count int, apiTotal bool) {
+	if c := nullableToPointer(rowCount); c != nil {
+		return int(*c), true
 	}
-	return len(listResp.JSON200.Items), false, nil
+	return items, false
 }

@@ -1,12 +1,17 @@
 package provider
 
 import (
+	"context"
 	"testing"
 
 	awsds "github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_aws_requirements"
 	ds "github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_azure_requirements"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	dsschema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
+	rsschema "github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 // TestGeneratedValueConvert moves a value between the generated types of two
@@ -74,5 +79,114 @@ func TestGeneratedModelTerraformValue(t *testing.T) {
 	// Attribute types that do not match the struct are an error.
 	if _, diags := generatedModelTerraformValue(ctx, in, map[string]attr.Type{"name": types.StringType}); !diags.HasError() {
 		t.Fatal("a struct with an attribute the types lack converted, want an error")
+	}
+}
+
+// TestSchemaAttrTypes takes the attribute types of a resource and of a data
+// source schema.
+func TestSchemaAttrTypes(t *testing.T) {
+	t.Parallel()
+	want := map[string]attr.Type{"name": types.StringType, "ids": types.SetType{ElemType: types.StringType}}
+
+	resourceTypes := schemaAttrTypes(rsschema.Schema{Attributes: map[string]rsschema.Attribute{
+		"name": rsschema.StringAttribute{Required: true},
+		"ids":  rsschema.SetAttribute{ElementType: types.StringType, Optional: true},
+	}}.Attributes)
+	dataSourceTypes := schemaAttrTypes(dsschema.Schema{Attributes: map[string]dsschema.Attribute{
+		"name": dsschema.StringAttribute{Computed: true},
+		"ids":  dsschema.SetAttribute{ElementType: types.StringType, Computed: true},
+	}}.Attributes)
+	for label, got := range map[string]map[string]attr.Type{"resource": resourceTypes, "data source": dataSourceTypes} {
+		if !(types.ObjectType{AttrTypes: got}).Equal(types.ObjectType{AttrTypes: want}) {
+			t.Errorf("%s: got %v, want %v", label, got, want)
+		}
+	}
+}
+
+// TestConvertGeneratedModel fills a model struct from a Terraform value and
+// fails for a value of another shape.
+func TestConvertGeneratedModel(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	type model struct {
+		Name types.String `tfsdk:"name"`
+		Ids  types.List   `tfsdk:"ids"`
+	}
+	attrTypes := map[string]attr.Type{"name": types.StringType, "ids": types.ListType{ElemType: types.StringType}}
+	tv := tftypes.NewValue(tftypes.Object{AttributeTypes: map[string]tftypes.Type{
+		"name": tftypes.String, "ids": tftypes.List{ElementType: tftypes.String},
+	}}, map[string]tftypes.Value{
+		"name": tftypes.NewValue(tftypes.String, "a"),
+		"ids":  tftypes.NewValue(tftypes.List{ElementType: tftypes.String}, []tftypes.Value{tftypes.NewValue(tftypes.String, "x")}),
+	})
+
+	var got model
+	if diags := convertGeneratedModel(ctx, tv, attrTypes, &got); diags.HasError() {
+		t.Fatal(diags)
+	}
+	want := model{
+		Name: types.StringValue("a"),
+		Ids:  types.ListValueMust(types.StringType, []attr.Value{types.StringValue("x")}),
+	}
+	if !got.Name.Equal(want.Name) || !got.Ids.Equal(want.Ids) {
+		t.Fatalf("got %+v, want %+v", got, want)
+	}
+
+	var other model
+	if diags := convertGeneratedModel(ctx, tv, map[string]attr.Type{"name": types.StringType}, &other); !diags.HasError() {
+		t.Fatal("a value with an attribute the types lack converted, want an error")
+	}
+}
+
+// TestConvertGeneratedList converts each item into the list's item type, gives
+// an empty list (not null) for no items and stops at the first error.
+func TestConvertGeneratedList(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	type apiRole struct{ name, id string }
+	toValue := func(ctx context.Context, r *apiRole) (tftypes.Value, diag.Diagnostics) {
+		v := awsds.NewRolesValueMust(awsds.RolesValue{}.AttributeTypes(ctx), map[string]attr.Value{
+			"name":               types.StringValue(r.name),
+			"role_definition_id": types.StringValue(r.id),
+		})
+		tv, err := v.ToTerraformValue(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tv, nil
+	}
+	itemType := ds.RolesValue{}.Type(ctx)
+	newRole := func(name, id string) attr.Value {
+		return ds.NewRolesValueMust(ds.RolesValue{}.AttributeTypes(ctx), map[string]attr.Value{
+			"name":               types.StringValue(name),
+			"role_definition_id": types.StringValue(id),
+		})
+	}
+
+	got, diags := convertGeneratedList(ctx, []apiRole{{"Reader", "r1"}, {"Contributor", "c1"}}, itemType, toValue)
+	if diags.HasError() {
+		t.Fatal(diags)
+	}
+	want := types.ListValueMust(itemType, []attr.Value{newRole("Reader", "r1"), newRole("Contributor", "c1")})
+	if !got.Equal(want) {
+		t.Fatalf("got %s, want %s", got, want)
+	}
+
+	empty, diags := convertGeneratedList(ctx, nil, itemType, toValue)
+	if diags.HasError() {
+		t.Fatal(diags)
+	}
+	if wantEmpty := types.ListValueMust(itemType, []attr.Value{}); !empty.Equal(wantEmpty) {
+		t.Fatalf("no items: got %s, want []", empty)
+	}
+
+	failing := func(context.Context, *apiRole) (tftypes.Value, diag.Diagnostics) {
+		var d diag.Diagnostics
+		d.AddError("mapping failed", "boom")
+		return tftypes.Value{}, d
+	}
+	failed, diags := convertGeneratedList(ctx, []apiRole{{"Reader", "r1"}}, itemType, failing)
+	if !diags.HasError() || !failed.IsNull() {
+		t.Fatalf("got %s, %v; want a null list and the mapping error", failed, diags)
 	}
 }

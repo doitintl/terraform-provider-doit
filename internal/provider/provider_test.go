@@ -15,6 +15,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
 	"golang.org/x/sync/semaphore"
@@ -277,5 +278,18 @@ func testCheckResourceAttrNotEqualAttr(name1, key1, name2, key2 string) resource
 				name1, key1, val1, name2, key2, val2)
 		}
 		return nil
+	}
+}
+
+// expectEmptyPlanStep is a step that applies config and expects no changes
+// (drift verification).
+func expectEmptyPlanStep(config string) resource.TestStep {
+	return resource.TestStep{
+		Config: config,
+		ConfigPlanChecks: resource.ConfigPlanChecks{
+			PreApply: []plancheck.PlanCheck{
+				plancheck.ExpectEmptyPlan(),
+			},
+		},
 	}
 }

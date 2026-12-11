@@ -7,7 +7,6 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_azure_management_groups"
 	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -182,25 +181,5 @@ func (d *cloudconnectV2AzureManagementGroupsDataSource) listPage(ctx context.Con
 // resource's mapper and converts it into the list's item type. No connections
 // give an empty list, not null.
 func mapCloudconnectV2AzureManagementGroupsToItems(ctx context.Context, apiItems []modelsv2.AzureCloudConnectManagementGroup) (types.List, diag.Diagnostics) {
-	var diags diag.Diagnostics
-	itemType := datasource_cloudconnect_v2_azure_management_groups.ItemsValue{}.Type(ctx)
-	attrTypes := cloudconnectV2AzureManagementGroupAttrTypes(ctx)
-
-	values := make([]attr.Value, 0, len(apiItems))
-	for i := range apiItems {
-		tv, d := cloudconnectV2AzureManagementGroupTerraformValue(ctx, &apiItems[i], attrTypes)
-		diags.Append(d...)
-		if diags.HasError() {
-			return types.ListNull(itemType), diags
-		}
-		item, d := convertGeneratedValue[datasource_cloudconnect_v2_azure_management_groups.ItemsValue](ctx, tv, itemType)
-		diags.Append(d...)
-		if diags.HasError() {
-			return types.ListNull(itemType), diags
-		}
-		values = append(values, item)
-	}
-	list, d := types.ListValue(itemType, values)
-	diags.Append(d...)
-	return list, diags
+	return convertGeneratedList(ctx, apiItems, datasource_cloudconnect_v2_azure_management_groups.ItemsValue{}.Type(ctx), cloudconnectV2AzureManagementGroupTerraformValue)
 }

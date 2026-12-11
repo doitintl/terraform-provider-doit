@@ -7,7 +7,6 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_billing_v2_aws_accounts"
 	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -177,24 +176,5 @@ func (d *billingV2AwsAccountsDataSource) listPage(ctx context.Context, params *m
 // and converts it into the list's item type. No accounts give an empty list,
 // not null.
 func mapBillingV2AwsAccountsToItems(ctx context.Context, apiItems []modelsv2.AwsBillingAccount) (types.List, diag.Diagnostics) {
-	var diags diag.Diagnostics
-	itemType := datasource_billing_v2_aws_accounts.ItemsValue{}.Type(ctx)
-
-	values := make([]attr.Value, 0, len(apiItems))
-	for i := range apiItems {
-		tv, d := billingV2AwsAccountTerraformValue(ctx, &apiItems[i])
-		diags.Append(d...)
-		if diags.HasError() {
-			return types.ListNull(itemType), diags
-		}
-		item, d := convertGeneratedValue[datasource_billing_v2_aws_accounts.ItemsValue](ctx, tv, itemType)
-		diags.Append(d...)
-		if diags.HasError() {
-			return types.ListNull(itemType), diags
-		}
-		values = append(values, item)
-	}
-	list, d := types.ListValue(itemType, values)
-	diags.Append(d...)
-	return list, diags
+	return convertGeneratedList(ctx, apiItems, datasource_billing_v2_aws_accounts.ItemsValue{}.Type(ctx), billingV2AwsAccountTerraformValue)
 }

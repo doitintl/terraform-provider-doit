@@ -386,11 +386,7 @@ func billingV2AwsAccountTerraformValue(ctx context.Context, apiResp *modelsv2.Aw
 		return tftypes.Value{}, diags
 	}
 
-	s := resource_billing_v2_aws_account.BillingV2AwsAccountResourceSchema(ctx)
-	attrTypes := make(map[string]attr.Type, len(s.Attributes))
-	for name, a := range s.Attributes {
-		attrTypes[name] = a.GetType()
-	}
+	attrTypes := schemaAttrTypes(resource_billing_v2_aws_account.BillingV2AwsAccountResourceSchema(ctx).Attributes)
 	obj, d := types.ObjectValueFrom(ctx, attrTypes, model.BillingV2AwsAccountModel)
 	diags.Append(d...)
 	if diags.HasError() {

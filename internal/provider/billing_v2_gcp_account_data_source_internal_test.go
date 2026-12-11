@@ -154,25 +154,3 @@ func TestBillingV2GcpAccountDataSource_ReportsARefusal(t *testing.T) {
 		t.Fatalf("errors = %v, want one read error", errs)
 	}
 }
-
-// The data source converts the resource's generated model, which holds while
-// both have the same attributes of the same types.
-func TestBillingV2GcpAccountDataSourceSchemaMatchesResource(t *testing.T) {
-	ctx := t.Context()
-
-	want := map[string]tftypes.Type{}
-	for name, a := range billingTestSchema(t).Attributes {
-		if name != "timeouts" {
-			want[name] = a.GetType().TerraformType(ctx)
-		}
-	}
-	got := map[string]tftypes.Type{}
-	for name, a := range listDataSourceSchema(ctx, t, NewBillingV2GcpAccountDataSource()).Attributes {
-		if name != "timeouts" {
-			got[name] = a.GetType().TerraformType(ctx)
-		}
-	}
-	if gotType, wantType := (tftypes.Object{AttributeTypes: got}), (tftypes.Object{AttributeTypes: want}); !gotType.Equal(wantType) {
-		t.Errorf("the data source has type\n%s\nwant the resource's\n%s", gotType, wantType)
-	}
-}

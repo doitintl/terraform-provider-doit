@@ -29,14 +29,6 @@ const (
 	problemCodeConnectionBusy = "onboarding.connection_busy"
 )
 
-// Problem codes of the Cloud Connect v2 list requests that the list data
-// sources give a hint for.
-const (
-	problemCodeFilterKeyNotSupported  = "filter_key_not_supported"
-	problemCodePaginationTokenInvalid = "pagination_token_invalid"
-	problemCodePaginationTokenExpired = "pagination_token_expired"
-)
-
 // failedCloudconnectV2FollowUps returns the failed follow-up steps of the
 // API response that the write may have run: steps of a feature in one of
 // featureIDs (the features before and after the write, so the removal steps

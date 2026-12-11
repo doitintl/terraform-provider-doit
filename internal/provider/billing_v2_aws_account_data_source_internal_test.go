@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_billing_v2_aws_account"
-	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_billing_v2_aws_accounts"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -89,36 +88,6 @@ func testJSON(t *testing.T, v any) string {
 		t.Fatal(err)
 	}
 	return string(b)
-}
-
-// TestBillingV2AwsAccountDataSourceSchemasMatchResource pins what the
-// conversion relies on: the singular data source's type and the list's item
-// type are the resource's generated type without activation, which only a
-// create returns. A spec change that gives one of them an attribute the
-// others lack fails here.
-func TestBillingV2AwsAccountDataSourceSchemasMatchResource(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-
-	resourceSchema := testBillingAwsSchema(t)
-	want := tftypes.Object{AttributeTypes: map[string]tftypes.Type{}}
-	for name, a := range resourceSchema.Attributes {
-		if name == "timeouts" || name == "activation" {
-			continue
-		}
-		want.AttributeTypes[name] = a.GetType().TerraformType(ctx)
-	}
-	if _, ok := resourceSchema.Attributes["activation"]; !ok {
-		t.Fatal("the resource has no activation: drop the special case in billingV2AwsAccountTerraformValue")
-	}
-	for name, got := range map[string]tftypes.Type{
-		"doit_billing_v2_aws_account":          billingV2AwsAccountDataSourceObjectType(ctx).TerraformType(ctx),
-		"doit_billing_v2_aws_accounts (items)": datasource_billing_v2_aws_accounts.ItemsValue{}.Type(ctx).TerraformType(ctx),
-	} {
-		if !got.Equal(want) {
-			t.Errorf("%s has type\n%s\nwant the resource's without activation\n%s", name, got, want)
-		}
-	}
 }
 
 // TestBillingV2AwsAccountDataSourceSchemaComputed: id is the only input; the

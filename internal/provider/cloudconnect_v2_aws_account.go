@@ -110,13 +110,13 @@ func mapCloudconnectV2AwsAccountToModel(ctx context.Context, apiResp *modelsv2.A
 // resource's mapper and returns it as a Terraform value of the resource's
 // generated schema. The data sources build their own generated types from it
 // (convertGeneratedValue), so all three read the API the same way.
-func cloudconnectV2AwsAccountTerraformValue(ctx context.Context, apiResp *modelsv2.AwsCloudConnectAccount, attrTypes map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
+func cloudconnectV2AwsAccountTerraformValue(ctx context.Context, apiResp *modelsv2.AwsCloudConnectAccount) (tftypes.Value, diag.Diagnostics) {
 	var model cloudconnectV2AwsAccountResourceModel
 	diags := mapCloudconnectV2AwsAccountToModel(ctx, apiResp, &model)
 	if diags.HasError() {
 		return tftypes.Value{}, diags
 	}
-	tv, d := generatedModelTerraformValue(ctx, model.CloudconnectV2AwsAccountModel, attrTypes)
+	tv, d := generatedModelTerraformValue(ctx, model.CloudconnectV2AwsAccountModel, cloudconnectV2AwsAccountAttrTypes(ctx))
 	diags.Append(d...)
 	return tv, diags
 }
@@ -125,12 +125,7 @@ func cloudconnectV2AwsAccountTerraformValue(ctx context.Context, apiResp *models
 // resource's generated schema (without timeouts, which Schema adds), the
 // source shape of cloudconnectV2AwsAccountTerraformValue.
 func cloudconnectV2AwsAccountAttrTypes(ctx context.Context) map[string]attr.Type {
-	s := resource_cloudconnect_v2_aws_account.CloudconnectV2AwsAccountResourceSchema(ctx)
-	attrTypes := make(map[string]attr.Type, len(s.Attributes))
-	for name, a := range s.Attributes {
-		attrTypes[name] = a.GetType()
-	}
-	return attrTypes
+	return schemaAttrTypes(resource_cloudconnect_v2_aws_account.CloudconnectV2AwsAccountResourceSchema(ctx).Attributes)
 }
 
 // mapCloudconnectV2AwsFeatureInputs maps featureInputs. A null featureInputs

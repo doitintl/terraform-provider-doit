@@ -134,12 +134,7 @@ func billingV2AzureSubscriptionTerraformValue(ctx context.Context, apiResp *mode
 // billingV2AzureSubscriptionAttrTypes returns the attribute types of the
 // resource's generated schema (without timeouts, which Schema adds).
 func billingV2AzureSubscriptionAttrTypes(ctx context.Context) map[string]attr.Type {
-	s := resource_billing_v2_azure_subscription.BillingV2AzureSubscriptionResourceSchema(ctx)
-	attrTypes := make(map[string]attr.Type, len(s.Attributes))
-	for name, a := range s.Attributes {
-		attrTypes[name] = a.GetType()
-	}
-	return attrTypes
+	return schemaAttrTypes(resource_billing_v2_azure_subscription.BillingV2AzureSubscriptionResourceSchema(ctx).Attributes)
 }
 
 // overlayBillingV2AzureSubscriptionComputedFields reconciles the plan with the
