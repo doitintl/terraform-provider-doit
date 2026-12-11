@@ -139,6 +139,9 @@ testacc-run:
 # are cleared, so that a variable missing from .envrc.onboarding skips the test
 # instead of running it against the main suite's fixture. Like .envrc.local, the
 # file is also read from the main checkout when run in a worktree.
+# The GCP tests run in another tenant (flexsave.tech): with CLOUD=gcp, an
+# ONBOARDING_GCP_API_TOKEN in .envrc.onboarding replaces DOIT_API_TOKEN. CLOUD=all
+# runs every cloud with DOIT_API_TOKEN, so the GCP tests need CLOUD=gcp.
 # In CI (CI=true) the workflow passes the credentials as environment variables.
 # TF_ACC_SWEEP stays unset: the sweeper deletes allocations of TEST_USER on the
 # main tenant. --rerun-fails=1 because a rerun of a long test is expensive.
@@ -163,6 +166,9 @@ testacc-onboarding:
 		unset DOIT_API_TOKEN DOIT_HOST DOIT_CUSTOMER_CONTEXT; \
 		for v in $$(env | grep -oE '^TEST_(AWS|AZURE|GCP)_[A-Za-z0-9_]*'); do unset "$$v"; done; \
 		$(LOAD_ONBOARDING_ENV); \
+		if [ "$$clouds" = Gcp ] && [ -n "$$ONBOARDING_GCP_API_TOKEN" ]; then \
+			export DOIT_API_TOKEN="$$ONBOARDING_GCP_API_TOKEN"; \
+		fi; \
 	fi; \
 	if [ -z "$$DOIT_API_TOKEN" ] || [ -z "$$DOIT_HOST" ]; then \
 		echo "Error: DOIT_API_TOKEN and DOIT_HOST of the onboarding tenant must be set; copy the .envrc.onboarding section of .envrc.example to .envrc.onboarding"; \

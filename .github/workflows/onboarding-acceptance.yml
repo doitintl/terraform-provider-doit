@@ -14,7 +14,10 @@ name: Onboarding Acceptance Tests
 #     name, here the main suite's, and the tests would run against the wrong
 #     one. The same goes for every other variable the repository also defines
 #     (TEST_AZURE_*, for the main suite's data source tests): the environment
-#     holds it as ONBOARDING_<name> and the Run step maps it, and
+#     holds it as ONBOARDING_<name> and the Run step maps it. The GCP tests
+#     run in another tenant, the one whose billing account fixture they use;
+#     its token is the secret ONBOARDING_GCP_API_TOKEN, which only the GCP job
+#     uses, and
 #   - can run long: connecting a billing account starts a real import.
 #
 # When they run:
@@ -154,7 +157,7 @@ jobs:
       fail-fast: false
       matrix:
         cloud: ${{ fromJSON(needs.changes.outputs.clouds) }}
-    # Credentials of the onboarding tenant. Without reviewers, runs start at once.
+    # Credentials of the onboarding tenants. Without reviewers, runs start at once.
     environment: billing-onboarding
     # The tests of a cloud mutate the same cloud account and must not overlap.
     # The group is not that of the main suite: different tenant, and a long run
@@ -173,11 +176,17 @@ jobs:
       # available"). This catches an environment that lacks the credentials.
       - name: Check acceptance test credentials
         env:
-          DOIT_API_TOKEN: ${{ secrets.ONBOARDING_API_TOKEN }}
+          CLOUD: ${{ matrix.cloud }}
+          ONBOARDING_API_TOKEN: ${{ secrets.ONBOARDING_API_TOKEN }}
+          ONBOARDING_GCP_API_TOKEN: ${{ secrets.ONBOARDING_GCP_API_TOKEN }}
           DOIT_HOST: ${{ vars.ONBOARDING_HOST }}
         run: |
           missing=()
-          [ -n "$DOIT_API_TOKEN" ] || missing+=("ONBOARDING_API_TOKEN (secret)")
+          if [ "$CLOUD" = gcp ]; then
+            [ -n "$ONBOARDING_GCP_API_TOKEN" ] || missing+=("ONBOARDING_GCP_API_TOKEN (secret)")
+          else
+            [ -n "$ONBOARDING_API_TOKEN" ] || missing+=("ONBOARDING_API_TOKEN (secret)")
+          fi
           [ -n "$DOIT_HOST" ] || missing+=("ONBOARDING_HOST (variable)")
           if [ ${#missing[@]} -gt 0 ]; then
             echo "::error title=Acceptance test credentials missing::Not set in the billing-onboarding environment: ${missing[*]}. GitHub does not pass secrets or variables to pull requests from forks."
@@ -204,7 +213,10 @@ jobs:
       - name: Run Onboarding Acceptance Tests
         env:
           CLOUD: ${{ matrix.cloud }}
-          DOIT_API_TOKEN: ${{ secrets.ONBOARDING_API_TOKEN }}
+          # The GCP tests run in another tenant (see the top of this file). The
+          # check above has made sure that the secret of the cloud is set, so the
+          # fallback of || never picks the other tenant's token for GCP.
+          DOIT_API_TOKEN: ${{ matrix.cloud == 'gcp' && secrets.ONBOARDING_GCP_API_TOKEN || secrets.ONBOARDING_API_TOKEN }}
           DOIT_HOST: ${{ vars.ONBOARDING_HOST }}
           # AWS
           TEST_AWS_BILLING_ACCOUNT_ID: ${{ vars.TEST_AWS_BILLING_ACCOUNT_ID }}
