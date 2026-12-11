@@ -8,27 +8,35 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
-	"github.com/zclconf/go-cty/cty"
 )
 
+// literalFloat64 is the Float64 the provider receives for a number written as
+// the decimal literal in the wire JSON Terraform sends. A protocol
+// DynamicValue parses it as the protocol does, independently of the code under
+// test.
+func literalFloat64(t *testing.T, literal string) types.Float64 {
+	t.Helper()
+	tv, err := tfprotov6.DynamicValue{JSON: []byte(literal)}.Unmarshal(tftypes.Number)
+	if err != nil {
+		t.Fatal(err)
+	}
+	val, err := types.Float64Type.ValueFromTerraform(t.Context(), tv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return val.(types.Float64)
+}
+
 // configFloat64 is the Float64 a configuration literal of v's shortest decimal
-// spelling decodes to, parsed with cty.ParseNumberVal, which is how Terraform
-// parses number literals.
+// spelling decodes to.
 func configFloat64(t *testing.T, v *float64) types.Float64 {
 	t.Helper()
 	if v == nil {
 		return types.Float64Null()
 	}
-	literal, err := cty.ParseNumberVal(strconv.FormatFloat(*v, 'g', -1, 64))
-	if err != nil {
-		t.Fatal(err)
-	}
-	val, err := types.Float64Type.ValueFromTerraform(t.Context(), tftypes.NewValue(tftypes.Number, literal.AsBigFloat()))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return val.(types.Float64)
+	return literalFloat64(t, strconv.FormatFloat(*v, 'g', -1, 64))
 }
 
 var float64DecimalTestValues = []float64{0.3, 0.7, 0.1, 0.2, 0.5, 1, 0, -10.1, 1234.56, 0.3333333333333333, 1e-7, 1e21, 5e-324, math.MaxFloat64}
@@ -79,14 +87,7 @@ func TestFloat64DecimalAnyFloat(t *testing.T) {
 	// literal written in full matches.
 	for range 100_000 {
 		n := r.Int64N(1<<54+1) - 1<<53
-		literal, err := cty.ParseNumberVal(strconv.FormatInt(n, 10))
-		if err != nil {
-			t.Fatal(err)
-		}
-		want, err := types.Float64Type.ValueFromTerraform(t.Context(), tftypes.NewValue(tftypes.Number, literal.AsBigFloat()))
-		if err != nil {
-			t.Fatal(err)
-		}
+		want := literalFloat64(t, strconv.FormatInt(n, 10))
 		if got := float64Decimal(float64(n)); !got.Equal(want) {
 			t.Fatalf("%d: got %s, want the literal %d", n, got, n)
 		}
