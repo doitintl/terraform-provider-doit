@@ -55,7 +55,7 @@ func awaitAsyncReport(
 const activeOperationsLimitBody = `{"type":"https://developer.doit.com/errors/too_many_active_operations_for_user",` +
 	`"title":"Too Many Active Operations","status":429,` +
 	`"detail":"You have reached the limit of 3 active report operations. Wait for one of the listed operations to finish, or cancel it, then retry.",` +
-	`"code":"too_many_active_operations_for_user","scope":"actor","limit":3,` +
+	`"code":"too_many_active_operations_for_user","retryable":true,"scope":"actor","limit":3,` +
 	`"operationIds":["op-a","op-b","op-c"]}`
 
 // asyncTestServer is a scriptable stand-in for the async report API.
@@ -157,7 +157,10 @@ func newAsyncTestServer(t *testing.T, s *asyncTestServer) *asyncTestServer {
 
 		// The per-caller cap on pending or running operations, as the API
 		// answers it (captured from the CI tenant): a problem+json body naming
-		// the caller's active operations, and a Retry-After of 30 seconds.
+		// the caller's active operations, and a Retry-After of 30 seconds. The
+		// refusal is not stored under the Idempotency-Key, so the same key can be
+		// sent again once a slot frees; only a submission the server accepted is
+		// replayed.
 		if len(s.submitKeys) <= s.submitLimited {
 			w.Header().Set("Content-Type", "application/problem+json")
 			w.Header().Set("Retry-After", "30")
