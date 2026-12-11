@@ -353,6 +353,16 @@ func billingV2AwsCreateHint(err error, accountID string) string {
 			hint += " An IAM role or policy created in the same apply can take a while to propagate. " +
 				"DoiT retries a role it cannot assume once, after 30 seconds."
 		}
+		// DoiT leaves an export it finds invalid out of the exports it
+		// discovered, so export_not_found also stands for an export that
+		// exists but does not meet the requirements (doiteng/omni,
+		// updateCURs; confirmed by the API author 2026-12-11).
+		if issues["export_not_found"] {
+			hint += " DoiT reports an export that exists but does not meet its requirements as not found too: " +
+				"the export must write to s3bucket with a prefix, use a format and compression pair of " +
+				"export.data_export.supported_formats of doit_billing_v2_aws_requirements, " +
+				"and select every column of export.data_export.required_columns."
+		}
 		return hint
 	case problem.Code == problemCodeConflict && (issues[problemIssueBillingActive] || issues[problemIssueDeleteRequired]):
 		return "\n\nThe account is onboarded already, with other settings. Nothing was saved in Terraform state; import it first:\n\n" +

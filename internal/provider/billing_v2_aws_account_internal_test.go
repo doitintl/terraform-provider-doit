@@ -684,9 +684,11 @@ func TestBillingV2AwsCreateHint(t *testing.T) {
 		wantNone []string
 	}{
 		{"role not assumable", problem(422, `{"code":"onboarding.billing_activation_failed","details":[{"issue":"role_not_assumable","step":"export_discovery"}]}`),
-			[]string{"nothing was saved", "propagate"}, nil},
+			[]string{"nothing was saved", "propagate"}, []string{"required_columns"}},
 		{"insufficient permissions", problem(422, `{"code":"onboarding.billing_activation_failed","details":[{"issue":"insufficient_permissions"}]}`),
 			[]string{"propagate"}, nil},
+		{"export not found", problem(422, `{"code":"onboarding.billing_activation_failed","details":[{"field":"exportName","issue":"export_not_found","step":"activation"}]}`),
+			[]string{"nothing was saved", "does not meet its requirements", "required_columns", "supported_formats"}, []string{"propagate"}},
 		{"active with other settings", problem(409, `{"code":"conflict","details":[{"issue":"billing_active"}]}`),
 			[]string{"terraform import <resource address> 123456789012"}, nil},
 		{"onboarding the other way", problem(409, `{"code":"conflict","details":[{"issue":"delete_required","field":"readyToActivate"}]}`),
