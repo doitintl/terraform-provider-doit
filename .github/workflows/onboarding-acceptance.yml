@@ -26,6 +26,10 @@ name: Onboarding Acceptance Tests
 #     (a workflow can only be dispatched once it is on the default branch).
 # Locally: make testacc-onboarding CLOUD=aws|gcp|azure|all
 #
+# The other way round, tests.yml skips the main suite on a pull request that
+# changes only billing_v2_* and onboarding_* files (its "acc" filter). A new
+# onboarding product that the main suite does not test is added there too.
+#
 # A cloud's tests are named TestAccOnboarding<Cloud>..., call
 # testAccOnboardingPreCheck, and are configured by variables of the
 # environment, which this workflow passes in the "Run" step below.
