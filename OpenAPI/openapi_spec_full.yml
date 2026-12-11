@@ -185,8 +185,10 @@ paths:
                 $ref: "#/components/schemas/SignupProblem"
         "403":
           description: >-
-            Forbidden. code is trial_invites_disabled (new trial invitations are only available in production) or
-            signup_blocked (suspected Terms of Use violation; carries appealUrl, the page where the person can appeal).
+            Forbidden. code is trial_invites_disabled (new trial invitations are only available in production),
+            agent_signup_disabled (agent-initiated signup is switched off; do not retry, direct the person to the trial
+            signup page whose URL is given in detail) or signup_blocked (suspected Terms of Use violation; carries
+            appealUrl, the page where the person can appeal).
           content:
             application/problem+json:
               schema:
@@ -8621,7 +8623,7 @@ paths:
       tags:
         - Users
       summary: Delete user
-      description: Deletes a user.
+      description: Deletes a user. Attempting to delete your own account returns HTTP 403.
       operationId: deleteUser
       parameters:
         - name: id
@@ -13893,14 +13895,18 @@ paths:
       description: |
         Lists the end-customer AWS account mappings under a reseller's program management
         account, identified by `dpmaId` and `resellerPmaAccountId`. Callable by the reseller who
-        owns the PMA or the distributor who owns the DPMA.
+        owns the PMA or the distributor who owns the DPMA. Omit `dpmaId` to list the end
+        customers of the caller's own one-tier RPMA (a partner's own RPMA with no DPMA above it),
+        identified by `resellerPmaAccountId`.
       operationId: listBillingTransferEndCustomers
       parameters:
         - $ref: "#/components/parameters/tenantId"
         - name: dpmaId
           in: query
-          required: true
-          description: DPMA ID that owns the reseller PMA referenced by `resellerPmaAccountId`.
+          required: false
+          description: >-
+            DPMA ID that owns the reseller PMA referenced by `resellerPmaAccountId`. Omit it
+            for the caller's own one-tier RPMA.
           schema:
             type: string
         - name: resellerPmaAccountId
@@ -13933,7 +13939,8 @@ paths:
         "404":
           description: >-
             Not Found - No reseller PMA exists for the given `resellerPmaAccountId` under the
-            given `dpmaId`.
+            given `dpmaId`, or no `dpmaId` was given and the caller owns no one-tier RPMA with
+            that account ID.
           content:
             application/json:
               schema:
@@ -13948,7 +13955,8 @@ paths:
       description: |
         Same result as `GET /billingtransfer/v1/end-customers`, identified by
         `resellerPmaAccountId` alone (no `dpmaId` needed). Callable by the reseller who owns the
-        PMA or the distributor who owns its DPMA.
+        PMA or the distributor who owns its DPMA. The account may also be the caller's own
+        one-tier RPMA.
       operationId: listBillingTransferEndCustomersByReseller
       parameters:
         - $ref: "#/components/parameters/tenantId"
@@ -13981,6 +13989,7 @@ paths:
           description: >-
             Not Found - No reseller PMA exists for the given `resellerPmaAccountId`, or it exists
             but the caller is not the reseller who owns it or the distributor who owns its DPMA.
+            A one-tier RPMA the caller does not own gets the same answer.
           content:
             application/json:
               schema:
@@ -13995,7 +14004,10 @@ paths:
       description: |
         Lists every reseller program management account (RPMA) node belonging to the calling
         reseller, with handshake state and status but without end-customer tenants — the
-        reseller-tier analog of `GET /billingtransfer/v1/programmanagementaccounts`.
+        reseller-tier analog of `GET /billingtransfer/v1/programmanagementaccounts`. The
+        caller's one-tier RPMAs (a partner's own RPMA with no DPMA above it) are listed after
+        the others, with an empty `dpmaId`, `handshakeId` and `handshakeState`, `status`
+        `active`, and `displayName`, `iamStatus` and `topology` set.
       operationId: listBillingTransferResellerAccounts
       parameters:
         - $ref: "#/components/parameters/tenantId"
@@ -14028,7 +14040,10 @@ paths:
         end-customer tenants connected under it — the reseller-tier analog of
         `GET /billingtransfer/v1/programmanagementaccounts`. `region`, `iamStatus` and
         `lastRefreshTime` are inherited from the parent DPMA root; the reseller node itself
-        carries no IAM/region metadata of its own.
+        carries no IAM/region metadata of its own. The caller's one-tier RPMAs are listed after
+        the others, with an empty `dpmaId`, `handshakeId` and `handshakeState`, `status`
+        `active`, `displayName` and `topology` set, and `region`, `iamStatus` and
+        `lastRefreshTime` read from the RPMA node itself.
       operationId: listBillingTransferResellerAccountsWithTenants
       parameters:
         - $ref: "#/components/parameters/tenantId"
@@ -22805,7 +22820,7 @@ components:
       description: |-
         A filter component used inside allocation rules.
         When the type is "allocation_rule", the component references existing allocation rules (nested allocation rules).
-        A maximum nesting depth of 3 levels is supported, and circular references are not allowed.
+        A maximum nesting depth of 5 levels is supported, and circular references are not allowed.
       properties:
         key:
           type: string
@@ -25166,7 +25181,7 @@ components:
           description: Public request id (sr_ prefix); an unguessable capability.
         status:
           type: string
-          enum: [pending_consent, consented, provisioning, completed, rejected, expired, failed]
+          enum: [pending_consent, consented, pending_approval, provisioning, completed, rejected, expired, failed]
         channel:
           type: string
           enum: [agent, console, web]
@@ -32054,10 +32069,17 @@ components:
           example: "123456789012"
         dpmaId:
           type: string
+          description: Empty for a one-tier RPMA, which has no DPMA above it.
         handshakeId:
           type: string
+          description: Empty for a one-tier RPMA, which has no handshake.
         handshakeState:
-          $ref: "#/components/schemas/HandshakeState"
+          description: Empty for a one-tier RPMA, which has no handshake.
+          oneOf:
+            - $ref: "#/components/schemas/HandshakeState"
+            - type: string
+              enum:
+                - ""
         status:
           type: string
           enum:
@@ -32075,6 +32097,17 @@ components:
         createdAt:
           type: string
           format: date-time
+        displayName:
+          type: string
+          description: Name of the RPMA. Present only for a one-tier RPMA.
+        iamStatus:
+          type: string
+          description: IAM role validation status of the RPMA. Present only for a one-tier RPMA.
+        topology:
+          type: string
+          description: Present only for a one-tier RPMA.
+          enum:
+            - one-tier
     ListResellerAccountsResponse:
       type: object
       additionalProperties: false
@@ -32106,10 +32139,17 @@ components:
           example: "123456789012"
         dpmaId:
           type: string
+          description: Empty for a one-tier RPMA, which has no DPMA above it.
         handshakeId:
           type: string
+          description: Empty for a one-tier RPMA, which has no handshake.
         handshakeState:
-          $ref: "#/components/schemas/HandshakeState"
+          description: Empty for a one-tier RPMA, which has no handshake.
+          oneOf:
+            - $ref: "#/components/schemas/HandshakeState"
+            - type: string
+              enum:
+                - ""
         status:
           type: string
           enum:
@@ -32121,15 +32161,22 @@ components:
             - expired
         region:
           type: string
-          description: Inherited from the parent DPMA root; the reseller node itself carries no region metadata.
+          description: >-
+            Inherited from the parent DPMA root; the reseller node itself carries no region
+            metadata. For a one-tier RPMA, the region of its bucket as stored on the RPMA node
+            (empty until it is resolved).
         iamStatus:
           type: string
-          description: Inherited from the parent DPMA root; the reseller node itself carries no IAM metadata.
+          description: >-
+            Inherited from the parent DPMA root; the reseller node itself carries no IAM
+            metadata. For a one-tier RPMA, read from the RPMA node.
         lastRefreshTime:
           type: string
           format: date-time
           nullable: true
-          description: Inherited from the parent DPMA root. `null` if never refreshed.
+          description: >-
+            Inherited from the parent DPMA root. `null` if never refreshed. For a one-tier RPMA,
+            the time its node was last updated.
         effectiveTime:
           type: string
           format: date-time
@@ -32144,6 +32191,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/EndCustomerNode"
+        displayName:
+          type: string
+          description: Name of the RPMA. Present only for a one-tier RPMA.
+        topology:
+          type: string
+          description: Present only for a one-tier RPMA.
+          enum:
+            - one-tier
     ListResellerAccountsWithTenantsResponse:
       type: object
       additionalProperties: false
