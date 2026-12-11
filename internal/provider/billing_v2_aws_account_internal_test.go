@@ -677,31 +677,41 @@ func TestBillingV2AwsAccountCreate_ActivationFailedSavesNoState(t *testing.T) {
 
 func TestBillingV2AwsCreateHint(t *testing.T) {
 	problem := func(status int, body string) error { return testFailure(status, nil, body) }
+	exportNotFound := problem(422, `{"code":"onboarding.billing_activation_failed","details":[{"field":"exportName","issue":"export_not_found","step":"activation"}]}`)
 	for _, tt := range []struct {
-		name     string
-		err      error
-		want     []string
-		wantNone []string
+		name          string
+		err           error
+		exportVersion *string
+		want          []string
+		wantNone      []string
 	}{
-		{"role not assumable", problem(422, `{"code":"onboarding.billing_activation_failed","details":[{"issue":"role_not_assumable","step":"export_discovery"}]}`),
+		// export_not_found also stands for an export DoiT found invalid; the
+		// requirements differ between a Data Export and a legacy report.
+		{"export not found, Data Export", exportNotFound, new("2.0"),
+			[]string{"nothing was saved", "does not meet its requirements", "Data Export", "required_columns", "supported_formats"},
+			[]string{"propagate", "HOURLY"}},
+		{"export not found, version left to the API", exportNotFound, nil,
+			[]string{"Data Export", "required_columns"}, []string{"HOURLY"}},
+		{"export not found, legacy CUR", exportNotFound, new("1.0"),
+			[]string{"nothing was saved", "does not meet its requirements", "Cost and Usage Report", "HOURLY", "RESOURCES"},
+			[]string{"required_columns", "supported_formats", "propagate"}},
+		{"role not assumable", problem(422, `{"code":"onboarding.billing_activation_failed","details":[{"issue":"role_not_assumable","step":"export_discovery"}]}`), nil,
 			[]string{"nothing was saved", "propagate"}, []string{"required_columns"}},
-		{"insufficient permissions", problem(422, `{"code":"onboarding.billing_activation_failed","details":[{"issue":"insufficient_permissions"}]}`),
+		{"insufficient permissions", problem(422, `{"code":"onboarding.billing_activation_failed","details":[{"issue":"insufficient_permissions"}]}`), nil,
 			[]string{"propagate"}, nil},
-		{"export not found", problem(422, `{"code":"onboarding.billing_activation_failed","details":[{"field":"exportName","issue":"export_not_found","step":"activation"}]}`),
-			[]string{"nothing was saved", "does not meet its requirements", "required_columns", "supported_formats"}, []string{"propagate"}},
-		{"active with other settings", problem(409, `{"code":"conflict","details":[{"issue":"billing_active"}]}`),
+		{"active with other settings", problem(409, `{"code":"conflict","details":[{"issue":"billing_active"}]}`), nil,
 			[]string{"terraform import <resource address> 123456789012"}, nil},
-		{"onboarding the other way", problem(409, `{"code":"conflict","details":[{"issue":"delete_required","field":"readyToActivate"}]}`),
+		{"onboarding the other way", problem(409, `{"code":"conflict","details":[{"issue":"delete_required","field":"readyToActivate"}]}`), nil,
 			[]string{"terraform import"}, nil},
-		{"another customer", problem(409, `{"code":"onboarding.billing_account_already_connected","details":[{"issue":"delete_required"}]}`),
+		{"another customer", problem(409, `{"code":"onboarding.billing_account_already_connected","details":[{"issue":"delete_required"}]}`), nil,
 			[]string{"another DoiT customer"}, []string{"terraform import"}},
-		{"reseller", problem(403, `{"code":"onboarding.billing_customer_type_unsupported"}`),
+		{"reseller", problem(403, `{"code":"onboarding.billing_customer_type_unsupported"}`), nil,
 			[]string{"DoiT console"}, nil},
-		{"other conflict", problem(409, `{"code":"conflict","details":[{"issue":"use_patch"}]}`), nil, []string{"\n"}},
-		{"not a problem", context.DeadlineExceeded, nil, []string{"\n"}},
+		{"other conflict", problem(409, `{"code":"conflict","details":[{"issue":"use_patch"}]}`), nil, nil, []string{"\n"}},
+		{"not a problem", context.DeadlineExceeded, nil, nil, []string{"\n"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			got := billingV2AwsCreateHint(tt.err, testBillingAwsAccountID)
+			got := billingV2AwsCreateHint(tt.err, testBillingAwsAccountID, tt.exportVersion)
 			for _, w := range tt.want {
 				if !strings.Contains(got, w) {
 					t.Errorf("hint does not contain %q: %q", w, got)

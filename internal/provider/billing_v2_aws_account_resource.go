@@ -239,7 +239,7 @@ func (r *billingV2AwsAccountResource) Create(ctx context.Context, req resource.C
 		// No state: the next apply creates again (see billingV2AwsCreateHint).
 		resp.Diagnostics.AddError("Error Creating AWS Billing Account",
 			apiErrorDetail("Could not onboard AWS account "+apiReq.AccountId+" for billing", err)+
-				billingV2AwsCreateHint(err, apiReq.AccountId))
+				billingV2AwsCreateHint(err, apiReq.AccountId, apiReq.ExportVersion))
 		return
 	}
 
