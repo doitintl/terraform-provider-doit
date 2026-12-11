@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"maps"
 	"time"
 
 	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
@@ -375,32 +376,36 @@ func billingV2AwsCustomerTypeHint(err error) string {
 	return ""
 }
 
+// billingV2AwsAccountAttrTypes returns the attribute types of the resource's
+// generated schema (without timeouts, which Schema adds), the source shape of
+// billingV2AwsAccountTerraformValue.
+func billingV2AwsAccountAttrTypes(ctx context.Context) map[string]attr.Type {
+	return schemaAttrTypes(resource_billing_v2_aws_account.BillingV2AwsAccountResourceSchema(ctx).Attributes)
+}
+
 // billingV2AwsAccountTerraformValue maps an account with the resource's
 // mapper and returns its Terraform value without activation, the shape of the
 // data sources' account: activation is only in the response of a create, so
 // the data sources do not have it (see OpenAPI/v2/datasources.yml).
-func billingV2AwsAccountTerraformValue(ctx context.Context, apiResp *modelsv2.AwsBillingAccount) (tftypes.Value, diag.Diagnostics) {
+func billingV2AwsAccountTerraformValue(ctx context.Context, apiResp *modelsv2.AwsBillingAccount, attrTypes map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
 	var model billingV2AwsAccountResourceModel
 	diags := mapBillingV2AwsAccountToModel(ctx, apiResp, &model)
 	if diags.HasError() {
 		return tftypes.Value{}, diags
 	}
 
-	s := resource_billing_v2_aws_account.BillingV2AwsAccountResourceSchema(ctx)
-	attrTypes := make(map[string]attr.Type, len(s.Attributes))
-	for name, a := range s.Attributes {
-		attrTypes[name] = a.GetType()
-	}
 	obj, d := types.ObjectValueFrom(ctx, attrTypes, model.BillingV2AwsAccountModel)
 	diags.Append(d...)
 	if diags.HasError() {
 		return tftypes.Value{}, diags
 	}
 
+	// Both maps are copies: attrTypes is shared by the items of a list.
 	attrs := obj.Attributes()
 	delete(attrs, "activation")
-	delete(attrTypes, "activation")
-	withoutActivation, d := types.ObjectValue(attrTypes, attrs)
+	withoutActivationTypes := maps.Clone(attrTypes)
+	delete(withoutActivationTypes, "activation")
+	withoutActivation, d := types.ObjectValue(withoutActivationTypes, attrs)
 	diags.Append(d...)
 	if diags.HasError() {
 		return tftypes.Value{}, diags

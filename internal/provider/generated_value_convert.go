@@ -7,6 +7,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
@@ -49,4 +50,55 @@ func convertGeneratedValue[T attr.Value](ctx context.Context, tv tftypes.Value, 
 		return zero, diags
 	}
 	return converted, diags
+}
+
+// schemaAttrTypes returns the types of a generated schema's attributes, the
+// attribute types of its model struct. It takes the attributes of a resource
+// or a data source schema.
+func schemaAttrTypes[A interface{ GetType() attr.Type }](attributes map[string]A) map[string]attr.Type {
+	attrTypes := make(map[string]attr.Type, len(attributes))
+	for name, a := range attributes {
+		attrTypes[name] = a.GetType()
+	}
+	return attrTypes
+}
+
+// convertGeneratedModel fills target, a generated model struct (fields tagged
+// tfsdk) of a schema with attrTypes, from the Terraform value tv.
+func convertGeneratedModel(ctx context.Context, tv tftypes.Value, attrTypes map[string]attr.Type, target any) diag.Diagnostics {
+	obj, diags := convertGeneratedValue[basetypes.ObjectValue](ctx, tv, basetypes.ObjectType{AttrTypes: attrTypes})
+	if diags.HasError() {
+		return diags
+	}
+	diags.Append(obj.As(ctx, target, basetypes.ObjectAsOptions{})...)
+	return diags
+}
+
+// convertGeneratedList maps each API item to its Terraform value with toValue
+// (usually through the resource's mapper) and converts it into itemType, the
+// item type of a list data source. sourceAttrTypes, the attribute types
+// toValue builds the value with, are passed to every call: building them from
+// a schema costs about a third of an item's conversion. No items give an
+// empty list, not null.
+func convertGeneratedList[T any](ctx context.Context, apiItems []T, itemType attr.Type, sourceAttrTypes map[string]attr.Type,
+	toValue func(context.Context, *T, map[string]attr.Type) (tftypes.Value, diag.Diagnostics),
+) (types.List, diag.Diagnostics) {
+	var diags diag.Diagnostics
+	values := make([]attr.Value, 0, len(apiItems))
+	for i := range apiItems {
+		tv, d := toValue(ctx, &apiItems[i], sourceAttrTypes)
+		diags.Append(d...)
+		if diags.HasError() {
+			return types.ListNull(itemType), diags
+		}
+		item, d := convertGeneratedValue[attr.Value](ctx, tv, itemType)
+		diags.Append(d...)
+		if diags.HasError() {
+			return types.ListNull(itemType), diags
+		}
+		values = append(values, item)
+	}
+	list, d := types.ListValue(itemType, values)
+	diags.Append(d...)
+	return list, diags
 }

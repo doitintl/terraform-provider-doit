@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 // cloudconnectV2GcpRetriedCodes are the refusals of a create or update that
@@ -127,6 +128,29 @@ func mapCloudconnectV2GcpConnectionToModel(ctx context.Context, resp *modelsv2.G
 	state.FollowUps = followUps
 
 	return diags
+}
+
+// cloudconnectV2GcpConnectionTerraformValue maps a connection with the
+// resource's mapper and returns it as a Terraform value of the resource's
+// generated schema. The data sources build their own generated types from it
+// (convertGeneratedModel, convertGeneratedList), so all three read the API the
+// same way.
+func cloudconnectV2GcpConnectionTerraformValue(ctx context.Context, apiResp *modelsv2.GcpCloudConnectConnection, attrTypes map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
+	var model cloudconnectV2GcpConnectionResourceModel
+	diags := mapCloudconnectV2GcpConnectionToModel(ctx, apiResp, &model)
+	if diags.HasError() {
+		return tftypes.Value{}, diags
+	}
+	tv, d := generatedModelTerraformValue(ctx, model.CloudconnectV2GcpConnectionModel, attrTypes)
+	diags.Append(d...)
+	return tv, diags
+}
+
+// cloudconnectV2GcpConnectionAttrTypes returns the attribute types of the
+// resource's generated schema (without timeouts, which Schema adds), the
+// source shape of cloudconnectV2GcpConnectionTerraformValue.
+func cloudconnectV2GcpConnectionAttrTypes(ctx context.Context) map[string]attr.Type {
+	return schemaAttrTypes(resource_cloudconnect_v2_gcp_connection.CloudconnectV2GcpConnectionResourceSchema(ctx).Attributes)
 }
 
 // buildGcpFeatureInputs maps featureInputs. The API returns null unless a

@@ -8,7 +8,6 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_azure_management_group"
 	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -149,24 +148,14 @@ func mapCloudconnectV2AzureManagementGroupToDataSourceModel(ctx context.Context,
 	if diags.HasError() {
 		return diags
 	}
-	obj, d := convertGeneratedValue[basetypes.ObjectValue](ctx, tv, cloudconnectV2AzureManagementGroupDataSourceObjectType(ctx))
-	diags.Append(d...)
-	if diags.HasError() {
-		return diags
-	}
-	diags.Append(obj.As(ctx, data, basetypes.ObjectAsOptions{})...)
+	diags.Append(convertGeneratedModel(ctx, tv, cloudconnectV2AzureManagementGroupDataSourceObjectType(ctx).AttrTypes, data)...)
 	return diags
 }
 
 // cloudconnectV2AzureManagementGroupDataSourceObjectType is the object type of
 // the data source's generated schema (without timeouts).
 func cloudconnectV2AzureManagementGroupDataSourceObjectType(ctx context.Context) basetypes.ObjectType {
-	s := datasource_cloudconnect_v2_azure_management_group.CloudconnectV2AzureManagementGroupDataSourceSchema(ctx)
-	attrTypes := make(map[string]attr.Type, len(s.Attributes))
-	for name, a := range s.Attributes {
-		attrTypes[name] = a.GetType()
-	}
-	return basetypes.ObjectType{AttrTypes: attrTypes}
+	return basetypes.ObjectType{AttrTypes: schemaAttrTypes(datasource_cloudconnect_v2_azure_management_group.CloudconnectV2AzureManagementGroupDataSourceSchema(ctx).Attributes)}
 }
 
 // setCloudconnectV2AzureManagementGroupDataSourceUnknown marks every attribute

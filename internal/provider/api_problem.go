@@ -61,6 +61,14 @@ const (
 	problemCodeIdempotencyInProgress = "idempotency_request_in_progress"
 )
 
+// Problem codes of the v2 list requests that the list data sources give a
+// hint for.
+const (
+	problemCodeFilterKeyNotSupported  = "filter_key_not_supported"
+	problemCodePaginationTokenInvalid = "pagination_token_invalid"
+	problemCodePaginationTokenExpired = "pagination_token_expired"
+)
+
 // decodeProblem decodes body as Problem Details. It reports false for a body
 // that is not JSON or has no code, which is what any non-problem error body
 // (an HTML gateway page, a v1 error shape) looks like.

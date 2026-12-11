@@ -3737,6 +3737,29 @@ type GcpCloudConnectConnectionCreate struct {
 // Examples: gcp_project
 type GcpCloudConnectConnectionCreateScopeKind string
 
+// GcpCloudConnectConnectionListResponse Paginated list of GCP Cloud Connect connections.
+type GcpCloudConnectConnectionListResponse struct {
+	Items []GcpCloudConnectConnection `json:"items"`
+
+	// PageToken Opaque continuation token. Present only when more results are available;
+	// absent on the final page. Clients pass this back verbatim as the
+	// `pageToken` query parameter to fetch the next page.
+	//
+	//
+	// Examples: eyJvZmZzZXQiOjUwLCJzb3J0IjoiY3JlYXRlVGltZSJ9
+	PageToken *string `json:"pageToken,omitempty"`
+
+	// RowCount Optional best-effort total-count hint. Servers include this when
+	// computing it is cheap (indexed count) and MAY return `null` or omit it
+	// for expensive-to-count endpoints. Clients MUST NOT assume this field
+	// is present or non-null. When present, it is the total across all
+	// pages, not just the current page.
+	//
+	//
+	// Examples: 137
+	RowCount nullable.Nullable[int64] `json:"rowCount,omitempty"`
+}
+
 // GcpCloudConnectConnectionPatch JSON Merge Patch body to update desired features or feature inputs on a GCP Cloud Connect connection.
 type GcpCloudConnectConnectionPatch struct {
 	// FeatureIds Full replacement set of desired GCP feature IDs (duplicates return `400 validation_failed`; stored and returned sorted ascending). Discover valid IDs via `resolveGcpCloudConnectRequirements`.
@@ -5135,8 +5158,9 @@ type ResolveGcpBillingRequirementsParams struct {
 // ListAwsCloudConnectAccountsParams defines parameters for ListAwsCloudConnectAccounts.
 type ListAwsCloudConnectAccountsParams struct {
 	// Filter Filter as `key:value` pairs, `|` between keys. Supported keys:
-	// `tenantId`, `managementGroupId`, `featureIds`. Example:
-	// `tenantId:11111111-1111-4111-8111-111111111111`.
+	// `scopeKind`, `organizationId`, `projectId`, `datasetId`, `featureIds`.
+	// Scope identifier keys require `scopeKind`. Example:
+	// `scopeKind:gcp_project|projectId:my-project`.
 	// See [Filter](#/components/parameters/Filter) for the full grammar.
 	Filter *Filter `form:"filter,omitempty" json:"filter,omitempty"`
 
@@ -5342,8 +5366,9 @@ type ResolveAwsCloudConnectRequirementsParams struct {
 // ListAzureCloudConnectManagementGroupsParams defines parameters for ListAzureCloudConnectManagementGroups.
 type ListAzureCloudConnectManagementGroupsParams struct {
 	// Filter Filter as `key:value` pairs, `|` between keys. Supported keys:
-	// `tenantId`, `managementGroupId`, `featureIds`. Example:
-	// `tenantId:11111111-1111-4111-8111-111111111111`.
+	// `scopeKind`, `organizationId`, `projectId`, `datasetId`, `featureIds`.
+	// Scope identifier keys require `scopeKind`. Example:
+	// `scopeKind:gcp_project|projectId:my-project`.
 	// See [Filter](#/components/parameters/Filter) for the full grammar.
 	Filter *Filter `form:"filter,omitempty" json:"filter,omitempty"`
 
@@ -5533,6 +5558,45 @@ type ResolveAzureCloudConnectRequirementsParams struct {
 	//
 	// A dry-run response ships `X-Dry-Run: true` in its headers.
 	DryRun *DryRun `form:"dryRun,omitempty" json:"dryRun,omitempty"`
+
+	// XTenantId Identifies which DoiT customer tenant a request applies to. Required when
+	// the caller's auth principal has access to multiple tenants (partners,
+	// resellers, DoiT-internal operators). Optional for single-customer
+	// principals — but harmless to include and matches the value the principal
+	// implicitly resolves to.
+	//
+	// Multi-tenant caller with header absent → `400 tenant_id_required`. Format
+	// is a stable, opaque customer identifier (the service documents its exact
+	// shape in the per-endpoint description).
+	XTenantId *XTenantIDOptional `json:"X-Tenant-Id,omitempty"`
+}
+
+// ListGcpCloudConnectConnectionsParams defines parameters for ListGcpCloudConnectConnections.
+type ListGcpCloudConnectConnectionsParams struct {
+	// Filter Filter as `key:value` pairs, `|` between keys. Supported keys:
+	// `scopeKind`, `organizationId`, `projectId`, `datasetId`, `featureIds`.
+	// Scope identifier keys require `scopeKind`. Example:
+	// `scopeKind:gcp_project|projectId:my-project`.
+	// See [Filter](#/components/parameters/Filter) for the full grammar.
+	Filter *Filter `form:"filter,omitempty" json:"filter,omitempty"`
+
+	// MaxResults Maximum number of items to return per page. The server MAY return fewer
+	// than requested (rate limiting, quota, partial availability). Default 50,
+	// ceiling 500 — values above 500 are rejected with `400 validation_failed`
+	// (never silently clipped).
+	//
+	// On the last page, `pageToken` is absent in the response.
+	MaxResults *MaxResults `form:"maxResults,omitempty" json:"maxResults,omitempty"`
+
+	// PageToken Opaque continuation token from a prior response's `pageToken` field.
+	// Clients pass it back verbatim to fetch the next page. Absent on the
+	// first request; absent on the final page of a paginated series.
+	//
+	// The token encodes the sort state — changing `sortBy` or `sortOrder` on a
+	// continuation returns `400 pagination_token_invalid`. Expired tokens
+	// return `400 pagination_token_expired`. In both cases the remedy is to
+	// restart pagination from the first page.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 
 	// XTenantId Identifies which DoiT customer tenant a request applies to. Required when
 	// the caller's auth principal has access to multiple tenants (partners,
@@ -8401,6 +8465,13 @@ type ClientInterface interface {
 	// Corresponds with POST /onboarding/v2/cloud-connect/azure/requirements (the `ResolveAzureCloudConnectRequirements` operationId).
 	ResolveAzureCloudConnectRequirements(ctx context.Context, params *ResolveAzureCloudConnectRequirementsParams, body ResolveAzureCloudConnectRequirementsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListGcpCloudConnectConnections List GCP Cloud Connect connections
+	//
+	// Lists registered Google Cloud Connect connections for the authenticated customer. Supported `filter` keys: `scopeKind`, `organizationId`, `projectId`, `datasetId`, `featureIds` (scope identifier keys require `scopeKind`, for example `scopeKind:gcp_project|projectId:my-project`).
+	//
+	// Corresponds with GET /onboarding/v2/cloud-connect/gcp/connections (the `ListGcpCloudConnectConnections` operationId).
+	ListGcpCloudConnectConnections(ctx context.Context, params *ListGcpCloudConnectConnectionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// CreateGcpCloudConnectConnectionWithBody Register a GCP Cloud Connect connection
 	//
 	// Registers a keyless Google Cloud service account for organization,
@@ -9556,6 +9627,23 @@ func (c *Client) ResolveAzureCloudConnectRequirementsWithBody(ctx context.Contex
 // Corresponds with POST /onboarding/v2/cloud-connect/azure/requirements (the `ResolveAzureCloudConnectRequirements` operationId).
 func (c *Client) ResolveAzureCloudConnectRequirements(ctx context.Context, params *ResolveAzureCloudConnectRequirementsParams, body ResolveAzureCloudConnectRequirementsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewResolveAzureCloudConnectRequirementsRequest(c.Server, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListGcpCloudConnectConnections List GCP Cloud Connect connections
+//
+// Lists registered Google Cloud Connect connections for the authenticated customer. Supported `filter` keys: `scopeKind`, `organizationId`, `projectId`, `datasetId`, `featureIds` (scope identifier keys require `scopeKind`, for example `scopeKind:gcp_project|projectId:my-project`).
+//
+// Corresponds with GET /onboarding/v2/cloud-connect/gcp/connections (the `ListGcpCloudConnectConnections` operationId).
+func (c *Client) ListGcpCloudConnectConnections(ctx context.Context, params *ListGcpCloudConnectConnectionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListGcpCloudConnectConnectionsRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -12016,6 +12104,99 @@ func NewResolveAzureCloudConnectRequirementsRequestWithBody(server string, param
 	return req, nil
 }
 
+// NewListGcpCloudConnectConnectionsRequest constructs an http.Request for the ListGcpCloudConnectConnections method
+func NewListGcpCloudConnectConnectionsRequest(server string, params *ListGcpCloudConnectConnectionsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/onboarding/v2/cloud-connect/gcp/connections"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Filter != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "filter", *params.Filter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.MaxResults != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "maxResults", *params.MaxResults, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.XTenantId != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Tenant-Id", *params.XTenantId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("X-Tenant-Id", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
 // NewCreateGcpCloudConnectConnectionRequest calls the generic CreateGcpCloudConnectConnection builder with application/json body
 func NewCreateGcpCloudConnectConnectionRequest(server string, params *CreateGcpCloudConnectConnectionParams, body CreateGcpCloudConnectConnectionJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -13232,6 +13413,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /onboarding/v2/cloud-connect/azure/requirements (the `ResolveAzureCloudConnectRequirements` operationId).
 	ResolveAzureCloudConnectRequirementsWithResponse(ctx context.Context, params *ResolveAzureCloudConnectRequirementsParams, body ResolveAzureCloudConnectRequirementsJSONRequestBody, reqEditors ...RequestEditorFn) (*ResolveAzureCloudConnectRequirementsResp, error)
+
+	// ListGcpCloudConnectConnectionsWithResponse List GCP Cloud Connect connections
+	//
+	// Lists registered Google Cloud Connect connections for the authenticated customer. Supported `filter` keys: `scopeKind`, `organizationId`, `projectId`, `datasetId`, `featureIds` (scope identifier keys require `scopeKind`, for example `scopeKind:gcp_project|projectId:my-project`).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /onboarding/v2/cloud-connect/gcp/connections (the `ListGcpCloudConnectConnections` operationId).
+	ListGcpCloudConnectConnectionsWithResponse(ctx context.Context, params *ListGcpCloudConnectConnectionsParams, reqEditors ...RequestEditorFn) (*ListGcpCloudConnectConnectionsResp, error)
 
 	// CreateGcpCloudConnectConnectionWithBodyWithResponse Register a GCP Cloud Connect connection
 	//
@@ -19326,6 +19516,169 @@ func (r ResolveAzureCloudConnectRequirementsResp) ContentType() string {
 	return ""
 }
 
+// ListGcpCloudConnectConnectionsResp200Headers the declared response headers of an HTTP 200 response for ListGcpCloudConnectConnections
+type ListGcpCloudConnectConnectionsResp200Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ListGcpCloudConnectConnectionsResp400Headers the declared response headers of an HTTP 400 response for ListGcpCloudConnectConnections
+type ListGcpCloudConnectConnectionsResp400Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ListGcpCloudConnectConnectionsResp401Headers the declared response headers of an HTTP 401 response for ListGcpCloudConnectConnections
+type ListGcpCloudConnectConnectionsResp401Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	WWWAuthenticate     *string
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ListGcpCloudConnectConnectionsResp403Headers the declared response headers of an HTTP 403 response for ListGcpCloudConnectConnections
+type ListGcpCloudConnectConnectionsResp403Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ListGcpCloudConnectConnectionsResp429Headers the declared response headers of an HTTP 429 response for ListGcpCloudConnectConnections
+type ListGcpCloudConnectConnectionsResp429Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	RetryAfter          *int
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ListGcpCloudConnectConnectionsResp500Headers the declared response headers of an HTTP 500 response for ListGcpCloudConnectConnections
+type ListGcpCloudConnectConnectionsResp500Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ListGcpCloudConnectConnectionsResp503Headers the declared response headers of an HTTP 503 response for ListGcpCloudConnectConnections
+type ListGcpCloudConnectConnectionsResp503Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	RetryAfter          *int
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+type ListGcpCloudConnectConnectionsResp struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GcpCloudConnectConnectionListResponse
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthorized
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *RateLimited
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *InternalServerError
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *ServiceUnavailable
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *ListGcpCloudConnectConnectionsResp200Headers
+	// Headers400 the parsed response headers for an HTTP 400 response
+	Headers400 *ListGcpCloudConnectConnectionsResp400Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *ListGcpCloudConnectConnectionsResp401Headers
+	// Headers403 the parsed response headers for an HTTP 403 response
+	Headers403 *ListGcpCloudConnectConnectionsResp403Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *ListGcpCloudConnectConnectionsResp429Headers
+	// Headers500 the parsed response headers for an HTTP 500 response
+	Headers500 *ListGcpCloudConnectConnectionsResp500Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *ListGcpCloudConnectConnectionsResp503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListGcpCloudConnectConnectionsResp) GetJSON200() *GcpCloudConnectConnectionListResponse {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListGcpCloudConnectConnectionsResp) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListGcpCloudConnectConnectionsResp) GetApplicationproblemJSON401() *Unauthorized {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListGcpCloudConnectConnectionsResp) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r ListGcpCloudConnectConnectionsResp) GetApplicationproblemJSON429() *RateLimited {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r ListGcpCloudConnectConnectionsResp) GetApplicationproblemJSON500() *InternalServerError {
+	return r.ApplicationproblemJSON500
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListGcpCloudConnectConnectionsResp) GetApplicationproblemJSON503() *ServiceUnavailable {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListGcpCloudConnectConnectionsResp) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListGcpCloudConnectConnectionsResp) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListGcpCloudConnectConnectionsResp) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListGcpCloudConnectConnectionsResp) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // CreateGcpCloudConnectConnectionResp200Headers the declared response headers of an HTTP 200 response for CreateGcpCloudConnectConnection
 type CreateGcpCloudConnectConnectionResp200Headers struct {
 	ContentLanguage     *string
@@ -21503,6 +21856,21 @@ func (c *ClientWithResponses) ResolveAzureCloudConnectRequirementsWithResponse(c
 		return nil, err
 	}
 	return ParseResolveAzureCloudConnectRequirementsResp(rsp)
+}
+
+// ListGcpCloudConnectConnectionsWithResponse List GCP Cloud Connect connections
+//
+// Lists registered Google Cloud Connect connections for the authenticated customer. Supported `filter` keys: `scopeKind`, `organizationId`, `projectId`, `datasetId`, `featureIds` (scope identifier keys require `scopeKind`, for example `scopeKind:gcp_project|projectId:my-project`).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /onboarding/v2/cloud-connect/gcp/connections (the `ListGcpCloudConnectConnections` operationId).
+func (c *ClientWithResponses) ListGcpCloudConnectConnectionsWithResponse(ctx context.Context, params *ListGcpCloudConnectConnectionsParams, reqEditors ...RequestEditorFn) (*ListGcpCloudConnectConnectionsResp, error) {
+	rsp, err := c.ListGcpCloudConnectConnections(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListGcpCloudConnectConnectionsResp(rsp)
 }
 
 // CreateGcpCloudConnectConnectionWithBodyWithResponse Register a GCP Cloud Connect connection
@@ -35505,6 +35873,364 @@ func ParseResolveAzureCloudConnectRequirementsResp(rsp *http.Response) (*Resolve
 		response.Headers500 = &headers
 	case rsp.StatusCode == 503:
 		var headers ResolveAzureCloudConnectRequirementsResp503Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseListGcpCloudConnectConnectionsResp parses an HTTP response from a ListGcpCloudConnectConnectionsWithResponse call
+func ParseListGcpCloudConnectConnectionsResp(rsp *http.Response) (*ListGcpCloudConnectConnectionsResp, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListGcpCloudConnectConnectionsResp{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest GcpCloudConnectConnectionListResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimited
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers ListGcpCloudConnectConnectionsResp200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 400:
+		var headers ListGcpCloudConnectConnectionsResp400Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers400 = &headers
+	case rsp.StatusCode == 401:
+		var headers ListGcpCloudConnectConnectionsResp401Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 403:
+		var headers ListGcpCloudConnectConnectionsResp403Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers403 = &headers
+	case rsp.StatusCode == 429:
+		var headers ListGcpCloudConnectConnectionsResp429Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 500:
+		var headers ListGcpCloudConnectConnectionsResp500Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers500 = &headers
+	case rsp.StatusCode == 503:
+		var headers ListGcpCloudConnectConnectionsResp503Headers
 		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {

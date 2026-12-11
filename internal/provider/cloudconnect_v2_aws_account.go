@@ -125,12 +125,7 @@ func cloudconnectV2AwsAccountTerraformValue(ctx context.Context, apiResp *models
 // resource's generated schema (without timeouts, which Schema adds), the
 // source shape of cloudconnectV2AwsAccountTerraformValue.
 func cloudconnectV2AwsAccountAttrTypes(ctx context.Context) map[string]attr.Type {
-	s := resource_cloudconnect_v2_aws_account.CloudconnectV2AwsAccountResourceSchema(ctx)
-	attrTypes := make(map[string]attr.Type, len(s.Attributes))
-	for name, a := range s.Attributes {
-		attrTypes[name] = a.GetType()
-	}
-	return attrTypes
+	return schemaAttrTypes(resource_cloudconnect_v2_aws_account.CloudconnectV2AwsAccountResourceSchema(ctx).Attributes)
 }
 
 // mapCloudconnectV2AwsFeatureInputs maps featureInputs. A null featureInputs

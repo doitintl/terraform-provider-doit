@@ -1,20 +1,13 @@
 package provider
 
 import (
-	"maps"
 	"net/http"
-	"net/http/httptest"
 	"strings"
-	"sync/atomic"
 	"testing"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_aws_account"
-	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_aws_accounts"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
-	"github.com/hashicorp/terraform-plugin-framework/datasource"
-	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
-	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
@@ -53,115 +46,6 @@ const testCCV2LegacyAccountJSON = `{
   "registration": {"status": "registered"},
   "baselineChecks": {"status": "not_checked"}, "featureVerification": {"status": "not_checked"}
 }`
-
-// readTestCCV2DataSource configures ds with a v2 client that reaches server
-// through the provider's retry client and reads it with config on top of an
-// all-null configuration.
-func readTestCCV2DataSource(t *testing.T, ds datasource.DataSource, server *httptest.Server, config map[string]tftypes.Value) (tfsdk.State, diag.Diagnostics) {
-	t.Helper()
-	ctx := t.Context()
-	httpClient := server.Client() // starts the server and sets server.URL
-	clients, err := newAPIClientsWithHTTPClient(server.URL, "token", "", "test", "dev", httpClient)
-	if err != nil {
-		t.Fatalf("client: %v", err)
-	}
-	configurable, ok := ds.(datasource.DataSourceWithConfigure)
-	if !ok {
-		t.Fatal("data source does not implement Configure")
-	}
-	var configureResp datasource.ConfigureResponse
-	configurable.Configure(ctx, datasource.ConfigureRequest{ProviderData: clients}, &configureResp)
-	if configureResp.Diagnostics.HasError() {
-		t.Fatal(configureResp.Diagnostics)
-	}
-
-	s := listDataSourceSchema(ctx, t, ds)
-	objectType, ok := s.Type().TerraformType(ctx).(tftypes.Object)
-	if !ok {
-		t.Fatalf("schema type is %T", s.Type().TerraformType(ctx))
-	}
-	values := map[string]tftypes.Value{}
-	for name, attrType := range objectType.AttributeTypes {
-		values[name] = tftypes.NewValue(attrType, nil)
-	}
-	maps.Copy(values, config)
-	resp := datasource.ReadResponse{State: tfsdk.State{Schema: s, Raw: tftypes.NewValue(objectType, nil)}}
-	ds.Read(ctx, datasource.ReadRequest{Config: tfsdk.Config{Schema: s, Raw: tftypes.NewValue(objectType, values)}}, &resp)
-	return resp.State, resp.Diagnostics
-}
-
-// testCCV2JSONServer answers every request with status and body and counts
-// the requests.
-func testCCV2JSONServer(t *testing.T, status int, contentType, body string) (*httptest.Server, *atomic.Int32) {
-	t.Helper()
-	var requests atomic.Int32
-	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		requests.Add(1)
-		writeCCV2Response(w, status, contentType, body)
-	}))
-	return server, &requests
-}
-
-// stateString returns the string at p, or "<null>" / "<unknown>".
-func stateString(t *testing.T, state tfsdk.State, p path.Path) string {
-	t.Helper()
-	var v types.String
-	if diags := state.GetAttribute(t.Context(), p, &v); diags.HasError() {
-		t.Fatalf("%s: %v", p, diags)
-	}
-	switch {
-	case v.IsUnknown():
-		return "<unknown>"
-	case v.IsNull():
-		return "<null>"
-	}
-	return v.ValueString()
-}
-
-// stateRawAt returns the Terraform value at p, an attribute path without
-// list or set steps.
-func stateRawAt(t *testing.T, state tfsdk.State, p path.Path) tftypes.Value {
-	t.Helper()
-	tfPath := tftypes.NewAttributePath()
-	for _, step := range p.Steps() {
-		name, ok := step.(path.PathStepAttributeName)
-		if !ok {
-			t.Fatalf("%s: only attribute names are supported", p)
-		}
-		tfPath = tfPath.WithAttributeName(string(name))
-	}
-	got, _, err := tftypes.WalkAttributePath(state.Raw, tfPath)
-	if err != nil {
-		t.Fatalf("%s: %v", p, err)
-	}
-	v, ok := got.(tftypes.Value)
-	if !ok {
-		t.Fatalf("%s is %T", p, got)
-	}
-	return v
-}
-
-// TestCloudconnectV2AwsAccountDataSourceSchemasMatchResource pins what the
-// conversion relies on: the resource's generated schema, the singular data
-// source's and the list's items have the same Terraform type. A spec change
-// that gives one of them an attribute the others lack fails here.
-func TestCloudconnectV2AwsAccountDataSourceSchemasMatchResource(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-
-	resourceType := tftypes.Object{AttributeTypes: map[string]tftypes.Type{}}
-	for name, a := range cloudconnectV2AwsAccountAttrTypes(ctx) {
-		resourceType.AttributeTypes[name] = a.TerraformType(ctx)
-	}
-	for name, got := range map[string]tftypes.Type{
-		"doit_cloudconnect_v2_aws_account":          cloudconnectV2AwsAccountDataSourceObjectType(ctx).TerraformType(ctx),
-		"doit_cloudconnect_v2_aws_accounts (items)": datasource_cloudconnect_v2_aws_accounts.ItemsValue{}.Type(ctx).TerraformType(ctx),
-	} {
-		if !got.Equal(resourceType) {
-			t.Errorf("%s has type\n%s\nthe resource has\n%s", name, got, resourceType)
-		}
-	}
-}
 
 func TestCloudconnectV2AwsAccountDataSourceRead(t *testing.T) {
 	t.Parallel()

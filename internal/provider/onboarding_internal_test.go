@@ -1,8 +1,11 @@
 package provider
 
 import (
+	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"sync"
 	"testing"
 
@@ -103,4 +106,51 @@ func problemResponse(status int, code string, retryable bool) func(http.Response
 	return func(w http.ResponseWriter) {
 		writeCCV2Response(w, status, "application/problem+json", testCCV2Problem(status, code, retryable))
 	}
+}
+
+// testCCV2Problem is a Problem Details body with code.
+func testCCV2Problem(status int, code string, retryable bool) string {
+	r := "false"
+	if retryable {
+		r = "true"
+	}
+	return `{"type": "about:blank", "title": "Refused", "status": ` + strconv.Itoa(status) + `,
+	  "code": "` + code + `", "retryable": ` + r + `, "details": [{"issue": "refused"}]}`
+}
+
+func jsonString(s string) string {
+	b, _ := json.Marshal(s)
+	return string(b)
+}
+
+// testCCV2Server records the requests a test server receives.
+type testCCV2Server struct {
+	mu       sync.Mutex
+	requests []testCCV2Request
+}
+
+type testCCV2Request struct {
+	method, path, query, body string
+	header                    http.Header
+}
+
+func (s *testCCV2Server) record(r *http.Request) testCCV2Request {
+	body, _ := io.ReadAll(r.Body)
+	req := testCCV2Request{method: r.Method, path: r.URL.Path, query: r.URL.RawQuery, body: string(body), header: r.Header.Clone()}
+	s.mu.Lock()
+	s.requests = append(s.requests, req)
+	s.mu.Unlock()
+	return req
+}
+
+func (s *testCCV2Server) all() []testCCV2Request {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]testCCV2Request(nil), s.requests...)
+}
+
+func writeCCV2Response(w http.ResponseWriter, status int, contentType, body string) {
+	w.Header().Set("Content-Type", contentType)
+	w.WriteHeader(status)
+	_, _ = io.WriteString(w, body)
 }

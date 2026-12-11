@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_azure_management_group"
-	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_azure_management_groups"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -47,29 +46,6 @@ const testCCV2AzureLegacyJSON = `{
   "registration": {"status": "registered", "registrationTime": "2026-05-06T03:39:13.845204Z"},
   "baselineChecks": {"status": "passed"}, "featureVerification": {"status": "not_checked"}
 }`
-
-// TestCloudconnectV2AzureManagementGroupDataSourceSchemasMatchResource pins
-// what the conversion relies on: the resource's generated schema, the
-// singular data source's and the list's items have the same Terraform type.
-// A spec change that gives one of them an attribute the others lack fails
-// here.
-func TestCloudconnectV2AzureManagementGroupDataSourceSchemasMatchResource(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-
-	resourceType := tftypes.Object{AttributeTypes: map[string]tftypes.Type{}}
-	for name, a := range cloudconnectV2AzureManagementGroupAttrTypes(ctx) {
-		resourceType.AttributeTypes[name] = a.TerraformType(ctx)
-	}
-	for name, got := range map[string]tftypes.Type{
-		"doit_cloudconnect_v2_azure_management_group":          cloudconnectV2AzureManagementGroupDataSourceObjectType(ctx).TerraformType(ctx),
-		"doit_cloudconnect_v2_azure_management_groups (items)": datasource_cloudconnect_v2_azure_management_groups.ItemsValue{}.Type(ctx).TerraformType(ctx),
-	} {
-		if !got.Equal(resourceType) {
-			t.Errorf("%s has type\n%s\nthe resource has\n%s", name, got, resourceType)
-		}
-	}
-}
 
 func TestCloudconnectV2AzureManagementGroupDataSourceRead(t *testing.T) {
 	t.Parallel()

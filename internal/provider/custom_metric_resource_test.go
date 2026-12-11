@@ -93,17 +93,6 @@ func knownVariable(letter, metricType, value string) knownvalue.Check {
 	})
 }
 
-func expectEmptyPlanStep(config string) resource.TestStep {
-	return resource.TestStep{
-		Config: config,
-		ConfigPlanChecks: resource.ConfigPlanChecks{
-			PreApply: []plancheck.PlanCheck{
-				plancheck.ExpectEmptyPlan(),
-			},
-		},
-	}
-}
-
 // TestAccCustomMetric_Basic creates a metric with every attribute set, then
 // reorders, adds and removes variables. The letters follow the list order and
 // are known at plan time.

@@ -50,7 +50,7 @@ output "connection_id" {
 
 ### Optional
 
-- `filter` (String) Returns only the connections that match. The keys are `tenantId` (the Microsoft Entra tenant ID), `managementGroupId` (both compared ignoring case) and `featureIds` (connections whose `feature_ids` contain the feature). Write `key:value`; separate values of one key with `,` (any of them matches) and keys with `|` (all must match), for example `tenantId:11111111-1111-4111-8111-111111111111|featureIds:advisor,composer`. Other keys are rejected.
+- `filter` (String) Returns only the connections that match. The keys are `tenantId` (the Microsoft Entra tenant ID), `managementGroupId` (both compared ignoring case) and `featureIds` (connections whose `feature_ids` contain the feature). Write `key:value`; separate values of one key with `,` (any of them matches) and keys with `|` (all must match), for example `tenantId:11111111-1111-4111-8111-111111111111|featureIds:advisor,composer`. Percent-encode a `,`, `|`, `:` or space inside a value as `%2C`, `%7C`, `%3A` or `%20`. Other keys are rejected.
 - `max_results` (Number) The maximum number of items to return. Setting it reads a single page and returns the `page_token` of the next one; omit it to fetch every page. Value must be between 1 and 500.
 - `page_token` (String) Token of the page to start at. With `max_results` set, a single page is read and `page_token` then holds the token of the next page, which is null after the last page. Without `max_results`, every page from this token on is fetched and `page_token` is null after the read.
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))

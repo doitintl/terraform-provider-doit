@@ -88,6 +88,14 @@ data_sources:
     schema:
       ignores:
         - dryRun
+  cloudconnect_v2_gcp_connection:
+    read:
+      path: /onboarding/v2/cloud-connect/gcp/connections/{id}
+      method: GET
+  cloudconnect_v2_gcp_connections:
+    read:
+      path: /onboarding/v2/cloud-connect/gcp/connections
+      method: GET
   billing_v2_gcp_requirements:
     read:
       path: /onboarding/v2/billing/gcp/requirements

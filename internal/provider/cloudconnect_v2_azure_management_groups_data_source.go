@@ -7,7 +7,6 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_azure_management_groups"
 	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -58,10 +57,10 @@ func (d *cloudconnectV2AzureManagementGroupsDataSource) Schema(ctx context.Conte
 
 	resp.Diagnostics.Append(setListPaginationDescriptions(ctx, &s, listRowCountTotal, "")...)
 	setDataSourceAttributeDescriptions(s.Attributes, map[string]string{
-		"filter": "Returns only the connections that match. The keys are `tenantId` (the Microsoft Entra tenant ID), " +
-			"`managementGroupId` (both compared ignoring case) and `featureIds` (connections whose `feature_ids` contain the feature). " +
-			"Write `key:value`; separate values of one key with `,` (any of them matches) and keys with `|` (all must match), " +
-			"for example `tenantId:11111111-1111-4111-8111-111111111111|featureIds:advisor,composer`. Other keys are rejected.",
+		"filter": cloudconnectV2FilterDescription(
+			"The keys are `tenantId` (the Microsoft Entra tenant ID), `managementGroupId` (both compared ignoring case) and "+
+				"`featureIds` (connections whose `feature_ids` contain the feature).",
+			"tenantId:11111111-1111-4111-8111-111111111111|featureIds:advisor,composer"),
 		"items": "The connections, with the same attributes as `doit_cloudconnect_v2_azure_management_group`.",
 	})
 	if items, ok := s.Attributes["items"].(schema.ListNestedAttribute); ok {
@@ -182,25 +181,5 @@ func (d *cloudconnectV2AzureManagementGroupsDataSource) listPage(ctx context.Con
 // resource's mapper and converts it into the list's item type. No connections
 // give an empty list, not null.
 func mapCloudconnectV2AzureManagementGroupsToItems(ctx context.Context, apiItems []modelsv2.AzureCloudConnectManagementGroup) (types.List, diag.Diagnostics) {
-	var diags diag.Diagnostics
-	itemType := datasource_cloudconnect_v2_azure_management_groups.ItemsValue{}.Type(ctx)
-	attrTypes := cloudconnectV2AzureManagementGroupAttrTypes(ctx)
-
-	values := make([]attr.Value, 0, len(apiItems))
-	for i := range apiItems {
-		tv, d := cloudconnectV2AzureManagementGroupTerraformValue(ctx, &apiItems[i], attrTypes)
-		diags.Append(d...)
-		if diags.HasError() {
-			return types.ListNull(itemType), diags
-		}
-		item, d := convertGeneratedValue[datasource_cloudconnect_v2_azure_management_groups.ItemsValue](ctx, tv, itemType)
-		diags.Append(d...)
-		if diags.HasError() {
-			return types.ListNull(itemType), diags
-		}
-		values = append(values, item)
-	}
-	list, d := types.ListValue(itemType, values)
-	diags.Append(d...)
-	return list, diags
+	return convertGeneratedList(ctx, apiItems, datasource_cloudconnect_v2_azure_management_groups.ItemsValue{}.Type(ctx), cloudconnectV2AzureManagementGroupAttrTypes(ctx), cloudconnectV2AzureManagementGroupTerraformValue)
 }

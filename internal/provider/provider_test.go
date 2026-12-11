@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
 	"golang.org/x/sync/semaphore"
@@ -277,5 +279,40 @@ func testCheckResourceAttrNotEqualAttr(name1, key1, name2, key2 string) resource
 				name1, key1, val1, name2, key2, val2)
 		}
 		return nil
+	}
+}
+
+// requireAccTestVars skips the test when one of the fixture variables vars is
+// unset, so a developer who has set up only some fixtures can run the suite.
+// In CI (CI=true) it fails instead, so a missing variable cannot turn into a
+// green run that tested nothing.
+func requireAccTestVars(t *testing.T, vars ...string) {
+	t.Helper()
+	var missing []string
+	for _, v := range vars {
+		if os.Getenv(v) == "" {
+			missing = append(missing, v)
+		}
+	}
+	if len(missing) == 0 {
+		return
+	}
+	msg := strings.Join(missing, ", ") + " must be set"
+	if os.Getenv("CI") != "" {
+		t.Fatal(msg)
+	}
+	t.Skip(msg)
+}
+
+// expectEmptyPlanStep is a step that applies config and expects no changes
+// (drift verification).
+func expectEmptyPlanStep(config string) resource.TestStep {
+	return resource.TestStep{
+		Config: config,
+		ConfigPlanChecks: resource.ConfigPlanChecks{
+			PreApply: []plancheck.PlanCheck{
+				plancheck.ExpectEmptyPlan(),
+			},
+		},
 	}
 }

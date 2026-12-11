@@ -29,13 +29,17 @@ const (
 	problemCodeConnectionBusy = "onboarding.connection_busy"
 )
 
-// Problem codes of the Cloud Connect v2 list requests that the list data
-// sources give a hint for.
-const (
-	problemCodeFilterKeyNotSupported  = "filter_key_not_supported"
-	problemCodePaginationTokenInvalid = "pagination_token_invalid"
-	problemCodePaginationTokenExpired = "pagination_token_expired"
-)
+// cloudconnectV2FilterDescription is the description of the filter of a
+// Cloud Connect v2 list data source: keys says which keys the endpoint takes
+// and example is a filter that uses them. The grammar is the API's (the
+// Filter parameter of the spec): the API decodes percent-escapes in values,
+// and a value with an unescaped `:` matches nothing instead of failing.
+func cloudconnectV2FilterDescription(keys, example string) string {
+	return "Returns only the connections that match. " + keys + " " +
+		"Write `key:value`; separate values of one key with `,` (any of them matches) and keys with `|` (all must match), " +
+		"for example `" + example + "`. " +
+		"Percent-encode a `,`, `|`, `:` or space inside a value as `%2C`, `%7C`, `%3A` or `%20`. Other keys are rejected."
+}
 
 // failedCloudconnectV2FollowUps returns the failed follow-up steps of the
 // API response that the write may have run: steps of a feature in one of

@@ -64,9 +64,7 @@ func TestAccCloudconnectV2GcpRequirements_Project(t *testing.T) {
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck: func() {
 			testAccPreCheckFunc(t)()
-			if projectID == "" {
-				t.Skip("TEST_GCP_PROJECT_ID not set")
-			}
+			requireAccTestVars(t, "TEST_GCP_PROJECT_ID")
 		},
 		TerraformVersionChecks: testAccTFVersionChecks,
 		Steps: []resource.TestStep{

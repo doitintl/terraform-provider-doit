@@ -86,6 +86,13 @@ var listDataSourceCases = map[string]listDataSourceCase{
 		},
 		kind: listRowCountTotal,
 	},
+	"cloudconnect_v2_gcp_connections": {
+		newDataSource: NewCloudconnectV2GcpConnectionsDataSource, path: "/onboarding/v2/cloud-connect/gcp/connections", itemsKey: "items", itemsAttr: "items",
+		item: func(i int) string {
+			return fmt.Sprintf(`{"id":"item-%d","scopeKind":"gcp_project","projectId":"my-project","serviceAccount":{"email":"sa@my-project.iam.gserviceaccount.com","uniqueId":"1","projectId":"my-project"},"featureIds":["core"]}`, i)
+		},
+		kind: listRowCountTotal,
+	},
 	"commitments":      {newDataSource: NewCommitmentsDataSource, path: "/analytics/v1/commitment-manager", itemsKey: "commitments", itemsAttr: "commitments", item: listItemWithID, kind: listRowCountPage},
 	"composer_recipes": {newDataSource: NewComposerRecipesDataSource, path: "/insights/v2/recipes", itemsKey: "items", itemsAttr: "items", item: listItemWithNumericID, kind: listRowCountTotal, countRequired: true},
 	"composer_recipe_results": {

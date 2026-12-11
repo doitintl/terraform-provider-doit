@@ -7,7 +7,6 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_aws_accounts"
 	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -60,10 +59,9 @@ func (d *cloudconnectV2AwsAccountsDataSource) Schema(ctx context.Context, _ data
 
 	resp.Diagnostics.Append(setListPaginationDescriptions(ctx, &s, listRowCountTotal, "")...)
 	setDataSourceAttributeDescriptions(s.Attributes, map[string]string{
-		"filter": "Returns only the connections that match. The keys are `accountId` (the 12-digit AWS account ID) and " +
-			"`featureIds` (connections whose `feature_ids` contain the feature). " +
-			"Write `key:value`; separate values of one key with `,` (any of them matches) and keys with `|` (all must match), " +
-			"for example `accountId:123456789012|featureIds:core,real-time-data`. Other keys are rejected.",
+		"filter": cloudconnectV2FilterDescription(
+			"The keys are `accountId` (the 12-digit AWS account ID) and `featureIds` (connections whose `feature_ids` contain the feature).",
+			"accountId:123456789012|featureIds:core,real-time-data"),
 		"items": "The connections, with the same attributes as `doit_cloudconnect_v2_aws_account`.",
 	})
 	if items, ok := s.Attributes["items"].(schema.ListNestedAttribute); ok {
@@ -184,25 +182,5 @@ func (d *cloudconnectV2AwsAccountsDataSource) listPage(ctx context.Context, para
 // resource's mapper and converts it into the list's item type. No connections
 // give an empty list, not null.
 func mapCloudconnectV2AwsAccountsToItems(ctx context.Context, apiItems []modelsv2.AwsCloudConnectAccount) (types.List, diag.Diagnostics) {
-	var diags diag.Diagnostics
-	itemType := datasource_cloudconnect_v2_aws_accounts.ItemsValue{}.Type(ctx)
-	attrTypes := cloudconnectV2AwsAccountAttrTypes(ctx)
-
-	values := make([]attr.Value, 0, len(apiItems))
-	for i := range apiItems {
-		tv, d := cloudconnectV2AwsAccountTerraformValue(ctx, &apiItems[i], attrTypes)
-		diags.Append(d...)
-		if diags.HasError() {
-			return types.ListNull(itemType), diags
-		}
-		item, d := convertGeneratedValue[datasource_cloudconnect_v2_aws_accounts.ItemsValue](ctx, tv, itemType)
-		diags.Append(d...)
-		if diags.HasError() {
-			return types.ListNull(itemType), diags
-		}
-		values = append(values, item)
-	}
-	list, d := types.ListValue(itemType, values)
-	diags.Append(d...)
-	return list, diags
+	return convertGeneratedList(ctx, apiItems, datasource_cloudconnect_v2_aws_accounts.ItemsValue{}.Type(ctx), cloudconnectV2AwsAccountAttrTypes(ctx), cloudconnectV2AwsAccountTerraformValue)
 }

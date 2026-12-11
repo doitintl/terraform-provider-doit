@@ -8,7 +8,6 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_billing_v2_azure_subscriptions"
 	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -182,24 +181,5 @@ func (d *billingV2AzureSubscriptionsDataSource) listPage(ctx context.Context, pa
 // resource's mapper and converts it into the list's item type. No connections
 // give an empty list, not null.
 func mapBillingV2AzureSubscriptionsToItems(ctx context.Context, apiItems []modelsv2.AzureBillingSubscription) (types.List, diag.Diagnostics) {
-	var diags diag.Diagnostics
-	itemType := datasource_billing_v2_azure_subscriptions.ItemsValue{}.Type(ctx)
-
-	values := make([]attr.Value, 0, len(apiItems))
-	for i := range apiItems {
-		tv, d := billingV2AzureSubscriptionTerraformValue(ctx, &apiItems[i])
-		diags.Append(d...)
-		if diags.HasError() {
-			return types.ListNull(itemType), diags
-		}
-		item, d := convertGeneratedValue[datasource_billing_v2_azure_subscriptions.ItemsValue](ctx, tv, itemType)
-		diags.Append(d...)
-		if diags.HasError() {
-			return types.ListNull(itemType), diags
-		}
-		values = append(values, item)
-	}
-	list, d := types.ListValue(itemType, values)
-	diags.Append(d...)
-	return list, diags
+	return convertGeneratedList(ctx, apiItems, datasource_billing_v2_azure_subscriptions.ItemsValue{}.Type(ctx), billingV2AzureSubscriptionAttrTypes(ctx), billingV2AzureSubscriptionTerraformValue)
 }
