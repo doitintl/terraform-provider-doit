@@ -68,6 +68,10 @@ export TEST_CUSTOMER_ID="your-customer-id"
 # Data Export (2.0) writing to TEST_AWS_BILLING_S3_BUCKET, for doit_billing_v2_aws_account.
 # The account also needs the doitintl_cmp role and policy of doit_billing_v2_aws_requirements.
 # export TEST_AWS_BILLING_EXPORT_NAME="your-data-export-name"
+# The GCP tests need a tenant of their own, where the billing account is not connected.
+# With CLOUD=gcp this token replaces DOIT_API_TOKEN (CLOUD=all uses DOIT_API_TOKEN for
+# every cloud). In CI it is the ONBOARDING_GCP_API_TOKEN secret of the environment.
+# export ONBOARDING_GCP_API_TOKEN="your-gcp-test-tenant-api-token"
 # export TEST_GCP_BILLING_ACCOUNT_ID="your-billing-account-id"  # used by these tests only: a connection the test finds is disconnected first; the roles from doit_billing_v2_gcp_requirements are granted. The test waits until DoiT has activated the connection, up to about 40 minutes
 # export TEST_GCP_BILLING_EXPORT_PROJECT="your-billing-export-project-id"
 # export TEST_GCP_BILLING_EXPORT_DATASET="your-billing-export-dataset"
