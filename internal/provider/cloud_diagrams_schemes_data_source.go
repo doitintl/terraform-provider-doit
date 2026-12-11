@@ -1019,23 +1019,6 @@ func mapNoteMap(ctx context.Context, notes *map[string]models.CloudDiagramNote) 
 
 // --- Utility helpers ---
 
-// mapEnumPointerValue converts a typed enum pointer to types.String.
-// Works for any ~string enum type.
-func mapEnumPointerValue[T ~string](v *T) basetypes.StringValue {
-	if v != nil {
-		return types.StringValue(string(*v))
-	}
-	return types.StringNull()
-}
-
-// intPtrToInt64Ptr converts *int to *int64.
-func intPtrToInt64Ptr(v *int) *int64 {
-	if v == nil {
-		return nil
-	}
-	return new(int64(*v))
-}
-
 // float32PtrToBigFloat converts a *float32 to a NumberValue via big.Float.
 func float32PtrToBigFloat(v *float32) basetypes.NumberValue {
 	if v == nil {
