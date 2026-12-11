@@ -216,9 +216,11 @@ func TestDCIRetryClient_RetryableFalse(t *testing.T) {
 		{"502 retryable false", scriptedResponse{502, problemBody(502, "bad_gateway", new(false))}, 1},
 		{"504 retryable false", scriptedResponse{504, problemBody(504, "gateway_timeout", new(false))}, 1},
 		{"429 rate_limited", scriptedResponse{429, problemBody(429, "rate_limited", new(true))}, 2},
-		// The async report cap's 429 has no retryable field, and the provider
-		// waits it out.
-		{"429 without retryable", scriptedResponse{429, problemBody(429, "too_many_active_operations_for_user", nil)}, 2},
+		// The async report cap's 429 says retryable: true, and the provider
+		// waits it out with the same key.
+		{"429 active operation limit", scriptedResponse{429, problemBody(429, "too_many_active_operations_for_user", new(true))}, 2},
+		// A 429 whose body has no retryable field is retried too.
+		{"429 without retryable", scriptedResponse{429, problemBody(429, "rate_limited", nil)}, 2},
 		{"503 not a problem", scriptedResponse{503, "<html>maintenance</html>"}, 2},
 		{"429 truncated problem", scriptedResponse{429, problemBody(429, "quota_exceeded", new(false)) + strings.Repeat(" ", maxRetryableFailureBody)}, 2},
 	}

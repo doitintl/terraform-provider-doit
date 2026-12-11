@@ -21118,6 +21118,7 @@ components:
         application/problem+json:
           schema:
             type: object
+            required: [type, title, status, detail, code, retryable, scope, limit]
             properties:
               type:
                 type: string
@@ -21134,6 +21135,10 @@ components:
                   - too_many_active_operations_for_tenant
                 description: >-
                   too_many_active_operations_for_user when the caller's own limit was reached, too_many_active_operations_for_tenant when the customer-wide limit was reached.
+              retryable:
+                type: boolean
+                description: >-
+                  Always true. The request itself is valid; resend it unchanged, with the same Idempotency-Key, once an operation finishes or is canceled.
               scope:
                 type: string
                 enum:
@@ -21157,6 +21162,7 @@ components:
             detail: >-
               You have reached the limit of 3 active report operations. Wait for one of the listed operations to finish, or cancel it, then retry.
             code: too_many_active_operations_for_user
+            retryable: true
             scope: actor
             limit: 3
             operationIds:
