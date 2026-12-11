@@ -6589,7 +6589,7 @@ type AllocationAllocationType string
 
 // AllocationComponent A filter component used inside allocation rules.
 // When the type is "allocation_rule", the component references existing allocation rules (nested allocation rules).
-// A maximum nesting depth of 3 levels is supported, and circular references are not allowed.
+// A maximum nesting depth of 5 levels is supported, and circular references are not allowed.
 type AllocationComponent struct {
 	// CaseInsensitive If true, string matching is case-insensitive. Effective only for starts_with, ends_with, and contains modes; rejected otherwise.
 	CaseInsensitive *bool `json:"caseInsensitive,omitempty"`
@@ -15414,20 +15414,23 @@ type ServiceUnavailable = ProblemDetails
 // TooManyActiveOperations defines model for TooManyActiveOperations.
 type TooManyActiveOperations struct {
 	// Code too_many_active_operations_for_user when the caller's own limit was reached, too_many_active_operations_for_tenant when the customer-wide limit was reached.
-	Code   *TooManyActiveOperationsCode `json:"code,omitempty"`
-	Detail *string                      `json:"detail,omitempty"`
+	Code   TooManyActiveOperationsCode `json:"code"`
+	Detail string                      `json:"detail"`
 
 	// Limit The limit that was reached.
-	Limit *int `json:"limit,omitempty"`
+	Limit int `json:"limit"`
 
 	// OperationIds The caller's own active operations, which it can poll or cancel. Present only when scope is "actor".
 	OperationIds *[]string `json:"operationIds,omitempty"`
 
+	// Retryable Always true. The request itself is valid; resend it unchanged, with the same Idempotency-Key, once an operation finishes or is canceled.
+	Retryable bool `json:"retryable"`
+
 	// Scope Which limit was reached: the caller's own (actor) or the customer-wide one.
-	Scope  *TooManyActiveOperationsScope `json:"scope,omitempty"`
-	Status *int                          `json:"status,omitempty"`
-	Title  *string                       `json:"title,omitempty"`
-	Type   *string                       `json:"type,omitempty"`
+	Scope  TooManyActiveOperationsScope `json:"scope"`
+	Status int                          `json:"status"`
+	Title  string                       `json:"title"`
+	Type   string                       `json:"type"`
 }
 
 // TooManyActiveOperationsCode too_many_active_operations_for_user when the caller's own limit was reached, too_many_active_operations_for_tenant when the customer-wide limit was reached.
@@ -19859,7 +19862,7 @@ type ClientInterface interface {
 
 	// DeleteUser Delete user
 	//
-	// Deletes a user.
+	// Deletes a user. Attempting to delete your own account returns HTTP 403.
 	//
 	// Corresponds with DELETE /iam/v1/users/{id} (the `DeleteUser` operationId).
 	DeleteUser(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -23987,7 +23990,7 @@ func (c *Client) InviteUser(ctx context.Context, body InviteUserJSONRequestBody,
 
 // DeleteUser Delete user
 //
-// Deletes a user.
+// Deletes a user. Attempting to delete your own account returns HTTP 403.
 //
 // Corresponds with DELETE /iam/v1/users/{id} (the `DeleteUser` operationId).
 func (c *Client) DeleteUser(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -36677,7 +36680,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteUserWithResponse Delete user
 	//
-	// Deletes a user.
+	// Deletes a user. Attempting to delete your own account returns HTTP 403.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -55501,7 +55504,7 @@ func (c *ClientWithResponses) InviteUserWithResponse(ctx context.Context, body I
 
 // DeleteUserWithResponse Delete user
 //
-// Deletes a user.
+// Deletes a user. Attempting to delete your own account returns HTTP 403.
 //
 // Returns a wrapper object for the known response body format(s).
 //

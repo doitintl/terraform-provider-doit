@@ -63,6 +63,13 @@ var listDataSourceCases = map[string]listDataSourceCase{
 		},
 		kind: listRowCountTotal,
 	},
+	"billing_v2_azure_subscriptions": {
+		newDataSource: NewBillingV2AzureSubscriptionsDataSource, path: "/onboarding/v2/billing/azure/subscriptions", itemsKey: "items", itemsAttr: "items",
+		item: func(i int) string {
+			return fmt.Sprintf(`{"id":"item-%d","subscriptionId":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","resourceGroup":"rg","storageAccount":"sa","container":"c","directoryPrefix":"p"}`, i)
+		},
+		kind: listRowCountTotal,
+	},
 	"budgets":         {newDataSource: NewBudgetsDataSource, path: "/analytics/v1/budgets", itemsKey: "budgets", itemsAttr: "budgets", item: listItemWithID, kind: listRowCountPage},
 	"cloud_incidents": {newDataSource: NewCloudIncidentsDataSource, path: "/core/v1/cloudincidents", itemsKey: "incidents", itemsAttr: "incidents", item: listItemWithID, kind: listRowCountPage, singlePageOnly: true},
 	"cloudconnect_v2_aws_accounts": {

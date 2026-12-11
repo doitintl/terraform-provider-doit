@@ -73,6 +73,14 @@ data_sources:
     schema:
       ignores:
         - dryRun
+  billing_v2_azure_subscription:
+    read:
+      path: /onboarding/v2/billing/azure/subscriptions/{id}
+      method: GET
+  billing_v2_azure_subscriptions:
+    read:
+      path: /onboarding/v2/billing/azure/subscriptions
+      method: GET
   cloudconnect_v2_gcp_requirements:
     read:
       path: /onboarding/v2/cloud-connect/gcp/requirements
