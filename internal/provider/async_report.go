@@ -29,7 +29,6 @@ import (
 	"net/http"
 	"strings"
 	"time"
-	"uuid"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -66,14 +65,6 @@ func asyncOperationID(envelopes ...*models.AsyncOperationResponse) string {
 		}
 	}
 	return ""
-}
-
-// newIdempotencyKey mints a key for a single submit attempt.
-//
-// Version 7 is time-ordered, so keys sort by when they were minted — which makes
-// correlating one with a log line or an operation record straightforward.
-func newIdempotencyKey() string {
-	return uuid.NewV7().String()
 }
 
 // activeOperationsLimitMarker is the start of the error code the API puts on the
