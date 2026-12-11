@@ -217,6 +217,34 @@ func probeCloudconnectV2AzureManagementGroups(ctx context.Context, client *model
 	return count, apiTotal, nil
 }
 
+// CloudconnectV2GcpConnectionsProbeForTest reads two Google Cloud connections
+// and returns the API's row count, and whether the API supplied it. When the
+// API omits it, the items read stand in for it: two is enough for the
+// pagination tests, which only need to know that there are at least two.
+func CloudconnectV2GcpConnectionsProbeForTest(ctx context.Context, host, apiToken, customerContext string) (count int, apiTotal bool, err error) {
+	clients, err := newAPIClients(host, apiToken, customerContext, "test", "dev", DefaultRequestTimeout)
+	if err != nil {
+		return 0, false, err
+	}
+	return probeCloudconnectV2GcpConnections(ctx, clients.v2)
+}
+
+func probeCloudconnectV2GcpConnections(ctx context.Context, client *modelsv2.ClientWithResponses) (count int, apiTotal bool, err error) {
+	// The retry client has no elapsed-time limit of its own, and the callers
+	// pass the test's context, which has no deadline: bound the read.
+	ctx, cancel := context.WithTimeout(ctx, DefaultReadTimeout)
+	defer cancel()
+	listResp, err := client.ListGcpCloudConnectConnectionsWithResponse(ctx, &modelsv2.ListGcpCloudConnectConnectionsParams{MaxResults: new(2)})
+	if err != nil {
+		return 0, false, err
+	}
+	if listResp.JSON200 == nil {
+		return 0, false, fmt.Errorf("listing Google Cloud connections: status %d, body: %s", listResp.StatusCode(), string(listResp.Body))
+	}
+	count, apiTotal = listProbeCount(listResp.JSON200.RowCount, len(listResp.JSON200.Items))
+	return count, apiTotal, nil
+}
+
 // BillingV2AwsAccountsProbeForTest reads two AWS billing accounts and returns
 // the API's row count, and whether the API supplied it. When the API omits
 // it, the accounts read stand in for it: two is enough for the pagination

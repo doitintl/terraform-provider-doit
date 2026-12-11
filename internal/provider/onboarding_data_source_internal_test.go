@@ -12,6 +12,7 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_billing_v2_gcp_account"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_aws_accounts"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_azure_management_groups"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_gcp_connections"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_billing_v2_aws_account"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_billing_v2_gcp_account"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -156,6 +157,11 @@ func TestOnboardingDataSourceSchemasMatchResource(t *testing.T) {
 			resource: cloudconnectV2AzureManagementGroupAttrTypes(ctx),
 			singular: cloudconnectV2AzureManagementGroupDataSourceObjectType(ctx).AttrTypes,
 			items:    datasource_cloudconnect_v2_azure_management_groups.ItemsValue{}.Type(ctx),
+		},
+		"cloudconnect_v2_gcp_connection": {
+			resource: cloudconnectV2GcpConnectionAttrTypes(ctx),
+			singular: cloudconnectV2GcpConnectionDataSourceObjectType(ctx).AttrTypes,
+			items:    datasource_cloudconnect_v2_gcp_connections.ItemsValue{}.Type(ctx),
 		},
 		// activation is only in the response of a create (see
 		// billingV2AwsAccountTerraformValue).

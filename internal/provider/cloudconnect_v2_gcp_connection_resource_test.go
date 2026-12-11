@@ -34,6 +34,21 @@ func testAccCloudconnectV2GcpConnection_preCheck(t *testing.T) {
 	testAccCloudconnectV2GcpDisconnectLeftover(t, "TEST_GCP_PROJECT_SERVICE_ACCOUNT_UNIQUE_ID")
 }
 
+// testAccCloudconnectV2GcpOrganizationConnection_preCheck skips tests when the
+// variables of the organization connection are not set. BigQuery FinOps exists
+// only at organization scope, so its tests need an organization and a service
+// account that holds the BigQuery FinOps permissions on it.
+func testAccCloudconnectV2GcpOrganizationConnection_preCheck(t *testing.T) {
+	t.Helper()
+	testAccPreCheckFunc(t)()
+	for _, name := range []string{"TEST_GCP_PROJECT_ID", "TEST_GCP_ORGANIZATION_ID", "TEST_GCP_ORG_SERVICE_ACCOUNT_EMAIL", "TEST_GCP_ORG_SERVICE_ACCOUNT_UNIQUE_ID"} {
+		if os.Getenv(name) == "" {
+			t.Skip(name + " not set")
+		}
+	}
+	testAccCloudconnectV2GcpDisconnectLeftover(t, "TEST_GCP_ORG_SERVICE_ACCOUNT_UNIQUE_ID")
+}
+
 // testAccCloudconnectV2GcpDisconnectLeftover disconnects the connection that
 // the test's service account still holds, from an aborted run or registered
 // another way, so that the test can create its own. Google Cloud is not
@@ -203,16 +218,8 @@ func TestAccCloudconnectV2GcpConnection_IgnoreChanges(t *testing.T) {
 func TestAccCloudconnectV2GcpConnection_FeatureInputs(t *testing.T) {
 	resource.Test(t, resource.TestCase{ //nolint:paralleltest // sequential: one connection per service account
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
-		PreCheck: func() {
-			testAccPreCheckFunc(t)()
-			for _, name := range []string{"TEST_GCP_PROJECT_ID", "TEST_GCP_ORGANIZATION_ID", "TEST_GCP_ORG_SERVICE_ACCOUNT_EMAIL", "TEST_GCP_ORG_SERVICE_ACCOUNT_UNIQUE_ID"} {
-				if os.Getenv(name) == "" {
-					t.Skip(name + " not set")
-				}
-			}
-			testAccCloudconnectV2GcpDisconnectLeftover(t, "TEST_GCP_ORG_SERVICE_ACCOUNT_UNIQUE_ID")
-		},
-		TerraformVersionChecks: testAccTFVersionChecks,
+		PreCheck:                 func() { testAccCloudconnectV2GcpOrganizationConnection_preCheck(t) },
+		TerraformVersionChecks:   testAccTFVersionChecks,
 		Steps: []resource.TestStep{
 			{
 				Config: testAccCloudconnectV2GcpOrganizationConnectionConfig(`["core", "bigquery-finops"]`, testAccGcpFeatureInputs("EU")),

@@ -4615,6 +4615,866 @@
 			}
 		},
 		{
+			"name": "cloudconnect_v2_gcp_connection",
+			"schema": {
+				"attributes": [
+					{
+						"name": "id",
+						"string": {
+							"computed_optional_required": "required",
+							"description": "Opaque Cloud Connect record identifier returned by create or list.",
+							"validators": [
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+											}
+										],
+										"schema_definition": "stringvalidator.UTF8LengthBetween(1, 256)"
+									}
+								}
+							]
+						}
+					},
+					{
+						"name": "baseline_checks",
+						"single_nested": {
+							"computed_optional_required": "computed",
+							"attributes": [
+								{
+									"name": "check_time",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								},
+								{
+									"name": "status",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								}
+							],
+							"description": "Latest background health check status."
+						}
+					},
+					{
+						"name": "binding_id",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Read-only deterministic GCP scope binding key used to correlate entries in `followUps`, `plannedFollowUps`, and verification `checks` back to this connection."
+						}
+					},
+					{
+						"name": "catalog_version",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Server catalog version recorded when this GCP connection was last created or committed by a `PATCH` (a `PATCH` that changes desired state or retries a failed follow-up; a `PATCH` with no effective changes leaves `catalogVersion`, `revision`, and `etag` unchanged, and `verify` records its own version under `featureVerification.catalogVersion`), or `null` for legacy records not yet mutated via v2."
+						}
+					},
+					{
+						"name": "client_user_agent",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Bounded User-Agent of the client that last mutated the record."
+						}
+					},
+					{
+						"name": "dataset_id",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "BigQuery dataset ID when `scopeKind` is `gcp_dataset`, otherwise `null`."
+						}
+					},
+					{
+						"name": "etag",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Strong ETag matching the `ETag` response header for this GCP connection. Derived solely from configuration `revision` and document incarnation; background health checks, `verify` runs, and follow-up transitions do not change `etag`."
+						}
+					},
+					{
+						"name": "feature_ids",
+						"set": {
+							"computed_optional_required": "computed",
+							"element_type": {
+								"string": {}
+							},
+							"description": "Cloud Connect feature IDs enabled on this GCP scope, returned sorted in lexicographical ascending order (set semantics)."
+						}
+					},
+					{
+						"name": "feature_inputs",
+						"single_nested": {
+							"computed_optional_required": "computed",
+							"attributes": [
+								{
+									"name": "bigquery_finops",
+									"single_nested": {
+										"computed_optional_required": "computed",
+										"attributes": [
+											{
+												"name": "location",
+												"string": {
+													"computed_optional_required": "computed",
+													"description": "BigQuery location where the FinOps log-sink dataset is created. Validated server-side against the active catalog's supported BigQuery locations. When `bigquery-finops` is selected on `PATCH`, passing `null` clears the custom override and resolves back to the permanent default `US`."
+												}
+											}
+										],
+										"description": "Inputs for the `bigquery-finops` feature. Only valid when `scopeKind` is `gcp_organization` (the only scope that offers `bigquery-finops`) and `bigquery-finops` is in `featureIds`; otherwise rejected with `422 validation_failed`. Pass `null` on `PATCH` to clear the override. On read, `null` for connections whose `scopeKind` is not `gcp_organization` or when no location is recorded."
+									}
+								}
+							],
+							"description": "Typed per-feature inputs stored on this GCP connection (for legacy pre-v2 connections with `bigquery-finops`, hydrated on read from log-sink metadata when `projectLocation` is recorded), or `null` for connections whose `scopeKind` is not `gcp_organization` or when none are stored."
+						}
+					},
+					{
+						"name": "feature_verification",
+						"single_nested": {
+							"computed_optional_required": "computed",
+							"attributes": [
+								{
+									"name": "catalog_version",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								},
+								{
+									"name": "checked_revision",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								},
+								{
+									"name": "checks",
+									"list_nested": {
+										"computed_optional_required": "computed",
+										"nested_object": {
+											"attributes": [
+												{
+													"name": "binding_id",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "error_code",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "feature_id",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "missing_permissions",
+													"list": {
+														"computed_optional_required": "computed",
+														"element_type": {
+															"string": {}
+														}
+													}
+												},
+												{
+													"name": "observation_time",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "status",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												}
+											]
+										},
+										"description": "One cached entry per selected binding and feature, rather than individual live probe kinds."
+									}
+								},
+								{
+									"name": "observation_time",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								},
+								{
+									"name": "status",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								}
+							],
+							"description": "Summary of the last synchronous verification check recorded on the connection."
+						}
+					},
+					{
+						"name": "follow_ups",
+						"list_nested": {
+							"computed_optional_required": "computed",
+							"nested_object": {
+								"attributes": [
+									{
+										"name": "binding_id",
+										"string": {
+											"computed_optional_required": "computed"
+										}
+									},
+									{
+										"name": "feature_id",
+										"string": {
+											"computed_optional_required": "computed"
+										}
+									},
+									{
+										"name": "kind",
+										"string": {
+											"computed_optional_required": "computed"
+										}
+									},
+									{
+										"name": "last_error",
+										"single_nested": {
+											"computed_optional_required": "computed",
+											"attributes": [
+												{
+													"name": "code",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "message",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "operation",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												}
+											],
+											"description": "Sanitized error reported by a follow-up or verification step."
+										}
+									},
+									{
+										"name": "status",
+										"string": {
+											"computed_optional_required": "computed"
+										}
+									}
+								]
+							}
+						}
+					},
+					{
+						"name": "health",
+						"single_nested": {
+							"computed_optional_required": "computed",
+							"attributes": [
+								{
+									"name": "features",
+									"list_nested": {
+										"computed_optional_required": "computed",
+										"nested_object": {
+											"attributes": [
+												{
+													"name": "feature_id",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "Canonical GCP Cloud Connect feature ID."
+													}
+												},
+												{
+													"name": "status",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "Cached native status for this feature."
+													}
+												}
+											]
+										},
+										"description": "Cached native per-feature health statuses from Firestore."
+									}
+								},
+								{
+									"name": "status",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "Overall cached native health status."
+									}
+								},
+								{
+									"name": "vpc_service_controls",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "Cached VPC Service Controls access status for BigQuery Lens."
+									}
+								},
+								{
+									"name": "workload_identity_federation",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "Cached workload identity federation health status."
+									}
+								}
+							],
+							"description": "Cached native GCP health status from Firestore, or `null` when unavailable."
+						}
+					},
+					{
+						"name": "organization_id",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Numeric GCP organization ID when `scopeKind` is `gcp_organization`, otherwise `null`."
+						}
+					},
+					{
+						"name": "project_id",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "GCP project ID when `scopeKind` is `gcp_project` or `gcp_dataset`, otherwise `null`."
+						}
+					},
+					{
+						"name": "registered_via",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Writer that created the current record."
+						}
+					},
+					{
+						"name": "registration",
+						"single_nested": {
+							"computed_optional_required": "computed",
+							"attributes": [
+								{
+									"name": "registration_time",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								},
+								{
+									"name": "status",
+									"string": {
+										"computed_optional_required": "computed"
+									}
+								}
+							],
+							"description": "Registration status of the connection record."
+						}
+					},
+					{
+						"name": "revision",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Opaque configuration revision."
+						}
+					},
+					{
+						"name": "role_id",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "GCP IAM custom role ID associated with this connection, when recorded."
+						}
+					},
+					{
+						"name": "scope_kind",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Google Cloud resource scope kind."
+						}
+					},
+					{
+						"name": "service_account",
+						"single_nested": {
+							"computed_optional_required": "computed",
+							"attributes": [
+								{
+									"name": "email",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "Customer service account email."
+									}
+								},
+								{
+									"name": "project_id",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "Google Cloud project hosting the service account."
+									}
+								},
+								{
+									"name": "unique_id",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "Immutable numeric Google service account unique ID."
+									}
+								}
+							],
+							"description": "Keyless Google Cloud service account descriptor authenticated through DoiT workload delegation."
+						}
+					}
+				],
+				"description": "Resolve prerequisites and manage Google Cloud organization, project, and dataset Cloud Connect access.",
+				"markdown_description": "Resolve prerequisites and manage Google Cloud organization, project, and dataset Cloud Connect access."
+			}
+		},
+		{
+			"name": "cloudconnect_v2_gcp_connections",
+			"schema": {
+				"attributes": [
+					{
+						"name": "filter",
+						"string": {
+							"computed_optional_required": "computed_optional",
+							"description": "Filter expression using the DoiT filter grammar. Grammar:\n\n- `key:value` — equality (`eq` is the default operator and can be omitted: `key:value` ≡ `key:eq:value`)\n- `key:op:value` — with explicit operator; ops are `eq`, `gt`, `gte`, `lt`, `lte`\n- `,` — OR within a single key (`status:active,pending`)\n- `|` — AND across keys (`status:active|owner:alice`); pipe binds tighter\n- Percent-encode literal `,`, `|`, `:`, and space inside values (`%2C`, `%7C`, `%3A`, `%20`)\n\nThe set of filterable keys is documented per-endpoint. Unknown filter\nkeys return `400 filter_key_not_supported`. There is no NOT operator;\nenumerate the positive set instead.\n"
+						}
+					},
+					{
+						"name": "max_results",
+						"int64": {
+							"computed_optional_required": "computed_optional",
+							"description": "Maximum number of items to return per page. The server MAY return fewer\nthan requested (rate limiting, quota, partial availability). Default 50,\nceiling 500 — values above 500 are rejected with `400 validation_failed`\n(never silently clipped).\n\nOn the last page, `pageToken` is absent in the response.\n",
+							"validators": [
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
+											}
+										],
+										"schema_definition": "int64validator.Between(1, 500)"
+									}
+								}
+							]
+						}
+					},
+					{
+						"name": "page_token",
+						"string": {
+							"computed_optional_required": "computed_optional",
+							"description": "Opaque continuation token from a prior response's `pageToken` field.\nClients pass it back verbatim to fetch the next page. Absent on the\nfirst request; absent on the final page of a paginated series.\n\nThe token encodes the sort state — changing `sortBy` or `sortOrder` on a\ncontinuation returns `400 pagination_token_invalid`. Expired tokens\nreturn `400 pagination_token_expired`. In both cases the remedy is to\nrestart pagination from the first page.\n"
+						}
+					},
+					{
+						"name": "items",
+						"list_nested": {
+							"computed_optional_required": "computed",
+							"nested_object": {
+								"attributes": [
+									{
+										"name": "baseline_checks",
+										"single_nested": {
+											"computed_optional_required": "computed",
+											"attributes": [
+												{
+													"name": "check_time",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "status",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												}
+											],
+											"description": "Latest background health check status."
+										}
+									},
+									{
+										"name": "binding_id",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Read-only deterministic GCP scope binding key used to correlate entries in `followUps`, `plannedFollowUps`, and verification `checks` back to this connection."
+										}
+									},
+									{
+										"name": "catalog_version",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Server catalog version recorded when this GCP connection was last created or committed by a `PATCH` (a `PATCH` that changes desired state or retries a failed follow-up; a `PATCH` with no effective changes leaves `catalogVersion`, `revision`, and `etag` unchanged, and `verify` records its own version under `featureVerification.catalogVersion`), or `null` for legacy records not yet mutated via v2."
+										}
+									},
+									{
+										"name": "client_user_agent",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Bounded User-Agent of the client that last mutated the record."
+										}
+									},
+									{
+										"name": "dataset_id",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "BigQuery dataset ID when `scopeKind` is `gcp_dataset`, otherwise `null`."
+										}
+									},
+									{
+										"name": "etag",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Strong ETag matching the `ETag` response header for this GCP connection. Derived solely from configuration `revision` and document incarnation; background health checks, `verify` runs, and follow-up transitions do not change `etag`."
+										}
+									},
+									{
+										"name": "feature_ids",
+										"set": {
+											"computed_optional_required": "computed",
+											"element_type": {
+												"string": {}
+											},
+											"description": "Cloud Connect feature IDs enabled on this GCP scope, returned sorted in lexicographical ascending order (set semantics)."
+										}
+									},
+									{
+										"name": "feature_inputs",
+										"single_nested": {
+											"computed_optional_required": "computed",
+											"attributes": [
+												{
+													"name": "bigquery_finops",
+													"single_nested": {
+														"computed_optional_required": "computed",
+														"attributes": [
+															{
+																"name": "location",
+																"string": {
+																	"computed_optional_required": "computed",
+																	"description": "BigQuery location where the FinOps log-sink dataset is created. Validated server-side against the active catalog's supported BigQuery locations. When `bigquery-finops` is selected on `PATCH`, passing `null` clears the custom override and resolves back to the permanent default `US`."
+																}
+															}
+														],
+														"description": "Inputs for the `bigquery-finops` feature. Only valid when `scopeKind` is `gcp_organization` (the only scope that offers `bigquery-finops`) and `bigquery-finops` is in `featureIds`; otherwise rejected with `422 validation_failed`. Pass `null` on `PATCH` to clear the override. On read, `null` for connections whose `scopeKind` is not `gcp_organization` or when no location is recorded."
+													}
+												}
+											],
+											"description": "Typed per-feature inputs stored on this GCP connection (for legacy pre-v2 connections with `bigquery-finops`, hydrated on read from log-sink metadata when `projectLocation` is recorded), or `null` for connections whose `scopeKind` is not `gcp_organization` or when none are stored."
+										}
+									},
+									{
+										"name": "feature_verification",
+										"single_nested": {
+											"computed_optional_required": "computed",
+											"attributes": [
+												{
+													"name": "catalog_version",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "checked_revision",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "checks",
+													"list_nested": {
+														"computed_optional_required": "computed",
+														"nested_object": {
+															"attributes": [
+																{
+																	"name": "binding_id",
+																	"string": {
+																		"computed_optional_required": "computed"
+																	}
+																},
+																{
+																	"name": "error_code",
+																	"string": {
+																		"computed_optional_required": "computed"
+																	}
+																},
+																{
+																	"name": "feature_id",
+																	"string": {
+																		"computed_optional_required": "computed"
+																	}
+																},
+																{
+																	"name": "missing_permissions",
+																	"list": {
+																		"computed_optional_required": "computed",
+																		"element_type": {
+																			"string": {}
+																		}
+																	}
+																},
+																{
+																	"name": "observation_time",
+																	"string": {
+																		"computed_optional_required": "computed"
+																	}
+																},
+																{
+																	"name": "status",
+																	"string": {
+																		"computed_optional_required": "computed"
+																	}
+																}
+															]
+														},
+														"description": "One cached entry per selected binding and feature, rather than individual live probe kinds."
+													}
+												},
+												{
+													"name": "observation_time",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "status",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												}
+											],
+											"description": "Summary of the last synchronous verification check recorded on the connection."
+										}
+									},
+									{
+										"name": "follow_ups",
+										"list_nested": {
+											"computed_optional_required": "computed",
+											"nested_object": {
+												"attributes": [
+													{
+														"name": "binding_id",
+														"string": {
+															"computed_optional_required": "computed"
+														}
+													},
+													{
+														"name": "feature_id",
+														"string": {
+															"computed_optional_required": "computed"
+														}
+													},
+													{
+														"name": "kind",
+														"string": {
+															"computed_optional_required": "computed"
+														}
+													},
+													{
+														"name": "last_error",
+														"single_nested": {
+															"computed_optional_required": "computed",
+															"attributes": [
+																{
+																	"name": "code",
+																	"string": {
+																		"computed_optional_required": "computed"
+																	}
+																},
+																{
+																	"name": "message",
+																	"string": {
+																		"computed_optional_required": "computed"
+																	}
+																},
+																{
+																	"name": "operation",
+																	"string": {
+																		"computed_optional_required": "computed"
+																	}
+																}
+															],
+															"description": "Sanitized error reported by a follow-up or verification step."
+														}
+													},
+													{
+														"name": "status",
+														"string": {
+															"computed_optional_required": "computed"
+														}
+													}
+												]
+											}
+										}
+									},
+									{
+										"name": "health",
+										"single_nested": {
+											"computed_optional_required": "computed",
+											"attributes": [
+												{
+													"name": "features",
+													"list_nested": {
+														"computed_optional_required": "computed",
+														"nested_object": {
+															"attributes": [
+																{
+																	"name": "feature_id",
+																	"string": {
+																		"computed_optional_required": "computed",
+																		"description": "Canonical GCP Cloud Connect feature ID."
+																	}
+																},
+																{
+																	"name": "status",
+																	"string": {
+																		"computed_optional_required": "computed",
+																		"description": "Cached native status for this feature."
+																	}
+																}
+															]
+														},
+														"description": "Cached native per-feature health statuses from Firestore."
+													}
+												},
+												{
+													"name": "status",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "Overall cached native health status."
+													}
+												},
+												{
+													"name": "vpc_service_controls",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "Cached VPC Service Controls access status for BigQuery Lens."
+													}
+												},
+												{
+													"name": "workload_identity_federation",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "Cached workload identity federation health status."
+													}
+												}
+											],
+											"description": "Cached native GCP health status from Firestore, or `null` when unavailable."
+										}
+									},
+									{
+										"name": "id",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Opaque connection identifier."
+										}
+									},
+									{
+										"name": "organization_id",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Numeric GCP organization ID when `scopeKind` is `gcp_organization`, otherwise `null`."
+										}
+									},
+									{
+										"name": "project_id",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "GCP project ID when `scopeKind` is `gcp_project` or `gcp_dataset`, otherwise `null`."
+										}
+									},
+									{
+										"name": "registered_via",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Writer that created the current record."
+										}
+									},
+									{
+										"name": "registration",
+										"single_nested": {
+											"computed_optional_required": "computed",
+											"attributes": [
+												{
+													"name": "registration_time",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "status",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												}
+											],
+											"description": "Registration status of the connection record."
+										}
+									},
+									{
+										"name": "revision",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Opaque configuration revision."
+										}
+									},
+									{
+										"name": "role_id",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "GCP IAM custom role ID associated with this connection, when recorded."
+										}
+									},
+									{
+										"name": "scope_kind",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Google Cloud resource scope kind."
+										}
+									},
+									{
+										"name": "service_account",
+										"single_nested": {
+											"computed_optional_required": "computed",
+											"attributes": [
+												{
+													"name": "email",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "Customer service account email."
+													}
+												},
+												{
+													"name": "project_id",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "Google Cloud project hosting the service account."
+													}
+												},
+												{
+													"name": "unique_id",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "Immutable numeric Google service account unique ID."
+													}
+												}
+											],
+											"description": "Keyless Google Cloud service account descriptor authenticated through DoiT workload delegation."
+										}
+									}
+								]
+							}
+						}
+					},
+					{
+						"name": "row_count",
+						"int64": {
+							"computed_optional_required": "computed",
+							"description": "Optional best-effort total-count hint. Servers include this when\ncomputing it is cheap (indexed count) and MAY return `null` or omit it\nfor expensive-to-count endpoints. Clients MUST NOT assume this field\nis present or non-null. When present, it is the total across all\npages, not just the current page.\n"
+						}
+					}
+				],
+				"description": "Resolve prerequisites and manage Google Cloud organization, project, and dataset Cloud Connect access.",
+				"markdown_description": "Resolve prerequisites and manage Google Cloud organization, project, and dataset Cloud Connect access."
+			}
+		},
+		{
 			"name": "cloudconnect_v2_gcp_requirements",
 			"schema": {
 				"attributes": [

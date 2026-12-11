@@ -103,6 +103,7 @@ The following table shows which data sources support pagination:
 | `doit_cloud_incidents`                         | ✗               | ✓                 | Items returned    |
 | `doit_cloudconnect_v2_aws_accounts`            | ✓               | ✓                 | Total             |
 | `doit_cloudconnect_v2_azure_management_groups` | ✓               | ✓                 | Total             |
+| `doit_cloudconnect_v2_gcp_connections`         | ✓               | ✓                 | Total             |
 | `doit_commitments`                             | ✓               | ✓                 | Items returned    |
 | `doit_composer_recipe_results`                 | ✓               | ✓                 | Total             |
 | `doit_composer_recipes`                        | ✓               | ✓                 | Total             |
