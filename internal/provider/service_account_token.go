@@ -85,15 +85,6 @@ func mapServiceAccountTokenToModel(resp *models.ServiceAccountToken, state *serv
 	}
 }
 
-// nullableTimeToString formats an optional API timestamp as UTC RFC 3339,
-// keeping fractional seconds.
-func nullableTimeToString(n nullable.Nullable[time.Time]) types.String {
-	if t := nullableToPointer(n); t != nil {
-		return types.StringValue(t.UTC().Format(time.RFC3339Nano))
-	}
-	return types.StringNull()
-}
-
 // nullableTimeToWholeSeconds formats an optional API timestamp as UTC RFC 3339
 // truncated to whole seconds. Token timestamps need this: create and read
 // return different sub-second precision (see serviceAccountTokenExpiresTimePattern).
