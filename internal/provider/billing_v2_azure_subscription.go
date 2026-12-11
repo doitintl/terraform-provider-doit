@@ -8,8 +8,11 @@ import (
 	"strings"
 
 	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_billing_v2_azure_subscription"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 // Problem codes of the Azure billing API that the resource acts on. The 422
@@ -118,6 +121,27 @@ func mapBillingV2AzureSubscriptionToModel(apiResp *modelsv2.AzureBillingSubscrip
 	state.CreateTime = timePointerToString(nullableToPointer(apiResp.CreateTime))
 }
 
+// billingV2AzureSubscriptionTerraformValue maps a connection with the
+// resource's mapper and returns its Terraform value, the source of the data
+// sources' connection (convertGeneratedValue). Without a prior value, every
+// attribute has the API's spelling.
+func billingV2AzureSubscriptionTerraformValue(ctx context.Context, apiResp *modelsv2.AzureBillingSubscription) (tftypes.Value, diag.Diagnostics) {
+	var model billingV2AzureSubscriptionResourceModel
+	mapBillingV2AzureSubscriptionToModel(apiResp, &model)
+	return generatedModelTerraformValue(ctx, model.BillingV2AzureSubscriptionModel, billingV2AzureSubscriptionAttrTypes(ctx))
+}
+
+// billingV2AzureSubscriptionAttrTypes returns the attribute types of the
+// resource's generated schema (without timeouts, which Schema adds).
+func billingV2AzureSubscriptionAttrTypes(ctx context.Context) map[string]attr.Type {
+	s := resource_billing_v2_azure_subscription.BillingV2AzureSubscriptionResourceSchema(ctx)
+	attrTypes := make(map[string]attr.Type, len(s.Attributes))
+	for name, a := range s.Attributes {
+		attrTypes[name] = a.GetType()
+	}
+	return attrTypes
+}
+
 // overlayBillingV2AzureSubscriptionComputedFields reconciles the plan with the
 // API response after Create and Update (plan-first overlay).
 //
@@ -216,15 +240,27 @@ func billingV2AzureCreateHint(err error, subscriptionID string) string {
 				"The next apply then moves it to the storage location of the configuration."
 		case problemCodeAzureSubscriptionAlreadyConnected:
 			return "\n\nThe Azure subscription is connected to another DoiT customer. It has to be disconnected there first."
-		case problemCodeForbidden:
-			for _, d := range problem.Details {
-				if d.Issue == problemIssueCapabilityNotEntitled {
-					return "\n\nYour DoiT plan does not include Azure."
-				}
-			}
 		}
 	}
+	if hint := billingV2AzureEntitlementHint(err); hint != "" {
+		return hint
+	}
 	return billingV2AzureDiscoveryHint(err, subscriptionID)
+}
+
+// billingV2AzureEntitlementHint explains the refusal of any Azure billing
+// operation for a customer whose DoiT plan has no Azure, or returns "".
+func billingV2AzureEntitlementHint(err error) string {
+	problem, ok := problemFromError(err)
+	if !ok || problem.Code != problemCodeForbidden {
+		return ""
+	}
+	for _, d := range problem.Details {
+		if d.Issue == problemIssueCapabilityNotEntitled {
+			return "\n\nYour DoiT plan does not include Azure."
+		}
+	}
+	return ""
 }
 
 // billingV2AzureDiscoveryHint explains a create or PATCH that the API refused

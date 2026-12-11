@@ -834,6 +834,235 @@
 			}
 		},
 		{
+			"name": "billing_v2_azure_subscription",
+			"schema": {
+				"attributes": [
+					{
+						"name": "id",
+						"string": {
+							"computed_optional_required": "required",
+							"description": "Microsoft Azure subscription UUID (accepted case-insensitively and normalized to lowercase)."
+						}
+					},
+					{
+						"name": "amortized_cost_enabled",
+						"bool": {
+							"computed_optional_required": "computed",
+							"description": "True when a `FocusCost` export path is configured on this billing connection."
+						}
+					},
+					{
+						"name": "container",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Blob container name receiving Cost Management exports."
+						}
+					},
+					{
+						"name": "create_time",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Timestamp when the billing connection was first created, or `null` for legacy pre-API records without a recorded creation time."
+						}
+					},
+					{
+						"name": "directory",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Discovered `ActualCost` export path (`\u003cdirectoryPrefix\u003e/\u003cexportName\u003e`) read by DoiT's Azure billing ETL."
+						}
+					},
+					{
+						"name": "directory_prefix",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Root folder prefix under which Cost Management exports are discovered."
+						}
+					},
+					{
+						"name": "etag",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Strong opaque ETag tracking desired billing export configuration\n(`resourceGroup`, `storageAccount`, `container`, `directory`,\n`focusDirectory`). Pass in `If-Match` on `PATCH` and `DELETE`;\nbackground ETL updates to `isBillingIngested` do not change `etag`.\n"
+						}
+					},
+					{
+						"name": "focus_directory",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Discovered `FocusCost` export path used for amortized cost ingestion, or `null` when not configured."
+						}
+					},
+					{
+						"name": "is_billing_ingested",
+						"bool": {
+							"computed_optional_required": "computed",
+							"description": "True once DoiT's Azure billing ETL has completed at least one successful ingestion from the current storage location. Starts `false` on connect or storage move and converges asynchronously on the next daily ETL run (typically within 24 hours)."
+						}
+					},
+					{
+						"name": "resource_group",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Azure resource group containing the billing export storage account."
+						}
+					},
+					{
+						"name": "storage_account",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Azure storage account name receiving Cost Management exports."
+						}
+					},
+					{
+						"name": "subscription_id",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Microsoft Azure subscription UUID (normalized to lowercase). Immutable after creation."
+						}
+					}
+				],
+				"description": "Resolve prerequisites and manage Microsoft Azure billing export connections.",
+				"markdown_description": "Resolve prerequisites and manage Microsoft Azure billing export connections."
+			}
+		},
+		{
+			"name": "billing_v2_azure_subscriptions",
+			"schema": {
+				"attributes": [
+					{
+						"name": "max_results",
+						"int64": {
+							"computed_optional_required": "computed_optional",
+							"description": "Maximum number of items to return per page. The server MAY return fewer\nthan requested (rate limiting, quota, partial availability). Default 50,\nceiling 500 — values above 500 are rejected with `400 validation_failed`\n(never silently clipped).\n\nOn the last page, `pageToken` is absent in the response.\n",
+							"validators": [
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
+											}
+										],
+										"schema_definition": "int64validator.Between(1, 500)"
+									}
+								}
+							]
+						}
+					},
+					{
+						"name": "page_token",
+						"string": {
+							"computed_optional_required": "computed_optional",
+							"description": "Opaque continuation token from a prior response's `pageToken` field.\nClients pass it back verbatim to fetch the next page. Absent on the\nfirst request; absent on the final page of a paginated series.\n\nThe token encodes the sort state — changing `sortBy` or `sortOrder` on a\ncontinuation returns `400 pagination_token_invalid`. Expired tokens\nreturn `400 pagination_token_expired`. In both cases the remedy is to\nrestart pagination from the first page.\n"
+						}
+					},
+					{
+						"name": "items",
+						"list_nested": {
+							"computed_optional_required": "computed",
+							"nested_object": {
+								"attributes": [
+									{
+										"name": "amortized_cost_enabled",
+										"bool": {
+											"computed_optional_required": "computed",
+											"description": "True when a `FocusCost` export path is configured on this billing connection."
+										}
+									},
+									{
+										"name": "container",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Blob container name receiving Cost Management exports."
+										}
+									},
+									{
+										"name": "create_time",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Timestamp when the billing connection was first created, or `null` for legacy pre-API records without a recorded creation time."
+										}
+									},
+									{
+										"name": "directory",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Discovered `ActualCost` export path (`\u003cdirectoryPrefix\u003e/\u003cexportName\u003e`) read by DoiT's Azure billing ETL."
+										}
+									},
+									{
+										"name": "directory_prefix",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Root folder prefix under which Cost Management exports are discovered."
+										}
+									},
+									{
+										"name": "etag",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Strong opaque ETag tracking desired billing export configuration\n(`resourceGroup`, `storageAccount`, `container`, `directory`,\n`focusDirectory`). Pass in `If-Match` on `PATCH` and `DELETE`;\nbackground ETL updates to `isBillingIngested` do not change `etag`.\n"
+										}
+									},
+									{
+										"name": "focus_directory",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Discovered `FocusCost` export path used for amortized cost ingestion, or `null` when not configured."
+										}
+									},
+									{
+										"name": "id",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Stable resource identifier equal to the normalized lowercase Azure subscription UUID."
+										}
+									},
+									{
+										"name": "is_billing_ingested",
+										"bool": {
+											"computed_optional_required": "computed",
+											"description": "True once DoiT's Azure billing ETL has completed at least one successful ingestion from the current storage location. Starts `false` on connect or storage move and converges asynchronously on the next daily ETL run (typically within 24 hours)."
+										}
+									},
+									{
+										"name": "resource_group",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Azure resource group containing the billing export storage account."
+										}
+									},
+									{
+										"name": "storage_account",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Azure storage account name receiving Cost Management exports."
+										}
+									},
+									{
+										"name": "subscription_id",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Microsoft Azure subscription UUID (normalized to lowercase). Immutable after creation."
+										}
+									}
+								]
+							}
+						}
+					},
+					{
+						"name": "row_count",
+						"int64": {
+							"computed_optional_required": "computed",
+							"description": "Optional best-effort total-count hint. Servers include this when\ncomputing it is cheap (indexed count) and MAY return `null` or omit it\nfor expensive-to-count endpoints. Clients MUST NOT assume this field\nis present or non-null. When present, it is the total across all\npages, not just the current page.\n"
+						}
+					}
+				],
+				"description": "Resolve prerequisites and manage Microsoft Azure billing export connections.",
+				"markdown_description": "Resolve prerequisites and manage Microsoft Azure billing export connections."
+			}
+		},
+		{
 			"name": "cloudconnect_v2_aws_account",
 			"schema": {
 				"attributes": [
