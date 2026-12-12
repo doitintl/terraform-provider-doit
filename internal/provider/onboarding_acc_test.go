@@ -1,12 +1,9 @@
 package provider_test
 
 import (
-	"fmt"
 	"os"
 	"strings"
 	"testing"
-
-	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 )
 
 // Onboarding acceptance tests run apart from the main suite: they use the
@@ -37,9 +34,9 @@ import (
 //     main acceptance suite).
 //
 // General provider helpers heavily used by onboarding (generated_value_convert.go
-// across all clouds, planmodifier_requires_replace_unless_case_only.go for Azure)
-// use general provider filenames and are listed explicitly in
-// onboarding-acceptance.yml. "v2" alone says nothing: other v2 APIs are not
+// and acc_knownvalue_test.go across all clouds,
+// planmodifier_requires_replace_unless_case_only.go for Azure) use general
+// provider filenames and are listed explicitly in onboarding-acceptance.yml. "v2" alone says nothing: other v2 APIs are not
 // onboarding and run in the main suite. Name new onboarding files accordingly,
 // and the filter needs no edit; only a new product or a new shared helper file
 // adds its name to the filter's patterns.
@@ -78,39 +75,3 @@ func testAccOnboardingPreCheck(t *testing.T, cloud string, vars ...string) func(
 		requireAccTestVars(t, vars...)
 	}
 }
-
-// nonEmptyList passes for a list with at least one element.
-type nonEmptyList struct{}
-
-func (nonEmptyList) CheckValue(other any) error {
-	list, ok := other.([]any)
-	if !ok {
-		return fmt.Errorf("expected []any value for nonEmptyList check, got: %T", other)
-	}
-	if len(list) == 0 {
-		return fmt.Errorf("expected a non-empty list")
-	}
-	return nil
-}
-
-func (nonEmptyList) String() string { return "non-empty list" }
-
-// anyListElement passes when at least one element of a list passes check.
-type anyListElement struct {
-	check knownvalue.Check
-}
-
-func (c anyListElement) CheckValue(other any) error {
-	list, ok := other.([]any)
-	if !ok {
-		return fmt.Errorf("expected []any value for anyListElement check, got: %T", other)
-	}
-	for _, element := range list {
-		if c.check.CheckValue(element) == nil {
-			return nil
-		}
-	}
-	return fmt.Errorf("no element of the list matches %s", c.check)
-}
-
-func (c anyListElement) String() string { return "any element: " + c.check.String() }

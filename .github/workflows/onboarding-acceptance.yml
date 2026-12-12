@@ -79,9 +79,9 @@ jobs:
       # cloudconnect; <product>_v2.go and cloudconnect_v2_requirements.go hold
       # code shared by the products' clouds; the shared test code starts with
       # onboarding_. General provider helpers heavily used by onboarding
-      # (generated_value_convert.go across all clouds;
-      # planmodifier_requires_replace_unless_case_only.go for Azure) are listed
-      # explicitly. A new onboarding product adds its name to the patterns of
+      # (generated_value_convert.go and acc_knownvalue_test.go across all
+      # clouds; planmodifier_requires_replace_unless_case_only.go for Azure)
+      # are listed explicitly. A new onboarding product adds its name to the
       # each cloud. Code that nearly every change touches (provider.go,
       # client.go, models/v2, api_problem.go) is left out on purpose: it would
       # start a long run for almost every pull request. The weekly run covers a
@@ -97,6 +97,7 @@ jobs:
               - 'internal/provider/cloudconnect_v2.go'
               - 'internal/provider/cloudconnect_v2_requirements.go'
               - 'internal/provider/generated_value_convert.go'
+              - 'internal/provider/acc_knownvalue_test.go'
               - '.github/workflows/onboarding-acceptance.yml'
             aws:
               - *shared
