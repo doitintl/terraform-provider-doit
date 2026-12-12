@@ -8,7 +8,6 @@ import (
 	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_cloudconnect_v2_aws_account"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
-	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
@@ -49,28 +48,6 @@ const (
 	testCCV2Without = "Real-Time Data Inputs Without the Feature"
 	testCCV2Empty   = "Empty Feature Inputs"
 )
-
-// assertCCV2Diagnostic checks that diags is empty (want "") or exactly one
-// error with summary want on the attribute path wantPath.
-func assertCCV2Diagnostic(t *testing.T, diags diag.Diagnostics, want string, wantPath path.Path) {
-	t.Helper()
-	if want == "" {
-		if len(diags) != 0 {
-			t.Fatalf("diagnostics = %v, want none", diags)
-		}
-		return
-	}
-	if len(diags) != 1 || diags.ErrorsCount() != 1 {
-		t.Fatalf("diagnostics = %v, want exactly one error %q", diags, want)
-	}
-	if diags[0].Summary() != want {
-		t.Errorf("summary = %q, want %q", diags[0].Summary(), want)
-	}
-	withPath, ok := diags[0].(interface{ Path() path.Path })
-	if !ok || !withPath.Path().Equal(wantPath) {
-		t.Errorf("diagnostic path = %v, want %s", diags[0], wantPath)
-	}
-}
 
 func TestCloudconnectV2AwsEmptyFeatureInputsValidator(t *testing.T) {
 	ctx := t.Context()

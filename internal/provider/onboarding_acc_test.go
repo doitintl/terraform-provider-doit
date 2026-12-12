@@ -34,9 +34,9 @@ import (
 //     main acceptance suite).
 //
 // General provider helpers heavily used by onboarding (generated_value_convert.go
-// across all clouds, planmodifier_requires_replace_unless_case_only.go for Azure)
-// use general provider filenames and are listed explicitly in
-// onboarding-acceptance.yml. "v2" alone says nothing: other v2 APIs are not
+// and acc_knownvalue_test.go across all clouds,
+// planmodifier_requires_replace_unless_case_only.go for Azure) use general
+// provider filenames and are listed explicitly in onboarding-acceptance.yml. "v2" alone says nothing: other v2 APIs are not
 // onboarding and run in the main suite. Name new onboarding files accordingly,
 // and the filter needs no edit; only a new product or a new shared helper file
 // adds its name to the filter's patterns.

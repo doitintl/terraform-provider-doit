@@ -158,13 +158,6 @@ func TestToExternalConfig_DisplaySettingsChartOptions(t *testing.T) {
 	}
 }
 
-func derefBool(b *bool) any {
-	if b == nil {
-		return "nil"
-	}
-	return *b
-}
-
 // Overlay: unknown planned options resolve from the API, planned values stay.
 func TestOverlayDisplaySettings_ChartOptions(t *testing.T) {
 	ctx := t.Context()

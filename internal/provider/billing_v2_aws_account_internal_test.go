@@ -224,45 +224,6 @@ func testBillingAwsStateJSON(t *testing.T, m billingV2AwsAccountResourceModel) s
 	return string(b)
 }
 
-// testTerraformValueToAny converts a known tftypes value to Go values for JSON.
-func testTerraformValueToAny(t *testing.T, v tftypes.Value) any {
-	t.Helper()
-	if !v.IsKnown() {
-		return "<unknown>"
-	}
-	if v.IsNull() {
-		return nil
-	}
-	switch {
-	case v.Type().Is(tftypes.String):
-		var s string
-		_ = v.As(&s)
-		return s
-	case v.Type().Is(tftypes.Bool):
-		var b bool
-		_ = v.As(&b)
-		return b
-	case v.Type().Is(tftypes.Object{}), v.Type().Is(tftypes.Map{}):
-		var m map[string]tftypes.Value
-		_ = v.As(&m)
-		out := map[string]any{}
-		for k, e := range m {
-			out[k] = testTerraformValueToAny(t, e)
-		}
-		return out
-	case v.Type().Is(tftypes.List{}):
-		var l []tftypes.Value
-		_ = v.As(&l)
-		out := []any{}
-		for _, e := range l {
-			out = append(out, testTerraformValueToAny(t, e))
-		}
-		return out
-	}
-	t.Fatalf("unsupported type %s", v.Type())
-	return nil
-}
-
 func newTestBillingAwsResource(t *testing.T, server *httptest.Server) *billingV2AwsAccountResource {
 	t.Helper()
 	httpClient := server.Client() // starts the server and sets server.URL

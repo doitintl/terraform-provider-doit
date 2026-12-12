@@ -54,8 +54,6 @@ resource "doit_user_notification" "this" {
 `, testUser(), rName, name, settings)
 }
 
-var testAccEmptyList = knownvalue.ListExact([]knownvalue.Check{})
-
 // Types are subscribed by setting them, unsubscribed by removing them, and
 // switched in one update. Omitted filter lists are [] in state and stay []
 // when another attribute changes.

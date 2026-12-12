@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -273,25 +272,6 @@ func TestOverlayUserNotificationComputedFields(t *testing.T) {
 	}
 }
 
-// assertJSONEqual compares v's JSON encoding with want, ignoring key order.
-func assertJSONEqual(t *testing.T, v any, want string) {
-	t.Helper()
-	gotBytes, err := json.Marshal(v)
-	if err != nil {
-		t.Fatalf("marshal: %v", err)
-	}
-	var got, exp any
-	if err := json.Unmarshal(gotBytes, &got); err != nil {
-		t.Fatalf("unmarshal got: %v", err)
-	}
-	if err := json.Unmarshal([]byte(want), &exp); err != nil {
-		t.Fatalf("unmarshal want: %v", err)
-	}
-	if !reflect.DeepEqual(got, exp) {
-		t.Errorf("JSON mismatch\n got: %s\nwant: %s", gotBytes, want)
-	}
-}
-
 // planFromResponse builds a fully typed plan model the same way Read does.
 func planFromResponse(t *testing.T, resp *models.UserNotification) userNotificationResourceModel {
 	t.Helper()
@@ -539,39 +519,6 @@ func testAllocationsValue(t *testing.T, mode attr.Value, ids attr.Value) resourc
 		resource_user_notification.AllocationsValue{}.AttributeTypes(t.Context()),
 		map[string]attr.Value{"mode": mode, "ids": ids},
 	)
-}
-
-func stringList(t *testing.T, elements ...attr.Value) types.List {
-	t.Helper()
-	l, diags := types.ListValue(types.StringType, elements)
-	if diags.HasError() {
-		t.Fatalf("list: %v", diags)
-	}
-	return l
-}
-
-func assertSingleError(t *testing.T, diags diag.Diagnostics, summary, pathSuffix string) {
-	t.Helper()
-	if summary == "" {
-		if diags.HasError() {
-			t.Errorf("unexpected diagnostics: %v", diags)
-		}
-		return
-	}
-	if diags.ErrorsCount() != 1 {
-		t.Fatalf("errors = %d, want 1: %v", diags.ErrorsCount(), diags)
-	}
-	d := diags.Errors()[0]
-	if d.Summary() != summary {
-		t.Errorf("summary = %q, want %q", d.Summary(), summary)
-	}
-	withPath, ok := d.(diag.DiagnosticWithPath)
-	if !ok {
-		t.Fatalf("diagnostic has no path: %v", d)
-	}
-	if got := withPath.Path().String(); !strings.HasSuffix(got, pathSuffix) {
-		t.Errorf("path = %q, want suffix %q", got, pathSuffix)
-	}
 }
 
 func TestValidateUserNotificationAllocations(t *testing.T) {

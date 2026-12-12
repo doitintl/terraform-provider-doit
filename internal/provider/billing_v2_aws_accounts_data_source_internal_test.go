@@ -41,30 +41,6 @@ func TestBillingV2AwsAccountsDataSourceRead(t *testing.T) {
 	}
 }
 
-// testTerraformValueToAnyWithNumbers is testTerraformValueToAny for a state
-// whose only number is row_count, which it replaces with "<number>" (checked
-// separately).
-func testTerraformValueToAnyWithNumbers(t *testing.T, raw tftypes.Value) map[string]any {
-	t.Helper()
-	var attrs map[string]tftypes.Value
-	if err := raw.As(&attrs); err != nil {
-		t.Fatal(err)
-	}
-	out := map[string]any{}
-	for name, v := range attrs {
-		if v.Type().Is(tftypes.Number) {
-			if v.IsNull() {
-				out[name] = nil
-			} else {
-				out[name] = "<number>"
-			}
-			continue
-		}
-		out[name] = testTerraformValueToAny(t, v)
-	}
-	return out
-}
-
 func TestBillingV2AwsAccountsDataSourceReadEmpty(t *testing.T) {
 	t.Parallel()
 	server, _ := testCCV2JSONServer(t, http.StatusOK, "application/json", `{"items": [], "rowCount": 0}`)

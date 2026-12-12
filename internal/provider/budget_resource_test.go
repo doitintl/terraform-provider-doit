@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -221,42 +220,6 @@ resource "doit_budget" "this" {
 // budgetStartPeriod renders in HCL, for callers that build a request body
 // directly rather than through Terraform.
 const legacyBudgetStartPeriod = 1759276800000
-
-func budgetStartPeriod() string {
-	return `
-locals {
-  start_period = provider::time::rfc3339_parse("2025-10-01T00:00:00Z").unix * 1000
-}
-
-output "start_period" {
-	value = local.start_period
-}
-`
-}
-
-func testUser() string {
-	return os.Getenv("TEST_USER")
-}
-
-func testAttribution() string {
-	return os.Getenv("TEST_ATTRIBUTION")
-}
-
-func testSlackChannel() string {
-	return os.Getenv("TEST_SLACK_CHAN")
-}
-
-func testSlackWorkspace() string {
-	return os.Getenv("TEST_SLACK_WORKSPACE")
-}
-
-func testSlackWorkspaceChannel() string {
-	return os.Getenv("TEST_SLACK_WORKSPACE_CHAN")
-}
-
-func testCustomerID() string {
-	return os.Getenv("TEST_CUSTOMER_ID")
-}
 
 // budgetRequiredAttrs are the attributes the create schema marks required.
 // Each maps to the config line that sets it, so a case can drop exactly one.

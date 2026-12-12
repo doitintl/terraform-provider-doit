@@ -142,14 +142,3 @@ func TestMapAlertToModel_DataSource(t *testing.T) {
 		t.Errorf("data_source = %q, want billing-datahub", got)
 	}
 }
-
-func assertStringPtr(t *testing.T, label string, got, want *string) {
-	t.Helper()
-	switch {
-	case got == nil && want == nil:
-	case got == nil || want == nil:
-		t.Errorf("%s data_source = %v, want %v", label, got, want)
-	case *got != *want:
-		t.Errorf("%s data_source = %q, want %q", label, *got, *want)
-	}
-}

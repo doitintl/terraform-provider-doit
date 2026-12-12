@@ -10,7 +10,10 @@ import (
 	"testing"
 
 	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
@@ -153,4 +156,128 @@ func writeCCV2Response(w http.ResponseWriter, status int, contentType, body stri
 	w.Header().Set("Content-Type", contentType)
 	w.WriteHeader(status)
 	_, _ = io.WriteString(w, body)
+}
+
+func summaries(diags diag.Diagnostics) []string {
+	var out []string
+	for _, d := range diags {
+		out = append(out, d.Severity().String()+": "+d.Summary())
+	}
+	return out
+}
+
+// assertCCV2Diagnostic checks that diags is empty (want "") or exactly one
+// error with summary want on the attribute path wantPath.
+func assertCCV2Diagnostic(t *testing.T, diags diag.Diagnostics, want string, wantPath path.Path) {
+	t.Helper()
+	if want == "" {
+		if len(diags) != 0 {
+			t.Fatalf("diagnostics = %v, want none", diags)
+		}
+		return
+	}
+	if len(diags) != 1 || diags.ErrorsCount() != 1 {
+		t.Fatalf("diagnostics = %v, want exactly one error %q", diags, want)
+	}
+	if diags[0].Summary() != want {
+		t.Errorf("summary = %q, want %q", diags[0].Summary(), want)
+	}
+	withPath, ok := diags[0].(interface{ Path() path.Path })
+	if !ok || !withPath.Path().Equal(wantPath) {
+		t.Errorf("diagnostic path = %v, want %s", diags[0], wantPath)
+	}
+}
+
+func assertDistinctKeys(t *testing.T, keys []string, want int) {
+	t.Helper()
+	if len(keys) != want {
+		t.Fatalf("requests = %d, want %d", len(keys), want)
+	}
+	seen := map[string]bool{}
+	for _, key := range keys {
+		if key == "" || seen[key] {
+			t.Errorf("Idempotency-Keys = %v, want %d distinct non-empty keys", keys, want)
+			return
+		}
+		seen[key] = true
+	}
+}
+
+// testDataSourceStateJSON renders the whole state as JSON for exact
+// comparisons.
+func testDataSourceStateJSON(t *testing.T, state tfsdk.State) string {
+	t.Helper()
+	return testJSON(t, testTerraformValueToAny(t, state.Raw))
+}
+
+func testJSON(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// testTerraformValueToAny converts a known tftypes value to Go values for JSON.
+func testTerraformValueToAny(t *testing.T, v tftypes.Value) any {
+	t.Helper()
+	if !v.IsKnown() {
+		return "<unknown>"
+	}
+	if v.IsNull() {
+		return nil
+	}
+	switch {
+	case v.Type().Is(tftypes.String):
+		var s string
+		_ = v.As(&s)
+		return s
+	case v.Type().Is(tftypes.Bool):
+		var b bool
+		_ = v.As(&b)
+		return b
+	case v.Type().Is(tftypes.Object{}), v.Type().Is(tftypes.Map{}):
+		var m map[string]tftypes.Value
+		_ = v.As(&m)
+		out := map[string]any{}
+		for k, e := range m {
+			out[k] = testTerraformValueToAny(t, e)
+		}
+		return out
+	case v.Type().Is(tftypes.List{}):
+		var l []tftypes.Value
+		_ = v.As(&l)
+		out := []any{}
+		for _, e := range l {
+			out = append(out, testTerraformValueToAny(t, e))
+		}
+		return out
+	}
+	t.Fatalf("unsupported type %s", v.Type())
+	return nil
+}
+
+// testTerraformValueToAnyWithNumbers is testTerraformValueToAny for a state
+// whose only number is row_count, which it replaces with "<number>" (checked
+// separately).
+func testTerraformValueToAnyWithNumbers(t *testing.T, raw tftypes.Value) map[string]any {
+	t.Helper()
+	var attrs map[string]tftypes.Value
+	if err := raw.As(&attrs); err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]any{}
+	for name, v := range attrs {
+		if v.Type().Is(tftypes.Number) {
+			if v.IsNull() {
+				out[name] = nil
+			} else {
+				out[name] = "<number>"
+			}
+			continue
+		}
+		out[name] = testTerraformValueToAny(t, v)
+	}
+	return out
 }
