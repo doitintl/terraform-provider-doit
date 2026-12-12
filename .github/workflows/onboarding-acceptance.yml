@@ -82,10 +82,10 @@ jobs:
       # (generated_value_convert.go and acc_knownvalue_test.go across all
       # clouds; planmodifier_requires_replace_unless_case_only.go for Azure)
       # are listed explicitly. A new onboarding product adds its name to the
-      # each cloud. Code that nearly every change touches (provider.go,
-      # client.go, models/v2, api_problem.go) is left out on purpose: it would
-      # start a long run for almost every pull request. The weekly run covers a
-      # regression there.
+      # patterns of each cloud. Code that nearly every change touches
+      # (provider.go, client.go, models/v2, api_problem.go) is left out on
+      # purpose: it would start a long run for almost every pull request. The
+      # weekly run covers a regression there.
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         if: github.event_name == 'pull_request' || github.event_name == 'push'
