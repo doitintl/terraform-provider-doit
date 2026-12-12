@@ -21,7 +21,8 @@ func TestAccCloudconnectSupportedFeaturesDataSource_Basic(t *testing.T) {
 	resource.Test(t, resource.TestCase{ //nolint:paralleltest // sequential: shares TEST_AWS_ACCOUNT_ID
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck: func() {
-			testAccCloudconnectAwsAccount_preCheck(t)
+			testAccPreCheckFunc(t)()
+			requireAccTestVars(t, "TEST_AWS_ACCOUNT_ID", "TEST_AWS_ROLE_ARN")
 		},
 		TerraformVersionChecks: testAccTFVersionChecks,
 		Steps: []resource.TestStep{

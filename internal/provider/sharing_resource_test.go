@@ -2,7 +2,6 @@ package provider_test
 
 import (
 	"fmt"
-	"os"
 	"regexp"
 	"testing"
 
@@ -14,10 +13,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 )
-
-func testUser2() string {
-	return os.Getenv("TEST_USER_2")
-}
 
 // TestAccSharing_Basic creates a report and sets sharing permissions (owner + viewer),
 // then verifies no drift on re-apply.

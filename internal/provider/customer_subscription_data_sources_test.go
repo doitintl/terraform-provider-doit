@@ -336,7 +336,7 @@ func testAccCustomerSubscriptionNonScheduledChecks(entryType, resourceAddr strin
 // alerts, so the ID of a doit_alert is accepted.
 func TestAccCustomerSubscriptionDataSource_Alert(t *testing.T) {
 	n := acctest.RandInt()
-	config := testAccAlertMinimalConfig(n) + `
+	config := testAccCustomerSubscriptionAlertConfig(n) + `
 data "doit_customer_subscription" "test" {
   id = doit_alert.this.id
 }
@@ -361,7 +361,7 @@ data "doit_customer_subscription" "test" {
 // TestAccCustomerSubscriptionDataSource_Alert.
 func TestAccCustomerSubscriptionDataSource_Budget(t *testing.T) {
 	n := acctest.RandInt()
-	config := testAccBudget(n) + `
+	config := testAccCustomerSubscriptionBudgetConfig(n) + `
 data "doit_customer_subscription" "test" {
   id = doit_budget.this.id
 }
@@ -386,4 +386,53 @@ data "doit_customer_subscription" "test" {
 			},
 		},
 	})
+}
+
+func testAccCustomerSubscriptionAlertConfig(i int) string {
+	return fmt.Sprintf(`
+resource "doit_alert" "this" {
+  name = "test-alert-minimal-%d"
+  config = {
+    metric = {
+      type  = "basic"
+      value = "cost"
+    }
+    time_interval = "year"
+    value         = 500
+    operator      = "gt"
+  }
+}
+`, i)
+}
+
+func testAccCustomerSubscriptionBudgetConfig(i int) string {
+	return fmt.Sprintf(`
+%s
+
+resource "doit_budget" "this" {
+  name          = "test-min-%d"
+  amount        = 100
+  currency      = "EUR"
+  time_interval = "month"
+  scopes = [
+    {
+      type   = "allocation_rule"
+      id     = "allocation_rule"
+      mode   = "is"
+      values = ["%s"]
+    }
+  ]
+  alerts = [
+    { percentage = 50 }
+  ]
+  collaborators = [
+    {
+      "email" : "%s",
+      "role" : "owner"
+    },
+  ]
+  type          = "recurring"
+  start_period  = local.start_period
+}
+`, budgetStartPeriod(), i, testAttribution(), testUser())
 }

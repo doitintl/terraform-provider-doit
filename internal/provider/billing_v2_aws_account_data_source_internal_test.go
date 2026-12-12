@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -12,7 +11,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/path"
-	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
@@ -72,22 +70,6 @@ func testBillingAwsPendingDataSourceItem() map[string]any {
 		}},
 		"activate_time": nil,
 	}
-}
-
-// testDataSourceStateJSON renders the whole state as JSON for exact
-// comparisons.
-func testDataSourceStateJSON(t *testing.T, state tfsdk.State) string {
-	t.Helper()
-	return testJSON(t, testTerraformValueToAny(t, state.Raw))
-}
-
-func testJSON(t *testing.T, v any) string {
-	t.Helper()
-	b, err := json.MarshalIndent(v, "", "  ")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
 }
 
 // TestBillingV2AwsAccountDataSourceSchemaComputed: id is the only input; the

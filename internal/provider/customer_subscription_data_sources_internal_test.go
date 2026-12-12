@@ -4,10 +4,8 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"strings"
-	"sync"
 	"testing"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_customer_subscription"
@@ -18,41 +16,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
-
-// recordingServer answers every request through handler and records the query
-// of each one. It uses the in-memory test network: only a client built from
-// server.Client() can reach it, so the recorded calls are complete.
-type recordingServer struct {
-	*httptest.Server
-	mu      sync.Mutex
-	queries []url.Values
-	paths   []string
-}
-
-func newRecordingServer(t *testing.T, handler func(w http.ResponseWriter, q url.Values)) *recordingServer {
-	t.Helper()
-	rs := &recordingServer{}
-	rs.Server = httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		rs.mu.Lock()
-		rs.queries = append(rs.queries, r.URL.Query())
-		rs.paths = append(rs.paths, r.URL.Path)
-		rs.mu.Unlock()
-		w.Header().Set("Content-Type", "application/json")
-		handler(w, r.URL.Query())
-	}))
-	return rs
-}
-
-func (rs *recordingServer) calls() []url.Values {
-	rs.mu.Lock()
-	defer rs.mu.Unlock()
-	return append([]url.Values(nil), rs.queries...)
-}
-
-func writeJSON(w http.ResponseWriter, status int, body string) {
-	w.WriteHeader(status)
-	_, _ = w.Write([]byte(body))
-}
 
 // readCustomerSubscriptionDataSourceForTest runs Read on the singular data
 // source when plural is false, and on the plural one otherwise. Every

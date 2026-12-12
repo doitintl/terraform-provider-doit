@@ -2,7 +2,6 @@ package provider_test
 
 import (
 	"fmt"
-	"os"
 	"regexp"
 
 	"testing"
@@ -20,10 +19,6 @@ import (
 // testAllocPrefix is the namespace prefix for all test allocation names.
 // The sweep function deletes every allocation owned by TEST_USER.
 const testAllocPrefix = "tfacc"
-
-func testProject() string {
-	return os.Getenv("TEST_PROJECT")
-}
 
 func TestAccAllocation(t *testing.T) {
 	rName := acctest.RandomWithPrefix(testAllocPrefix)

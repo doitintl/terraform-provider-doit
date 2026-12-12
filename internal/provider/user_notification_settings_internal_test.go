@@ -87,15 +87,6 @@ func testInsights(t *testing.T, pillars, severities, providers types.List) resou
 	)
 }
 
-func testStrings(t *testing.T, values ...string) types.List {
-	t.Helper()
-	elements := make([]attr.Value, 0, len(values))
-	for _, v := range values {
-		elements = append(elements, types.StringValue(v))
-	}
-	return stringList(t, elements...)
-}
-
 // testMultiTypeResponse subscribes to one type of every shape and not to cost
 // anomalies.
 func testMultiTypeResponse() *models.UserNotification {

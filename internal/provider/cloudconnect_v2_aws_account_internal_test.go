@@ -154,14 +154,6 @@ func testCCV2StoredModel(t *testing.T, etag string) cloudconnectV2AwsAccountReso
 	return m
 }
 
-func summaries(diags diag.Diagnostics) []string {
-	var out []string
-	for _, d := range diags {
-		out = append(out, d.Severity().String()+": "+d.Summary())
-	}
-	return out
-}
-
 func TestCloudconnectV2AwsAccountSchema_CreateOnlyAttributesRequireReplace(t *testing.T) {
 	ctx := t.Context()
 	s := testCloudconnectV2AwsSchema(t)

@@ -73,15 +73,6 @@ func customerNotificationPlanFromResponse(t *testing.T, resp *models.CustomerNot
 	return plan
 }
 
-func stringListValues(t *testing.T, list types.List) []string {
-	t.Helper()
-	var out []string
-	if diags := list.ElementsAs(t.Context(), &out, false); diags.HasError() {
-		t.Fatalf("list: %v", diags)
-	}
-	return out
-}
-
 func TestMapCustomerNotificationToModel(t *testing.T) {
 	var state customerNotificationResourceModel
 	mustMapCustomerNotification(t, testCustomerNotificationResponse(), &state)

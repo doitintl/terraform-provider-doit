@@ -11,7 +11,6 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
@@ -326,48 +325,6 @@ func TestReportResourceDelete_NotFound(t *testing.T) {
 					hasError, tt.expectError, deleteResp.Diagnostics)
 			}
 		})
-	}
-}
-
-// getAttributeTypes returns attribute types from schema attributes.
-func getAttributeTypes(ctx context.Context, attrs map[string]schema.Attribute) map[string]tftypes.Type {
-	result := make(map[string]tftypes.Type)
-	for name, attr := range attrs {
-		result[name] = attr.GetType().TerraformType(ctx)
-	}
-	return result
-}
-
-// newTestState builds a state for r with the given top-level string attributes
-// set and every other attribute null.
-func newTestState(ctx context.Context, t *testing.T, r resource.Resource, values map[string]string) tfsdk.State {
-	t.Helper()
-
-	schemaResp := &resource.SchemaResponse{}
-	r.Schema(ctx, resource.SchemaRequest{}, schemaResp)
-	if schemaResp.Diagnostics.HasError() {
-		t.Fatalf("Failed to get schema: %v", schemaResp.Diagnostics)
-	}
-
-	stateValues := map[string]tftypes.Value{}
-	for name, attr := range schemaResp.Schema.Attributes {
-		if v, ok := values[name]; ok {
-			stateValues[name] = tftypes.NewValue(tftypes.String, v)
-			continue
-		}
-		stateValues[name] = tftypes.NewValue(attr.GetType().TerraformType(ctx), nil)
-	}
-	for name := range values {
-		if _, ok := schemaResp.Schema.Attributes[name]; !ok {
-			t.Fatalf("attribute %q is not in the schema", name)
-		}
-	}
-
-	return tfsdk.State{
-		Schema: schemaResp.Schema,
-		Raw: tftypes.NewValue(tftypes.Object{
-			AttributeTypes: getAttributeTypes(ctx, schemaResp.Schema.Attributes),
-		}, stateValues),
 	}
 }
 

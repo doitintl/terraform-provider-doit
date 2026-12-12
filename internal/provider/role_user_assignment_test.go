@@ -109,6 +109,14 @@ func deleteTestRole(t *testing.T, id string) {
 	}
 }
 
+func testAccRoleUserOnlyConfig(email string) string {
+	return fmt.Sprintf(`
+resource "doit_user" "test" {
+  email = %q
+}
+`, email)
+}
+
 func testAccRoleAssignedConfig(roleName, email string) string {
 	return fmt.Sprintf(`
 resource "doit_role" "test" {
@@ -338,12 +346,12 @@ func TestAccRole_RemovedFromConfigWhileAssigned(t *testing.T) {
 				Check:  testAccRoleCaptureID(assignedRoleAddr, &roleID),
 			},
 			{
-				Config: testAccUserBasic(email),
+				Config: testAccRoleUserOnlyConfig(email),
 				Check:  testAccRoleGone(t, &roleID),
 			},
 			// Drift check.
 			{
-				Config: testAccUserBasic(email),
+				Config: testAccRoleUserOnlyConfig(email),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
 				},

@@ -1,0 +1,198 @@
+package provider
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"reflect"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
+	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
+)
+
+// Shared helpers for unit tests across internal/provider.
+
+// assertJSONEqual compares v's JSON encoding with want, ignoring key order.
+func assertJSONEqual(t *testing.T, v any, want string) {
+	t.Helper()
+	gotBytes, err := json.Marshal(v)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	var got, exp any
+	if err := json.Unmarshal(gotBytes, &got); err != nil {
+		t.Fatalf("unmarshal got: %v", err)
+	}
+	if err := json.Unmarshal([]byte(want), &exp); err != nil {
+		t.Fatalf("unmarshal want: %v", err)
+	}
+	if !reflect.DeepEqual(got, exp) {
+		t.Errorf("JSON mismatch\n got: %s\nwant: %s", gotBytes, want)
+	}
+}
+
+func stringList(t *testing.T, elements ...attr.Value) types.List {
+	t.Helper()
+	l, diags := types.ListValue(types.StringType, elements)
+	if diags.HasError() {
+		t.Fatalf("list: %v", diags)
+	}
+	return l
+}
+
+func testStrings(t *testing.T, values ...string) types.List {
+	t.Helper()
+	elements := make([]attr.Value, 0, len(values))
+	for _, v := range values {
+		elements = append(elements, types.StringValue(v))
+	}
+	return stringList(t, elements...)
+}
+
+func stringListValues(t *testing.T, list types.List) []string {
+	t.Helper()
+	var out []string
+	if diags := list.ElementsAs(t.Context(), &out, false); diags.HasError() {
+		t.Fatalf("list: %v", diags)
+	}
+	return out
+}
+
+func assertSingleError(t *testing.T, diags diag.Diagnostics, summary, pathSuffix string) {
+	t.Helper()
+	if summary == "" {
+		if diags.HasError() {
+			t.Errorf("unexpected diagnostics: %v", diags)
+		}
+		return
+	}
+	if diags.ErrorsCount() != 1 {
+		t.Fatalf("errors = %d, want 1: %v", diags.ErrorsCount(), diags)
+	}
+	d := diags.Errors()[0]
+	if d.Summary() != summary {
+		t.Errorf("summary = %q, want %q", d.Summary(), summary)
+	}
+	withPath, ok := d.(diag.DiagnosticWithPath)
+	if !ok {
+		t.Fatalf("diagnostic has no path: %v", d)
+	}
+	if got := withPath.Path().String(); !strings.HasSuffix(got, pathSuffix) {
+		t.Errorf("path = %q, want suffix %q", got, pathSuffix)
+	}
+}
+
+// recordingServer answers every request through handler and records the query
+// of each one. It uses the in-memory test network: only a client built from
+// server.Client() can reach it, so the recorded calls are complete.
+type recordingServer struct {
+	*httptest.Server
+	mu      sync.Mutex
+	queries []url.Values
+	paths   []string
+}
+
+func newRecordingServer(t *testing.T, handler func(w http.ResponseWriter, q url.Values)) *recordingServer {
+	t.Helper()
+	rs := &recordingServer{}
+	rs.Server = httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rs.mu.Lock()
+		rs.queries = append(rs.queries, r.URL.Query())
+		rs.paths = append(rs.paths, r.URL.Path)
+		rs.mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		handler(w, r.URL.Query())
+	}))
+	return rs
+}
+
+func (rs *recordingServer) calls() []url.Values {
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	return append([]url.Values(nil), rs.queries...)
+}
+
+func writeJSON(w http.ResponseWriter, status int, body string) {
+	w.WriteHeader(status)
+	_, _ = w.Write([]byte(body))
+}
+
+// getAttributeTypes returns attribute types from schema attributes.
+func getAttributeTypes(ctx context.Context, attrs map[string]schema.Attribute) map[string]tftypes.Type {
+	result := make(map[string]tftypes.Type)
+	for name, attr := range attrs {
+		result[name] = attr.GetType().TerraformType(ctx)
+	}
+	return result
+}
+
+// newTestState builds a state for r with the given top-level string attributes
+// set and every other attribute null.
+func newTestState(ctx context.Context, t *testing.T, r resource.Resource, values map[string]string) tfsdk.State {
+	t.Helper()
+
+	schemaResp := &resource.SchemaResponse{}
+	r.Schema(ctx, resource.SchemaRequest{}, schemaResp)
+	if schemaResp.Diagnostics.HasError() {
+		t.Fatalf("Failed to get schema: %v", schemaResp.Diagnostics)
+	}
+
+	stateValues := map[string]tftypes.Value{}
+	for name, attr := range schemaResp.Schema.Attributes {
+		if v, ok := values[name]; ok {
+			stateValues[name] = tftypes.NewValue(tftypes.String, v)
+			continue
+		}
+		stateValues[name] = tftypes.NewValue(attr.GetType().TerraformType(ctx), nil)
+	}
+	for name := range values {
+		if _, ok := schemaResp.Schema.Attributes[name]; !ok {
+			t.Fatalf("attribute %q is not in the schema", name)
+		}
+	}
+
+	return tfsdk.State{
+		Schema: schemaResp.Schema,
+		Raw: tftypes.NewValue(tftypes.Object{
+			AttributeTypes: getAttributeTypes(ctx, schemaResp.Schema.Attributes),
+		}, stateValues),
+	}
+}
+
+func derefBool(b *bool) any {
+	if b == nil {
+		return "nil"
+	}
+	return *b
+}
+
+type resourceWithSchema interface {
+	Schema(context.Context, resource.SchemaRequest, *resource.SchemaResponse)
+}
+
+func resourceSchemaForTest(ctx context.Context, providerResource resourceWithSchema) schema.Schema {
+	var response resource.SchemaResponse
+	providerResource.Schema(ctx, resource.SchemaRequest{}, &response)
+	return response.Schema
+}
+
+func assertStringPtr(t *testing.T, label string, got, want *string) {
+	t.Helper()
+	switch {
+	case got == nil && want == nil:
+	case got == nil || want == nil:
+		t.Errorf("%s data_source = %v, want %v", label, got, want)
+	case *got != *want:
+		t.Errorf("%s data_source = %q, want %q", label, *got, *want)
+	}
+}

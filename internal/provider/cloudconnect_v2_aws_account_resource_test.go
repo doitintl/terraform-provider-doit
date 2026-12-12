@@ -23,7 +23,8 @@ const testCloudconnectV2AwsAddr = "doit_cloudconnect_v2_aws_account.this"
 
 func testAccCloudconnectV2AwsAccount_preCheck(t *testing.T) {
 	t.Helper()
-	testAccCloudconnectAwsAccount_preCheck(t)
+	testAccPreCheckFunc(t)()
+	requireAccTestVars(t, "TEST_AWS_ACCOUNT_ID", "TEST_AWS_ROLE_ARN")
 }
 
 func testAccCloudconnectV2AwsAccount_preCheckRealTimeData(t *testing.T) {

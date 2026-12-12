@@ -1,7 +1,6 @@
 package provider
 
 import (
-	"context"
 	"strings"
 	"testing"
 
@@ -9,7 +8,6 @@ import (
 	datasourceschema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
-	"github.com/hashicorp/terraform-plugin-framework/resource"
 	resourceschema "github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -295,16 +293,6 @@ func TestDeprecatedDimensionsTypeValidatorDataSourceSchemaWiring(t *testing.T) {
 			assertHasDeprecatedDimensionsTypeValidator(t, attribute.Validators, false)
 		}
 	})
-}
-
-type resourceWithSchema interface {
-	Schema(context.Context, resource.SchemaRequest, *resource.SchemaResponse)
-}
-
-func resourceSchemaForTest(ctx context.Context, providerResource resourceWithSchema) resourceschema.Schema {
-	var response resource.SchemaResponse
-	providerResource.Schema(ctx, resource.SchemaRequest{}, &response)
-	return response.Schema
 }
 
 func resourceStringAttributeAtPath(t *testing.T, attributes map[string]resourceschema.Attribute, attributePath string) resourceschema.StringAttribute {

@@ -130,21 +130,6 @@ func deleteBillingTestAccount(t *testing.T, server *httptest.Server) diag.Diagno
 	return resp.Diagnostics
 }
 
-func assertDistinctKeys(t *testing.T, keys []string, want int) {
-	t.Helper()
-	if len(keys) != want {
-		t.Fatalf("requests = %d, want %d", len(keys), want)
-	}
-	seen := map[string]bool{}
-	for _, key := range keys {
-		if key == "" || seen[key] {
-			t.Errorf("Idempotency-Keys = %v, want %d distinct non-empty keys", keys, want)
-			return
-		}
-		seen[key] = true
-	}
-}
-
 func TestBillingV2GcpAccountCreate_RetriesAccessNotPropagated(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		server, recorder := newOnboardingTestServer(t, map[string][]func(http.ResponseWriter){
