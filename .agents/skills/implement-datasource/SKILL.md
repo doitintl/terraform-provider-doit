@@ -125,7 +125,7 @@ if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
 
 The generated client only populates `JSON200` when the response `Content-Type` is JSON.
 
-This check only sees 2xx, 3xx, 404, 412 and 425: the provider's retry client turns every other status into an error (see [Statuses resource code can see](../implementation-conventions/SKILL.md#statuses-resource-code-can-see)). To give a hint for another status, read it from the error in the `err` branch: `asAPIError(err)` gives the status, and `problemFromError(err)` the Problem Details `Code` (see [Statuses resource code can see](../implementation-conventions/SKILL.md#statuses-resource-code-can-see)). Older code matches the message instead, the way `resultsTooLargeMarker` (`async_report.go`) handles a 413; that still works, but do not add new markers:
+This check only sees 2xx, 3xx, 404, 412 and 425: the provider's retry client turns every other status into an error (see [Statuses resource code can see](../implementation-conventions/SKILL.md#statuses-resource-code-can-see)). To give a hint for another status, read it from the error in the `err` branch: `asAPIError(err)` gives the status, and `problemFromError(err)` the Problem Details `Code` (see [Statuses resource code can see](../implementation-conventions/SKILL.md#statuses-resource-code-can-see)). Older code matches the message instead, the way `resultsTooLargeMarker` (`report_async.go`) handles a 413; that still works, but do not add new markers:
 
 ```go
 const invalidCursorMarker = "non-retryable error: 400"
@@ -158,7 +158,7 @@ data.Items = types.ListNull(elemType)
 
 ## Step 5: Register the Data Source
 
-Add to `provider.go` in the `DataSources()` method.
+Add to `provider_registry.go` in the `DataSources()` method.
 
 ## Step 6: Add Tests and Examples
 

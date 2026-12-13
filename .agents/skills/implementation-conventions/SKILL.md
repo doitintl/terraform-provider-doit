@@ -31,32 +31,52 @@ func NewLabelResource() resource.Resource {
 
 ## File Structure & Code Organization
 
-### Resource File Layout
-
-Every resource splits into two files:
+### Provider Core vs. Registration
 
 | File | Contents |
 |------|----------|
-| `<name>_resource.go` | Type/model declarations, interface checks, `NewXxxResource()`, `Configure`, `Metadata`, `Schema`, `ImportState`, `ConfigValidators`, CRUD methods |
-| `<name>.go` | `populateState`, `mapXxxToModel`, `overlayXxxComputedFields`, `toXxxRequest`, and any helper functions |
+| `provider.go` | Core provider plumbing only: `doitProvider`, `doitProviderModel`, `HostURL`, `New`, `Metadata`, `Schema`, `Configure` |
+| `provider_registry.go` | `(p *doitProvider) Resources(...)` and `(p *doitProvider) DataSources(...)` registration lists |
+| `provider_data.go` | `resourceClients`, `dataSourceClients`, and `clientsFromProviderData` helpers that extract `*apiClients` (defined in `client.go`) from `ProviderData` |
 
-Additional files as needed: `<name>_validator.go`, `<name>_state_upgrader.go`.
+Keeping entity registration out of `provider.go` ensures PRs that add a resource or data source never touch core provider plumbing.
+
+### Entity File Layout
+
+Every resource splits into two core files:
+
+| File | Contents |
+|------|----------|
+| `<entity>_resource.go` | Type/model declarations, interface checks, `NewXxxResource()`, `Configure`, `Metadata`, `Schema`, `ImportState`, `ConfigValidators`, `ModifyPlan`, CRUD methods |
+| `<entity>.go` | `populateState`, `mapXxxToModel`, `overlayXxxComputedFields`, `toXxxRequest`, and any helper functions |
 
 Data sources follow the same companion-file pattern when they have non-trivial helper functions:
 
 | File | Contents |
 |------|----------|
-| `<name>_data_source.go` | Type/model declarations, interface checks, `NewXxxDataSource()`, `Configure`, `Metadata`, `Schema`, Read method |
-| `<name>.go` | `mapXxxToModel` and any helper functions (shared with the resource if one exists) |
+| `<entity>_data_source.go` | Type/model declarations, interface checks, `NewXxxDataSource()`, `Configure`, `Metadata`, `Schema`, Read method |
+| `<entity>.go` | `mapXxxToModel` and any helper functions (shared with the resource if one exists) |
 
 Simple data sources that only do a few scalar assignments may keep mapping logic inline in Read.
 
+Additional entity-specific companion files are always prefixed with `<entity>_`:
+
+| Pattern | Contents |
+|---------|----------|
+| `<entity>_validator.go` | Entity-specific validators (always singular — never `*_validators.go`). When an entity has multiple validator files, name them `<entity>_<topic>_validator.go` (e.g. `allocation_rules_validator.go`, `report_comparative_sort_validator.go`). |
+| `<entity>_plan_modifiers.go` | Entity-specific plan modifiers (e.g. `budget_plan_modifiers.go`, `report_plan_modifiers.go`) |
+| `<entity>_state_upgrader.go` | Schema state upgraders (e.g. `budget_state_upgrader.go`) |
+| `<entity>_<topic>.go` | Other entity-specific companions (e.g. `report_async.go`, `report_config_omitted.go`, `allocation_splits.go`) |
+
 ### Shared Helpers
 
-A helper that more than one resource or data source family uses belongs in a shared file named after what it does, never in one entity's `<name>.go`, `_resource.go` or `_data_source.go`. A helper hidden in an entity file is hard to find, and an edit to that file silently changes every other entity that calls it. Before writing a helper, look for one in these files; when a second family starts using a helper from an entity file, move it here first.
+A helper that more than one resource or data source family uses belongs in a shared file named after what it does, never in one entity's `<entity>.go`, `_resource.go` or `_data_source.go`. A helper hidden in an entity file is hard to find, and an edit to that file silently changes every other entity that calls it. Before writing a helper, look for one in these files; when a second family starts using a helper from an entity file, move it here first.
 
-| File | Holds |
-|------|-------|
+| File / Pattern | Holds |
+|----------------|-------|
+| `planmodifier_<purpose>.go` | Shared attribute `planmodifier.*` implementations attached in `Schema()` (`planmodifier_null_on_config_null*.go`, `planmodifier_requires_replace_unless_case_only.go`) |
+| `modifyplan_<purpose>.go` | Shared resource `ModifyPlan` helpers taking `resource.ModifyPlanRequest` / `*resource.ModifyPlanResponse` (`modifyplan_requires_replace_when_cleared.go`, `modifyplan_set_nested.go`, `modifyplan_volatile.go`) |
+| `<topic>_validator.go` | Shared attribute validators (`date_validator.go`, `dimensions_type_validator.go`, `iso8601_duration_validator.go`, `rfc3339_validator.go`, `request_timeout_validator.go`) |
 | `mapping_helpers.go` | Generic API ↔ Terraform conversions: string lists, pointer slices, int/int64 pointers and nullables, case-preserving strings, object lists, Money attributes |
 | `time_helpers.go` | API timestamps → RFC 3339 strings |
 | `nullable_helpers.go` | `nullable.Nullable[T]` bridges (see [go-conventions](../go-conventions/SKILL.md#nullable-type-helpers-nullablenullablet)) |

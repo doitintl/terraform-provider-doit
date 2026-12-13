@@ -57,7 +57,7 @@ const (
 )
 
 // Async report operation polling. These bound how often the provider polls a
-// long-running report operation (see async_report.go), and are deliberately NOT
+// long-running report operation (see report_async.go), and are deliberately NOT
 // the retry constants in client.go: retryInitialInterval/maxRetryAfter (2s/60s)
 // are tuned for backing off a rate-limited request, and would both round the
 // API's own "Retry-After: 1" up to 2s and permit a 60s gap the API never asks

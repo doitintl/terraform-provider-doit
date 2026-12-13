@@ -80,7 +80,7 @@ Every resource must implement these in `<name>.go`:
 
 ## Step 5: Register the Resource
 
-Add to `provider.go` in the `Resources()` method.
+Add to `provider_registry.go` in the `Resources()` method.
 
 ## Step 6: Add Tests and Examples
 
@@ -276,7 +276,7 @@ if plan.Labels.IsNull() || (plan.Labels.IsKnown() && len(plan.Labels.Elements())
 | Import, has values         | n/a               | n/a                 | `["a"]`       | ✅      |
 | Explicit empty `[]`        | `[]` (plan)       | `[]` (plan wins)    | `[]`          | ✅      |
 
-> **Note on Computed-only fields:** The framework marks computed values unknown only when Terraform's proposed state differs from the prior state, and attribute plan modifiers run afterwards. An update caused only by a clearing modifier therefore plans volatile fields (`etag`, `update_time`) with their stored, known values. Keep the `IsUnknown()` guard in the overlay (it avoids "inconsistent result" errors on Update), but do not rely on the next Read to fix the value: state keeps the old `etag` after apply, and the next update without a refresh sends a stale `If-Match` and fails with 412. In `ModifyPlan`, call `planVolatileAttributesUnknownOnUpdate(ctx, req, resp, path.Root("etag"), path.Root("update_time"))` (`volatile_plan.go`) on every resource that has a clearing modifier and a volatile Computed-only attribute. Verify with an acceptance test that removes only the clearable attribute and asserts `plancheck.ExpectUnknownValue` on `etag` (see `TestAccServiceAccount_ClearOnlyUpdateRefreshesEtag`).
+> **Note on Computed-only fields:** The framework marks computed values unknown only when Terraform's proposed state differs from the prior state, and attribute plan modifiers run afterwards. An update caused only by a clearing modifier therefore plans volatile fields (`etag`, `update_time`) with their stored, known values. Keep the `IsUnknown()` guard in the overlay (it avoids "inconsistent result" errors on Update), but do not rely on the next Read to fix the value: state keeps the old `etag` after apply, and the next update without a refresh sends a stale `If-Match` and fails with 412. In `ModifyPlan`, call `planVolatileAttributesUnknownOnUpdate(ctx, req, resp, path.Root("etag"), path.Root("update_time"))` (`modifyplan_volatile.go`) on every resource that has a clearing modifier and a volatile Computed-only attribute. Verify with an acceptance test that removes only the clearable attribute and asserts `plancheck.ExpectUnknownValue` on `etag` (see `TestAccServiceAccount_ClearOnlyUpdateRefreshesEtag`).
 
 ```go
 // In overlayXxxComputedFields:
@@ -439,7 +439,7 @@ preserved and are correctly handled as Category B (see below).
 
 For these, force replacement when the attribute is removed from config, via
 `ResourceWithModifyPlan` + the `requiresReplaceWhenCleared` helper
-(`requires_replace_when_cleared.go`). Removing the block then destroys+recreates the
+(`modifyplan_requires_replace_when_cleared.go`). Removing the block then destroys+recreates the
 resource instead of drifting or hitting an API error:
 
 ```go
@@ -655,7 +655,7 @@ framework (v1.19) passes them the configuration and prior state of the element
 value into the plan. The clearing modifiers are safe, because the value they
 plan does not depend on the prior value.
 
-**1. ModifyPlan: `planSetNestedAttributesFromState`** (`set_nested_plan.go`).
+**1. ModifyPlan: `planSetNestedAttributesFromState`** (`modifyplan_set_nested.go`).
 Call it first in `ModifyPlan` of every resource with a set-nested attribute:
 
 ```go
