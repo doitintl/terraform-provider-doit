@@ -512,7 +512,7 @@ data "doit_report_query" "test" {
 // up and a generous read timeout is honored. Queries run asynchronously, so this
 // timeout bounds the whole poll loop — exceeding it cancels the operation. The
 // expiry path itself is covered deterministically by the unit tests in
-// async_report_test.go.
+// report_async_internal_test.go.
 func TestAccReportQueryDataSource_WithTimeout(t *testing.T) {
 	resource.ParallelTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,

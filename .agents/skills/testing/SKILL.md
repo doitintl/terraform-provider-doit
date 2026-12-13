@@ -91,7 +91,7 @@ See `.envrc.example` for the full list. Key variables:
 Tests of the onboarding resources and data sources (`doit_billing_*`, `doit_cloudconnect_*` of the v2 API) run apart from the main suite, because they use the credentials of another DoiT tenant (a direct customer; customers of a reseller get 403 on every billing route, and the Azure test tenant's role assignments carry this customer's binding) and can run long. Not every v2 API is onboarding: only the products named below run here. The convention, for a new cloud or test:
 
 - **Name:** `TestAccOnboarding<Cloud><Product><Name>`, with `<Cloud>` one of `Aws`, `Gcp`, `Azure` and `<Product>` `Billing` or `Cloudconnect`, for example `TestAccOnboardingAzureCloudconnectManagementGroup_Basic`. `make testacc-onboarding CLOUD=aws|gcp|azure|all` (default `all`) and the workflow select tests by the prefix and the cloud.
-- **File names:** the workflow's path filter works from names, so a new cloud-specific file needs no edit there: the files of a resource or data source are `<product>_v2_<cloud>_...` (`billing_v2_aws_account.go`; the generator names the generated package after the resource) and must not hold helpers referenced by other clouds. Code shared across clouds of an onboarding product lives in `<product>_v2.go` (`billing_v2.go`, `cloudconnect_v2.go`) or `cloudconnect_v2_requirements.go` (listed in `onboarding-acceptance.yml`'s `shared` filter), and shared onboarding test code starts with `onboarding_` (which `tests.yml` excludes from the main acceptance suite). General provider helpers heavily used by onboarding (`generated_value_convert.go` and `acc_knownvalue_test.go` across all clouds, `planmodifier_requires_replace_unless_case_only.go` for Azure) keep general provider filenames and are listed explicitly in `onboarding-acceptance.yml`. `v2` alone does not mean onboarding. A new onboarding product adds its name to the patterns of each cloud in the filter.
+- **File names:** the workflow's path filter works from names, so a new cloud-specific file needs no edit there: the files of a resource or data source are `<product>_v2_<cloud>_...` (`billing_v2_aws_account.go`; the generator names the generated package after the resource) and must not hold helpers referenced by other clouds. Code shared across clouds of an onboarding product lives in `<product>_v2.go` (`billing_v2.go`, `cloudconnect_v2.go`) or `cloudconnect_v2_requirements.go` (listed in `onboarding-acceptance.yml`'s `shared` filter), and shared onboarding test code starts with `onboarding_` (which `tests.yml` excludes from the main acceptance suite). General provider helpers heavily used by onboarding (`generated_value_convert.go`, `acc_knownvalue_test.go`, and `acc_list_pagination_test.go` across all clouds, `planmodifier_requires_replace_unless_case_only.go` for Azure) keep general provider filenames and are listed explicitly in `onboarding-acceptance.yml`. `v2` alone does not mean onboarding. A new onboarding product adds its name to the patterns of each cloud in the filter.
 - **PreCheck:** `testAccOnboardingPreCheck(t, "<Cloud>", "TEST_..._VAR", ...)` (`onboarding_acc_test.go`), not `testAccPreCheckFunc`. It skips unless `TEST_ONBOARDING` is set (the make target and the workflow set it), fails if the test name does not follow the prefix, and skips on a missing variable locally but fails in CI (`CI=true`). The make target clears every `TEST_AWS_*`, `TEST_AZURE_*` and `TEST_GCP_*` variable that `.envrc.local` or the shell defines before it reads `.envrc.onboarding`, so a variable missing there skips the test and never runs it against the main suite's fixture.
 - **Variables:** read from `.envrc.onboarding` locally (see `.envrc.example`) and from the `billing-onboarding` GitHub environment in CI. The environment holds `ONBOARDING_API_TOKEN` (secret) and `ONBOARDING_HOST` (variable), which the workflow passes to the tests as `DOIT_API_TOKEN` and `DOIT_HOST`, so they need no second provider configuration. The GCP job uses `ONBOARDING_GCP_API_TOKEN` instead of `ONBOARDING_API_TOKEN`: its fixture lives in another tenant (see the top of the workflow). They are not named `DOIT_API_TOKEN`/`DOIT_HOST` because a secret that the environment lacks resolves to the repository's of that name, the main tenant's, and the tests would run against the wrong tenant. A cloud's variables are also added to the `Run Onboarding Acceptance Tests` step in `.github/workflows/onboarding-acceptance.yml`. A variable whose name the repository also defines (`TEST_AZURE_*` belong to the main suite's data source tests) is stored in the environment as `ONBOARDING_<name>` (`ONBOARDING_AZURE_TENANT_ID`) and mapped in that step: an environment that lacks a variable resolves to the repository's of the same name, which would be the wrong fixture.
 - **No sweeper:** the target leaves `TF_ACC_SWEEP` unset, because the sweeper deletes allocations of `TEST_USER` on the main tenant. Reruns are limited to one (`--rerun-fails=1`) because a rerun of a long test is expensive.
@@ -102,7 +102,7 @@ Tests of the onboarding resources and data sources (`doit_billing_*`, `doit_clou
 ## Unit Tests (run these too — CI does)
 
 `make testacc` automatically runs acceptance tests using `-run '^TestAcc'`,
-skipping the package's unit tests (`*_internal_test.go` and other non-`TestAcc` tests).
+skipping the package's unit tests (`*_internal_test.go`).
 `make testacc-run TEST=...` forwards your specific test regex (`-run '$(value TEST)'`, so `$` anchors are preserved).
 The unit suite (`make test`) runs in a hermetic cleanroom environment where all
 credentials and `TF_ACC` are explicitly cleared. CI runs both `make test` (credential-free)
@@ -142,7 +142,7 @@ grep -rn "NewConfigValue(" internal/provider/   # update each (incl. *_test.go)
 
 ### Unit Test HTTP Mocking with `httptest.NewTestServer`
 
-When writing unit tests that mock DoiT API responses (e.g. `*_internal_test.go`, `delete_notfound_test.go`):
+When writing unit tests that mock DoiT API responses (e.g. `*_internal_test.go`):
 
 1. **Always use `httptest.NewTestServer(t, handler)`** instead of `httptest.NewServer(handler)` to use the in-memory fake network and avoid OS TCP port allocations. Server cleanup is handled automatically, so **never add `defer server.Close()`** — see the rules below for why it is actively harmful inside a bubble.
 2. **Always pass `models.WithHTTPClient(server.Client())`** when instantiating the generated client (`models.NewClientWithResponses`). Because `NewTestServer` does not bind a local TCP port, failing to pass `server.Client()` will cause connection errors.
@@ -261,9 +261,9 @@ Rules that matter:
 - Real network I/O is not durably blocking. Keep the server, client, and system
   under test entirely inside the bubble.
 
-Reference examples: `internal/provider/async_report_test.go` drives a full
+Reference examples: `internal/provider/report_async_internal_test.go` drives a full
 submit/poll/cancel cycle across minutes of virtual time in milliseconds, and
-`internal/provider/timeout_test.go` asserts the retry client's behavior at the
+`internal/provider/timeout_internal_test.go` asserts the retry client's behavior at the
 shipped timeout and backoff constants.
 
 ---
@@ -330,7 +330,7 @@ The shared rows check pagination only. Mapping, filters and anything specific to
 The live tenant hides branches: an endpoint whose `rowCount` is optional may send it on every request, so the fallback never runs live.
 
 - A helper that sizes the fixture (to skip a pagination test on a small tenant) requests the threshold it needs as `maxResults` and reports whether the count came from the API. One item with a `len(items)` fallback can never reach a threshold of 2. Test the helper against a fake server, with and without `rowCount`.
-- An assertion on `row_count` depends on the kind. With an API total, every read reports the same total. Without one, each read reports its own item count, so a `max_results = 1` read and a read from its `page_token` differ. Put the check in a function and cover both branches with a table test. `extended_metrics_row_count_probe_test.go` and `TestExtendedMetricsDataSourceRowCountFallbackDiffersBetweenReads` show the pattern.
+- An assertion on `row_count` depends on the kind. With an API total, every read reports the same total. Without one, each read reports its own item count, so a `max_results = 1` read and a read from its `page_token` differ. Put the check in a function and cover both branches with a table test. `extended_metrics_row_count_probe_internal_test.go` and `TestExtendedMetricsDataSourceRowCountFallbackDiffersBetweenReads` show the pattern.
 - A chained read in a test config is safe only when the test skips on a tenant whose first page is also its last; see [Examples that chain `page_token`](../implement-datasource/SKILL.md#examples-that-chain-page_token).
 
 ### Measuring a cached endpoint
@@ -483,7 +483,7 @@ Assert set contents with `knownvalue.SetExact` / `knownvalue.SetPartial` of
 `knownvalue.ObjectPartial` checks: elements have no index for `tfjsonpath`.
 
 For unit tests of the planner itself, build `tftypes` values for config, plan and
-state as in `set_nested_plan_internal_test.go`. The planned value must be what
+state as in `modifyplan_set_nested_internal_test.go`. The planned value must be what
 the framework produces: Computed attributes the config leaves null are unknown.
 Cover every element order and elements that overlap in omitted or unknown values
 (see [Unit tests for plan helpers](#unit-tests-for-plan-helpers)).
@@ -548,9 +548,12 @@ func createRulesValue(ctx context.Context, spec ruleSpec) resource_allocation.Ru
 }
 ```
 
-### File Naming
+### File Naming (`_internal_test.go` vs `_test.go`)
 
-Test files for internal validators use the `_internal_test.go` suffix.
+`internal/provider/` enforces a strict filename boundary between unit tests and acceptance tests (guarded by `TestTestFileSeparation` in `test_conventions_internal_test.go`):
+
+- **`*_internal_test.go` — unit tests only:** Every non-`TestAcc*` `Test*` function (including `resource.UnitTest` tests, validator tests, and unit tests of acceptance-test helpers) MUST live in a `*_internal_test.go` file. Never place `TestAcc*` functions or helpers called by acceptance tests in `*_internal_test.go`, so touching any `*_internal_test.go` file requires zero acceptance test runs. Companion filenames mirror their production file (e.g., `report_async.go` → `report_async_internal_test.go`, `customer_validator.go` → `customer_validator_internal_test.go`, `modifyplan_set_nested.go` → `modifyplan_set_nested_internal_test.go`). Unit tests of unexported `package provider_test` acceptance helpers may declare `package provider_test` inside a `*_internal_test.go` file.
+- **Non-`_internal_test.go` `*_test.go` — acceptance tests and shared acceptance helpers only:** Must define only `TestAcc*` test functions (plus `TestMain` solely in `provider_test.go`) or helper-only files (`acc_fixtures_test.go`, `acc_knownvalue_test.go`, `acc_list_pagination_test.go`, `onboarding_acc_test.go`, `export_test.go`). Never mix unit tests into acceptance test files.
 
 ---
 

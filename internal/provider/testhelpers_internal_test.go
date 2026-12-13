@@ -13,14 +13,20 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 // Shared helpers for unit tests across internal/provider.
+
+var testUnitProvidersProtoV6Factories = map[string]func() (tfprotov6.ProviderServer, error){
+	"doit": providerserver.NewProtocol6WithError(New("dev")()),
+}
 
 // assertJSONEqual compares v's JSON encoding with want, ignoring key order.
 func assertJSONEqual(t *testing.T, v any, want string) {

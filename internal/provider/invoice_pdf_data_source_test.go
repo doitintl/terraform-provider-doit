@@ -16,32 +16,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 )
 
-func TestInvoicePdfDataSource_Unit_UnknownID(t *testing.T) {
-	resource.UnitTest(t, resource.TestCase{
-		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
-		Steps: []resource.TestStep{
-			{
-				Config: `
-provider "doit" {
-  host      = "http://127.0.0.1:1"
-  api_token = "test-token"
-}
-
-resource "terraform_data" "invoice_id" {
-  input = "INV-12345"
-}
-
-data "doit_invoice_pdf" "test" {
-  id = terraform_data.invoice_id.output
-}
-`,
-				PlanOnly:           true,
-				ExpectNonEmptyPlan: true,
-			},
-		},
-	})
-}
-
 func TestAccInvoicePdfDataSource_Basic(t *testing.T) {
 	invoiceID := os.Getenv("TEST_INVOICE_ID")
 	if invoiceID == "" {

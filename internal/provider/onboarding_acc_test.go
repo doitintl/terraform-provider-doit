@@ -33,8 +33,8 @@ import (
 //   - onboarding_...: shared onboarding test code (excluded from tests.yml's
 //     main acceptance suite).
 //
-// General provider helpers heavily used by onboarding (generated_value_convert.go
-// and acc_knownvalue_test.go across all clouds,
+// General provider helpers heavily used by onboarding (generated_value_convert.go,
+// acc_knownvalue_test.go and acc_list_pagination_test.go across all clouds,
 // planmodifier_requires_replace_unless_case_only.go for Azure) use general
 // provider filenames and are listed explicitly in onboarding-acceptance.yml. "v2" alone says nothing: other v2 APIs are not
 // onboarding and run in the main suite. Name new onboarding files accordingly,
