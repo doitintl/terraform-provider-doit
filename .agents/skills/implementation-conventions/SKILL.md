@@ -37,7 +37,7 @@ func NewLabelResource() resource.Resource {
 |------|----------|
 | `provider.go` | Core provider plumbing only: `doitProvider`, `doitProviderModel`, `HostURL`, `New`, `Metadata`, `Schema`, `Configure` |
 | `provider_registry.go` | `(p *doitProvider) Resources(...)` and `(p *doitProvider) DataSources(...)` registration lists |
-| `provider_data.go` | Shared `*apiClients` bundle and `resourceClients` / `dataSourceClients` helpers |
+| `provider_data.go` | `resourceClients`, `dataSourceClients`, and `clientsFromProviderData` helpers that extract `*apiClients` (defined in `client.go`) from `ProviderData` |
 
 Keeping entity registration out of `provider.go` ensures PRs that add a resource or data source never touch core provider plumbing.
 
