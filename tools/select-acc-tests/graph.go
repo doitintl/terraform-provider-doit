@@ -130,6 +130,8 @@ type RepoGraph struct {
 	FileDecls map[string][]DeclSpan
 	// FileImportBlocks maps repo-relative Go path -> full import GenDecl line ranges.
 	FileImportBlocks map[string][]LineRange
+	// FileRawStringSpans maps repo-relative Go path -> multiline raw string literal line ranges.
+	FileRawStringSpans map[string][]LineRange
 	// FileCodeLines maps repo-relative Go path -> set of 1-based lines containing non-comment Go tokens (or compiler directives).
 	FileCodeLines map[string]map[int]bool
 	// FileImports maps repo-relative Go path -> local import alias -> full import path.
@@ -154,8 +156,12 @@ type RepoGraph struct {
 	OnboardingCloudsByEntity map[string]map[string]bool
 	// OnboardingTestFiles maps onboarding test file path -> source text and covered clouds.
 	OnboardingTestFiles map[string]onboardingTestFile
-	// InitNodes records all package initializer node IDs (func init()).
+	// InitNodes records all package initializer node IDs (func init() and unreferenced/blank executable var initializers).
 	InitNodes map[string]bool
+	// ExecVarNodes records named package var nodes with executable initializer calls.
+	ExecVarNodes map[string]bool
+	// inheritedConstEdges stores (precedingConstNodeID, inheritingConstNodeID) pairs.
+	inheritedConstEdges [][2]string
 	// TotalMainTests is the total number of non-onboarding TestAcc* functions in internal/provider.
 	TotalMainTests int
 
@@ -175,6 +181,7 @@ func buildRepoGraph(repoDir string) (*RepoGraph, error) {
 		RepoDir:                   repoDir,
 		FileDecls:                 make(map[string][]DeclSpan),
 		FileImportBlocks:          make(map[string][]LineRange),
+		FileRawStringSpans:        make(map[string][]LineRange),
 		FileCodeLines:             make(map[string]map[int]bool),
 		FileImports:               make(map[string]map[string]string),
 		Entities:                  make(map[string]EntityInfo),
@@ -185,6 +192,7 @@ func buildRepoGraph(repoDir string) (*RepoGraph, error) {
 		OnboardingCloudsByEntity:  make(map[string]map[string]bool),
 		OnboardingTestFiles:       make(map[string]onboardingTestFile),
 		InitNodes:                 make(map[string]bool),
+		ExecVarNodes:              make(map[string]bool),
 		DeclaredSymbols: map[string]map[string]bool{
 			"models":        make(map[string]bool),
 			"models/v2":     make(map[string]bool),
@@ -257,7 +265,9 @@ func buildRepoGraph(repoDir string) (*RepoGraph, error) {
 
 	// Pass 1: Index declared symbols, line spans, code lines, and imports.
 	for _, pf := range files {
-		g.FileCodeLines[pf.relPath] = scanCodeLines(pf.src)
+		codeLines, rawSpans := scanCodeLines(pf.src)
+		g.FileCodeLines[pf.relPath] = codeLines
+		g.FileRawStringSpans[pf.relPath] = rawSpans
 		g.FileImports[pf.relPath] = pf.imports
 		fileDecls := g.indexFileDeclarations(pf, knownStructs[pf.pkg])
 		decls = append(decls, fileDecls...)
@@ -368,14 +378,16 @@ func isTrackedInternalPkg(impPath string) bool {
 }
 
 // scanCodeLines returns the set of 1-based line numbers containing at least one
-// non-comment Go token or a Go compiler directive comment (//go: or // +build).
-func scanCodeLines(src []byte) map[int]bool {
+// non-comment Go token or a Go compiler directive comment (//go: or // +build),
+// along with line ranges of multiline raw string literals.
+func scanCodeLines(src []byte) (map[int]bool, []LineRange) {
 	fset := token.NewFileSet()
 	tf := fset.AddFile("", fset.Base(), len(src))
 	var s scanner.Scanner
 	s.Init(tf, src, nil, scanner.ScanComments)
 
 	codeLines := make(map[int]bool)
+	var rawSpans []LineRange
 	for {
 		pos, tok, lit := s.Scan()
 		if tok == token.EOF {
@@ -398,12 +410,15 @@ func scanCodeLines(src []byte) map[int]bool {
 		endLine := startLine
 		if strings.Contains(lit, "\n") {
 			endLine += strings.Count(lit, "\n")
+			if tok == token.STRING && strings.HasPrefix(lit, "`") && endLine > startLine {
+				rawSpans = append(rawSpans, LineRange{StartLine: startLine, EndLine: endLine})
+			}
 		}
 		for ln := startLine; ln <= endLine; ln++ {
 			codeLines[ln] = true
 		}
 	}
-	return codeLines
+	return codeLines, rawSpans
 }
 
 func isDirectiveComment(lit string) bool {
@@ -579,11 +594,28 @@ func (g *RepoGraph) indexFileDeclarations(pf *parsedFile, knownStructs map[strin
 			case token.CONST, token.VAR:
 				if d.Tok == token.CONST && declUsesIota(d) {
 					var targets []string
+					var lastType ast.Expr
+					var lastValues []ast.Expr
+					var prevTargets []string
 					for _, spec := range d.Specs {
 						vs, ok := spec.(*ast.ValueSpec)
 						if !ok {
 							continue
 						}
+						evalSpec := vs
+						inherited := false
+						if len(vs.Values) > 0 {
+							lastType = vs.Type
+							lastValues = vs.Values
+						} else if len(lastValues) > 0 {
+							inherited = true
+							evalSpec = &ast.ValueSpec{
+								Names:  vs.Names,
+								Type:   lastType,
+								Values: lastValues,
+							}
+						}
+						var curTargets []string
 						for _, name := range vs.Names {
 							if name.Name == "_" {
 								continue
@@ -591,16 +623,25 @@ func (g *RepoGraph) indexFileDeclarations(pf *parsedFile, knownStructs map[strin
 							nodeID := pf.pkg + ":" + name.Name
 							g.DeclaredSymbols[pf.pkg][name.Name] = true
 							targets = append(targets, nodeID)
+							curTargets = append(curTargets, nodeID)
 							out = append(out, parsedDecl{
 								pkg:     pf.pkg,
 								relPath: pf.relPath,
 								nodeID:  nodeID,
-								node:    vs,
+								node:    evalSpec,
 								imports: pf.imports,
 								dotImps: pf.dotImps,
 								hasV1:   pf.hasV1,
 								hasV2:   pf.hasV2,
 							})
+							if inherited {
+								for _, prevID := range prevTargets {
+									g.inheritedConstEdges = append(g.inheritedConstEdges, [2]string{prevID, nodeID})
+								}
+							}
+						}
+						if len(curTargets) > 0 {
+							prevTargets = curTargets
 						}
 					}
 					if len(targets) > 0 {
@@ -614,6 +655,9 @@ func (g *RepoGraph) indexFileDeclarations(pf *parsedFile, knownStructs map[strin
 					continue
 				}
 
+				var lastConstType ast.Expr
+				var lastConstValues []ast.Expr
+				var prevConstTargets []string
 				for _, spec := range d.Specs {
 					vs, ok := spec.(*ast.ValueSpec)
 					if !ok {
@@ -626,6 +670,24 @@ func (g *RepoGraph) indexFileDeclarations(pf *parsedFile, knownStructs map[strin
 						endLine = pf.fset.Position(d.End()).Line
 					}
 
+					evalSpec := vs
+					inheritedConst := false
+					if d.Tok == token.CONST {
+						if len(vs.Values) > 0 {
+							lastConstType = vs.Type
+							lastConstValues = vs.Values
+						} else if len(lastConstValues) > 0 {
+							inheritedConst = true
+							evalSpec = &ast.ValueSpec{
+								Names:  vs.Names,
+								Type:   lastConstType,
+								Values: lastConstValues,
+							}
+						}
+					}
+
+					execVar := d.Tok == token.VAR && hasExecutableCallExpr(vs.Values)
+
 					var targets []string
 					for _, name := range vs.Names {
 						if name.Name == "_" {
@@ -634,16 +696,27 @@ func (g *RepoGraph) indexFileDeclarations(pf *parsedFile, knownStructs map[strin
 						nodeID := pf.pkg + ":" + name.Name
 						g.DeclaredSymbols[pf.pkg][name.Name] = true
 						targets = append(targets, nodeID)
+						if execVar {
+							g.ExecVarNodes[nodeID] = true
+						}
 						out = append(out, parsedDecl{
 							pkg:     pf.pkg,
 							relPath: pf.relPath,
 							nodeID:  nodeID,
-							node:    vs,
+							node:    evalSpec,
 							imports: pf.imports,
 							dotImps: pf.dotImps,
 							hasV1:   pf.hasV1,
 							hasV2:   pf.hasV2,
 						})
+						if inheritedConst {
+							for _, prevID := range prevConstTargets {
+								g.inheritedConstEdges = append(g.inheritedConstEdges, [2]string{prevID, nodeID})
+							}
+						}
+					}
+					if d.Tok == token.CONST && len(targets) > 0 {
+						prevConstTargets = targets
 					}
 
 					if len(targets) > 0 {
@@ -654,12 +727,28 @@ func (g *RepoGraph) indexFileDeclarations(pf *parsedFile, knownStructs map[strin
 							Targets:   targets,
 						})
 					} else {
-						// Blank var (e.g. var _ resource.Resource = (*alertResource)(nil))
+						blankTargets := extractBlankVarRefs(pf.pkg, vs)
+						if execVar {
+							initID := fmt.Sprintf("%s:varinit#%s:%d", pf.pkg, pf.relPath, startLine)
+							g.InitNodes[initID] = true
+							blankTargets = append(blankTargets, initID)
+							out = append(out, parsedDecl{
+								pkg:     pf.pkg,
+								relPath: pf.relPath,
+								nodeID:  initID,
+								node:    vs,
+								imports: pf.imports,
+								dotImps: pf.dotImps,
+								hasV1:   pf.hasV1,
+								hasV2:   pf.hasV2,
+							})
+						}
+						// Blank var (e.g. var _ resource.Resource = (*alertResource)(nil) or var _ = register())
 						g.FileDecls[pf.relPath] = append(g.FileDecls[pf.relPath], DeclSpan{
 							StartLine: startLine,
 							EndLine:   endLine,
 							Kind:      DeclKindBlankVar,
-							Targets:   extractBlankVarRefs(pf.pkg, vs),
+							Targets:   blankTargets,
 						})
 					}
 				}
@@ -683,6 +772,49 @@ func declUsesIota(d *ast.GenDecl) bool {
 		return true
 	})
 	return found
+}
+
+func hasExecutableCallExpr(exprs []ast.Expr) bool {
+	found := false
+	for _, e := range exprs {
+		ast.Inspect(e, func(n ast.Node) bool {
+			if found {
+				return false
+			}
+			call, ok := n.(*ast.CallExpr)
+			if !ok {
+				return true
+			}
+			if !isTypeConversionFun(call.Fun) {
+				found = true
+				return false
+			}
+			return true
+		})
+	}
+	return found
+}
+
+func isTypeConversionFun(fun ast.Expr) bool {
+	switch t := fun.(type) {
+	case *ast.ParenExpr:
+		switch inner := t.X.(type) {
+		case *ast.StarExpr, *ast.ArrayType, *ast.MapType, *ast.ChanType, *ast.StructType, *ast.InterfaceType, *ast.FuncType:
+			return true
+		default:
+			return isTypeConversionFun(inner)
+		}
+	case *ast.ArrayType, *ast.MapType, *ast.ChanType, *ast.StructType, *ast.InterfaceType, *ast.FuncType:
+		return true
+	case *ast.Ident:
+		switch t.Name {
+		case "any", "bool", "byte", "complex64", "complex128", "error",
+			"float32", "float64", "int", "int8", "int16", "int32", "int64",
+			"rune", "string", "uint", "uint8", "uint16", "uint32", "uint64", "uintptr":
+			return true
+		}
+	}
+	return false
 }
 
 func extractBlankVarRefs(pkg string, vs *ast.ValueSpec) []string {
@@ -878,7 +1010,7 @@ func (g *RepoGraph) indexTestsAndOnboardingClouds(files []*parsedFile) {
 	// First pass: collect all TestAcc* functions and track which clouds each onboarding test file covers.
 	fileClouds := make(map[string]map[string]bool)
 	for _, pf := range files {
-		if pf.pkg != "provider_test" {
+		if !strings.HasSuffix(pf.relPath, "_test.go") || (pf.pkg != "provider_test" && pf.pkg != "provider") {
 			continue
 		}
 		for _, decl := range pf.file.Decls {
@@ -890,7 +1022,7 @@ func (g *RepoGraph) indexTestsAndOnboardingClouds(files []*parsedFile) {
 			if !strings.HasPrefix(name, "TestAcc") {
 				continue
 			}
-			nodeID := "provider_test:" + name
+			nodeID := pf.pkg + ":" + name
 
 			if m := onboardingTestRe.FindStringSubmatch(name); m != nil {
 				cloud := strings.ToLower(m[1])
@@ -1035,6 +1167,18 @@ func (g *RepoGraph) buildEdges(files []*parsedFile, decls []parsedDecl, knownStr
 		g.extractDeclRefs(d, knownStructs[d.pkg])
 	}
 
+	// 2b. Inherited constant expression dependencies (preceding constant -> inheriting constant).
+	for _, edge := range g.inheritedConstEdges {
+		g.addEdge(edge[0], edge[1])
+	}
+
+	// 2c. Named package vars with executable initializers that have no callers act as init roots.
+	for nodeID := range g.ExecVarNodes {
+		if len(g.RevEdges[nodeID]) == 0 {
+			g.InitNodes[nodeID] = true
+		}
+	}
+
 	// 3. Blank var spans in files (e.g. var _ iface = (*alertResource)(nil)) and blank imports.
 	for _, pf := range files {
 		for _, span := range g.FileDecls[pf.relPath] {
@@ -1093,6 +1237,12 @@ func (g *RepoGraph) extractDeclRefs(d parsedDecl, pkgStructs map[string]bool) {
 			}
 			return
 
+		case *ast.Field:
+			if node.Type != nil {
+				walk(node.Type)
+			}
+			return
+
 		case *ast.Ident:
 			if g.DeclaredSymbols[d.pkg][node.Name] {
 				g.addEdge(d.pkg+":"+node.Name, d.nodeID)
@@ -1105,7 +1255,7 @@ func (g *RepoGraph) extractDeclRefs(d parsedDecl, pkgStructs map[string]bool) {
 				return true
 			}
 			switch child.(type) {
-			case *ast.SelectorExpr, *ast.CompositeLit, *ast.Ident:
+			case *ast.SelectorExpr, *ast.CompositeLit, *ast.Field, *ast.Ident:
 				walk(child)
 				return false
 			default:

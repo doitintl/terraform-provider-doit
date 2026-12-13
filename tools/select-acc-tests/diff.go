@@ -39,6 +39,29 @@ type FileDiff struct {
 	Hunks    []DiffHunk
 }
 
+func validateHeadMatchesWorktree(repoDir, head string) error {
+	headSHA, err := runGit(repoDir, "rev-parse", "--verify", head+"^{commit}")
+	if err != nil {
+		return fmt.Errorf("resolving -head %q: %w", head, err)
+	}
+	curSHA, err := runGit(repoDir, "rev-parse", "--verify", "HEAD^{commit}")
+	if err != nil {
+		return fmt.Errorf("resolving checked-out HEAD: %w", err)
+	}
+	if strings.TrimSpace(headSHA) != strings.TrimSpace(curSHA) {
+		return fmt.Errorf("-head %q (%s) does not match checked-out HEAD (%s)", head, strings.TrimSpace(headSHA), strings.TrimSpace(curSHA))
+	}
+	dirty, err := runGit(repoDir, "-c", "core.quotepath=false", "status", "--porcelain", "--",
+		"internal/", "go.mod", "go.sum", "GNUmakefile", ".github/workflows/", "main.go")
+	if err != nil {
+		return fmt.Errorf("checking working tree status: %w", err)
+	}
+	if strings.TrimSpace(dirty) != "" {
+		return fmt.Errorf("working tree has uncommitted changes while -head %q is set", head)
+	}
+	return nil
+}
+
 func loadGitDiff(repoDir, base, head string, twoDot bool) ([]FileDiff, error) {
 	var diffArgs []string
 	if head != "" {
@@ -46,7 +69,11 @@ func loadGitDiff(repoDir, base, head string, twoDot bool) ([]FileDiff, error) {
 		if twoDot {
 			sep = ".."
 		}
-		diffArgs = []string{"-C", repoDir, "-c", "core.quotepath=false", "diff", "-U0", "--no-renames", base + sep + head}
+		diffArgs = []string{
+			"-C", repoDir, "-c", "core.quotepath=false",
+			"diff", "-U0", "--no-renames", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/",
+			base + sep + head,
+		}
 	} else {
 		mergeBaseOut, err := runGit(repoDir, "merge-base", base, "HEAD")
 		if err != nil {
@@ -56,7 +83,11 @@ func loadGitDiff(repoDir, base, head string, twoDot bool) ([]FileDiff, error) {
 		if mergeBase == "" {
 			return nil, fmt.Errorf("empty merge-base between %q and HEAD", base)
 		}
-		diffArgs = []string{"-C", repoDir, "-c", "core.quotepath=false", "diff", "-U0", "--no-renames", mergeBase}
+		diffArgs = []string{
+			"-C", repoDir, "-c", "core.quotepath=false",
+			"diff", "-U0", "--no-renames", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/",
+			mergeBase,
+		}
 	}
 
 	rawDiff, err := runGitRaw(diffArgs...)
@@ -123,6 +154,7 @@ func parseUnifiedDiff(raw string) ([]FileDiff, error) {
 	var diffs []FileDiff
 	var cur *FileDiff
 	var curHunk *DiffHunk
+	var remOld, remNew int
 	var oldHeaderPath, newHeaderPath string
 
 	flushHunk := func() {
@@ -130,8 +162,10 @@ func parseUnifiedDiff(raw string) ([]FileDiff, error) {
 			cur.Hunks = append(cur.Hunks, *curHunk)
 			curHunk = nil
 		}
+		remOld = 0
+		remNew = 0
 	}
-	flushFile := func() {
+	flushFile := func() error {
 		flushHunk()
 		if cur != nil {
 			if cur.Path == "" {
@@ -142,23 +176,26 @@ func parseUnifiedDiff(raw string) ([]FileDiff, error) {
 					cur.Path = oldHeaderPath
 				}
 			}
+			if cur.Path == "" {
+				return fmt.Errorf("diff entry missing file path")
+			}
 			diffs = append(diffs, *cur)
 			cur = nil
 		}
 		oldHeaderPath = ""
 		newHeaderPath = ""
+		return nil
 	}
 
 	for line := range strings.SplitSeq(strings.ReplaceAll(raw, "\r\n", "\n"), "\n") {
 		if strings.HasPrefix(line, "diff --git ") {
-			flushFile()
+			if err := flushFile(); err != nil {
+				return nil, err
+			}
 			cur = &FileDiff{Status: StatusModified}
 			if p := parseDiffGitFallbackPath(line); p != "" {
 				cur.Path = p
 			}
-			continue
-		}
-		if cur == nil {
 			continue
 		}
 
@@ -171,14 +208,28 @@ func parseUnifiedDiff(raw string) ([]FileDiff, error) {
 					return nil, err
 				}
 				curHunk = &h
+				remOld, remNew = h.OldCount, h.NewCount
 			case strings.HasPrefix(line, "+"):
 				curHunk.AddedLines = append(curHunk.AddedLines, line[1:])
+				remNew--
+				if remOld <= 0 && remNew <= 0 {
+					flushHunk()
+				}
 			case strings.HasPrefix(line, "-"):
 				curHunk.RemovedLines = append(curHunk.RemovedLines, line[1:])
+				remOld--
+				if remOld <= 0 && remNew <= 0 {
+					flushHunk()
+				}
 			case line == `\ No newline at end of file`:
 				// Ignore git's no-trailing-newline marker.
 			case strings.HasPrefix(line, " "):
 				// Context line (when non-zero context is present).
+				remOld--
+				remNew--
+				if remOld <= 0 && remNew <= 0 {
+					flushHunk()
+				}
 			case line == "":
 				// Trailing newline split at end of diff.
 			default:
@@ -186,6 +237,18 @@ func parseUnifiedDiff(raw string) ([]FileDiff, error) {
 				flushHunk()
 			}
 			continue
+		}
+
+		// Support plain unified diffs (--- / +++) lacking "diff --git" headers.
+		if cur == nil || (len(cur.Hunks) > 0 && strings.HasPrefix(line, "--- ")) {
+			if strings.HasPrefix(line, "--- ") {
+				if err := flushFile(); err != nil {
+					return nil, err
+				}
+				cur = &FileDiff{Status: StatusModified}
+			} else {
+				continue
+			}
 		}
 
 		switch {
@@ -217,9 +280,15 @@ func parseUnifiedDiff(raw string) ([]FileDiff, error) {
 				return nil, err
 			}
 			curHunk = &h
+			remOld, remNew = h.OldCount, h.NewCount
 		}
 	}
-	flushFile()
+	if err := flushFile(); err != nil {
+		return nil, err
+	}
+	if len(diffs) == 0 {
+		return nil, fmt.Errorf("unrecognized non-empty diff input")
+	}
 
 	// Ensure deterministic file ordering.
 	slices.SortFunc(diffs, func(a, b FileDiff) int {
@@ -239,6 +308,9 @@ func parseDiffGitFallbackPath(line string) string {
 }
 
 func parsePatchFilePath(raw, prefix string) string {
+	if beforeTab, _, hasTab := strings.Cut(raw, "\t"); hasTab {
+		raw = beforeTab
+	}
 	raw = strings.TrimSpace(raw)
 	if raw == "/dev/null" {
 		return "/dev/null"

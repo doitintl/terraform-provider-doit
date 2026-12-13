@@ -32,6 +32,12 @@ func main() {
 		log.Fatalf("resolving repo path: %v", err)
 	}
 
+	if *diffFile == "" && *head != "" {
+		if headErr := validateHeadMatchesWorktree(absRepo, *head); headErr != nil {
+			log.Fatalf("invalid -head: %v", headErr)
+		}
+	}
+
 	graph, err := buildRepoGraph(absRepo)
 	if err != nil {
 		log.Fatalf("building repo graph: %v", err)

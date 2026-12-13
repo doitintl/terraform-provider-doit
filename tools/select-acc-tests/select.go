@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"go/scanner"
+	"go/token"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -46,13 +48,16 @@ type SelectionResult struct {
 }
 
 var (
-	removedCtorRe        = regexp.MustCompile(`\bNew[A-Z][A-Za-z0-9]*(?:Resource|DataSource)\b`)
-	removedMethodRecvRe  = regexp.MustCompile(`^\s*func\s*\(\s*(?:[A-Za-z_][A-Za-z0-9_]*\s+)?\*?([A-Za-z_][A-Za-z0-9_]*)(?:\[[^\]]*\])?\s*\)\s*[A-Za-z_][A-Za-z0-9_]*\s*\(`)
-	removedInitFuncRe    = regexp.MustCompile(`^\s*func\s+init\s*\(`)
-	removedTestAccRe     = regexp.MustCompile(`^\s*func\s+(TestAcc[A-Za-z0-9_]+)\s*\(`)
-	removedBlankImportRe = regexp.MustCompile(`^\s*(?:import\s+)?_\s+"[^"]+"`)
-	removedDotImportRe   = regexp.MustCompile(`^\s*(?:import\s+)?\.\s+"[^"]+"`)
-	directiveLineRe      = regexp.MustCompile(`^\s*(?://go:|//\s*\+build|/\*go:)`)
+	removedCtorRe            = regexp.MustCompile(`\bNew[A-Z][A-Za-z0-9]*(?:Resource|DataSource)\b`)
+	removedMethodRecvRe      = regexp.MustCompile(`^\s*func\s*\(\s*(?:[A-Za-z_][A-Za-z0-9_]*\s+)?\*?([A-Za-z_][A-Za-z0-9_]*)(?:\[[^\]]*\])?\s*\)\s*([A-Za-z_][A-Za-z0-9_]*)\s*\(`)
+	removedInterfaceMethodRe = regexp.MustCompile(`^\s*([A-Za-z_][A-Za-z0-9_]*)\s*\(`)
+	removedInitFuncRe        = regexp.MustCompile(`^\s*func\s+init\s*\(`)
+	removedTestAccRe         = regexp.MustCompile(`^\s*func\s+(TestAcc[A-Za-z0-9_]+)\s*\(`)
+	removedBlankImportRe     = regexp.MustCompile(`^\s*(?:import\s+)?_\s+"[^"]+"`)
+	removedDotImportRe       = regexp.MustCompile(`^\s*(?:import\s+)?\.\s+"[^"]+"`)
+	removedExecBlankVarRe    = regexp.MustCompile(`^\s*var\s+_\s*(?:[A-Za-z0-9_.*\[\]]+\s+)?=.*\(`)
+	removedTopDeclStartRe    = regexp.MustCompile(`^(?:func|type|const|var)(?:\s|\()`)
+	directiveLineRe          = regexp.MustCompile(`^\s*(?://go:|//\s*\+build|/\*go:)`)
 )
 
 var corePlumbingFiles = map[string]bool{
@@ -170,6 +175,10 @@ func selectAcceptanceTests(g *RepoGraph, diffs []FileDiff, opts SelectOptions) *
 			res.FullReasons = append(res.FullReasons, reason)
 		}
 	}
+	escalateFallback := func(reason string) {
+		addFullReason(reason)
+		addAllClouds(reason)
+	}
 
 	prefixSet := make(map[string]bool)
 	prefixTrace := make(map[string][]string)
@@ -204,7 +213,7 @@ func selectAcceptanceTests(g *RepoGraph, diffs []FileDiff, opts SelectOptions) *
 
 		if fd.IsBinary {
 			if strings.HasPrefix(p, "internal/") || !strings.Contains(p, "/") {
-				addFullReason(fmt.Sprintf("binary file changed: %s", p))
+				escalateFallback(fmt.Sprintf("binary file changed: %s", p))
 			} else {
 				res.IgnoredFiles = append(res.IgnoredFiles, p)
 			}
@@ -212,12 +221,12 @@ func selectAcceptanceTests(g *RepoGraph, diffs []FileDiff, opts SelectOptions) *
 		}
 
 		if subPkg, ok := generatedSubpackageName(p); ok {
-			g.handleGeneratedSubpackageDiff(fd, subPkg, addSeed, addFullReason)
+			g.handleGeneratedSubpackageDiff(fd, subPkg, addSeed, escalateFallback)
 			continue
 		}
 
 		if p == g.RegistryPath && g.RegistryPath != "" {
-			g.handleRegistryDiff(fd, addSeed, recordPrefixTrace, recordCloudTrace, addAllClouds, addFullReason)
+			g.handleRegistryDiff(fd, addSeed, recordPrefixTrace, recordCloudTrace, addAllClouds, escalateFallback)
 			continue
 		}
 
@@ -227,18 +236,18 @@ func selectAcceptanceTests(g *RepoGraph, diffs []FileDiff, opts SelectOptions) *
 		}
 
 		if isTrackedProviderGoFile(p) {
-			g.handleProviderFileDiff(fd, addSeed, recordCloudTrace, addAllClouds, addFullReason)
+			g.handleProviderFileDiff(fd, addSeed, recordCloudTrace, addAllClouds, escalateFallback)
 			continue
 		}
 
 		if strings.HasSuffix(p, ".go") {
-			addFullReason(fmt.Sprintf("unclassified Go file changed: %s", p))
+			escalateFallback(fmt.Sprintf("unclassified Go file changed: %s", p))
 			continue
 		}
 
 		if strings.HasPrefix(p, "internal/") {
 			// Non-Go files inside internal/ (e.g. testdata fixtures if any) -> fail-safe.
-			addFullReason(fmt.Sprintf("non-Go file under internal/ changed: %s", p))
+			escalateFallback(fmt.Sprintf("non-Go file under internal/ changed: %s", p))
 			continue
 		}
 
@@ -393,21 +402,108 @@ func isTrackedProviderGoFile(p string) bool {
 }
 
 func (g *RepoGraph) hunkIsCommentOnly(relPath string, h DiffHunk) bool {
-	codeLines := g.FileCodeLines[relPath]
-	if h.NewCount > 0 {
-		end := h.NewStart + h.NewCount - 1
-		for ln := h.NewStart; ln <= end; ln++ {
-			if codeLines[ln] {
+	return hunkIsCommentOnlyWithLines(g.FileCodeLines[relPath], g.FileRawStringSpans[relPath], h)
+}
+
+func hunkIsCommentOnlyWithLines(codeLines map[int]bool, rawSpans []LineRange, h DiffHunk) bool {
+	if h.NewCount == 0 {
+		if lineStrictlyInsideRawString(rawSpans, h.NewStart) {
+			return false
+		}
+		for _, rm := range h.RemovedLines {
+			if !isBlankOrNonDirectiveSingleComment(rm) {
 				return false
 			}
 		}
+		return true
 	}
-	for _, rm := range h.RemovedLines {
-		if !isBlankOrNonDirectiveSingleComment(rm) {
-			return false
+
+	hStart, hEnd := h.NewStart, h.NewStart+h.NewCount-1
+	if rangeOverlapsAny(hStart, hEnd, rawSpans) {
+		return false
+	}
+
+	hasCodeLine := false
+	for ln := hStart; ln <= hEnd; ln++ {
+		if codeLines[ln] {
+			hasCodeLine = true
+			break
 		}
 	}
-	return true
+	if !hasCodeLine {
+		for _, rm := range h.RemovedLines {
+			if !isBlankOrNonDirectiveSingleComment(rm) {
+				return false
+			}
+		}
+		return true
+	}
+
+	// If both removed and added lines exist outside raw strings, compare their
+	// non-comment Go token sequences so pure re-indentation / whitespace edits are ignored.
+	if len(h.RemovedLines) > 0 && len(h.AddedLines) > 0 {
+		oldToks, okOld := tokenizeForComparison(h.RemovedLines)
+		newToks, okNew := tokenizeForComparison(h.AddedLines)
+		if okOld && okNew && slices.Equal(oldToks, newToks) {
+			return true
+		}
+	}
+	return false
+}
+
+func lineStrictlyInsideRawString(spans []LineRange, line int) bool {
+	for _, sp := range spans {
+		if line >= sp.StartLine && line < sp.EndLine {
+			return true
+		}
+	}
+	return false
+}
+
+func rangeOverlapsAny(start, end int, spans []LineRange) bool {
+	for _, sp := range spans {
+		if rangesOverlap(start, end, sp.StartLine, sp.EndLine) {
+			return true
+		}
+	}
+	return false
+}
+
+type scannedToken struct {
+	tok token.Token
+	lit string
+}
+
+func tokenizeForComparison(lines []string) ([]scannedToken, bool) {
+	joined := strings.Join(lines, "\n")
+	if strings.ContainsRune(joined, '`') {
+		return nil, false
+	}
+	src := []byte(joined)
+	fset := token.NewFileSet()
+	tf := fset.AddFile("", fset.Base(), len(src))
+	var s scanner.Scanner
+	s.Init(tf, src, nil, scanner.ScanComments)
+
+	var out []scannedToken
+	for {
+		pos, tok, lit := s.Scan()
+		_ = pos
+		if tok == token.EOF {
+			break
+		}
+		if tok == token.COMMENT {
+			if isDirectiveComment(lit) {
+				out = append(out, scannedToken{tok: tok, lit: lit})
+			}
+			continue
+		}
+		out = append(out, scannedToken{tok: tok, lit: lit})
+	}
+	if s.ErrorCount > 0 {
+		return nil, false
+	}
+	return out, true
 }
 
 func isBlankOrNonDirectiveSingleComment(line string) bool {
@@ -435,7 +531,7 @@ func (g *RepoGraph) handleGeneratedSubpackageDiff(fd FileDiff, subPkg string, ad
 		addFullReason(fmt.Sprintf("unable to read generated package file %s: %v", fd.Path, err))
 		return
 	}
-	codeLines := scanCodeLines(src)
+	codeLines, rawSpans := scanCodeLines(src)
 	if len(codeLines) == 0 {
 		return
 	}
@@ -446,25 +542,7 @@ func (g *RepoGraph) handleGeneratedSubpackageDiff(fd FileDiff, subPkg string, ad
 	}
 
 	for _, h := range fd.Hunks {
-		hasCode := false
-		if h.NewCount > 0 {
-			end := h.NewStart + h.NewCount - 1
-			for ln := h.NewStart; ln <= end; ln++ {
-				if codeLines[ln] {
-					hasCode = true
-					break
-				}
-			}
-		}
-		if !hasCode {
-			for _, rm := range h.RemovedLines {
-				if !isBlankOrNonDirectiveSingleComment(rm) {
-					hasCode = true
-					break
-				}
-			}
-		}
-		if hasCode {
+		if !hunkIsCommentOnlyWithLines(codeLines, rawSpans, h) {
 			addSeed(seed)
 			return
 		}
@@ -625,42 +703,77 @@ func (g *RepoGraph) handleModelsDiff(fd FileDiff, isV2 bool, addSeed func(string
 		}
 
 		for _, rm := range h.RemovedLines {
+			if directiveLineRe.MatchString(rm) {
+				escalateCore(fmt.Sprintf("%s: removed compiler directive at line %d", fd.Path, h.NewStart))
+				return
+			}
 			if m := removedMethodRecvRe.FindStringSubmatch(rm); m != nil {
-				if g.DeclaredSymbols[pkg][m[1]] {
-					if isCoreModelTarget(pkg, pkg+":"+m[1]) {
-						escalateCore(fmt.Sprintf("%s: removed method on core %s", fd.Path, m[1]))
+				recv, meth := m[1], m[2]
+				if recv == "Client" || recv == "ClientWithResponses" {
+					if isCoreModelTarget(pkg, pkg+":"+recv+"."+meth) {
+						escalateCore(fmt.Sprintf("%s: removed core client method %s.%s", fd.Path, recv, meth))
 						return
 					}
-					addSeed(pkg + ":" + m[1])
+					for _, iface := range []string{"Client", "ClientInterface", "ClientWithResponses", "ClientWithResponsesInterface"} {
+						if g.DeclaredSymbols[pkg][iface+"."+meth] {
+							addSeed(pkg + ":" + iface + "." + meth)
+						}
+					}
+				} else if g.DeclaredSymbols[pkg][recv] {
+					if isCoreModelTarget(pkg, pkg+":"+recv) {
+						escalateCore(fmt.Sprintf("%s: removed method on core %s", fd.Path, recv))
+						return
+					}
+					addSeed(pkg + ":" + recv)
 				}
 			}
 		}
 
 		if h.NewCount == 0 {
-			// Check if deletion lies inside an existing declaration (e.g. removing a struct field or interface method).
+			// Check first if deletion occurred inside ClientInterface / ClientWithResponsesInterface.
+			handledInterfaceDeletion := false
 			for _, sp := range spans {
-				if sp.Kind == DeclKindImport {
+				if sp.Kind != DeclKindInterfaceOuter {
 					continue
 				}
 				if h.NewStart >= sp.StartLine && h.NewStart <= sp.EndLine {
-					if sp.Kind == DeclKindInterfaceOuter {
-						// Check if deletion was just a removed method line inside the interface.
-						onlyMethodLines := true
-						for _, rm := range h.RemovedLines {
-							if isBlankOrNonDirectiveSingleComment(rm) {
-								continue
-							}
-							if !strings.Contains(rm, "(") {
-								onlyMethodLines = false
-								break
-							}
+					handledInterfaceDeletion = true
+					seededAny := false
+					for _, rm := range h.RemovedLines {
+						if isBlankOrNonDirectiveSingleComment(rm) {
+							continue
 						}
-						if !onlyMethodLines {
+						m := removedInterfaceMethodRe.FindStringSubmatch(rm)
+						if m == nil {
 							escalateCore(fmt.Sprintf("%s: structural deletion in %v at line %d", fd.Path, sp.Targets, h.NewStart))
 							return
 						}
-						break
+						mName := m[1]
+						for _, iface := range []string{"Client", "ClientInterface", "ClientWithResponses", "ClientWithResponsesInterface"} {
+							if g.DeclaredSymbols[pkg][iface+"."+mName] {
+								addSeed(pkg + ":" + iface + "." + mName)
+								seededAny = true
+							}
+						}
 					}
+					if !seededAny {
+						escalateCore(fmt.Sprintf("%s: deleted client interface method with no surviving implementation at line %d", fd.Path, h.NewStart))
+						return
+					}
+					break
+				}
+			}
+			if handledInterfaceDeletion {
+				continue
+			}
+
+			// Otherwise check enclosing non-interface declarations.
+			mapped := false
+			for _, sp := range spans {
+				if sp.Kind == DeclKindImport || sp.Kind == DeclKindInterfaceOuter {
+					continue
+				}
+				if h.NewStart >= sp.StartLine && h.NewStart <= sp.EndLine {
 					for _, t := range sp.Targets {
 						if isCoreModelTarget(pkg, t) {
 							escalateCore(fmt.Sprintf("%s: core symbol %s modified", fd.Path, t))
@@ -668,10 +781,15 @@ func (g *RepoGraph) handleModelsDiff(fd FileDiff, isV2 bool, addSeed func(string
 						}
 						addSeed(t)
 					}
+					mapped = true
 					if sp.Kind != DeclKindInterfaceMethod {
 						break
 					}
 				}
+			}
+			if !mapped && !isCleanTopLevelDeclRemoval(h.RemovedLines) {
+				escalateCore(fmt.Sprintf("%s: unmapped deletion at line %d", fd.Path, h.NewStart))
+				return
 			}
 			continue
 		}
@@ -762,23 +880,29 @@ func (g *RepoGraph) handleProviderFileDiff(fd FileDiff, addSeed func(string), re
 		}
 
 		// Inspect removed lines for BOTH pure deletions and replacement hunks.
+		removedMapped := false
 		for _, rm := range h.RemovedLines {
+			if directiveLineRe.MatchString(rm) {
+				addFullReason(fmt.Sprintf("%s: removed compiler directive at line %d", fd.Path, h.NewStart))
+				return
+			}
+			if isExecutableBlankVarLine(rm) {
+				addFullReason(fmt.Sprintf("%s: removed executable blank var initializer at line %d", fd.Path, h.NewStart))
+				return
+			}
 			if removedInitFuncRe.MatchString(rm) {
-				reason := fmt.Sprintf("%s: removed init() at line %d", fd.Path, h.NewStart)
-				addFullReason(reason)
-				addAllClouds(reason)
+				addFullReason(fmt.Sprintf("%s: removed init() at line %d", fd.Path, h.NewStart))
 				return
 			}
 			if removedBlankImportRe.MatchString(rm) {
-				reason := fmt.Sprintf("%s: removed blank import at line %d", fd.Path, h.NewStart)
-				addFullReason(reason)
-				addAllClouds(reason)
+				addFullReason(fmt.Sprintf("%s: removed blank import at line %d", fd.Path, h.NewStart))
 				return
 			}
 			if m := removedMethodRecvRe.FindStringSubmatch(rm); m != nil {
 				for _, pkg := range []string{"provider", "provider_test"} {
 					if g.DeclaredSymbols[pkg][m[1]] {
 						addSeed(pkg + ":" + m[1])
+						removedMapped = true
 					}
 				}
 			}
@@ -789,6 +913,7 @@ func (g *RepoGraph) handleProviderFileDiff(fd FileDiff, addSeed func(string), re
 		}
 
 		if h.NewCount == 0 {
+			mapped := removedMapped
 			// If deletion occurred inside an enclosing declaration at HEAD, seed that declaration.
 			for _, sp := range spans {
 				if sp.Kind == DeclKindImport {
@@ -798,7 +923,12 @@ func (g *RepoGraph) handleProviderFileDiff(fd FileDiff, addSeed func(string), re
 					for _, t := range sp.Targets {
 						addSeed(t)
 					}
+					mapped = true
 				}
+			}
+			if !mapped && !isCleanTopLevelDeclRemoval(h.RemovedLines) {
+				addFullReason(fmt.Sprintf("%s: unmapped deletion at line %d", fd.Path, h.NewStart))
+				return
 			}
 			continue
 		}
@@ -828,6 +958,18 @@ func (g *RepoGraph) handleProviderFileDiff(fd FileDiff, addSeed func(string), re
 func (g *RepoGraph) handleDeletedProviderFile(fd FileDiff, addSeed func(string), recordCloudTrace func(string, []string), addAllClouds func(string), addFullReason func(string)) {
 	for _, h := range fd.Hunks {
 		for _, rm := range h.RemovedLines {
+			if directiveLineRe.MatchString(rm) {
+				reason := fmt.Sprintf("deleted file %s contained compiler directive", fd.Path)
+				addFullReason(reason)
+				addAllClouds(reason)
+				return
+			}
+			if isExecutableBlankVarLine(rm) {
+				reason := fmt.Sprintf("deleted file %s contained executable blank var initializer", fd.Path)
+				addFullReason(reason)
+				addAllClouds(reason)
+				return
+			}
 			if removedInitFuncRe.MatchString(rm) {
 				reason := fmt.Sprintf("deleted file %s contained init()", fd.Path)
 				addFullReason(reason)
@@ -1029,6 +1171,27 @@ func (g *RepoGraph) isPureImportHunk(relPath string, h DiffHunk) bool {
 		if sp.Kind != DeclKindImport && rangesOverlap(hStart, hEnd, sp.StartLine, sp.EndLine) {
 			return false
 		}
+	}
+	return true
+}
+
+func isExecutableBlankVarLine(line string) bool {
+	if !removedExecBlankVarRe.MatchString(line) {
+		return false
+	}
+	return !strings.Contains(line, ")(nil)")
+}
+
+func isCleanTopLevelDeclRemoval(lines []string) bool {
+	for _, rm := range lines {
+		if isBlankOrNonDirectiveSingleComment(rm) {
+			continue
+		}
+		if directiveLineRe.MatchString(rm) || isExecutableBlankVarLine(rm) {
+			return false
+		}
+		trimmed := strings.TrimSpace(rm)
+		return removedTopDeclStartRe.MatchString(trimmed)
 	}
 	return true
 }

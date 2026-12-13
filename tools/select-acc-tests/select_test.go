@@ -803,14 +803,14 @@ func TestAccOnboardingGcpBillingAccount_Lifecycle(t *testing.T) {
 			t.Fatal("expected parseUnifiedDiff error for malformed hunk header, got nil")
 		}
 
-		// Modified line outside any mapped declaration in a tracked Go file escalates to full.
+		// Modified line outside any mapped declaration in a tracked non-core Go file escalates to full + all onboarding clouds.
 		files := baseFiles()
 		res := runCase(t, files, []FileDiff{{
 			Path:   "internal/provider/label_resource.go",
 			Status: StatusModified,
 			Hunks:  []DiffHunk{{NewStart: 1, NewCount: 1}},
 		}}, 0.50)
-		assertResult(t, res, ModeFull, "^TestAcc", 10, []string{}, []string{})
+		assertResult(t, res, ModeFull, "^TestAcc", 10, []string{}, []string{"aws", "azure", "gcp"})
 	})
 
 	t.Run("21_init_functions", func(t *testing.T) {
@@ -1199,6 +1199,483 @@ func unusedWithStrings() string {
 			assertResult(t, res, ModeNone, "", 0, []string{}, []string{})
 		})
 	})
+
+	t.Run("26_plain_unified_diff_and_unrecognized_input", func(t *testing.T) {
+		t.Parallel()
+		plainDiff := "--- a/internal/provider/label_resource.go\n+++ b/internal/provider/label_resource.go\n@@ -3,1 +3,1 @@\n-type labelResource struct{}\n+type labelResource struct{ x int }\n"
+		parsed, err := parseUnifiedDiff(plainDiff)
+		if err != nil {
+			t.Fatalf("parseUnifiedDiff plain failed: %v", err)
+		}
+		if len(parsed) != 1 || parsed[0].Path != "internal/provider/label_resource.go" || len(parsed[0].Hunks) != 1 {
+			t.Fatalf("unexpected parsed plain diff: %+v", parsed)
+		}
+
+		if _, err := parseUnifiedDiff("not a valid diff\njust random text\n"); err == nil {
+			t.Fatal("expected parseUnifiedDiff error for unrecognized non-empty text, got nil")
+		}
+	})
+
+	t.Run("27_inherited_const_dependencies", func(t *testing.T) {
+		t.Parallel()
+		t.Run("non_iota_inherited_const", func(t *testing.T) {
+			t.Parallel()
+			files := baseFiles()
+			files["internal/provider/shared_helpers.go"] += `
+const sharedConstBase = 42
+
+const (
+	firstConst  = sharedConstBase
+	secondConst
+)
+`
+			files["internal/provider/label_resource.go"] = `package provider
+
+type labelResource struct{}
+
+func NewLabelResource() any { return &labelResource{} }
+
+func (r *labelResource) Create() {
+	_ = sharedHelperForThree()
+	_ = secondConst
+}
+`
+			line := lineContaining(t, files["internal/provider/shared_helpers.go"], `sharedConstBase = 42`)
+			res := runCase(t, files, []FileDiff{{
+				Path:   "internal/provider/shared_helpers.go",
+				Status: StatusModified,
+				Hunks:  []DiffHunk{{NewStart: line, NewCount: 1}},
+			}}, 0.50)
+			assertResult(t, res, ModeSubset, "^TestAccLabel(_|$)", 1, []string{"TestAccLabel"}, []string{})
+		})
+
+		t.Run("iota_inherited_const_expression", func(t *testing.T) {
+			t.Parallel()
+			files := baseFiles()
+			files["internal/provider/shared_helpers.go"] += `
+const sharedIotaBase = 10
+
+const (
+	iotaA = sharedIotaBase + iota
+	iotaB
+)
+`
+			files["internal/provider/label_resource.go"] = `package provider
+
+type labelResource struct{}
+
+func NewLabelResource() any { return &labelResource{} }
+
+func (r *labelResource) Create() {
+	_ = sharedHelperForThree()
+	_ = iotaB
+}
+`
+			line := lineContaining(t, files["internal/provider/shared_helpers.go"], `sharedIotaBase = 10`)
+			res := runCase(t, files, []FileDiff{{
+				Path:   "internal/provider/shared_helpers.go",
+				Status: StatusModified,
+				Hunks:  []DiffHunk{{NewStart: line, NewCount: 1}},
+			}}, 0.50)
+			assertResult(t, res, ModeSubset, "^TestAccLabel(_|$)", 1, []string{"TestAccLabel"}, []string{})
+		})
+	})
+
+	t.Run("28_executable_package_var_initializers", func(t *testing.T) {
+		t.Parallel()
+		t.Run("blank_var_initializer_reaches_init", func(t *testing.T) {
+			t.Parallel()
+			files := baseFiles()
+			files["internal/provider/shared_helpers.go"] += `
+func registerGlobal() int { return 1 }
+
+var _ = registerGlobal()
+`
+			line := lineContaining(t, files["internal/provider/shared_helpers.go"], `func registerGlobal()`)
+			res := runCase(t, files, []FileDiff{{
+				Path:   "internal/provider/shared_helpers.go",
+				Status: StatusModified,
+				Hunks:  []DiffHunk{{NewStart: line, NewCount: 1}},
+			}}, 0.50)
+			assertResult(t, res, ModeFull, "^TestAcc", 10, []string{}, []string{"aws", "azure", "gcp"})
+		})
+
+		t.Run("unreferenced_named_var_initializer", func(t *testing.T) {
+			t.Parallel()
+			files := baseFiles()
+			files["internal/provider/shared_helpers.go"] += `
+func registerUnread() int { return 1 }
+
+var UnreadInit = registerUnread()
+`
+			line := lineContaining(t, files["internal/provider/shared_helpers.go"], `func registerUnread()`)
+			res := runCase(t, files, []FileDiff{{
+				Path:   "internal/provider/shared_helpers.go",
+				Status: StatusModified,
+				Hunks:  []DiffHunk{{NewStart: line, NewCount: 1}},
+			}}, 0.50)
+			assertResult(t, res, ModeFull, "^TestAcc", 10, []string{}, []string{"aws", "azure", "gcp"})
+		})
+
+		t.Run("referenced_named_var_traces_only_callers", func(t *testing.T) {
+			t.Parallel()
+			files := baseFiles()
+			files["internal/provider/shared_helpers.go"] += `
+func buildLabelTag() string { return "tag" }
+
+var labelTag = buildLabelTag()
+`
+			files["internal/provider/label_resource.go"] = `package provider
+
+type labelResource struct{}
+
+func NewLabelResource() any { return &labelResource{} }
+func (r *labelResource) Create() { _ = labelTag; _ = sharedHelperForThree() }
+`
+			line := lineContaining(t, files["internal/provider/shared_helpers.go"], `func buildLabelTag()`)
+			res := runCase(t, files, []FileDiff{{
+				Path:   "internal/provider/shared_helpers.go",
+				Status: StatusModified,
+				Hunks:  []DiffHunk{{NewStart: line, NewCount: 1}},
+			}}, 0.50)
+			assertResult(t, res, ModeSubset, "^TestAccLabel(_|$)", 1, []string{"TestAccLabel"}, []string{})
+		})
+
+		t.Run("type_conversion_blank_var_not_treated_as_init", func(t *testing.T) {
+			t.Parallel()
+			files := baseFiles()
+			files["internal/provider/label_resource.go"] = `package provider
+
+type labelResource struct{}
+
+var _ any = (*labelResource)(nil)
+
+func NewLabelResource() any { return &labelResource{} }
+func (r *labelResource) Create() { _ = sharedHelperForThree() }
+`
+			line := lineContaining(t, files["internal/provider/label_resource.go"], `var _ any`)
+			res := runCase(t, files, []FileDiff{{
+				Path:   "internal/provider/label_resource.go",
+				Status: StatusModified,
+				Hunks:  []DiffHunk{{NewStart: line, NewCount: 1}},
+			}}, 0.50)
+			assertResult(t, res, ModeSubset, "^TestAccLabel(_|$)", 1, []string{"TestAccLabel"}, []string{})
+		})
+	})
+
+	t.Run("29_acceptance_test_in_package_provider", func(t *testing.T) {
+		t.Parallel()
+		files := baseFiles()
+		files["internal/provider/label_extra_test.go"] = `package provider
+
+import "testing"
+
+func TestAccLabel_InProviderPkg(t *testing.T) {}
+`
+		line := lineContaining(t, files["internal/provider/label_extra_test.go"], `func TestAccLabel_InProviderPkg`)
+		res := runCase(t, files, []FileDiff{{
+			Path:   "internal/provider/label_extra_test.go",
+			Status: StatusModified,
+			Hunks:  []DiffHunk{{NewStart: line, NewCount: 1}},
+		}}, 0.50)
+		// Total main tests is 11 now (10 + 1 in package provider), and Label has 2 tests.
+		assertResult(t, res, ModeSubset, "^TestAccLabel(_|$)", 2, []string{"TestAccLabel"}, []string{})
+	})
+
+	t.Run("30_struct_field_names_not_indexed_as_refs", func(t *testing.T) {
+		t.Parallel()
+		files := baseFiles()
+		files["internal/provider/models/models_gen.go"] = strings.Replace(
+			files["internal/provider/models/models_gen.go"],
+			"type AlertModel struct {\n\tName string\n}",
+			"type Value struct {\n\tRaw string\n}\n\ntype AlertModel struct {\n\tName  string\n\tValue float64\n}",
+			1,
+		)
+		line := lineContaining(t, files["internal/provider/models/models_gen.go"], `Raw string`)
+		res := runCase(t, files, []FileDiff{{
+			Path:   "internal/provider/models/models_gen.go",
+			Status: StatusModified,
+			Hunks:  []DiffHunk{{NewStart: line, NewCount: 1}},
+		}}, 0.50)
+		assertResult(t, res, ModeNone, "", 0, []string{}, []string{})
+	})
+
+	t.Run("31_whitespace_and_raw_string_classification", func(t *testing.T) {
+		t.Parallel()
+		t.Run("whitespace_reindent_ignored", func(t *testing.T) {
+			t.Parallel()
+			files := baseFiles()
+			line := lineContaining(t, files["internal/provider/shared_helpers.go"], `return "ok"`)
+			res := runCase(t, files, []FileDiff{{
+				Path:   "internal/provider/shared_helpers.go",
+				Status: StatusModified,
+				Hunks: []DiffHunk{{
+					NewStart:     line,
+					NewCount:     1,
+					AddedLines:   []string{"\t\t\treturn \"ok\""},
+					RemovedLines: []string{"\t\treturn \"ok\""},
+				}},
+			}}, 0.50)
+			assertResult(t, res, ModeNone, "", 0, []string{}, []string{})
+		})
+
+		t.Run("whitespace_inside_raw_string_not_ignored", func(t *testing.T) {
+			t.Parallel()
+			files := baseFiles()
+			files["internal/provider/label_resource.go"] = `package provider
+
+type labelResource struct{}
+
+const rawCfg = ` + "`" + `
+line1
+  line2
+` + "`" + `
+
+func NewLabelResource() any { _ = rawCfg; return &labelResource{} }
+func (r *labelResource) Create() { _ = sharedHelperForThree() }
+`
+			line := lineContaining(t, files["internal/provider/label_resource.go"], `  line2`)
+			res := runCase(t, files, []FileDiff{{
+				Path:   "internal/provider/label_resource.go",
+				Status: StatusModified,
+				Hunks: []DiffHunk{{
+					NewStart:     line,
+					NewCount:     1,
+					AddedLines:   []string{"  line2"},
+					RemovedLines: []string{"line2"},
+				}},
+			}}, 0.50)
+			assertResult(t, res, ModeSubset, "^TestAccLabel(_|$)", 1, []string{"TestAccLabel"}, []string{})
+		})
+
+		t.Run("pure_deletion_inside_raw_string_in_provider_and_gen_pkg", func(t *testing.T) {
+			t.Parallel()
+			files := baseFiles()
+			files["internal/provider/label_resource.go"] = `package provider
+
+type labelResource struct{}
+
+const rawDoc = ` + "`" + `
+first line
+last line
+` + "`" + `
+
+func NewLabelResource() any { _ = rawDoc; return &labelResource{} }
+func (r *labelResource) Create() { _ = sharedHelperForThree() }
+`
+			firstLine := lineContaining(t, files["internal/provider/label_resource.go"], `first line`)
+			resProv := runCase(t, files, []FileDiff{{
+				Path:   "internal/provider/label_resource.go",
+				Status: StatusModified,
+				Hunks: []DiffHunk{{
+					NewStart:     firstLine,
+					NewCount:     0,
+					RemovedLines: []string{"// comment-looking text inside raw string"},
+				}},
+			}}, 0.50)
+			assertResult(t, resProv, ModeSubset, "^TestAccLabel(_|$)", 1, []string{"TestAccLabel"}, []string{})
+
+			files["internal/provider/resource_alert/alert_resource_gen.go"] = `package resource_alert
+
+const SchemaDesc = ` + "`" + `
+first line
+last line
+` + "`" + `
+type AlertResourceModel struct{}
+`
+			genFirstLine := lineContaining(t, files["internal/provider/resource_alert/alert_resource_gen.go"], `first line`)
+			resGen := runCase(t, files, []FileDiff{{
+				Path:   "internal/provider/resource_alert/alert_resource_gen.go",
+				Status: StatusModified,
+				Hunks: []DiffHunk{{
+					NewStart:     genFirstLine,
+					NewCount:     0,
+					RemovedLines: []string{"// deleted raw string line"},
+				}},
+			}}, 0.50)
+			assertResult(t, resGen, ModeSubset, "^TestAccAlert(_|$)", 2, []string{"TestAccAlert"}, []string{})
+		})
+	})
+
+	t.Run("32_models_endpoint_signature_replacement_not_core", func(t *testing.T) {
+		t.Parallel()
+		files := baseFiles()
+		lineV1 := lineContaining(t, files["internal/provider/models/models_gen.go"], `func (c *ClientWithResponses) GetBudgetWithResponse`)
+		resV1 := runCase(t, files, []FileDiff{{
+			Path:   "internal/provider/models/models_gen.go",
+			Status: StatusModified,
+			Hunks: []DiffHunk{{
+				NewStart:     lineV1,
+				NewCount:     1,
+				AddedLines:   []string{"func (c *ClientWithResponses) GetBudgetWithResponse(id string) (*GetBudgetResp, error) {"},
+				RemovedLines: []string{"func (c *ClientWithResponses) GetBudgetWithResponse(old string) (*GetBudgetResp, error) {"},
+			}},
+		}}, 0.50)
+		assertResult(t, resV1, ModeSubset, "^TestAccBudget(_|$)", 1, []string{"TestAccBudget"}, []string{})
+
+		lineV2 := lineContaining(t, files["internal/provider/models/v2/models_gen.go"], `func (c *ClientWithResponses) GetAwsBillingAccountWithResponse`)
+		resV2 := runCase(t, files, []FileDiff{{
+			Path:   "internal/provider/models/v2/models_gen.go",
+			Status: StatusModified,
+			Hunks: []DiffHunk{{
+				NewStart:     lineV2,
+				NewCount:     1,
+				AddedLines:   []string{"func (c *ClientWithResponses) GetAwsBillingAccountWithResponse(id string) (*GetAwsBillingAccountResp, error) {"},
+				RemovedLines: []string{"func (c *ClientWithResponses) GetAwsBillingAccountWithResponse(old string) (*GetAwsBillingAccountResp, error) {"},
+			}},
+		}}, 0.50)
+		assertResult(t, resV2, ModeNone, "", 0, []string{}, []string{"aws"})
+
+		lineApply := lineContaining(t, files["internal/provider/models/models_gen.go"], `func (c *Client) applyEditors()`)
+		resCore := runCase(t, files, []FileDiff{{
+			Path:   "internal/provider/models/models_gen.go",
+			Status: StatusModified,
+			Hunks: []DiffHunk{{
+				NewStart:     lineApply,
+				NewCount:     1,
+				AddedLines:   []string{"func (c *Client) applyEditors() {}"},
+				RemovedLines: []string{"func (c *Client) applyEditors(old int) {}"},
+			}},
+		}}, 0.50)
+		assertResult(t, resCore, ModeFull, "^TestAcc", 10, []string{}, []string{})
+	})
+
+	t.Run("33_deleted_client_interface_method_signature", func(t *testing.T) {
+		t.Parallel()
+		t.Run("delete_first_interface_method", func(t *testing.T) {
+			t.Parallel()
+			files := baseFiles()
+			files["internal/provider/models/models_gen.go"] = strings.Replace(
+				files["internal/provider/models/models_gen.go"],
+				"\tGetAlertWithResponse(id string) (*GetAlertResp, error)\n",
+				"",
+				1,
+			)
+			ifaceLine := lineContaining(t, files["internal/provider/models/models_gen.go"], `type ClientWithResponsesInterface interface`)
+			res := runCase(t, files, []FileDiff{{
+				Path:   "internal/provider/models/models_gen.go",
+				Status: StatusModified,
+				Hunks: []DiffHunk{{
+					NewStart:     ifaceLine,
+					NewCount:     0,
+					RemovedLines: []string{"\tGetAlertWithResponse(id string) (*GetAlertResp, error)"},
+				}},
+			}}, 0.50)
+			assertResult(t, res, ModeSubset, "^(TestAccAlert|TestAccAlertDataSource)(_|$)", 3, []string{"TestAccAlert", "TestAccAlertDataSource"}, []string{})
+		})
+
+		t.Run("delete_later_interface_method_does_not_hit_previous", func(t *testing.T) {
+			t.Parallel()
+			files := baseFiles()
+			files["internal/provider/models/models_gen.go"] = strings.Replace(
+				files["internal/provider/models/models_gen.go"],
+				"\tGetBudgetWithResponse(id string) (*GetBudgetResp, error)\n",
+				"",
+				1,
+			)
+			prevLine := lineContaining(t, files["internal/provider/models/models_gen.go"], `GetAlertWithResponse(id string)`)
+			res := runCase(t, files, []FileDiff{{
+				Path:   "internal/provider/models/models_gen.go",
+				Status: StatusModified,
+				Hunks: []DiffHunk{{
+					NewStart:     prevLine,
+					NewCount:     0,
+					RemovedLines: []string{"\tGetBudgetWithResponse(id string) (*GetBudgetResp, error)"},
+				}},
+			}}, 0.50)
+			assertResult(t, res, ModeSubset, "^TestAccBudget(_|$)", 1, []string{"TestAccBudget"}, []string{})
+		})
+	})
+
+	t.Run("34_unmapped_pure_deletions_and_build_directives", func(t *testing.T) {
+		t.Parallel()
+		t.Run("delete_go_build_directive_in_provider", func(t *testing.T) {
+			t.Parallel()
+			files := baseFiles()
+			res := runCase(t, files, []FileDiff{{
+				Path:   "internal/provider/label_resource.go",
+				Status: StatusModified,
+				Hunks: []DiffHunk{{
+					NewStart:     1,
+					NewCount:     0,
+					RemovedLines: []string{"//go:build linux", ""},
+				}},
+			}}, 0.50)
+			assertResult(t, res, ModeFull, "^TestAcc", 10, []string{}, []string{"aws", "azure", "gcp"})
+		})
+
+		t.Run("delete_go_build_directive_in_models", func(t *testing.T) {
+			t.Parallel()
+			files := baseFiles()
+			res := runCase(t, files, []FileDiff{{
+				Path:   "internal/provider/models/models_gen.go",
+				Status: StatusModified,
+				Hunks: []DiffHunk{{
+					NewStart:     1,
+					NewCount:     0,
+					RemovedLines: []string{"//go:build linux", ""},
+				}},
+			}}, 0.50)
+			assertResult(t, res, ModeFull, "^TestAcc", 10, []string{}, []string{})
+		})
+
+		t.Run("delete_dead_unused_helper_remains_none", func(t *testing.T) {
+			t.Parallel()
+			files := baseFiles()
+			files["internal/provider/shared_helpers.go"] = strings.Replace(
+				files["internal/provider/shared_helpers.go"],
+				"func unusedHelper() string {\n\treturn \"unused\"\n}\n",
+				"",
+				1,
+			)
+			line := lineContaining(t, files["internal/provider/shared_helpers.go"], `return "no"`)
+			res := runCase(t, files, []FileDiff{{
+				Path:   "internal/provider/shared_helpers.go",
+				Status: StatusModified,
+				Hunks: []DiffHunk{{
+					NewStart:     line + 2,
+					NewCount:     0,
+					RemovedLines: []string{"func unusedHelper() string {", "\treturn \"unused\"", "}"},
+				}},
+			}}, 0.50)
+			assertResult(t, res, ModeNone, "", 0, []string{}, []string{})
+		})
+	})
+
+	t.Run("35_non_core_fallbacks_select_all_onboarding_clouds", func(t *testing.T) {
+		t.Parallel()
+		t.Run("unmapped_hunk_in_onboarding_file", func(t *testing.T) {
+			t.Parallel()
+			files := baseFiles()
+			files["internal/provider/billing_v2_aws_account_resource_test.go"] = "//go:build ignore\n\n" +
+				files["internal/provider/billing_v2_aws_account_resource_test.go"]
+			res := runCase(t, files, []FileDiff{{
+				Path:   "internal/provider/billing_v2_aws_account_resource_test.go",
+				Status: StatusModified,
+				Hunks: []DiffHunk{{
+					NewStart:   1,
+					NewCount:   1,
+					AddedLines: []string{"//go:build ignore"},
+				}},
+			}}, 0.50)
+			assertResult(t, res, ModeFull, "^TestAcc", 10, []string{}, []string{"aws", "azure", "gcp"})
+		})
+
+		t.Run("structural_edit_in_provider_registry", func(t *testing.T) {
+			t.Parallel()
+			files := baseFiles()
+			line := lineContaining(t, files["internal/provider/provider_registry.go"], `func (p *doitProvider) Resources`)
+			res := runCase(t, files, []FileDiff{{
+				Path:   "internal/provider/provider_registry.go",
+				Status: StatusModified,
+				Hunks: []DiffHunk{{
+					NewStart: line,
+					NewCount: 1,
+				}},
+			}}, 0.50)
+			assertResult(t, res, ModeFull, "^TestAcc", 10, []string{}, []string{"aws", "azure", "gcp"})
+		})
+	})
 }
 
 func TestDiffErrorFallback(t *testing.T) {
@@ -1282,6 +1759,10 @@ func TestGitIntegrationAndOutputFormats(t *testing.T) {
 	gitExec("init", "-b", "main")
 	gitExec("config", "user.name", "Test")
 	gitExec("config", "user.email", "test@example.com")
+	gitExec("config", "commit.gpgsign", "false")
+	gitExec("config", "core.hooksPath", "/dev/null")
+	gitExec("config", "color.ui", "always")
+	gitExec("config", "diff.noprefix", "true")
 
 	writeFile("go.mod", "module github.com/doitintl/terraform-provider-doit\n\ngo 1.27.4\n")
 	writeFile("internal/provider/provider_registry.go", `package provider
@@ -1392,6 +1873,90 @@ func TestAlertHelper(t *testing.T) {}
 	}
 	if !strings.Contains(buf.String(), `"onboarding_clouds":[]`) {
 		t.Fatalf("expected non-null empty onboarding_clouds array in json, got %s", buf.String())
+	}
+}
+
+func TestHeadValidation(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	writeFile := func(rel, content string) {
+		t.Helper()
+		abs := filepath.Join(dir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
+			t.Fatalf("mkdir %s: %v", abs, err)
+		}
+		if err := os.WriteFile(abs, []byte(content), 0o600); err != nil {
+			t.Fatalf("write %s: %v", abs, err)
+		}
+	}
+	gitExec := func(args ...string) {
+		t.Helper()
+		cmd := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, args...)...)
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v failed: %v\n%s", args, err, string(out))
+		}
+	}
+
+	gitExec("init", "-b", "main")
+	gitExec("config", "user.name", "Test")
+	gitExec("config", "user.email", "test@example.com")
+	gitExec("config", "commit.gpgsign", "false")
+	gitExec("config", "core.hooksPath", "/dev/null")
+
+	writeFile("go.mod", "module github.com/doitintl/terraform-provider-doit\n\ngo 1.27.4\n")
+	writeFile("internal/provider/provider_registry.go", `package provider
+
+import "context"
+
+func (p *doitProvider) Resources(_ context.Context) []func() any {
+	return []func() any{NewAlertResource}
+}
+`)
+	writeFile("internal/provider/alert_resource.go", `package provider
+
+func NewAlertResource() any { return nil }
+`)
+	writeFile("internal/provider/alert_resource_test.go", `package provider_test
+
+import "testing"
+
+func TestAccAlert_Basic(t *testing.T) {}
+`)
+	gitExec("add", ".")
+	gitExec("commit", "-m", "initial")
+
+	gitExec("checkout", "-b", "feat/head-check")
+	writeFile("internal/provider/alert_resource.go", `package provider
+
+func NewAlertResource() any { return 1 }
+`)
+	gitExec("add", ".")
+	gitExec("commit", "-m", "second")
+
+	binPath := filepath.Join(t.TempDir(), "select-acc-tests")
+	buildCmd := exec.CommandContext(t.Context(), "go", "build", "-o", binPath, ".")
+	if out, err := buildCmd.CombinedOutput(); err != nil {
+		t.Fatalf("go build failed: %v\n%s", err, string(out))
+	}
+
+	// 1. Mismatched -head (diffing main..main while checked out at feat/head-check) must fail.
+	// #nosec G204 -- invoking test-built binary inside temp directory.
+	mismatchCmd := exec.CommandContext(t.Context(), binPath, "-repo", dir, "-base", "main", "-head", "main")
+	if out, err := mismatchCmd.CombinedOutput(); err == nil {
+		t.Fatalf("expected failure when -head != checked-out HEAD, got success:\n%s", string(out))
+	}
+
+	// 2. Dirty tracked file while -head HEAD is specified must fail.
+	writeFile("internal/provider/alert_resource.go", `package provider
+
+func NewAlertResource() any { return 2 }
+`)
+	// #nosec G204 -- invoking test-built binary inside temp directory.
+	dirtyCmd := exec.CommandContext(t.Context(), binPath, "-repo", dir, "-base", "main", "-head", "HEAD")
+	if out, err := dirtyCmd.CombinedOutput(); err == nil {
+		t.Fatalf("expected failure when working tree has uncommitted changes with -head HEAD, got success:\n%s", string(out))
 	}
 }
 
