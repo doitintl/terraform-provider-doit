@@ -27,6 +27,7 @@ import (
 	"github.com/doitintl/terraform-provider-doit/tools/linters/retrystatus"
 	"github.com/doitintl/terraform-provider-doit/tools/linters/setnestedplan"
 	"github.com/doitintl/terraform-provider-doit/tools/linters/structliteral"
+	"github.com/doitintl/terraform-provider-doit/tools/linters/testseparation"
 	"github.com/doitintl/terraform-provider-doit/tools/linters/testserver"
 	"github.com/doitintl/terraform-provider-doit/tools/linters/tftypesalias"
 	"github.com/doitintl/terraform-provider-doit/tools/linters/timeoutcheck"
@@ -183,6 +184,10 @@ func init() {
 
 	register.Plugin("validatorshape", func(_ any) (register.LinterPlugin, error) {
 		return &analyzerPlugin{analyzers: []*analysis.Analyzer{validatorshape.Analyzer}}, nil
+	})
+
+	register.Plugin("testseparation", func(_ any) (register.LinterPlugin, error) {
+		return &analyzerPlugin{analyzers: []*analysis.Analyzer{testseparation.Analyzer}}, nil
 	})
 
 	// modernize wraps the full x/tools modernize suite. Its "newexpr"
