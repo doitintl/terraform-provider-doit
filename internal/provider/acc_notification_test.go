@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
@@ -12,6 +11,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 )
+
+// Shared acceptance test helpers for user and customer notification tests.
 
 // testAccRepeatPlanShapeSteps pins the plan of omitted repeat controls of a
 // cost-anomaly notification. Omitted objects (when_cost_grows, min_increase)
@@ -104,32 +105,6 @@ func testAccRepeatPlanShapeSteps(addr string, path func(keys ...string) tfjsonpa
 	}
 }
 
-func TestAccUserNotification_RepeatPlanShape(t *testing.T) {
-	rName := acctest.RandomWithPrefix("tf-acc-un-rep-plan")
-	resource.ParallelTest(t, resource.TestCase{
-		CheckDestroy:             testAccCheckUserNotificationDestroy(t),
-		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
-		PreCheck:                 testAccPreCheckFunc(t),
-		TerraformVersionChecks:   testAccTFVersionChecks,
-		Steps: testAccRepeatPlanShapeSteps(testAccUserNotificationAddr, testAccUserNotificationPath, func(costAnomalies string) string {
-			return testAccUserNotificationConfig(rName, rName, costAnomalies)
-		}),
-	})
-}
-
-func TestAccCustomerNotification_RepeatPlanShape(t *testing.T) {
-	rName := acctest.RandomWithPrefix("tf-acc-cn-rep-plan")
-	resource.ParallelTest(t, resource.TestCase{
-		CheckDestroy:             testAccCheckCustomerNotificationDestroy(t),
-		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
-		PreCheck:                 testAccPreCheckFunc(t),
-		TerraformVersionChecks:   testAccTFVersionChecks,
-		Steps: testAccRepeatPlanShapeSteps(testAccCustomerNotificationAddr, testAccCustomerNotificationPath, func(costAnomalies string) string {
-			return testAccCustomerNotificationConfig(rName, rName, costAnomalies)
-		}),
-	})
-}
-
 // testAccCheckNotificationEtagCurrent compares the stored etag with the one the
 // API returns, so a stale etag left by an update fails the step.
 func testAccCheckNotificationEtagCurrent(t *testing.T, addr string) resource.TestCheckFunc {
@@ -176,52 +151,4 @@ func testAccClearingOnlyUpdateStep(t *testing.T, addr, cfg string) resource.Test
 		},
 		Check: testAccCheckNotificationEtagCurrent(t, addr),
 	}
-}
-
-func TestAccUserNotification_UnsubscribeRefreshesEtag(t *testing.T) {
-	rName := acctest.RandomWithPrefix("tf-acc-un-etag")
-	both := testAccUserNotificationSettingsConfig(rName, rName, `
-    credit_utilization = {}
-    cloud_incidents    = {}
-`)
-	one := testAccUserNotificationSettingsConfig(rName, rName, `
-    credit_utilization = {}
-`)
-	resource.ParallelTest(t, resource.TestCase{
-		CheckDestroy:             testAccCheckUserNotificationDestroy(t),
-		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
-		PreCheck:                 testAccPreCheckFunc(t),
-		TerraformVersionChecks:   testAccTFVersionChecks,
-		Steps: []resource.TestStep{
-			{Config: both},
-			testAccClearingOnlyUpdateStep(t, testAccUserNotificationAddr, one),
-			testAccUserNotificationDriftCheck(one),
-		},
-	})
-}
-
-func TestAccCustomerNotification_ClearControlRefreshesEtag(t *testing.T) {
-	rName := acctest.RandomWithPrefix("tf-acc-cn-etag")
-	const base = `
-      min_severity    = "warning"
-      min_excess_cost = { amount = "1000000", currency = "USD" }
-      allocations     = { mode = "all", ids = [] }
-`
-	withWindow := testAccCustomerNotificationConfig(rName, rName, base+`
-      repeat = { when_cost_grows = { percent_increase = 10, within_hours = 6 } }
-`)
-	withoutWindow := testAccCustomerNotificationConfig(rName, rName, base+`
-      repeat = { when_cost_grows = { percent_increase = 10 } }
-`)
-	resource.ParallelTest(t, resource.TestCase{
-		CheckDestroy:             testAccCheckCustomerNotificationDestroy(t),
-		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
-		PreCheck:                 testAccPreCheckFunc(t),
-		TerraformVersionChecks:   testAccTFVersionChecks,
-		Steps: []resource.TestStep{
-			{Config: withWindow},
-			testAccClearingOnlyUpdateStep(t, testAccCustomerNotificationAddr, withoutWindow),
-			testAccCustomerNotificationDriftCheck(withoutWindow),
-		},
-	})
 }

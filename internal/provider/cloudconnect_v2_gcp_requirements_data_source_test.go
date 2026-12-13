@@ -13,9 +13,9 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 )
 
-// TestAccCloudconnectV2GcpRequirements_Discovery lists the catalog of a scope
+// TestAccCloudconnectV2GcpRequirementsDataSource_Discovery lists the catalog of a scope
 // kind without a project. The permission lists are empty, not null.
-func TestAccCloudconnectV2GcpRequirements_Discovery(t *testing.T) {
+func TestAccCloudconnectV2GcpRequirementsDataSource_Discovery(t *testing.T) {
 	const addr = "data.doit_cloudconnect_v2_gcp_requirements.this"
 
 	resource.ParallelTest(t, resource.TestCase{
@@ -57,7 +57,7 @@ data "doit_cloudconnect_v2_gcp_requirements" "this" {
 	})
 }
 
-func TestAccCloudconnectV2GcpRequirements_Project(t *testing.T) {
+func TestAccCloudconnectV2GcpRequirementsDataSource_Project(t *testing.T) {
 	projectID := os.Getenv("TEST_GCP_PROJECT_ID")
 
 	resource.ParallelTest(t, resource.TestCase{

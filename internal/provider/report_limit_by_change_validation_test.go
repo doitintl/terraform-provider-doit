@@ -340,29 +340,6 @@ resource "terraform_data" "limit_metric" {
 	})
 }
 
-// TestAccReportQueryDataSource_LimitByChange_Rejected verifies the report_query
-// data source applies the same limit_by_change rules at plan time.
-func TestAccReportQueryDataSource_LimitByChange_Rejected(t *testing.T) {
-	countSpec := lbcSpec{aggregation: "count", count: true, secondary: true, limitByChange: true, metrics: []string{lbcCostMetric}, limitMetric: "cost"}
-	notListedSpec := lbcSpec{aggregation: "total", secondary: true, limitByChange: true, metrics: []string{lbcCostMetric}, limitMetric: "usage"}
-
-	resource.ParallelTest(t, resource.TestCase{
-		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
-		PreCheck:                 testAccReportPreCheckFunc(t),
-		TerraformVersionChecks:   testAccTFVersionChecks,
-		Steps: []resource.TestStep{
-			{
-				Config:      countSpec.query(),
-				ExpectError: regexp.MustCompile(lbcCountError),
-			},
-			{
-				Config:      notListedSpec.query(),
-				ExpectError: regexp.MustCompile(lbcMetricError),
-			},
-		},
-	})
-}
-
 // TestAccReport_LimitByChange_InheritedSecondaryRange reproduces an update that keeps
 // count aggregation and adds limit_by_change while omitting secondary_time_range: the
 // secondary range is preserved from prior state, so the effective config is the rejected combination.

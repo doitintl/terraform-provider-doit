@@ -362,7 +362,7 @@ Every plan-first resource must have these test categories:
 
 For `ModifyPlan` logic that reads omitted or computed attributes, do not guess what the plan holds. Add a small acceptance test that asserts the real plan with `ConfigPlanChecks.PreApply` (`plancheck.ExpectUnknownValue` / `plancheck.ExpectKnownValue`), then build the unit-test plans from that shape. A unit test whose plan is pre-filled with the stored value passes against a guard that never fires in practice.
 
-Templates from the attribution-report guard (`internal/provider/attribution_validation_test.go`):
+Templates from the attribution-report guard (`internal/provider/report_attribution_validation_test.go`):
 
 - `TestAccReport_OmittedDataSourceIsUnknownOnUpdate`: an omitted Optional+Computed attribute plans Unknown when another attribute changes.
 - `TestAccReport_IgnoredDataSourceKeepsStoredPlanValue`: with `lifecycle.ignore_changes`, the plan keeps the stored value while config says another.
@@ -411,7 +411,9 @@ the generated config.
   `12.34`; not whole numbers or halves). The framework compares numbers at full
   precision, and a Read that keeps the binary float64 (`types.Float64Value`)
   makes the import plan an update that only these values show (#528). See
-  `float64_decimal_test.go`.
+  `TestAccAlert_FractionalValues` (`alert_resource_test.go`),
+  `TestAccBudget_FractionalValues` (`budget_resource_test.go`), and
+  `TestAccReport_FractionalValues` (`report_edge_cases_test.go`).
 - Use the test whose config sets the most Optional attributes (a group, not a
   minimal single), and run the step on a minimal configuration too. Omitted lists
   read back as `[]` and end up in the generated configuration, which a validator
@@ -553,7 +555,17 @@ func createRulesValue(ctx context.Context, spec ruleSpec) resource_allocation.Ru
 `internal/provider/` enforces a strict filename boundary between unit tests and acceptance tests (guarded by the `testseparation` custom linter in `tools/linters/testseparation/`):
 
 - **`*_internal_test.go` — unit tests only:** Every non-`TestAcc*` `Test*` function (including `resource.UnitTest` tests, validator tests, and unit tests of acceptance-test helpers) MUST live in a `*_internal_test.go` file. Never place `TestAcc*` functions, `init()`, or declarations referenced by acceptance tests in `*_internal_test.go`, so touching any `*_internal_test.go` file requires zero acceptance test runs. Companion filenames mirror their production file (e.g., `report_async.go` → `report_async_internal_test.go`, `customer_validator.go` → `customer_validator_internal_test.go`, `modifyplan_set_nested.go` → `modifyplan_set_nested_internal_test.go`). Unit tests of unexported `package provider_test` acceptance helpers may declare `package provider_test` inside a `*_internal_test.go` file.
-- **Non-`_internal_test.go` `*_test.go` — acceptance tests and shared acceptance helpers only:** Must define only `TestAcc*` test functions (plus `TestMain` solely in `provider_test.go`) or helper-only files (`acc_fixtures_test.go`, `acc_knownvalue_test.go`, `acc_list_pagination_test.go`, `onboarding_acc_test.go`, `export_test.go`), and must not reference any declaration from a `*_internal_test.go` file. Never mix unit tests into acceptance test files.
+- **Non-`_internal_test.go` `*_test.go` — acceptance tests and shared acceptance helpers only:** Must define only `TestAcc*` test functions (plus `TestMain` solely in `provider_test.go`) or helper-only files (`acc_fixtures_test.go`, `acc_helpers_test.go`, `acc_knownvalue_test.go`, `acc_list_pagination_test.go`, `acc_notification_test.go`, `onboarding_acc_test.go`, `export_test.go`), and must not reference any declaration from a `*_internal_test.go` file. Never mix unit tests into acceptance test files.
+
+### `TestAcc*` Naming & Single-Entity File Convention
+
+Acceptance test names and files follow one unambiguous naming convention (guarded by the `testaccnaming` custom linter in `tools/linters/testaccnaming/`):
+
+- **Non-onboarding resources (`New<Entity>Resource` → `doit_<snake>`):** Name functions `TestAcc<Entity>` or `TestAcc<Entity>_<Case>` (never `TestAcc<Entity>Resource_*`) in `<snake>_*_test.go` (never `<snake>_data_source_test.go`).
+- **Non-onboarding data sources (`New<Entity>DataSource` → `doit_<snake>`):** Name functions `TestAcc<Entity>DataSource` or `TestAcc<Entity>DataSource_<Case>` in `<snake>_data_source*_test.go`.
+- **Onboarding (v2):** Name functions `TestAccOnboarding<Aws|Gcp|Azure><Billing|Cloudconnect><Name>` in `<product>_v2_<cloud>_*_test.go`.
+- **Single-entity file rule:** Every acceptance test file in `internal/provider/` defines `TestAcc*` tests for at most one entity prefix (never mix multiple resources, resources with data sources, singular with plural data sources, or onboarding with non-onboarding tests). Shared non-onboarding helpers live in `acc_*_test.go`; shared onboarding helpers live in `onboarding_acc_test.go`.
+- **Anchored regex selection:** Every entity's full suite can be selected without prefix collisions via `^TestAcc<Entity>(_|$)` or `^TestAcc<Entity>DataSource(_|$)`.
 
 ---
 

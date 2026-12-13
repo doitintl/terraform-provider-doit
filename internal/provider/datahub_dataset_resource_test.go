@@ -12,7 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 )
 
-func TestAccDatahubDatasetResource(t *testing.T) {
+func TestAccDatahubDataset(t *testing.T) {
 	rName := acctest.RandomWithPrefix("tf-acc-dataset")
 
 	resource.ParallelTest(t, resource.TestCase{
@@ -143,7 +143,7 @@ func TestAccDatahubDatasetResource(t *testing.T) {
 	})
 }
 
-func TestAccDatahubDatasetResource_NameChangeTriggersReplace(t *testing.T) {
+func TestAccDatahubDataset_NameChangeTriggersReplace(t *testing.T) {
 	originalName := acctest.RandomWithPrefix("tf-acc-dataset")
 	newName := acctest.RandomWithPrefix("tf-acc-dataset")
 
@@ -173,7 +173,7 @@ func TestAccDatahubDatasetResource_NameChangeTriggersReplace(t *testing.T) {
 	})
 }
 
-func TestAccDatahubDatasetResource_Disappears(t *testing.T) {
+func TestAccDatahubDataset_Disappears(t *testing.T) {
 	rName := acctest.RandomWithPrefix("tf-acc-dataset")
 
 	resource.ParallelTest(t, resource.TestCase{
@@ -248,10 +248,10 @@ func testAccDatahubDatasetClearOnlyUpdateChecks() []plancheck.PlanCheck {
 	}
 }
 
-// TestAccDatahubDatasetResource_ClearDescription tests that setting a description
+// TestAccDatahubDataset_ClearDescription tests that setting a description
 // and then removing it from config results in no drift. This is a diagnostic test
 // for https://github.com/doitintl/terraform-provider-doit/issues/233.
-func TestAccDatahubDatasetResource_ClearDescription(t *testing.T) {
+func TestAccDatahubDataset_ClearDescription(t *testing.T) {
 	rName := acctest.RandomWithPrefix("tf-acc-dataset")
 
 	resource.ParallelTest(t, resource.TestCase{
@@ -295,9 +295,9 @@ func TestAccDatahubDatasetResource_ClearDescription(t *testing.T) {
 	})
 }
 
-// TestAccDatahubDatasetResource_ClearLogoName tests that setting logo_name
+// TestAccDatahubDataset_ClearLogoName tests that setting logo_name
 // and then removing it from config clears the value with no drift (Category A).
-func TestAccDatahubDatasetResource_ClearLogoName(t *testing.T) {
+func TestAccDatahubDataset_ClearLogoName(t *testing.T) {
 	rName := acctest.RandomWithPrefix("tf-acc-dataset")
 
 	resource.ParallelTest(t, resource.TestCase{
@@ -341,9 +341,9 @@ func TestAccDatahubDatasetResource_ClearLogoName(t *testing.T) {
 	})
 }
 
-// TestAccDatahubDatasetResource_ClearDisplayName tests that setting display_name
+// TestAccDatahubDataset_ClearDisplayName tests that setting display_name
 // and then removing it from config clears the value with no drift (Category A).
-func TestAccDatahubDatasetResource_ClearDisplayName(t *testing.T) {
+func TestAccDatahubDataset_ClearDisplayName(t *testing.T) {
 	rName := acctest.RandomWithPrefix("tf-acc-dataset")
 
 	resource.ParallelTest(t, resource.TestCase{
@@ -426,11 +426,11 @@ func anomalyDetectionDriftStep(name, description string, configured *bool) resou
 	}
 }
 
-// TestAccDatahubDatasetResource_AnomalyDetectionLifecycle covers the Category A
+// TestAccDatahubDataset_AnomalyDetectionLifecycle covers the Category A
 // lifecycle of anomaly_detection. The API ignores a null anomalyDetection and an
 // omitted field keeps the stored value, so turning detection off takes an explicit
 // false; omitting the attribute must plan and apply false, not stay on or go null.
-func TestAccDatahubDatasetResource_AnomalyDetectionLifecycle(t *testing.T) {
+func TestAccDatahubDataset_AnomalyDetectionLifecycle(t *testing.T) {
 	const addr = "doit_datahub_dataset.test"
 	rName := acctest.RandomWithPrefix("tf-acc-dataset")
 	on, off := true, false
@@ -474,10 +474,10 @@ func TestAccDatahubDatasetResource_AnomalyDetectionLifecycle(t *testing.T) {
 	})
 }
 
-// TestAccDatahubDatasetResource_AnomalyDetectionOmittedOnCreate checks that an
+// TestAccDatahubDataset_AnomalyDetectionOmittedOnCreate checks that an
 // omitted attribute resolves to the API default (off) with no drift, and that
 // switching it on and changing the description in one apply works.
-func TestAccDatahubDatasetResource_AnomalyDetectionOmittedOnCreate(t *testing.T) {
+func TestAccDatahubDataset_AnomalyDetectionOmittedOnCreate(t *testing.T) {
 	rName := acctest.RandomWithPrefix("tf-acc-dataset")
 	on := true
 

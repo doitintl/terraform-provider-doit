@@ -389,3 +389,36 @@ data "doit_allocation" "test" {
 }
 `, name)
 }
+
+// The data source exposes rule.value_extraction of a single allocation.
+func TestAccAllocationDataSource_Single_ValueExtraction(t *testing.T) {
+	rName := acctest.RandomWithPrefix("tf-acc-alloc-ds-ve")
+	config := testAccAllocationSingleValueExtraction(rName, "ds", testAccSingleValueExtractionBlock("Environment", "DefaultEnv")) + `
+data "doit_allocation" "test" {
+  id = doit_allocation.this.id
+}
+`
+
+	resource.ParallelTest(t, resource.TestCase{
+		CheckDestroy:             testAccCheckAllocationDestroy(t),
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			{
+				Config: config,
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("data.doit_allocation.test",
+						tfjsonpath.New("rule").AtMapKey("value_extraction").AtMapKey("fallback"),
+						knownvalue.StringExact("DefaultEnv")),
+					statecheck.ExpectKnownValue("data.doit_allocation.test",
+						tfjsonpath.New("rule").AtMapKey("value_extraction").AtMapKey("on_missing"),
+						knownvalue.StringExact("useFallback")),
+					statecheck.ExpectKnownValue("data.doit_allocation.test",
+						tfjsonpath.New("rule").AtMapKey("value_extraction").AtMapKey("sources").AtSliceIndex(0).AtMapKey("key"),
+						knownvalue.StringExact("Environment")),
+				},
+			},
+		},
+	})
+}

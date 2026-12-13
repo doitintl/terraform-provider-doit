@@ -682,3 +682,38 @@ func testAccCheckUserNotificationDestroy(t *testing.T) resource.TestCheckFunc {
 		return nil
 	}
 }
+
+func TestAccUserNotification_RepeatPlanShape(t *testing.T) {
+	rName := acctest.RandomWithPrefix("tf-acc-un-rep-plan")
+	resource.ParallelTest(t, resource.TestCase{
+		CheckDestroy:             testAccCheckUserNotificationDestroy(t),
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: testAccRepeatPlanShapeSteps(testAccUserNotificationAddr, testAccUserNotificationPath, func(costAnomalies string) string {
+			return testAccUserNotificationConfig(rName, rName, costAnomalies)
+		}),
+	})
+}
+
+func TestAccUserNotification_UnsubscribeRefreshesEtag(t *testing.T) {
+	rName := acctest.RandomWithPrefix("tf-acc-un-etag")
+	both := testAccUserNotificationSettingsConfig(rName, rName, `
+    credit_utilization = {}
+    cloud_incidents    = {}
+`)
+	one := testAccUserNotificationSettingsConfig(rName, rName, `
+    credit_utilization = {}
+`)
+	resource.ParallelTest(t, resource.TestCase{
+		CheckDestroy:             testAccCheckUserNotificationDestroy(t),
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			{Config: both},
+			testAccClearingOnlyUpdateStep(t, testAccUserNotificationAddr, one),
+			testAccUserNotificationDriftCheck(one),
+		},
+	})
+}

@@ -38,9 +38,9 @@ data "doit_cloudconnect_v2_aws_requirements" "this" {
 `, body)
 }
 
-// TestAccCloudconnectV2AwsRequirements_Core resolves the core feature for the
+// TestAccCloudconnectV2AwsRequirementsDataSource_Core resolves the core feature for the
 // test account, which is associated with the tenant.
-func TestAccCloudconnectV2AwsRequirements_Core(t *testing.T) {
+func TestAccCloudconnectV2AwsRequirementsDataSource_Core(t *testing.T) {
 	accountID := os.Getenv("TEST_AWS_ACCOUNT_ID")
 	resource.ParallelTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
@@ -87,9 +87,9 @@ func TestAccCloudconnectV2AwsRequirements_Core(t *testing.T) {
 	})
 }
 
-// TestAccCloudconnectV2AwsRequirements_RealTimeData resolves real-time-data
+// TestAccCloudconnectV2AwsRequirementsDataSource_RealTimeData resolves real-time-data
 // with its bucket inputs.
-func TestAccCloudconnectV2AwsRequirements_RealTimeData(t *testing.T) {
+func TestAccCloudconnectV2AwsRequirementsDataSource_RealTimeData(t *testing.T) {
 	resource.ParallelTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck: func() {
@@ -131,9 +131,9 @@ func TestAccCloudconnectV2AwsRequirements_RealTimeData(t *testing.T) {
 	})
 }
 
-// TestAccCloudconnectV2AwsRequirements_Discovery lists the catalog without an
+// TestAccCloudconnectV2AwsRequirementsDataSource_Discovery lists the catalog without an
 // account. The policy lists are empty, not null.
-func TestAccCloudconnectV2AwsRequirements_Discovery(t *testing.T) {
+func TestAccCloudconnectV2AwsRequirementsDataSource_Discovery(t *testing.T) {
 	resource.ParallelTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck:                 testAccPreCheckFunc(t),
@@ -159,9 +159,9 @@ func TestAccCloudconnectV2AwsRequirements_Discovery(t *testing.T) {
 	})
 }
 
-// TestAccCloudconnectV2AwsRequirements_OrganizationDiscovery lists the
+// TestAccCloudconnectV2AwsRequirementsDataSource_OrganizationDiscovery lists the
 // catalog for an organization scope.
-func TestAccCloudconnectV2AwsRequirements_OrganizationDiscovery(t *testing.T) {
+func TestAccCloudconnectV2AwsRequirementsDataSource_OrganizationDiscovery(t *testing.T) {
 	resource.ParallelTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck:                 testAccPreCheckFunc(t),
@@ -187,9 +187,9 @@ func TestAccCloudconnectV2AwsRequirements_OrganizationDiscovery(t *testing.T) {
 	})
 }
 
-// TestAccCloudconnectV2AwsRequirements_PinnedPolicyVersion resolves against
+// TestAccCloudconnectV2AwsRequirementsDataSource_PinnedPolicyVersion resolves against
 // an older policy snapshot.
-func TestAccCloudconnectV2AwsRequirements_PinnedPolicyVersion(t *testing.T) {
+func TestAccCloudconnectV2AwsRequirementsDataSource_PinnedPolicyVersion(t *testing.T) {
 	resource.ParallelTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck:                 func() { testAccCloudconnectV2AwsRequirements_preCheckAccount(t) },
@@ -211,9 +211,9 @@ func TestAccCloudconnectV2AwsRequirements_PinnedPolicyVersion(t *testing.T) {
 	})
 }
 
-// TestAccCloudconnectV2AwsRequirements_UnassociatedAccount resolves an
+// TestAccCloudconnectV2AwsRequirementsDataSource_UnassociatedAccount resolves an
 // account the tenant does not have: the preconditions are blocked.
-func TestAccCloudconnectV2AwsRequirements_UnassociatedAccount(t *testing.T) {
+func TestAccCloudconnectV2AwsRequirementsDataSource_UnassociatedAccount(t *testing.T) {
 	resource.ParallelTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck:                 testAccPreCheckFunc(t),

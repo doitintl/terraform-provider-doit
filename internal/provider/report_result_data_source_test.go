@@ -765,3 +765,74 @@ data "doit_report_result" "test" {
 }
 `, name)
 }
+
+// TestAccReportResultDataSource_MultiMetricReturnsAllColumns asserts every
+// requested metric reaches the result for a saved report read through
+// doit_report_result. Only the metric column names are checked: the config pins
+// no dimensions, so the API supplies its own and the total column count is not
+// predictable.
+func TestAccReportResultDataSource_MultiMetricReturnsAllColumns(t *testing.T) {
+	rName := acctest.RandomWithPrefix("tf-acc-rr-multimetric")
+
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccReportPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccReportResultMultiMetricConfig(rName),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckOutput("result_metric_columns", "cost,usage"),
+				),
+			},
+		},
+	})
+}
+
+func testAccReportResultMultiMetricConfig(name string) string {
+	return fmt.Sprintf(`
+resource "doit_report" "multi_metric" {
+    name        = %q
+    description = "two-metric report read back through report_result"
+    config = {
+        metrics = [
+          {
+            type  = "basic"
+            value = "cost"
+          },
+          {
+            type  = "basic"
+            value = "usage"
+          }
+        ]
+        aggregation    = "total"
+        time_interval  = "month"
+        data_source    = "billing"
+        display_values = "actuals_only"
+        currency       = "USD"
+        layout         = "table"
+        time_range = {
+          mode            = "last"
+          amount          = 3
+          unit            = "month"
+          include_current = false
+        }
+    }
+}
+
+data "doit_report_result" "multi_metric" {
+    id = doit_report.multi_metric.id
+}
+
+locals {
+  result_payload = jsondecode(data.doit_report_result.multi_metric.result_json)
+}
+
+output "result_metric_columns" {
+  value = join(",", [
+    for field in local.result_payload.schema : field.name
+    if contains(["cost", "usage"], field.name)
+  ])
+}
+`, name)
+}

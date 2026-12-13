@@ -56,6 +56,7 @@ linters:
     - requestguard
     - retrypolicy
     - retrystatus
+    - testaccnaming
     - testseparation
     - testserver
     - zerocount
@@ -130,11 +131,12 @@ linters:
           - validatorshape
           - validatordefer
           - attrswitch
+          - testaccnaming
           - testseparation
           - modernize
       # Test files — exclude custom linters. paralleltest, retrypolicy,
-      # testseparation, testserver, zerocount and modifyplanresp are absent
-      # deliberately: they only apply to tests.
+      # testaccnaming, testseparation, testserver, zerocount and modifyplanresp
+      # are absent deliberately: they only apply to tests.
       - path: _test\.go
         linters:
           - overlaycheck
@@ -185,6 +187,7 @@ linters:
       # CLI tools under tools/ have plain unit tests (no acceptance tests).
       - path: ^tools/
         linters:
+          - testaccnaming
           - testseparation
   settings:
     forbidigo:
@@ -324,6 +327,9 @@ linters:
       retrypolicy:
         type: "module"
         description: "Requires a DCIRetryClient built in a test to name its backoff policy."
+      testaccnaming:
+        type: "module"
+        description: "Enforces canonical TestAcc* naming, single-entity acceptance test files, and filename alignment."
       testseparation:
         type: "module"
         description: "Enforces strict _internal_test.go (unit) vs _test.go (acceptance) separation, including helper references."

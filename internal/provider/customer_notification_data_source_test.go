@@ -12,19 +12,13 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
-	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 )
 
 const (
-	testAccCustomerNotificationDataSourceAddr  = "data.doit_customer_notification.test"
-	testAccCustomerNotificationsDataSourceAddr = "data.doit_customer_notifications.test"
-	testAccCustomerNotificationCopyAddr        = "doit_customer_notification.copy"
+	testAccCustomerNotificationDataSourceAddr = "data.doit_customer_notification.test"
+	testAccCustomerNotificationCopyAddr       = "doit_customer_notification.copy"
 )
-
-// The organization has other customer notifications created by tests running
-// in parallel, so the list tests find their notification by name and never
-// assert a count or an index.
 
 func testAccCustomerNotificationDataSourceConfig(cfg string) string {
 	return cfg + `
@@ -167,67 +161,6 @@ data "doit_customer_notification" "missing" {
 	})
 }
 
-func TestAccCustomerNotificationsDataSource_Basic(t *testing.T) {
-	rName := acctest.RandomWithPrefix("tf-acc-cn-dss")
-	config := testAccCustomerNotificationConfig(rName, rName, testAccCustomerNotificationMinimalSettings) + `
-data "doit_customer_notifications" "test" {
-  depends_on = [doit_customer_notification.this]
-}
-`
-
-	resource.ParallelTest(t, resource.TestCase{
-		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
-		PreCheck:                 testAccPreCheckFunc(t),
-		TerraformVersionChecks:   testAccTFVersionChecks,
-		CheckDestroy:             testAccCheckCustomerNotificationDestroy(t),
-		Steps: []resource.TestStep{
-			{
-				Config: config,
-				Check: testAccCheckCustomerNotificationsItem(rName, map[string]string{
-					"settings.cost_anomalies.min_severity":             "warning",
-					"settings.cost_anomalies.min_excess_cost.amount":   "1000000.00",
-					"settings.cost_anomalies.min_excess_cost.currency": "USD",
-					"settings.cost_anomalies.allocations.mode":         "all",
-					"settings.cost_anomalies.allocations.ids.#":        "0",
-					"destinations.emails.#":                            "1",
-					"destinations.slack_channels.#":                    "0",
-					"destinations.teams_channels.#":                    "0",
-				}),
-			},
-			testAccCustomerNotificationDriftCheck(config),
-		},
-	})
-}
-
-// testAccCheckCustomerNotificationsItem finds the item of
-// doit_customer_notifications.test with the given name and compares its
-// attributes, relative to the item.
-func testAccCheckCustomerNotificationsItem(name string, want map[string]string) resource.TestCheckFunc {
-	return func(s *terraform.State) error {
-		rs, ok := s.RootModule().Resources[testAccCustomerNotificationsDataSourceAddr]
-		if !ok {
-			return fmt.Errorf("%s not found in state", testAccCustomerNotificationsDataSourceAddr)
-		}
-		attrs := rs.Primary.Attributes
-		for key, value := range attrs {
-			if !strings.HasPrefix(key, "items.") || !strings.HasSuffix(key, ".name") || value != name {
-				continue
-			}
-			prefix := strings.TrimSuffix(key, "name")
-			for attr, expected := range want {
-				if got := attrs[prefix+attr]; got != expected {
-					return fmt.Errorf("%s%s = %q, want %q", prefix, attr, got, expected)
-				}
-			}
-			if attrs[prefix+"id"] == "" || attrs[prefix+"etag"] == "" || attrs[prefix+"create_time"] == "" {
-				return fmt.Errorf("%s: id, etag or create_time is empty", prefix)
-			}
-			return nil
-		}
-		return fmt.Errorf("no item named %q in %s", name, testAccCustomerNotificationsDataSourceAddr)
-	}
-}
-
 // The data source output is valid resource input: a copy built from the
 // settings and destinations of the data source plans empty.
 func TestAccCustomerNotificationDataSource_Copy(t *testing.T) {
@@ -271,6 +204,54 @@ resource "doit_customer_notification" "copy" {
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
 				},
 			},
+		},
+	})
+}
+
+func TestAccCustomerNotificationDataSource_SettingsTypes(t *testing.T) {
+	rName := acctest.RandomWithPrefix("tf-acc-cn-ds-types")
+	config := testAccCustomerNotificationSettingsConfig(rName, rName, `
+    credit_utilization      = {}
+    aws_billing_data_import = {}
+    daily_digest            = { allocation_ids = [doit_allocation.a.id] }
+    insights                = { pillars = ["security"] }
+`) + `
+data "doit_customer_notification" "test" {
+  id = doit_customer_notification.this.id
+}
+
+data "doit_customer_notifications" "test" {
+  depends_on = [doit_customer_notification.this]
+}
+`
+
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		CheckDestroy:             testAccCheckCustomerNotificationDestroy(t),
+		Steps: []resource.TestStep{
+			{
+				Config: config,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttrPair(testAccCustomerNotificationDataSourceAddr, "settings.daily_digest.allocation_ids.0", "doit_allocation.a", "id"),
+					testAccCheckCustomerNotificationsItem(rName, map[string]string{
+						"settings.credit_utilization.%":                          "0",
+						"settings.aws_billing_data_import.billing_profile_ids.#": "0",
+						"settings.daily_digest.allocation_ids.#":                 "1",
+						"settings.insights.pillars.0":                            "security",
+						"settings.insights.providers.#":                          "0",
+					}),
+				),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(testAccCustomerNotificationDataSourceAddr, testAccCustomerNotificationSettingsPath("credit_utilization"), knownvalue.ObjectExact(map[string]knownvalue.Check{})),
+					statecheck.ExpectKnownValue(testAccCustomerNotificationDataSourceAddr, testAccCustomerNotificationSettingsPath("cloud_incidents"), knownvalue.Null()),
+					statecheck.ExpectKnownValue(testAccCustomerNotificationDataSourceAddr, testAccCustomerNotificationSettingsPath("cost_anomalies"), knownvalue.Null()),
+					statecheck.ExpectKnownValue(testAccCustomerNotificationDataSourceAddr, testAccCustomerNotificationSettingsPath("aws_billing_data_import", "billing_profile_ids"), testAccEmptyList),
+					statecheck.ExpectKnownValue(testAccCustomerNotificationDataSourceAddr, testAccCustomerNotificationSettingsPath("insights", "severities"), testAccEmptyList),
+				},
+			},
+			testAccCustomerNotificationDriftCheck(config),
 		},
 	})
 }

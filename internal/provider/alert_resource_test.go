@@ -2227,3 +2227,125 @@ resource "doit_alert" "this" {
 }
 `, i, email, channelID, workspace)
 }
+
+func TestAccAlert_AttributionTierRejected(t *testing.T) {
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{{
+			Config: `
+resource "doit_alert" "this" {
+  name = "test-attribution-tier-rejected"
+  config = {
+    metric = {
+      type  = "basic"
+      value = "cost"
+    }
+    time_interval = "month"
+    value         = 1000
+    currency      = "USD"
+    condition     = "value"
+    operator      = "gt"
+    scopes = [{ id = "set_a", type = "attribution_tier_2", mode = "is", values = ["team-a"] }]
+  }
+}
+`,
+			PlanOnly:    true,
+			ExpectError: regexp.MustCompile(`(?s)Invalid Attribute Value Match.*got:\s+"attribution_tier_2"`),
+		}},
+	})
+}
+
+func TestAccAlert_DataSourceDefault(t *testing.T) {
+	n := acctest.RandInt()
+	path := tfjsonpath.New("config").AtMapKey("data_source")
+	const addr = "doit_alert.this"
+
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			// Omitted on create: the API resolves it, so the plan holds Unknown.
+			dataSourceStep(testAccAlertDataSource(n, ""), addr, path, billingDataSourceResolved),
+			driftStep(testAccAlertDataSource(n, "")),
+			{
+				ResourceName:      addr,
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			// Explicit values round-trip in both directions.
+			dataSourceStep(testAccAlertDataSource(n, "billing"), addr, path, knownvalue.StringExact("billing")),
+			driftStep(testAccAlertDataSource(n, "billing")),
+			dataSourceStep(testAccAlertDataSource(n, "billing-datahub"), addr, path, knownvalue.StringExact("billing-datahub")),
+			driftStep(testAccAlertDataSource(n, "billing-datahub")),
+			// Removing the attribute keeps the saved value (not clearable).
+			dataSourceStep(testAccAlertDataSource(n, ""), addr, path, knownvalue.StringExact("billing-datahub")),
+			driftStep(testAccAlertDataSource(n, "")),
+		},
+	})
+}
+
+func testAccAlertDataSource(i int, dataSource string) string {
+	line := ""
+	if dataSource != "" {
+		line = fmt.Sprintf("data_source   = %q", dataSource)
+	}
+	return fmt.Sprintf(`
+resource "doit_alert" "this" {
+  name = "test-alert-ds-%d"
+  config = {
+    metric = {
+      type  = "basic"
+      value = "cost"
+    }
+    time_interval = "month"
+    value         = 1000
+    currency      = "USD"
+    condition     = "value"
+    operator      = "gt"
+    %s
+  }
+}
+`, i, line)
+}
+
+// TestAccAlert_FractionalValues uses fractional values that have no exact binary
+// form (0.1, 12.34) so Read must produce decimal values rather than float64.
+func TestAccAlert_FractionalValues(t *testing.T) {
+	n := acctest.RandInt()
+	config := fmt.Sprintf(`
+resource "doit_alert" "this" {
+  name = "test-alert-fractional-%d"
+  config = {
+    metric = {
+      type  = "basic"
+      value = "cost"
+    }
+    time_interval = "month"
+    value         = 12.34
+    currency      = "USD"
+    condition     = "percentage-change"
+    operator      = "gt"
+    ignore_values_range = {
+      lower_bound = -10.1
+      upper_bound = 10.3
+    }
+  }
+}
+
+`, n)
+
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			{
+				Config: config,
+			},
+			importGeneratedConfigStep("doit_alert.this"),
+		},
+	})
+}
