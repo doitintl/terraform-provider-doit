@@ -406,6 +406,9 @@ func (g *RepoGraph) hunkIsCommentOnly(relPath string, h DiffHunk) bool {
 }
 
 func hunkIsCommentOnlyWithLines(codeLines map[int]bool, rawSpans []LineRange, h DiffHunk) bool {
+	if containsBlockCommentDelimiter(h.AddedLines) || containsBlockCommentDelimiter(h.RemovedLines) {
+		return false
+	}
 	if h.NewCount == 0 {
 		if lineStrictlyInsideRawString(rawSpans, h.NewStart) {
 			return false
@@ -445,6 +448,15 @@ func hunkIsCommentOnlyWithLines(codeLines map[int]bool, rawSpans []LineRange, h 
 		oldToks, okOld := tokenizeForComparison(h.RemovedLines)
 		newToks, okNew := tokenizeForComparison(h.AddedLines)
 		if okOld && okNew && slices.Equal(oldToks, newToks) {
+			return true
+		}
+	}
+	return false
+}
+
+func containsBlockCommentDelimiter(lines []string) bool {
+	for _, l := range lines {
+		if strings.Contains(l, "/*") || strings.Contains(l, "*/") {
 			return true
 		}
 	}
@@ -736,7 +748,7 @@ func (g *RepoGraph) handleModelsDiff(fd FileDiff, isV2 bool, addSeed func(string
 				if sp.Kind != DeclKindInterfaceOuter {
 					continue
 				}
-				if h.NewStart >= sp.StartLine && h.NewStart <= sp.EndLine {
+				if h.NewStart >= sp.StartLine && h.NewStart < sp.EndLine {
 					handledInterfaceDeletion = true
 					seededAny := false
 					for _, rm := range h.RemovedLines {
@@ -773,7 +785,7 @@ func (g *RepoGraph) handleModelsDiff(fd FileDiff, isV2 bool, addSeed func(string
 				if sp.Kind == DeclKindImport || sp.Kind == DeclKindInterfaceOuter {
 					continue
 				}
-				if h.NewStart >= sp.StartLine && h.NewStart <= sp.EndLine {
+				if h.NewStart >= sp.StartLine && h.NewStart < sp.EndLine {
 					for _, t := range sp.Targets {
 						if isCoreModelTarget(pkg, t) {
 							escalateCore(fmt.Sprintf("%s: core symbol %s modified", fd.Path, t))
@@ -919,7 +931,7 @@ func (g *RepoGraph) handleProviderFileDiff(fd FileDiff, addSeed func(string), re
 				if sp.Kind == DeclKindImport {
 					continue
 				}
-				if h.NewStart >= sp.StartLine && h.NewStart <= sp.EndLine {
+				if h.NewStart >= sp.StartLine && h.NewStart < sp.EndLine {
 					for _, t := range sp.Targets {
 						addSeed(t)
 					}

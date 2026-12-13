@@ -147,9 +147,11 @@ func runGitRaw(args ...string) (string, error) {
 }
 
 func parseUnifiedDiff(raw string) ([]FileDiff, error) {
-	if strings.TrimSpace(raw) == "" {
+	normalized := strings.ReplaceAll(raw, "\r\n", "\n")
+	if strings.TrimSpace(normalized) == "" {
 		return nil, nil
 	}
+	normalized = strings.TrimSuffix(normalized, "\n")
 
 	var diffs []FileDiff
 	var cur *FileDiff
@@ -157,16 +159,22 @@ func parseUnifiedDiff(raw string) ([]FileDiff, error) {
 	var remOld, remNew int
 	var oldHeaderPath, newHeaderPath string
 
-	flushHunk := func() {
+	flushHunk := func() error {
 		if cur != nil && curHunk != nil {
+			if remOld != 0 || remNew != 0 {
+				return fmt.Errorf("incomplete hunk in %s: remaining old=%d new=%d", cur.Path, remOld, remNew)
+			}
 			cur.Hunks = append(cur.Hunks, *curHunk)
 			curHunk = nil
 		}
 		remOld = 0
 		remNew = 0
+		return nil
 	}
 	flushFile := func() error {
-		flushHunk()
+		if err := flushHunk(); err != nil {
+			return err
+		}
 		if cur != nil {
 			if cur.Path == "" {
 				switch {
@@ -187,7 +195,7 @@ func parseUnifiedDiff(raw string) ([]FileDiff, error) {
 		return nil
 	}
 
-	for line := range strings.SplitSeq(strings.ReplaceAll(raw, "\r\n", "\n"), "\n") {
+	for line := range strings.SplitSeq(normalized, "\n") {
 		if strings.HasPrefix(line, "diff --git ") {
 			if err := flushFile(); err != nil {
 				return nil, err
@@ -200,43 +208,47 @@ func parseUnifiedDiff(raw string) ([]FileDiff, error) {
 		}
 
 		if curHunk != nil {
-			switch {
-			case strings.HasPrefix(line, "@@ "):
-				flushHunk()
-				h, err := parseHunkHeader(line)
-				if err != nil {
-					return nil, err
+			if remOld > 0 || remNew > 0 {
+				switch {
+				case strings.HasPrefix(line, "+"):
+					remNew--
+					if remNew < 0 {
+						return nil, fmt.Errorf("hunk in %s has extra added line", cur.Path)
+					}
+					curHunk.AddedLines = append(curHunk.AddedLines, line[1:])
+				case strings.HasPrefix(line, "-"):
+					remOld--
+					if remOld < 0 {
+						return nil, fmt.Errorf("hunk in %s has extra removed line", cur.Path)
+					}
+					curHunk.RemovedLines = append(curHunk.RemovedLines, line[1:])
+				case line == `\ No newline at end of file`:
+					// Ignore git's no-trailing-newline marker.
+				case strings.HasPrefix(line, " "):
+					remOld--
+					remNew--
+					if remOld < 0 || remNew < 0 {
+						return nil, fmt.Errorf("hunk in %s has extra context line", cur.Path)
+					}
+				default:
+					return nil, flushHunk()
 				}
-				curHunk = &h
-				remOld, remNew = h.OldCount, h.NewCount
-			case strings.HasPrefix(line, "+"):
-				curHunk.AddedLines = append(curHunk.AddedLines, line[1:])
-				remNew--
-				if remOld <= 0 && remNew <= 0 {
-					flushHunk()
-				}
-			case strings.HasPrefix(line, "-"):
-				curHunk.RemovedLines = append(curHunk.RemovedLines, line[1:])
-				remOld--
-				if remOld <= 0 && remNew <= 0 {
-					flushHunk()
-				}
-			case line == `\ No newline at end of file`:
-				// Ignore git's no-trailing-newline marker.
-			case strings.HasPrefix(line, " "):
-				// Context line (when non-zero context is present).
-				remOld--
-				remNew--
-				if remOld <= 0 && remNew <= 0 {
-					flushHunk()
-				}
-			case line == "":
-				// Trailing newline split at end of diff.
-			default:
-				// Some git metadata or unexpected line outside hunk body.
-				flushHunk()
+				continue
 			}
-			continue
+
+			// Hunk line counts reached 0: accept trailing no-newline marker, blank separator, or transition to next hunk/file.
+			if line == `\ No newline at end of file` {
+				continue
+			}
+			if !strings.HasPrefix(line, "--- ") && (strings.HasPrefix(line, "+") || strings.HasPrefix(line, "-") || strings.HasPrefix(line, " ")) {
+				return nil, fmt.Errorf("hunk in %s has extra body line", cur.Path)
+			}
+			if err := flushHunk(); err != nil {
+				return nil, err
+			}
+			if line == "" {
+				continue
+			}
 		}
 
 		// Support plain unified diffs (--- / +++) lacking "diff --git" headers.

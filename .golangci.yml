@@ -28,6 +28,7 @@ linters:
     - govet
     - revive
     - gosec
+    - gochecknoinits
     # Custom Terraform provider linters (tools/linters)
     - diagsuppressed
     - diagdrop

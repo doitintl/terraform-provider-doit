@@ -93,14 +93,16 @@ type EntityInfo struct {
 }
 
 type parsedDecl struct {
-	pkg     string
-	relPath string
-	nodeID  string
-	node    ast.Node
-	imports map[string]string // local import alias -> full import path
-	dotImps []string          // dot-imported internal subpackages
-	hasV1   bool
-	hasV2   bool
+	pkg       string
+	relPath   string
+	nodeID    string
+	node      ast.Node
+	recvName  string
+	recvIdent string
+	imports   map[string]string // local import alias -> full import path
+	dotImps   []string          // dot-imported internal subpackages
+	hasV1     bool
+	hasV2     bool
 }
 
 type parsedFile struct {
@@ -260,6 +262,12 @@ func buildRepoGraph(repoDir string) (*RepoGraph, error) {
 		"provider":      make(map[string]bool),
 		"provider_test": make(map[string]bool),
 	}
+	structClientFields := map[string]map[string]map[string]string{
+		"models":        make(map[string]map[string]string),
+		"models/v2":     make(map[string]map[string]string),
+		"provider":      make(map[string]map[string]string),
+		"provider_test": make(map[string]map[string]string),
+	}
 
 	var decls []parsedDecl
 
@@ -269,7 +277,7 @@ func buildRepoGraph(repoDir string) (*RepoGraph, error) {
 		g.FileCodeLines[pf.relPath] = codeLines
 		g.FileRawStringSpans[pf.relPath] = rawSpans
 		g.FileImports[pf.relPath] = pf.imports
-		fileDecls := g.indexFileDeclarations(pf, knownStructs[pf.pkg])
+		fileDecls := g.indexFileDeclarations(pf, knownStructs[pf.pkg], structClientFields[pf.pkg])
 		decls = append(decls, fileDecls...)
 	}
 
@@ -280,7 +288,7 @@ func buildRepoGraph(repoDir string) (*RepoGraph, error) {
 	g.indexTestsAndOnboardingClouds(files)
 
 	// Pass 4: Build reverse dependency edges.
-	g.buildEdges(files, decls, knownStructs)
+	g.buildEdges(files, decls, knownStructs, structClientFields)
 
 	// Identify entities whose implementation files import models/v2 (used if models/v2 core Client changes).
 	v2Importers := make(map[string]bool)
@@ -347,12 +355,7 @@ func parseGoFile(repoDir, pkg, relPath string) (*parsedFile, error) {
 				continue
 			}
 		}
-		// Default package name is the last path segment.
-		localName := impPath
-		if _, after, ok := strings.CutLast(impPath, "/"); ok {
-			localName = after
-		}
-		imports[localName] = impPath
+		imports[defaultImportName(impPath)] = impPath
 	}
 
 	return &parsedFile{
@@ -427,7 +430,7 @@ func isDirectiveComment(lit string) bool {
 		strings.HasPrefix(lit, "/*go:")
 }
 
-func (g *RepoGraph) indexFileDeclarations(pf *parsedFile, knownStructs map[string]bool) []parsedDecl {
+func (g *RepoGraph) indexFileDeclarations(pf *parsedFile, knownStructs map[string]bool, structClientFields map[string]map[string]string) []parsedDecl {
 	var out []parsedDecl
 	isModelsPkg := pf.pkg == "models" || pf.pkg == "models/v2"
 
@@ -441,9 +444,13 @@ func (g *RepoGraph) indexFileDeclarations(pf *parsedFile, knownStructs map[strin
 			endLine := pf.fset.Position(d.End()).Line
 
 			var sym string
+			var recvName, recvIdent string
 			isInit := false
 			if d.Recv != nil && len(d.Recv.List) > 0 {
-				recvName := exprTypeName(d.Recv.List[0].Type)
+				recvName = exprTypeName(d.Recv.List[0].Type)
+				if len(d.Recv.List[0].Names) > 0 {
+					recvIdent = d.Recv.List[0].Names[0].Name
+				}
 				if recvName != "" {
 					sym = recvName + "." + d.Name.Name
 					if isModelsPkg && (recvName == "Client" || recvName == "ClientWithResponses") {
@@ -471,14 +478,16 @@ func (g *RepoGraph) indexFileDeclarations(pf *parsedFile, knownStructs map[strin
 				Targets:   []string{nodeID},
 			})
 			out = append(out, parsedDecl{
-				pkg:     pf.pkg,
-				relPath: pf.relPath,
-				nodeID:  nodeID,
-				node:    d,
-				imports: pf.imports,
-				dotImps: pf.dotImps,
-				hasV1:   pf.hasV1,
-				hasV2:   pf.hasV2,
+				pkg:       pf.pkg,
+				relPath:   pf.relPath,
+				nodeID:    nodeID,
+				node:      d,
+				recvName:  recvName,
+				recvIdent: recvIdent,
+				imports:   pf.imports,
+				dotImps:   pf.dotImps,
+				hasV1:     pf.hasV1,
+				hasV2:     pf.hasV2,
 			})
 
 		case *ast.GenDecl:
@@ -494,10 +503,7 @@ func (g *RepoGraph) indexFileDeclarations(pf *parsedFile, knownStructs map[strin
 						continue
 					}
 					impPath := strings.Trim(imp.Path.Value, `"`)
-					localName := impPath
-					if _, after, ok := strings.CutLast(impPath, "/"); ok {
-						localName = after
-					}
+					localName := defaultImportName(impPath)
 					isBlank := false
 					if imp.Name != nil {
 						if imp.Name.Name == "_" {
@@ -524,8 +530,26 @@ func (g *RepoGraph) indexFileDeclarations(pf *parsedFile, knownStructs map[strin
 					sym := ts.Name.Name
 					nodeID := pf.pkg + ":" + sym
 					g.DeclaredSymbols[pf.pkg][sym] = true
-					if _, isStruct := ts.Type.(*ast.StructType); isStruct {
+					if st, isStruct := ts.Type.(*ast.StructType); isStruct {
 						knownStructs[sym] = true
+						if !isModelsPkg && st.Fields != nil {
+							for _, field := range st.Fields.List {
+								mPkg := resolveClientTypeExpr(field.Type, pf.imports)
+								if mPkg == "" {
+									continue
+								}
+								if structClientFields[sym] == nil {
+									structClientFields[sym] = make(map[string]string)
+								}
+								if len(field.Names) == 0 {
+									structClientFields[sym][""] = mPkg
+									continue
+								}
+								for _, fn := range field.Names {
+									structClientFields[sym][fn.Name] = mPkg
+								}
+							}
+						}
 					}
 
 					startLine := pf.fset.Position(ts.Pos()).Line
@@ -1122,7 +1146,7 @@ func (g *RepoGraph) addEdge(dep, dependent string) {
 	g.RevEdges[dep][dependent] = true
 }
 
-func (g *RepoGraph) buildEdges(files []*parsedFile, decls []parsedDecl, knownStructs map[string]map[string]bool) {
+func (g *RepoGraph) buildEdges(files []*parsedFile, decls []parsedDecl, knownStructs map[string]map[string]bool, structClientFields map[string]map[string]map[string]string) {
 	// 1. Client interface implementation edges and method-to-receiver edges.
 	for _, mPkg := range []string{"models", "models/v2"} {
 		for m := range g.ClientMethods[mPkg] {
@@ -1164,7 +1188,7 @@ func (g *RepoGraph) buildEdges(files []*parsedFile, decls []parsedDecl, knownStr
 		}
 
 		// Blank-var assertions link targets directly.
-		g.extractDeclRefs(d, knownStructs[d.pkg])
+		g.extractDeclRefs(d, knownStructs[d.pkg], structClientFields)
 	}
 
 	// 2b. Inherited constant expression dependencies (preceding constant -> inheriting constant).
@@ -1193,7 +1217,7 @@ func (g *RepoGraph) buildEdges(files []*parsedFile, decls []parsedDecl, knownStr
 	}
 }
 
-func (g *RepoGraph) extractDeclRefs(d parsedDecl, pkgStructs map[string]bool) {
+func (g *RepoGraph) extractDeclRefs(d parsedDecl, pkgStructs map[string]bool, structClientFields map[string]map[string]map[string]string) {
 	isModelsPkg := d.pkg == "models" || d.pkg == "models/v2"
 
 	// Skip the FuncDecl receiver / name itself and TypeSpec name itself? Even if visited,
@@ -1220,7 +1244,7 @@ func (g *RepoGraph) extractDeclRefs(d parsedDecl, pkgStructs map[string]bool) {
 			}
 			// Walk X normally (e.g. r.client), and match Sel against known Client* methods.
 			walk(node.X)
-			g.linkClientMethodCall(d, node.Sel.Name, isModelsPkg)
+			g.linkClientMethodCall(d, node.X, node.Sel.Name, isModelsPkg, structClientFields)
 			return
 
 		case *ast.CompositeLit:
@@ -1302,20 +1326,84 @@ func (g *RepoGraph) importTargetPrefix(impPath string) string {
 	return ""
 }
 
-func (g *RepoGraph) linkClientMethodCall(d parsedDecl, methodName string, isModelsPkg bool) {
+func defaultImportName(impPath string) string {
+	// internal/provider/models/v2 declares "package modelsv2", not "v2".
+	if impPath == modelsV2ImportPath {
+		return "modelsv2"
+	}
+	if _, after, ok := strings.CutLast(impPath, "/"); ok {
+		return after
+	}
+	return impPath
+}
+
+func resolveClientTypeExpr(expr ast.Expr, imports map[string]string) string {
+	for {
+		star, ok := expr.(*ast.StarExpr)
+		if !ok {
+			break
+		}
+		expr = star.X
+	}
+	sel, ok := expr.(*ast.SelectorExpr)
+	if !ok {
+		return ""
+	}
+	xIdent, ok := sel.X.(*ast.Ident)
+	if !ok {
+		return ""
+	}
+	switch sel.Sel.Name {
+	case "Client", "ClientInterface", "ClientWithResponses", "ClientWithResponsesInterface":
+	default:
+		return ""
+	}
+	switch imports[xIdent.Name] {
+	case modelsV1ImportPath:
+		return "models"
+	case modelsV2ImportPath:
+		return "models/v2"
+	default:
+		return ""
+	}
+}
+
+func resolveClientReceiverPkg(d parsedDecl, recvExpr ast.Expr, pkgClientFields map[string]map[string]string) string {
+	switch r := recvExpr.(type) {
+	case *ast.SelectorExpr:
+		id, ok := r.X.(*ast.Ident)
+		if !ok {
+			return ""
+		}
+		if d.recvName != "" && d.recvIdent != "" && id.Name == d.recvIdent {
+			return pkgClientFields[d.recvName][r.Sel.Name]
+		}
+	case *ast.Ident:
+		if d.recvName != "" && d.recvIdent != "" && r.Name == d.recvIdent {
+			return pkgClientFields[d.recvName][""]
+		}
+		if fd, ok := d.node.(*ast.FuncDecl); ok && fd.Type != nil && fd.Type.Params != nil {
+			for _, param := range fd.Type.Params.List {
+				for _, name := range param.Names {
+					if name.Name == r.Name {
+						return resolveClientTypeExpr(param.Type, d.imports)
+					}
+				}
+			}
+		}
+	}
+	return ""
+}
+
+func (g *RepoGraph) linkClientMethodCall(d parsedDecl, recvExpr ast.Expr, methodName string, isModelsPkg bool, structClientFields map[string]map[string]map[string]string) {
 	var candidates []string
 	if isModelsPkg {
 		candidates = []string{d.pkg}
+	} else if mPkg := resolveClientReceiverPkg(d, recvExpr, structClientFields[d.pkg]); mPkg != "" {
+		candidates = []string{mPkg}
 	} else {
-		switch {
-		case d.hasV1 && !d.hasV2:
-			candidates = []string{"models"}
-		case d.hasV2 && !d.hasV1:
-			candidates = []string{"models/v2"}
-		default:
-			// File imports both or neither (e.g. helper calling method on a receiver field).
-			candidates = []string{"models", "models/v2"}
-		}
+		// Receiver API version cannot be proven unambiguously; conservatively link both.
+		candidates = []string{"models", "models/v2"}
 	}
 
 	for _, mPkg := range candidates {

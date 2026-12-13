@@ -1960,6 +1960,654 @@ func NewAlertResource() any { return 2 }
 	}
 }
 
+func writeTestRepoFiles(t *testing.T, files map[string]string) string {
+	t.Helper()
+	dir := t.TempDir()
+	for rel, content := range files {
+		abs := filepath.Join(dir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
+			t.Fatalf("mkdir %s: %v", abs, err)
+		}
+		if err := os.WriteFile(abs, []byte(content), 0o600); err != nil {
+			t.Fatalf("write %s: %v", abs, err)
+		}
+	}
+	return dir
+}
+
+func TestUnaliasedModelsV2Import(t *testing.T) {
+	t.Parallel()
+
+	files := map[string]string{
+		"go.mod": "module github.com/doitintl/terraform-provider-doit\n\ngo 1.27.4\n",
+		"internal/provider/provider_registry.go": `package provider
+
+import "context"
+
+func (p *doitProvider) Resources(_ context.Context) []func() any {
+	return []func() any{NewAlertResource, NewBillingV2AwsAccountResource}
+}
+`,
+		"internal/provider/models/v2/models_gen.go": `package modelsv2
+
+type SomeV2Model struct {
+	ID string
+}
+type Client struct{}
+type ClientInterface interface {
+	GetAwsBillingAccount(id string) error
+}
+type ClientWithResponses struct{ ClientInterface }
+type ClientWithResponsesInterface interface {
+	GetAwsBillingAccountWithResponse(id string) (*SomeV2Model, error)
+}
+`,
+		"internal/provider/alert_resource.go": `package provider
+
+type alertResource struct{}
+
+func NewAlertResource() any { return &alertResource{} }
+`,
+		"internal/provider/alert_resource_test.go": `package provider_test
+
+import "testing"
+
+func TestAccAlert_Basic(t *testing.T) {}
+`,
+		"internal/provider/billing_v2_aws_account_resource.go": `package provider
+
+import "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
+
+type billingV2AwsAccountResource struct {
+	client *modelsv2.ClientWithResponses
+}
+
+func NewBillingV2AwsAccountResource() any { return &billingV2AwsAccountResource{} }
+
+func (r *billingV2AwsAccountResource) Create() {
+	_ = modelsv2.SomeV2Model{}
+}
+`,
+		"internal/provider/billing_v2_aws_account_resource_test.go": `package provider_test
+
+import "testing"
+
+func TestAccOnboardingAwsBillingAccount(t *testing.T) {}
+`,
+	}
+
+	dir := writeTestRepoFiles(t, files)
+	g, err := buildRepoGraph(dir)
+	if err != nil {
+		t.Fatalf("buildRepoGraph: %v", err)
+	}
+
+	line := lineContaining(t, files["internal/provider/models/v2/models_gen.go"], "ID string")
+	res := selectAcceptanceTests(g, []FileDiff{{
+		Path:   modelsV2RelPath,
+		Status: StatusModified,
+		Hunks:  []DiffHunk{{NewStart: line, NewCount: 1}},
+	}}, SelectOptions{Threshold: 0.50})
+
+	assertResult(t, res, ModeNone, "", 0, []string{}, []string{"aws"})
+}
+
+func TestClientReceiverCrossFileVersionDisambiguation(t *testing.T) {
+	t.Parallel()
+
+	files := map[string]string{
+		"go.mod": "module github.com/doitintl/terraform-provider-doit\n\ngo 1.27.4\n",
+		"internal/provider/provider_registry.go": `package provider
+
+import "context"
+
+func (p *doitProvider) DataSources(_ context.Context) []func() any {
+	return []func() any{NewPs4cGcpBillingAccountDataSource}
+}
+
+func (p *doitProvider) Resources(_ context.Context) []func() any {
+	return []func() any{NewAlertResource, NewBudgetResource, NewLabelResource, NewRoleResource, NewBillingV2GcpAccountResource}
+}
+`,
+		"internal/provider/models/models_gen.go": `package models
+
+type Client struct{}
+type ClientInterface interface {
+	GetGcpBillingAccount(id string) error
+}
+type ClientWithResponses struct{ ClientInterface }
+type ClientWithResponsesInterface interface {
+	GetGcpBillingAccountWithResponse(id string) (*GcpResp, error)
+}
+type AlertModel struct{ Name string }
+type GcpResp struct{ ID string }
+
+func (c *ClientWithResponses) GetGcpBillingAccountWithResponse(id string) (*GcpResp, error) {
+	_ = c.GetGcpBillingAccount(id)
+	return &GcpResp{}, nil
+}
+`,
+		"internal/provider/models/v2/models_gen.go": `package modelsv2
+
+type Client struct{}
+type ClientInterface interface {
+	GetGcpBillingAccount(id string) error
+}
+type ClientWithResponses struct{ ClientInterface }
+type ClientWithResponsesInterface interface {
+	GetGcpBillingAccountWithResponse(id string) (*GcpV2Resp, error)
+}
+type GcpV2Resp struct{ ID string }
+
+func (c *ClientWithResponses) GetGcpBillingAccountWithResponse(id string) (*GcpV2Resp, error) {
+	_ = c.GetGcpBillingAccount(id)
+	return &GcpV2Resp{}, nil
+}
+`,
+		// File A declares the struct field as *modelsv2.ClientWithResponses.
+		"internal/provider/billing_v2_gcp_account_resource.go": `package provider
+
+import modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
+
+type billingV2GcpAccountResource struct {
+	client *modelsv2.ClientWithResponses
+}
+
+func NewBillingV2GcpAccountResource() any { return &billingV2GcpAccountResource{} }
+`,
+		// File B imports ONLY v1 models for an unrelated type, while calling r.client (which is v2).
+		"internal/provider/billing_v2_gcp_account_read.go": `package provider
+
+import "github.com/doitintl/terraform-provider-doit/internal/provider/models"
+
+func (r *billingV2GcpAccountResource) Read() {
+	_ = models.AlertModel{}
+	_, _ = r.client.GetGcpBillingAccountWithResponse("1")
+}
+`,
+		"internal/provider/ps4c_gcp_billing_account_data_source.go": `package provider
+
+import "github.com/doitintl/terraform-provider-doit/internal/provider/models"
+
+type ps4cGcpBillingAccountDataSource struct {
+	client *models.ClientWithResponses
+}
+
+func NewPs4cGcpBillingAccountDataSource() any { return &ps4cGcpBillingAccountDataSource{} }
+
+func (d *ps4cGcpBillingAccountDataSource) Read() {
+	_, _ = d.client.GetGcpBillingAccountWithResponse("1")
+}
+`,
+		// Unproven receiver (chained helper returning an interface/struct not resolved via struct field/param)
+		// in a file importing v1 should conservatively retain both v1 and v2 links.
+		"internal/provider/budget_resource.go": `package provider
+
+import "github.com/doitintl/terraform-provider-doit/internal/provider/models"
+
+type budgetResource struct{}
+
+func NewBudgetResource() any { return &budgetResource{} }
+
+func unprovenClient() interface {
+	GetGcpBillingAccountWithResponse(string) (*models.GcpResp, error)
+} {
+	return nil
+}
+
+func (r *budgetResource) Read() {
+	_, _ = unprovenClient().GetGcpBillingAccountWithResponse("1")
+}
+`,
+		"internal/provider/alert_resource.go": `package provider
+
+type alertResource struct{}
+
+func NewAlertResource() any { return &alertResource{} }
+`,
+		"internal/provider/label_resource.go": `package provider
+
+type labelResource struct{}
+
+func NewLabelResource() any { return &labelResource{} }
+`,
+		"internal/provider/role_resource.go": `package provider
+
+type roleResource struct{}
+
+func NewRoleResource() any { return &roleResource{} }
+`,
+		"internal/provider/alert_resource_test.go": `package provider_test
+
+import "testing"
+
+func TestAccAlert_Basic(t *testing.T) {}
+`,
+		"internal/provider/budget_resource_test.go": `package provider_test
+
+import "testing"
+
+func TestAccBudget_Basic(t *testing.T) {}
+`,
+		"internal/provider/label_resource_test.go": `package provider_test
+
+import "testing"
+
+func TestAccLabel_Basic(t *testing.T) {}
+`,
+		"internal/provider/role_resource_test.go": `package provider_test
+
+import "testing"
+
+func TestAccRole_Basic(t *testing.T) {}
+`,
+		"internal/provider/ps4c_gcp_billing_account_data_source_test.go": `package provider_test
+
+import "testing"
+
+func TestAccPs4cGcpBillingAccountDataSource_Basic(t *testing.T) {}
+`,
+		"internal/provider/billing_v2_gcp_account_resource_test.go": `package provider_test
+
+import "testing"
+
+func TestAccOnboardingGcpBillingAccount(t *testing.T) {}
+`,
+	}
+
+	dir := writeTestRepoFiles(t, files)
+	g, err := buildRepoGraph(dir)
+	if err != nil {
+		t.Fatalf("buildRepoGraph: %v", err)
+	}
+
+	t.Run("v2_method_edit_hits_cross_file_v2_receiver_and_unproven_caller", func(t *testing.T) {
+		t.Parallel()
+		line := lineContaining(t, files[modelsV2RelPath], `_ = c.GetGcpBillingAccount(id)`)
+		res := selectAcceptanceTests(g, []FileDiff{{
+			Path:   modelsV2RelPath,
+			Status: StatusModified,
+			Hunks:  []DiffHunk{{NewStart: line, NewCount: 1}},
+		}}, SelectOptions{Threshold: 0.50})
+
+		assertResult(t, res, ModeSubset, "^TestAccBudget(_|$)", 1, []string{"TestAccBudget"}, []string{"gcp"})
+	})
+
+	t.Run("v1_method_edit_does_not_falsely_select_proven_v2_receiver", func(t *testing.T) {
+		t.Parallel()
+		line := lineContaining(t, files[modelsV1RelPath], `_ = c.GetGcpBillingAccount(id)`)
+		res := selectAcceptanceTests(g, []FileDiff{{
+			Path:   modelsV1RelPath,
+			Status: StatusModified,
+			Hunks:  []DiffHunk{{NewStart: line, NewCount: 1}},
+		}}, SelectOptions{Threshold: 0.50})
+
+		assertResult(t, res, ModeSubset, "^(TestAccBudget|TestAccPs4cGcpBillingAccountDataSource)(_|$)", 2, []string{"TestAccBudget", "TestAccPs4cGcpBillingAccountDataSource"}, []string{})
+	})
+}
+
+func TestBlockCommentBoundariesNotIgnored(t *testing.T) {
+	t.Parallel()
+
+	files := map[string]string{
+		"go.mod": "module github.com/doitintl/terraform-provider-doit\n\ngo 1.27.4\n",
+		"internal/provider/provider_registry.go": `package provider
+
+import "context"
+
+func (p *doitProvider) Resources(_ context.Context) []func() any {
+	return []func() any{NewAlertResource, NewBudgetResource, NewLabelResource}
+}
+`,
+		"internal/provider/alert_resource.go": `package provider
+
+type alertResource struct{}
+
+func NewAlertResource() any { return &alertResource{} }
+
+func (r *alertResource) Create() {
+	/*
+	x := 1
+	_ = x
+	*/
+}
+`,
+		"internal/provider/budget_resource.go": `package provider
+
+type budgetResource struct{}
+
+func NewBudgetResource() any { return &budgetResource{} }
+`,
+		"internal/provider/label_resource.go": `package provider
+
+type labelResource struct{}
+
+func NewLabelResource() any { return &labelResource{} }
+`,
+		"internal/provider/alert_resource_test.go": `package provider_test
+
+import "testing"
+
+func TestAccAlert_Basic(t *testing.T) {}
+`,
+		"internal/provider/budget_resource_test.go": `package provider_test
+
+import "testing"
+
+func TestAccBudget_Basic(t *testing.T) {}
+`,
+		"internal/provider/label_resource_test.go": `package provider_test
+
+import "testing"
+
+func TestAccLabel_Basic(t *testing.T) {}
+`,
+	}
+
+	dir := writeTestRepoFiles(t, files)
+	g, err := buildRepoGraph(dir)
+	if err != nil {
+		t.Fatalf("buildRepoGraph: %v", err)
+	}
+
+	openLine := lineContaining(t, files["internal/provider/alert_resource.go"], "/*")
+	closeLine := lineContaining(t, files["internal/provider/alert_resource.go"], "*/")
+
+	res := selectAcceptanceTests(g, []FileDiff{{
+		Path:   "internal/provider/alert_resource.go",
+		Status: StatusModified,
+		Hunks: []DiffHunk{
+			{NewStart: openLine, NewCount: 1, AddedLines: []string{"\t/*"}},
+			{NewStart: closeLine, NewCount: 1, AddedLines: []string{"\t*/"}},
+		},
+	}}, SelectOptions{Threshold: 0.50})
+
+	assertResult(t, res, ModeSubset, "^TestAccAlert(_|$)", 1, []string{"TestAccAlert"}, []string{})
+}
+
+func TestTruncatedAndExtraDiffHunkBodiesRejected(t *testing.T) {
+	t.Parallel()
+
+	t.Run("incomplete_at_eof", func(t *testing.T) {
+		t.Parallel()
+		raw := "diff --git a/internal/provider/alert_resource.go b/internal/provider/alert_resource.go\n" +
+			"--- a/internal/provider/alert_resource.go\n" +
+			"+++ b/internal/provider/alert_resource.go\n" +
+			"@@ -1,2 +1,2 @@\n" +
+			"-// old\n" +
+			"+// new\n"
+		if _, err := parseUnifiedDiff(raw); err == nil {
+			t.Fatal("expected error for truncated hunk at EOF, got nil")
+		}
+	})
+
+	t.Run("incomplete_before_next_hunk", func(t *testing.T) {
+		t.Parallel()
+		raw := "diff --git a/internal/provider/alert_resource.go b/internal/provider/alert_resource.go\n" +
+			"--- a/internal/provider/alert_resource.go\n" +
+			"+++ b/internal/provider/alert_resource.go\n" +
+			"@@ -1,2 +1,2 @@\n" +
+			"-// old\n" +
+			"+// new\n" +
+			"@@ -5,1 +5,1 @@\n" +
+			"-// a\n" +
+			"+// b\n"
+		if _, err := parseUnifiedDiff(raw); err == nil {
+			t.Fatal("expected error for truncated hunk before next @@, got nil")
+		}
+	})
+
+	t.Run("incomplete_before_next_file", func(t *testing.T) {
+		t.Parallel()
+		raw := "diff --git a/internal/provider/alert_resource.go b/internal/provider/alert_resource.go\n" +
+			"--- a/internal/provider/alert_resource.go\n" +
+			"+++ b/internal/provider/alert_resource.go\n" +
+			"@@ -1,2 +1,2 @@\n" +
+			"-// old\n" +
+			"+// new\n" +
+			"diff --git a/internal/provider/budget_resource.go b/internal/provider/budget_resource.go\n" +
+			"--- a/internal/provider/budget_resource.go\n" +
+			"+++ b/internal/provider/budget_resource.go\n" +
+			"@@ -1,1 +1,1 @@\n" +
+			"-// a\n" +
+			"+// b\n"
+		if _, err := parseUnifiedDiff(raw); err == nil {
+			t.Fatal("expected error for truncated hunk before next file, got nil")
+		}
+	})
+
+	t.Run("extra_body_line", func(t *testing.T) {
+		t.Parallel()
+		raw := "diff --git a/internal/provider/alert_resource.go b/internal/provider/alert_resource.go\n" +
+			"--- a/internal/provider/alert_resource.go\n" +
+			"+++ b/internal/provider/alert_resource.go\n" +
+			"@@ -1,1 +1,1 @@\n" +
+			"-// old\n" +
+			"+// new\n" +
+			"+// extra\n"
+		if _, err := parseUnifiedDiff(raw); err == nil {
+			t.Fatal("expected error for extra hunk body line, got nil")
+		}
+	})
+
+	t.Run("valid_no_newline_marker_and_plain_multifile", func(t *testing.T) {
+		t.Parallel()
+		raw := "--- a/internal/provider/alert_resource.go\n" +
+			"+++ b/internal/provider/alert_resource.go\n" +
+			"@@ -1,1 +1,1 @@\n" +
+			"-// old\n" +
+			"\\ No newline at end of file\n" +
+			"+// new\n" +
+			"\\ No newline at end of file\n" +
+			"--- a/internal/provider/budget_resource.go\n" +
+			"+++ b/internal/provider/budget_resource.go\n" +
+			"@@ -2,1 +2,1 @@\n" +
+			"-// x\n" +
+			"+// y\n"
+		diffs, err := parseUnifiedDiff(raw)
+		if err != nil {
+			t.Fatalf("unexpected error for valid diff: %v", err)
+		}
+		if len(diffs) != 2 {
+			t.Fatalf("got %d file diffs, want 2", len(diffs))
+		}
+	})
+
+	t.Run("cli_diff_file_truncated_hunk_triggers_fallback", func(t *testing.T) {
+		t.Parallel()
+		files := map[string]string{
+			"go.mod": "module github.com/doitintl/terraform-provider-doit\n\ngo 1.27.4\n",
+			"internal/provider/provider_registry.go": `package provider
+
+import "context"
+
+func (p *doitProvider) Resources(_ context.Context) []func() any {
+	return []func() any{NewAlertResource}
+}
+`,
+			"internal/provider/alert_resource.go": `package provider
+
+// new
+func NewAlertResource() any { return nil }
+`,
+			"internal/provider/alert_resource_test.go": `package provider_test
+
+import "testing"
+
+func TestAccAlert_Basic(t *testing.T) {}
+`,
+		}
+		dir := writeTestRepoFiles(t, files)
+		diffPath := filepath.Join(t.TempDir(), "truncated.diff")
+		truncated := "diff --git a/internal/provider/alert_resource.go b/internal/provider/alert_resource.go\n" +
+			"--- a/internal/provider/alert_resource.go\n" +
+			"+++ b/internal/provider/alert_resource.go\n" +
+			"@@ -3,2 +3,2 @@\n" +
+			"-// old\n" +
+			"+// new\n"
+		if err := os.WriteFile(diffPath, []byte(truncated), 0o600); err != nil {
+			t.Fatalf("write diff file: %v", err)
+		}
+
+		binPath := filepath.Join(t.TempDir(), "select-acc-tests")
+		buildCmd := exec.CommandContext(t.Context(), "go", "build", "-o", binPath, ".")
+		if out, err := buildCmd.CombinedOutput(); err != nil {
+			t.Fatalf("go build failed: %v\n%s", err, string(out))
+		}
+		// #nosec G204 -- invoking test-built binary inside temp directory.
+		runCmd := exec.CommandContext(t.Context(), binPath, "-repo", dir, "-diff-file", diffPath, "-format", "json")
+		jsonOut, err := runCmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("selector failed: %v\n%s", err, string(jsonOut))
+		}
+		var res SelectionResult
+		if err := json.Unmarshal(jsonOut, &res); err != nil {
+			t.Fatalf("json.Unmarshal(%q): %v", string(jsonOut), err)
+		}
+		assertResult(t, &res, ModeFull, "^TestAcc", 1, []string{}, []string{"aws", "azure", "gcp"})
+	})
+}
+
+func TestZeroLineDeletionAfterDeclEndNotAttributedToPrevDecl(t *testing.T) {
+	t.Parallel()
+
+	files := map[string]string{
+		"go.mod": "module github.com/doitintl/terraform-provider-doit\n\ngo 1.27.4\n",
+		"internal/provider/provider_registry.go": `package provider
+
+import "context"
+
+func (p *doitProvider) Resources(_ context.Context) []func() any {
+	return []func() any{NewAlertResource, NewBudgetResource}
+}
+`,
+		"internal/provider/models/models_gen.go": `package models
+
+type UsedModel struct {
+	Name string
+}
+
+type ClientInterface interface {
+	GetAlert(id string) error
+}
+`,
+		"internal/provider/alert_resource.go": `package provider
+
+import "github.com/doitintl/terraform-provider-doit/internal/provider/models"
+
+type alertResource struct{}
+
+func NewAlertResource() any { return &alertResource{} }
+
+func (r *alertResource) Create() {
+	_ = models.UsedModel{}
+	_ = usedHelper()
+}
+`,
+		"internal/provider/budget_resource.go": `package provider
+
+type budgetResource struct{}
+
+func NewBudgetResource() any { return &budgetResource{} }
+`,
+		"internal/provider/shared_helpers.go": `package provider
+
+func usedHelper() string {
+	return "ok"
+}
+`,
+		"internal/provider/alert_resource_test.go": `package provider_test
+
+import "testing"
+
+func TestAccAlert_Basic(t *testing.T) {}
+`,
+		"internal/provider/budget_resource_test.go": `package provider_test
+
+import "testing"
+
+func TestAccBudget_Basic(t *testing.T) {}
+`,
+	}
+
+	dir := writeTestRepoFiles(t, files)
+	g, err := buildRepoGraph(dir)
+	if err != nil {
+		t.Fatalf("buildRepoGraph: %v", err)
+	}
+
+	t.Run("provider_unused_helper_after_used_helper_end", func(t *testing.T) {
+		t.Parallel()
+		usedEnd := lineContaining(t, files["internal/provider/shared_helpers.go"], "}")
+		res := selectAcceptanceTests(g, []FileDiff{{
+			Path:   "internal/provider/shared_helpers.go",
+			Status: StatusModified,
+			Hunks: []DiffHunk{{
+				NewStart: usedEnd,
+				NewCount: 0,
+				RemovedLines: []string{
+					"",
+					"func unusedHelper() string {",
+					"\treturn \"unused\"",
+					"}",
+				},
+			}},
+		}}, SelectOptions{Threshold: 0.50})
+
+		assertResult(t, res, ModeNone, "", 0, []string{}, []string{})
+	})
+
+	t.Run("models_unused_type_after_used_type_end", func(t *testing.T) {
+		t.Parallel()
+		usedEnd := lineContaining(t, files[modelsV1RelPath], "}")
+		res := selectAcceptanceTests(g, []FileDiff{{
+			Path:   modelsV1RelPath,
+			Status: StatusModified,
+			Hunks: []DiffHunk{{
+				NewStart: usedEnd,
+				NewCount: 0,
+				RemovedLines: []string{
+					"",
+					"type UnusedModel struct {",
+					"\tX int",
+					"}",
+				},
+			}},
+		}}, SelectOptions{Threshold: 0.50})
+
+		assertResult(t, res, ModeNone, "", 0, []string{}, []string{})
+	})
+
+	t.Run("models_unused_type_after_client_interface_end", func(t *testing.T) {
+		t.Parallel()
+		ifaceEnd := lineContaining(t, files[modelsV1RelPath], "}")
+		// lineContaining finds the first '}'; find the second '}' which closes ClientInterface.
+		lines := strings.Split(files[modelsV1RelPath], "\n")
+		for i := ifaceEnd; i < len(lines); i++ {
+			if strings.TrimSpace(lines[i]) == "}" {
+				ifaceEnd = i + 1
+				break
+			}
+		}
+		res := selectAcceptanceTests(g, []FileDiff{{
+			Path:   modelsV1RelPath,
+			Status: StatusModified,
+			Hunks: []DiffHunk{{
+				NewStart: ifaceEnd,
+				NewCount: 0,
+				RemovedLines: []string{
+					"",
+					"type UnusedAfterIface struct {",
+					"\tX int",
+					"}",
+				},
+			}},
+		}}, SelectOptions{Threshold: 0.50})
+
+		assertResult(t, res, ModeNone, "", 0, []string{}, []string{})
+	})
+}
+
 func lineContaining(t *testing.T, content, substr string) int {
 	t.Helper()
 	for i, line := range strings.Split(content, "\n") {
