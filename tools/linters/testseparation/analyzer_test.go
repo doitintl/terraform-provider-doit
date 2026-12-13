@@ -9,5 +9,5 @@ import (
 
 func TestTestSeparation(t *testing.T) {
 	testdata := analysistest.TestData()
-	lintertest.RunUniqueLines(t, testdata, Analyzer, "testseparation", "testmainbad")
+	lintertest.RunUniqueLines(t, testdata, Analyzer, "testseparation", "testmainbad", "testmaininternal")
 }

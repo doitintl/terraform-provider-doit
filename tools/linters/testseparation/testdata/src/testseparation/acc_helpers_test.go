@@ -2,6 +2,8 @@ package testseparation_test
 
 type sharedCounts map[string]int
 
+type accHelperType struct{}
+
 func validAccHelper() {}
 
 func outerHelper() {

@@ -1,7 +1,10 @@
 // Package testseparation enforces strict separation between unit tests
 // (*_internal_test.go) and acceptance tests (*_test.go):
 //
-//   - *_internal_test.go files must not define TestAcc* functions or init().
+//   - *_internal_test.go files must not define TestAcc* functions, init(), or
+//     methods on non-internal receiver types (exported methods in package foo;
+//     any method in package foo_test) that could alter interface satisfaction.
+//   - TestMain may be defined only in provider_test.go.
 //   - Non-*_internal_test.go *_test.go files must not define non-TestAcc* Test*
 //     functions (except TestMain in provider_test.go).
 //   - Non-*_internal_test.go *_test.go files must not reference any declaration
@@ -57,7 +60,9 @@ func run(pass *analysis.Pass) (any, error) {
 
 		isInternal := strings.HasSuffix(base, "_internal_test.go")
 		checkTopLevelFuncs(pass, file, base, isInternal)
-		if !isInternal {
+		if isInternal {
+			checkInternalMethodDecls(pass, file)
+		} else {
 			checkInternalReferences(pass, file)
 		}
 	}
@@ -133,6 +138,13 @@ func checkTopLevelFuncs(pass *analysis.Pass, file *ast.File, base string, isInte
 			continue
 		}
 
+		if fnName == "TestMain" {
+			if base != "provider_test.go" {
+				pass.Reportf(fn.Name.Pos(), "TestMain must be defined only in provider_test.go")
+			}
+			continue
+		}
+
 		isAcc := strings.HasPrefix(fnName, "TestAcc")
 		if isInternal {
 			if isAcc {
@@ -143,13 +155,60 @@ func checkTopLevelFuncs(pass *analysis.Pass, file *ast.File, base string, isInte
 			continue
 		}
 
-		if fnName == "TestMain" && base == "provider_test.go" {
-			continue
-		}
 		if !isAcc {
 			pass.Reportf(fn.Name.Pos(),
 				"unit test %s must be in a *_internal_test.go file",
 				fnName)
+		}
+	}
+}
+
+// checkInternalMethodDecls flags methods declared in *_internal_test.go on
+// receiver types defined outside *_internal_test.go when those methods could
+// satisfy interfaces observed by production code or acceptance tests (any
+// exported method, or any method in an external *_test package).
+func checkInternalMethodDecls(pass *analysis.Pass, file *ast.File) {
+	if pass.TypesInfo == nil {
+		return
+	}
+	isExternalTestPkg := strings.HasSuffix(pass.Pkg.Name(), "_test")
+
+	for _, decl := range file.Decls {
+		fn, ok := decl.(*ast.FuncDecl)
+		if !ok || fn.Recv == nil {
+			continue
+		}
+		obj, ok := pass.TypesInfo.Defs[fn.Name].(*types.Func)
+		if !ok {
+			continue
+		}
+		if !obj.Exported() && !isExternalTestPkg {
+			continue
+		}
+		sig, ok := obj.Type().(*types.Signature)
+		if !ok || sig.Recv() == nil {
+			continue
+		}
+		recvType := sig.Recv().Type()
+		if ptr, ok := recvType.(*types.Pointer); ok {
+			recvType = ptr.Elem()
+		}
+		named, ok := recvType.(*types.Named)
+		if !ok {
+			continue
+		}
+		recvObj := named.Obj()
+		if recvObj == nil || recvObj.Pos() == token.NoPos {
+			continue
+		}
+		recvFile := pass.Fset.File(recvObj.Pos())
+		if recvFile == nil {
+			continue
+		}
+		if !strings.HasSuffix(filepath.Base(recvFile.Name()), "_internal_test.go") {
+			pass.Reportf(fn.Name.Pos(),
+				"method %s on non-internal type %s must not be defined in a *_internal_test.go file",
+				fn.Name.Name, recvObj.Name())
 		}
 	}
 }
