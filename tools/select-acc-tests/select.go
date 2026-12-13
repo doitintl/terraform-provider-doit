@@ -1,0 +1,924 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+)
+
+// SelectionMode describes the acceptance test execution strategy.
+type SelectionMode string
+
+const (
+	// ModeNone means no main-suite acceptance tests are affected.
+	ModeNone SelectionMode = "none"
+	// ModeSubset means only a subset of entities' acceptance tests are affected.
+	ModeSubset SelectionMode = "subset"
+	// ModeFull means the entire main acceptance suite (^TestAcc) must run.
+	ModeFull SelectionMode = "full"
+)
+
+// SelectOptions configures acceptance test selection thresholds.
+type SelectOptions struct {
+	Threshold float64
+}
+
+// SelectionTrace records why a particular entity prefix or onboarding cloud was selected.
+type SelectionTrace struct {
+	Target string   `json:"target"`
+	Path   []string `json:"path"`
+}
+
+// SelectionResult holds the final acceptance test selection output and rationale.
+type SelectionResult struct {
+	Mode             SelectionMode    `json:"mode"`
+	Regex            string           `json:"regex"`
+	Count            int              `json:"count"`
+	Total            int              `json:"total"`
+	AffectedPrefixes []string         `json:"affected_prefixes"`
+	OnboardingClouds []string         `json:"onboarding_clouds"`
+	FullReasons      []string         `json:"full_reasons,omitempty"`
+	Traces           []SelectionTrace `json:"traces,omitempty"`
+	IgnoredFiles     []string         `json:"ignored_files,omitempty"`
+}
+
+var (
+	removedCtorRe       = regexp.MustCompile(`\bNew[A-Z][A-Za-z0-9]*(?:Resource|DataSource)\b`)
+	removedMethodRecvRe = regexp.MustCompile(`^\s*func\s*\(\s*(?:[A-Za-z_][A-Za-z0-9_]*\s+)?\*?([A-Za-z_][A-Za-z0-9_]*)(?:\[[^\]]*\])?\s*\)\s*[A-Za-z_][A-Za-z0-9_]*\s*\(`)
+	removedInitFuncRe   = regexp.MustCompile(`^\s*func\s+init\s*\(`)
+	removedTestAccRe    = regexp.MustCompile(`^\s*func\s+(TestAcc[A-Za-z0-9_]+)\s*\(`)
+	directiveLineRe     = regexp.MustCompile(`^\s*(?://go:|//\s*\+build|/\*go:)`)
+)
+
+var corePlumbingFiles = map[string]bool{
+	"main.go":                                        true,
+	"go.mod":                                         true,
+	"go.sum":                                         true,
+	"GNUmakefile":                                    true,
+	".github/workflows/tests.yml":                    true,
+	"internal/provider/provider.go":                  true,
+	"internal/provider/provider_data.go":             true,
+	"internal/provider/client.go":                    true,
+	"internal/provider/timeouts.go":                  true,
+	"internal/provider/api_error.go":                 true,
+	"internal/provider/api_problem.go":               true,
+	"internal/provider/request_timeout_validator.go": true,
+	"internal/provider/provider_test.go":             true,
+}
+
+var coreModelSymbols = map[string]bool{
+	"Client":                       true,
+	"ClientOption":                 true,
+	"NewClient":                    true,
+	"WithHTTPClient":               true,
+	"WithRequestEditorFn":          true,
+	"HttpRequestDoer":              true,
+	"RequestEditorFn":              true,
+	"ClientWithResponses":          true,
+	"NewClientWithResponses":       true,
+	"WithBaseURL":                  true,
+	"Client.applyEditors":          true,
+	"ClientInterface":              true,
+	"ClientWithResponsesInterface": true,
+}
+
+var ignoredRootFiles = map[string]bool{
+	".golangci.yml":                       true,
+	".custom-gcl.yml":                     true,
+	".pre-commit-config.yaml":             true,
+	".gitignore":                          true,
+	".goreleaser.yml":                     true,
+	".envrc":                              true,
+	".envrc.example":                      true,
+	"flake.nix":                           true,
+	"flake.lock":                          true,
+	"catalog-info.yaml":                   true,
+	"mkdocs.yml":                          true,
+	"LICENSE":                             true,
+	"terraform-registry-manifest.json":    true,
+	".github/workflows/golangci-lint.yml": true,
+	".github/workflows/release.yml":       true,
+}
+
+func selectAcceptanceTests(g *RepoGraph, diffs []FileDiff, opts SelectOptions) *SelectionResult {
+	if opts.Threshold <= 0 {
+		opts.Threshold = 0.50
+	}
+
+	res := &SelectionResult{
+		Mode:             ModeNone,
+		Total:            g.TotalMainTests,
+		AffectedPrefixes: []string{},
+		OnboardingClouds: []string{},
+	}
+
+	if len(diffs) == 0 {
+		return res
+	}
+
+	seedSet := make(map[string]bool)
+	var seeds []string
+	addSeed := func(nodeID string) {
+		if nodeID == "" || seedSet[nodeID] {
+			return
+		}
+		seedSet[nodeID] = true
+		seeds = append(seeds, nodeID)
+	}
+
+	cloudSet := make(map[string]bool)
+	cloudTrace := make(map[string][]string)
+	recordCloudTrace := func(cloud string, path []string) {
+		cloudSet[cloud] = true
+		if prev, exists := cloudTrace[cloud]; !exists || len(path) < len(prev) {
+			cloudTrace[cloud] = path
+		}
+	}
+	addAllClouds := func(reason string) {
+		for _, c := range []string{"aws", "azure", "gcp"} {
+			recordCloudTrace(c, []string{reason})
+		}
+	}
+
+	addFullReason := func(reason string) {
+		if !slices.Contains(res.FullReasons, reason) {
+			res.FullReasons = append(res.FullReasons, reason)
+		}
+	}
+
+	for _, fd := range diffs {
+		p := filepath.ToSlash(fd.Path)
+
+		if corePlumbingFiles[p] {
+			addFullReason(fmt.Sprintf("core plumbing file changed: %s", p))
+			continue
+		}
+
+		if p == ".github/workflows/onboarding-acceptance.yml" {
+			addAllClouds(p)
+			continue
+		}
+
+		if isIgnoredPath(p) {
+			res.IgnoredFiles = append(res.IgnoredFiles, p)
+			continue
+		}
+
+		if fd.IsBinary {
+			if strings.HasPrefix(p, "internal/") || !strings.Contains(p, "/") {
+				addFullReason(fmt.Sprintf("binary file changed: %s", p))
+			} else {
+				res.IgnoredFiles = append(res.IgnoredFiles, p)
+			}
+			continue
+		}
+
+		if subPkg, ok := generatedSubpackageName(p); ok {
+			g.handleGeneratedSubpackageDiff(fd, subPkg, addSeed, addFullReason)
+			continue
+		}
+
+		if p == g.RegistryPath && g.RegistryPath != "" {
+			g.handleRegistryDiff(fd, addSeed, addFullReason)
+			continue
+		}
+
+		if p == modelsV1RelPath || p == modelsV2RelPath {
+			g.handleModelsDiff(fd, p == modelsV2RelPath, addSeed, addAllClouds, addFullReason)
+			continue
+		}
+
+		if isTrackedProviderGoFile(p) {
+			g.handleProviderFileDiff(fd, addSeed, recordCloudTrace, addFullReason)
+			continue
+		}
+
+		if strings.HasSuffix(p, ".go") {
+			addFullReason(fmt.Sprintf("unclassified Go file changed: %s", p))
+			continue
+		}
+
+		if strings.HasPrefix(p, "internal/") {
+			// Non-Go files inside internal/ (e.g. testdata fixtures if any) -> fail-safe.
+			addFullReason(fmt.Sprintf("non-Go file under internal/ changed: %s", p))
+			continue
+		}
+
+		res.IgnoredFiles = append(res.IgnoredFiles, p)
+	}
+
+	slices.Sort(seeds)
+	visited := g.bfsReach(seeds)
+
+	// Collect affected main entity prefixes that actually have >=1 TestAcc* function.
+	prefixSet := make(map[string]bool)
+	prefixTrace := make(map[string][]string)
+
+	recordPrefixTrace := func(prefix string, path []string) {
+		if len(g.MainTestsByPrefix[prefix]) == 0 {
+			return
+		}
+		prefixSet[prefix] = true
+		if prev, exists := prefixTrace[prefix]; !exists || len(path) < len(prev) {
+			prefixTrace[prefix] = path
+		}
+	}
+
+	for nodeID := range visited {
+		if info, ok := g.Entities[nodeID]; ok {
+			p := tracePath(visited, nodeID)
+			recordPrefixTrace(info.Prefix, p)
+			for c := range g.OnboardingCloudsByEntity[nodeID] {
+				recordCloudTrace(c, p)
+			}
+		}
+		if prefix, ok := g.TestNodeToMainPrefix[nodeID]; ok {
+			recordPrefixTrace(prefix, tracePath(visited, nodeID))
+		}
+		if cloud, ok := g.TestNodeToOnboardingCloud[nodeID]; ok {
+			recordCloudTrace(cloud, tracePath(visited, nodeID))
+		}
+	}
+
+	for c := range cloudSet {
+		res.OnboardingClouds = append(res.OnboardingClouds, c)
+	}
+	slices.Sort(res.OnboardingClouds)
+	for _, c := range res.OnboardingClouds {
+		if p, ok := cloudTrace[c]; ok {
+			res.Traces = append(res.Traces, SelectionTrace{
+				Target: "onboarding:" + c,
+				Path:   p,
+			})
+		} else {
+			res.Traces = append(res.Traces, SelectionTrace{
+				Target: "onboarding:" + c,
+				Path:   []string{"onboarding-workflow-or-core"},
+			})
+		}
+	}
+
+	for prefix := range prefixSet {
+		res.AffectedPrefixes = append(res.AffectedPrefixes, prefix)
+	}
+	slices.Sort(res.AffectedPrefixes)
+
+	matchedCount := 0
+	for _, prefix := range res.AffectedPrefixes {
+		matchedCount += len(g.MainTestsByPrefix[prefix])
+		res.Traces = append(res.Traces, SelectionTrace{
+			Target: prefix,
+			Path:   prefixTrace[prefix],
+		})
+	}
+
+	if len(res.FullReasons) > 0 {
+		res.Mode = ModeFull
+		res.Regex = "^TestAcc"
+		res.Count = g.TotalMainTests
+		return res
+	}
+
+	if matchedCount == 0 {
+		res.Mode = ModeNone
+		res.Regex = ""
+		res.Count = 0
+		return res
+	}
+
+	if g.TotalMainTests > 0 && float64(matchedCount) > opts.Threshold*float64(g.TotalMainTests) {
+		res.Mode = ModeFull
+		res.Regex = "^TestAcc"
+		res.Count = g.TotalMainTests
+		addFullReason(fmt.Sprintf("affected test count %d/%d exceeds %.0f%% threshold", matchedCount, g.TotalMainTests, opts.Threshold*100))
+		return res
+	}
+
+	res.Mode = ModeSubset
+	res.Count = matchedCount
+	res.Regex = buildAnchoredTestRegex(res.AffectedPrefixes)
+	return res
+}
+
+func buildAnchoredTestRegex(prefixes []string) string {
+	if len(prefixes) == 0 {
+		return ""
+	}
+	if len(prefixes) == 1 {
+		return "^" + prefixes[0] + "(_|$)"
+	}
+	return "^(" + strings.Join(prefixes, "|") + ")(_|$)"
+}
+
+func isIgnoredPath(p string) bool {
+	if ignoredRootFiles[p] || strings.HasSuffix(p, ".md") {
+		return true
+	}
+	for _, dirPrefix := range []string{
+		"docs/",
+		"templates/",
+		"examples/",
+		"tools/",
+		"scripts/",
+		"OpenAPI/",
+		".agents/",
+		".claude/",
+	} {
+		if strings.HasPrefix(p, dirPrefix) {
+			return true
+		}
+	}
+	if strings.HasPrefix(p, "internal/provider/") && strings.HasSuffix(p, "_internal_test.go") {
+		return true
+	}
+	switch p {
+	case "internal/provider/models/generate.go",
+		"internal/provider/models/models.yml",
+		"internal/provider/models/v2/generate.go",
+		"internal/provider/models/v2/models.yml":
+		return true
+	}
+	return false
+}
+
+func generatedSubpackageName(p string) (string, bool) {
+	rest, ok := strings.CutPrefix(p, generatedPkgInfix)
+	if !ok {
+		return "", false
+	}
+	dir, _, hasSlash := strings.Cut(rest, "/")
+	if !hasSlash || !strings.HasSuffix(p, ".go") {
+		return "", false
+	}
+	if strings.HasPrefix(dir, "resource_") || strings.HasPrefix(dir, "datasource_") {
+		return dir, true
+	}
+	return "", false
+}
+
+func isTrackedProviderGoFile(p string) bool {
+	rest, ok := strings.CutPrefix(p, generatedPkgInfix)
+	if !ok {
+		return false
+	}
+	return !strings.Contains(rest, "/") && strings.HasSuffix(rest, ".go") && !strings.HasSuffix(rest, "_internal_test.go")
+}
+
+func (g *RepoGraph) hunkIsCommentOnly(relPath string, h DiffHunk) bool {
+	codeLines := g.FileCodeLines[relPath]
+	if h.NewCount > 0 {
+		end := h.NewStart + h.NewCount - 1
+		for ln := h.NewStart; ln <= end; ln++ {
+			if codeLines[ln] {
+				return false
+			}
+		}
+	}
+	for _, rm := range h.RemovedLines {
+		if !isBlankOrNonDirectiveSingleComment(rm) {
+			return false
+		}
+	}
+	return true
+}
+
+func isBlankOrNonDirectiveSingleComment(line string) bool {
+	trimmed := strings.TrimSpace(line)
+	if trimmed == "" {
+		return true
+	}
+	if directiveLineRe.MatchString(trimmed) {
+		return false
+	}
+	return strings.HasPrefix(trimmed, "//")
+}
+
+func (g *RepoGraph) handleGeneratedSubpackageDiff(fd FileDiff, subPkg string, addSeed func(string), addFullReason func(string)) {
+	seed := "pkg:" + subPkg
+	if fd.Status == StatusDeleted {
+		addSeed(seed)
+		return
+	}
+
+	abs := filepath.Join(g.RepoDir, filepath.FromSlash(fd.Path))
+	// #nosec G304 -- reading generated schema Go file inside repoDir.
+	src, err := os.ReadFile(abs)
+	if err != nil {
+		addFullReason(fmt.Sprintf("unable to read generated package file %s: %v", fd.Path, err))
+		return
+	}
+	codeLines := scanCodeLines(src)
+	if len(codeLines) == 0 {
+		return
+	}
+
+	if fd.Status == StatusAdded || len(fd.Hunks) == 0 {
+		addSeed(seed)
+		return
+	}
+
+	for _, h := range fd.Hunks {
+		hasCode := false
+		if h.NewCount > 0 {
+			end := h.NewStart + h.NewCount - 1
+			for ln := h.NewStart; ln <= end; ln++ {
+				if codeLines[ln] {
+					hasCode = true
+					break
+				}
+			}
+		}
+		if !hasCode {
+			for _, rm := range h.RemovedLines {
+				if !isBlankOrNonDirectiveSingleComment(rm) {
+					hasCode = true
+					break
+				}
+			}
+		}
+		if hasCode {
+			addSeed(seed)
+			return
+		}
+	}
+}
+
+func (g *RepoGraph) handleRegistryDiff(fd FileDiff, addSeed func(string), addFullReason func(string)) {
+	if fd.Status == StatusDeleted {
+		addFullReason(fmt.Sprintf("registry file deleted: %s", fd.Path))
+		return
+	}
+	if fd.Status == StatusAdded || len(fd.Hunks) == 0 {
+		addFullReason(fmt.Sprintf("registry file %s requires full scan", fd.Path))
+		return
+	}
+
+	for _, h := range fd.Hunks {
+		if g.hunkIsCommentOnly(fd.Path, h) {
+			continue
+		}
+
+		// Handle pure imports safely via standard import logic.
+		if g.tryHandleImportHunk(fd.Path, h, addSeed, addFullReason) {
+			continue
+		}
+
+		matchedAny := false
+		if h.NewCount > 0 {
+			hStart, hEnd := h.NewStart, h.NewStart+h.NewCount-1
+			var outsideElements bool
+			for _, ms := range g.RegistrySpans {
+				if !ms.HasSliceLit || hEnd < ms.StartLine || hStart > ms.EndLine {
+					continue
+				}
+				if hStart < ms.SliceStart || hEnd > ms.SliceEnd {
+					outsideElements = true
+					break
+				}
+				for _, el := range ms.Elements {
+					if rangesOverlap(hStart, hEnd, el.StartLine, el.EndLine) {
+						addSeed("provider:" + el.CtorName)
+						matchedAny = true
+					}
+				}
+			}
+			if outsideElements || !matchedAny {
+				addFullReason(fmt.Sprintf("%s:%d-%d outside constructor list", fd.Path, hStart, hEnd))
+				return
+			}
+			continue
+		}
+
+		// Pure deletion (NewCount == 0) inside registry slice:
+		// seed any deleted constructor that still exists at HEAD (e.g. reordered),
+		// and escalate only if non-constructor lines were removed.
+		insideSlice := false
+		for _, ms := range g.RegistrySpans {
+			if ms.HasSliceLit && h.NewStart >= ms.SliceStart && h.NewStart <= ms.SliceEnd {
+				insideSlice = true
+				break
+			}
+		}
+		if !insideSlice {
+			addFullReason(fmt.Sprintf("%s: deletion outside constructor list at line %d", fd.Path, h.NewStart))
+			return
+		}
+		for _, rm := range h.RemovedLines {
+			if isBlankOrNonDirectiveSingleComment(rm) {
+				continue
+			}
+			ctors := removedCtorRe.FindAllString(rm, -1)
+			if len(ctors) == 0 {
+				addFullReason(fmt.Sprintf("%s: non-constructor deletion at line %d", fd.Path, h.NewStart))
+				return
+			}
+			for _, c := range ctors {
+				if g.DeclaredSymbols["provider"][c] {
+					addSeed("provider:" + c)
+				}
+			}
+		}
+	}
+}
+
+func (g *RepoGraph) handleModelsDiff(fd FileDiff, isV2 bool, addSeed func(string), addAllClouds func(string), addFullReason func(string)) {
+	pkg := "models"
+	if isV2 {
+		pkg = "models/v2"
+	}
+
+	escalateCore := func(reason string) {
+		if isV2 {
+			addAllClouds("models/v2/models_gen.go (core client): " + reason)
+			for _, ctorID := range g.ModelsV2Entities {
+				addSeed(ctorID)
+			}
+		} else {
+			addFullReason(reason)
+		}
+	}
+
+	if fd.Status == StatusDeleted {
+		escalateCore(fmt.Sprintf("deleted %s", fd.Path))
+		return
+	}
+	if fd.Status == StatusAdded || len(fd.Hunks) == 0 {
+		escalateCore(fmt.Sprintf("added %s", fd.Path))
+		return
+	}
+
+	spans := g.FileDecls[fd.Path]
+	for _, h := range fd.Hunks {
+		if g.hunkIsCommentOnly(fd.Path, h) {
+			continue
+		}
+		if g.tryHandleImportHunk(fd.Path, h, addSeed, addFullReason) {
+			continue
+		}
+
+		if h.NewCount == 0 {
+			// Check if deletion lies inside an existing declaration (e.g. removing a struct field or interface method).
+			matchedInterior := false
+			for _, sp := range spans {
+				if sp.Kind == DeclKindImport {
+					continue
+				}
+				if h.NewStart >= sp.StartLine && h.NewStart <= sp.EndLine {
+					if sp.Kind == DeclKindInterfaceOuter {
+						// Check if deletion was just a removed method line inside the interface.
+						onlyMethodLines := true
+						for _, rm := range h.RemovedLines {
+							if isBlankOrNonDirectiveSingleComment(rm) {
+								continue
+							}
+							if !strings.Contains(rm, "(") {
+								onlyMethodLines = false
+								break
+							}
+						}
+						if !onlyMethodLines {
+							escalateCore(fmt.Sprintf("%s: structural deletion in %v at line %d", fd.Path, sp.Targets, h.NewStart))
+							return
+						}
+						matchedInterior = true
+						break
+					}
+					for _, t := range sp.Targets {
+						if isCoreModelTarget(pkg, t) {
+							escalateCore(fmt.Sprintf("%s: core symbol %s modified", fd.Path, t))
+							return
+						}
+						addSeed(t)
+					}
+					matchedInterior = true
+					if sp.Kind != DeclKindInterfaceMethod {
+						break
+					}
+				}
+			}
+			if !matchedInterior {
+				// Pure deletion of a top-level declaration in models_gen.go.
+				// If a still-referenced symbol was deleted, its callers would fail to compile or also change.
+				for _, rm := range h.RemovedLines {
+					if m := removedMethodRecvRe.FindStringSubmatch(rm); m != nil {
+						if g.DeclaredSymbols[pkg][m[1]] {
+							if isCoreModelTarget(pkg, pkg+":"+m[1]) {
+								escalateCore(fmt.Sprintf("%s: deleted method on core %s", fd.Path, m[1]))
+								return
+							}
+							addSeed(pkg + ":" + m[1])
+						}
+					}
+				}
+			}
+			continue
+		}
+
+		hStart, hEnd := h.NewStart, h.NewStart+h.NewCount-1
+		matched := false
+		matchedMethod := false
+		for _, sp := range spans {
+			if sp.Kind == DeclKindImport {
+				continue
+			}
+			if !rangesOverlap(hStart, hEnd, sp.StartLine, sp.EndLine) {
+				continue
+			}
+			if sp.Kind == DeclKindInterfaceOuter {
+				if matchedMethod {
+					continue
+				}
+				escalateCore(fmt.Sprintf("%s:%d-%d modifies outer client interface", fd.Path, hStart, hEnd))
+				return
+			}
+			for _, t := range sp.Targets {
+				if isCoreModelTarget(pkg, t) {
+					escalateCore(fmt.Sprintf("%s:%d-%d touches core symbol %s", fd.Path, hStart, hEnd, t))
+					return
+				}
+				addSeed(t)
+			}
+			matched = true
+			if sp.Kind == DeclKindInterfaceMethod {
+				matchedMethod = true
+			}
+		}
+
+		if !matched {
+			escalateCore(fmt.Sprintf("%s:%d-%d outside mapped declarations", fd.Path, hStart, hEnd))
+			return
+		}
+	}
+}
+
+func isCoreModelTarget(pkg, nodeID string) bool {
+	sym, ok := strings.CutPrefix(nodeID, pkg+":")
+	if !ok {
+		return false
+	}
+	return coreModelSymbols[sym]
+}
+
+func (g *RepoGraph) handleProviderFileDiff(fd FileDiff, addSeed func(string), recordCloudTrace func(string, []string), addFullReason func(string)) {
+	if fd.Status == StatusDeleted {
+		g.handleDeletedProviderFile(fd, addSeed, recordCloudTrace, addFullReason)
+		return
+	}
+
+	spans := g.FileDecls[fd.Path]
+	if fd.Status == StatusAdded {
+		if len(g.FileCodeLines[fd.Path]) == 0 {
+			return
+		}
+		for _, sp := range spans {
+			if sp.Kind == DeclKindImport {
+				if sp.IsBlankImp {
+					addFullReason(fmt.Sprintf("new blank import in %s", fd.Path))
+					return
+				}
+				continue
+			}
+			for _, t := range sp.Targets {
+				addSeed(t)
+			}
+		}
+		return
+	}
+
+	if len(fd.Hunks) == 0 {
+		addFullReason(fmt.Sprintf("no hunk details for modified file %s", fd.Path))
+		return
+	}
+
+	for _, h := range fd.Hunks {
+		if g.hunkIsCommentOnly(fd.Path, h) {
+			continue
+		}
+		if g.tryHandleImportHunk(fd.Path, h, addSeed, addFullReason) {
+			continue
+		}
+
+		if h.NewCount == 0 {
+			// Check for deleted init() or method on a receiver type that still exists at HEAD.
+			for _, rm := range h.RemovedLines {
+				if removedInitFuncRe.MatchString(rm) {
+					addFullReason(fmt.Sprintf("%s: deleted init() at line %d", fd.Path, h.NewStart))
+					return
+				}
+				if m := removedMethodRecvRe.FindStringSubmatch(rm); m != nil {
+					for _, pkg := range []string{"provider", "provider_test"} {
+						if g.DeclaredSymbols[pkg][m[1]] {
+							addSeed(pkg + ":" + m[1])
+						}
+					}
+				}
+			}
+
+			// If deletion occurred inside an enclosing declaration at HEAD, seed that declaration.
+			for _, sp := range spans {
+				if sp.Kind == DeclKindImport {
+					continue
+				}
+				if h.NewStart >= sp.StartLine && h.NewStart <= sp.EndLine {
+					for _, t := range sp.Targets {
+						addSeed(t)
+					}
+				}
+			}
+			continue
+		}
+
+		hStart, hEnd := h.NewStart, h.NewStart+h.NewCount-1
+		matched := false
+		for _, sp := range spans {
+			if sp.Kind == DeclKindImport {
+				continue
+			}
+			if !rangesOverlap(hStart, hEnd, sp.StartLine, sp.EndLine) {
+				continue
+			}
+			for _, t := range sp.Targets {
+				addSeed(t)
+			}
+			matched = true
+		}
+
+		if !matched {
+			addFullReason(fmt.Sprintf("%s:%d-%d outside mapped declarations", fd.Path, hStart, hEnd))
+			return
+		}
+	}
+}
+
+func (g *RepoGraph) handleDeletedProviderFile(fd FileDiff, addSeed func(string), recordCloudTrace func(string, []string), addFullReason func(string)) {
+	for _, h := range fd.Hunks {
+		for _, rm := range h.RemovedLines {
+			if removedInitFuncRe.MatchString(rm) {
+				addFullReason(fmt.Sprintf("deleted file %s contained init()", fd.Path))
+				return
+			}
+			if m := removedMethodRecvRe.FindStringSubmatch(rm); m != nil {
+				for _, pkg := range []string{"provider", "provider_test"} {
+					if g.DeclaredSymbols[pkg][m[1]] {
+						addSeed(pkg + ":" + m[1])
+					}
+				}
+			}
+			if m := removedTestAccRe.FindStringSubmatch(rm); m != nil {
+				testName := m[1]
+				if om := onboardingTestRe.FindStringSubmatch(testName); om != nil {
+					cloud := strings.ToLower(om[1])
+					// Only add onboarding cloud if that cloud still has tests at HEAD.
+					for _, c := range g.TestNodeToOnboardingCloud {
+						if c == cloud {
+							recordCloudTrace(cloud, []string{"deleted " + fd.Path})
+							break
+						}
+					}
+					continue
+				}
+				prefix, _, _ := strings.Cut(testName, "_")
+				if info, exists := g.EntityByPrefix[prefix]; exists {
+					addSeed(info.CtorNodeID)
+				}
+			}
+		}
+	}
+}
+
+// tryHandleImportHunk checks whether a hunk lies entirely inside the file's import declarations.
+func (g *RepoGraph) tryHandleImportHunk(relPath string, h DiffHunk, addSeed func(string), addFullReason func(string)) bool {
+	spans := g.FileDecls[relPath]
+	blocks := g.FileImportBlocks[relPath]
+	if len(blocks) == 0 {
+		return false
+	}
+
+	var impSpans []DeclSpan
+	for _, sp := range spans {
+		if sp.Kind == DeclKindImport {
+			impSpans = append(impSpans, sp)
+		}
+	}
+
+	inImportBlock := func(start, end int) bool {
+		for _, blk := range blocks {
+			if start >= blk.StartLine && end <= blk.EndLine {
+				return true
+			}
+		}
+		return false
+	}
+
+	if h.NewCount == 0 {
+		return inImportBlock(h.NewStart, h.NewStart)
+	}
+
+	hStart, hEnd := h.NewStart, h.NewStart+h.NewCount-1
+	if !inImportBlock(hStart, hEnd) {
+		return false
+	}
+
+	// Ensure hunk doesn't also overlap non-import declarations.
+	for _, sp := range spans {
+		if sp.Kind != DeclKindImport && rangesOverlap(hStart, hEnd, sp.StartLine, sp.EndLine) {
+			return false
+		}
+	}
+
+	// Check added lines inside import block.
+	addedPaths := make(map[string]bool)
+	for _, line := range h.AddedLines {
+		if p := extractImportPathFromLine(line); p != "" {
+			addedPaths[p] = true
+		}
+	}
+	removedPaths := make(map[string]bool)
+	for _, line := range h.RemovedLines {
+		if p := extractImportPathFromLine(line); p != "" {
+			removedPaths[p] = true
+		}
+	}
+
+	for _, sp := range impSpans {
+		if !rangesOverlap(hStart, hEnd, sp.StartLine, sp.EndLine) {
+			continue
+		}
+		if sp.IsBlankImp {
+			addFullReason(fmt.Sprintf("blank import changed in %s", relPath))
+			return true
+		}
+		// Pure reordering: path was both removed and added (or nothing removed).
+		if removedPaths[sp.ImportPath] {
+			continue
+		}
+		// If an import path was substituted (some path removed, new path added under an alias),
+		// seed declarations in this file that exist if any tracked internal pkg changed.
+		if len(removedPaths) > 0 && addedPaths[sp.ImportPath] {
+			if targetPrefix := g.importTargetPrefix(sp.ImportPath); targetPrefix != "" {
+				for _, decl := range spans {
+					if decl.Kind != DeclKindImport {
+						for _, t := range decl.Targets {
+							addSeed(t)
+						}
+					}
+				}
+				return true
+			}
+		}
+	}
+
+	return true
+}
+
+func extractImportPathFromLine(line string) string {
+	trimmed := strings.TrimSpace(line)
+	if trimmed == "" || strings.HasPrefix(trimmed, "//") {
+		return ""
+	}
+	first := strings.IndexByte(trimmed, '"')
+	last := strings.LastIndexByte(trimmed, '"')
+	if first >= 0 && last > first {
+		return trimmed[first+1 : last]
+	}
+	return ""
+}
+
+func rangesOverlap(aStart, aEnd, bStart, bEnd int) bool {
+	return aStart <= bEnd && bStart <= aEnd
+}
+
+func formatMarkdownSummary(res *SelectionResult) string {
+	var b strings.Builder
+	b.WriteString("### Selective Acceptance Test Selection\n\n")
+	fmt.Fprintf(&b, "- **Mode:** `%s`\n", res.Mode)
+	fmt.Fprintf(&b, "- **Matched tests:** `%d` / `%d`\n", res.Count, res.Total)
+	if res.Regex != "" {
+		fmt.Fprintf(&b, "- **Regex:** `%s`\n", res.Regex)
+	}
+	if len(res.OnboardingClouds) > 0 {
+		fmt.Fprintf(&b, "- **Onboarding clouds:** `%s`\n", strings.Join(res.OnboardingClouds, "`, `"))
+	} else {
+		b.WriteString("- **Onboarding clouds:** none\n")
+	}
+
+	if len(res.FullReasons) > 0 {
+		b.WriteString("\n**Full-suite escalation reasons:**\n")
+		for _, r := range res.FullReasons {
+			fmt.Fprintf(&b, "- %s\n", r)
+		}
+	}
+
+	if len(res.Traces) > 0 {
+		b.WriteString("\n| Target | Dependency Trace |\n")
+		b.WriteString("| --- | --- |\n")
+		for _, tr := range res.Traces {
+			fmt.Fprintf(&b, "| `%s` | `%s` |\n", tr.Target, strings.Join(tr.Path, " -> "))
+		}
+	}
+
+	return b.String()
+}
