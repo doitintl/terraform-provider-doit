@@ -4,7 +4,7 @@
 # The extract-inline-schemas tool reads this file (via -extra-paths) to ensure
 # these operations and their schemas are retained when pruning the OpenAPI spec.
 paths:
-  # Async report execution (CMP-44423), used by async_report.go and both report
+  # Async report execution (CMP-44423), used by report_async.go and both report
   # data sources. Submit returns 202 with an operation handle; the caller polls
   # to a terminal state, fetches the result, and cancels on timeout.
   #

@@ -362,7 +362,7 @@ For a cached endpoint, run the crawl cold, after the cache TTL (see the testing 
   - **Transport retries reuse the key.** `DCIRetryClient.Do` resends the same request, body and headers, on 429, 502/503/504 and `409 idempotency_request_in_progress`.
   - **Resource-level retries of a refusal get a new key.** `retryOnProblemCodes` retries listed codes with `"retryable": true` and mints a key per attempt, because the shared idempotency store keeps a refused (non-5xx) response for 24 hours. A contract whose retryable refusal should be retried with the same key needs its store to skip such responses.
   - **A request the provider changes gets a new key.** For example, the delete retried after a 412 with a refreshed `If-Match` (`user_notification_resource.go`, `service_account_resource.go`).
-  - **Async report submits replay theirs.** After a timed-out submit, the provider resends with the same key to recover a run the server may already have created (`async_report.go`).
+  - **Async report submits replay theirs.** After a timed-out submit, the provider resends with the same key to recover a run the server may already have created (`report_async.go`).
 
   So the API must return the original response for a replayed key and its original body (§10), and accept a fresh key on a changed request. `dryRun` is not used by the provider.
 - [ ] Retries (`DCIRetryClient.Do`):
