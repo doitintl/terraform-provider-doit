@@ -253,7 +253,7 @@ func TestAccReportResultDataSource_NotFound(t *testing.T) {
 // wired up and a generous read timeout is honored. Reports run asynchronously,
 // so this timeout is what bounds the whole poll loop — exceeding it cancels the
 // operation. The expiry path itself is covered deterministically by the unit
-// tests in async_report_test.go; a real report can finish faster than any
+// tests in report_async_internal_test.go; a real report can finish faster than any
 // deadline worth setting here.
 func TestAccReportResultDataSource_WithTimeout(t *testing.T) {
 	rName := acctest.RandomWithPrefix("tf-acc-rr-ds-to")

@@ -43,7 +43,7 @@ import (
 // advances, so the bubble must be the test's whole world. httptest.NewTestServer
 // is what makes this work — its in-memory network is durably blocking, where a
 // real TCP listener would not be, and the clock would simply never advance.
-// See internal/provider/async_report_test.go for the same pattern applied to
+// See internal/provider/report_async_internal_test.go for the same pattern applied to
 // the async report poll loop.
 
 // newTimeoutTestServer creates an httptest.Server for the provided handler.

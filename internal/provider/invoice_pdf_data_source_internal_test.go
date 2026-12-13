@@ -13,6 +13,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 )
 
 func newInvoicePdfReadRequest(t *testing.T, id tftypes.Value) (datasource.ReadRequest, datasource.ReadResponse) {
@@ -215,4 +216,30 @@ func TestParseContentDispositionFilename(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestInvoicePdfDataSource_Unit_UnknownID(t *testing.T) {
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testUnitProvidersProtoV6Factories,
+		Steps: []resource.TestStep{
+			{
+				Config: `
+provider "doit" {
+  host      = "http://127.0.0.1:1"
+  api_token = "test-token"
+}
+
+resource "terraform_data" "invoice_id" {
+  input = "INV-12345"
+}
+
+data "doit_invoice_pdf" "test" {
+  id = terraform_data.invoice_id.output
+}
+`,
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: true,
+			},
+		},
+	})
 }

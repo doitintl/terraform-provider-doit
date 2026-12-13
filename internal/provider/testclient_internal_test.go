@@ -122,8 +122,8 @@ func newTestAPIClient(t *testing.T, server *httptest.Server) *models.ClientWithR
 //
 // Callers must bound their context — retryTestTimeout says why.
 //
-// Callers are split: async_report_test.go calls this from inside synctest
-// bubbles, delete_notfound_test.go from ordinary tests. Because some callers are
+// Callers are split: report_async_internal_test.go calls this from inside synctest
+// bubbles, delete_notfound_internal_test.go from ordinary tests. Because some callers are
 // bubbled, this must keep allocating nothing outside the caller's goroutine — a
 // timer or channel created elsewhere is not durably blocking, and a bubble whose
 // clock cannot advance hangs to the suite timeout instead of failing.
