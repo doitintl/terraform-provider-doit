@@ -758,3 +758,42 @@ func testAccCheckCustomerNotificationDestroy(t *testing.T) resource.TestCheckFun
 		return nil
 	}
 }
+
+func TestAccCustomerNotification_RepeatPlanShape(t *testing.T) {
+	rName := acctest.RandomWithPrefix("tf-acc-cn-rep-plan")
+	resource.ParallelTest(t, resource.TestCase{
+		CheckDestroy:             testAccCheckCustomerNotificationDestroy(t),
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: testAccRepeatPlanShapeSteps(testAccCustomerNotificationAddr, testAccCustomerNotificationPath, func(costAnomalies string) string {
+			return testAccCustomerNotificationConfig(rName, rName, costAnomalies)
+		}),
+	})
+}
+
+func TestAccCustomerNotification_ClearControlRefreshesEtag(t *testing.T) {
+	rName := acctest.RandomWithPrefix("tf-acc-cn-etag")
+	const base = `
+      min_severity    = "warning"
+      min_excess_cost = { amount = "1000000", currency = "USD" }
+      allocations     = { mode = "all", ids = [] }
+`
+	withWindow := testAccCustomerNotificationConfig(rName, rName, base+`
+      repeat = { when_cost_grows = { percent_increase = 10, within_hours = 6 } }
+`)
+	withoutWindow := testAccCustomerNotificationConfig(rName, rName, base+`
+      repeat = { when_cost_grows = { percent_increase = 10 } }
+`)
+	resource.ParallelTest(t, resource.TestCase{
+		CheckDestroy:             testAccCheckCustomerNotificationDestroy(t),
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			{Config: withWindow},
+			testAccClearingOnlyUpdateStep(t, testAccCustomerNotificationAddr, withoutWindow),
+			testAccCustomerNotificationDriftCheck(withoutWindow),
+		},
+	})
+}

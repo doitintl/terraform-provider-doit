@@ -41,10 +41,10 @@ data "doit_cloudconnect_v2_azure_requirements" "this" {
 `, body)
 }
 
-// TestAccCloudconnectV2AzureRequirements_Discovery lists the catalog: without
+// TestAccCloudconnectV2AzureRequirementsDataSource_Discovery lists the catalog: without
 // a tenant and a management group there are no roles and no customer
 // binding.
-func TestAccCloudconnectV2AzureRequirements_Discovery(t *testing.T) {
+func TestAccCloudconnectV2AzureRequirementsDataSource_Discovery(t *testing.T) {
 	resource.ParallelTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck:                 testAccPreCheckFunc(t),
@@ -76,9 +76,9 @@ func TestAccCloudconnectV2AzureRequirements_Discovery(t *testing.T) {
 	})
 }
 
-// TestAccCloudconnectV2AzureRequirements_ManagementGroup resolves two
+// TestAccCloudconnectV2AzureRequirementsDataSource_ManagementGroup resolves two
 // features for the test management group against a pinned snapshot.
-func TestAccCloudconnectV2AzureRequirements_ManagementGroup(t *testing.T) {
+func TestAccCloudconnectV2AzureRequirementsDataSource_ManagementGroup(t *testing.T) {
 	tenantID := os.Getenv("TEST_AZURE_TENANT_ID")
 	groupID := os.Getenv("TEST_AZURE_MANAGEMENT_GROUP_ID")
 	config := testAccCloudconnectV2AzureRequirementsConfig(fmt.Sprintf(`
@@ -130,10 +130,10 @@ func TestAccCloudconnectV2AzureRequirements_ManagementGroup(t *testing.T) {
 	})
 }
 
-// TestAccCloudconnectV2AzureRequirements_MixedCase keeps upper-cased ids as
+// TestAccCloudconnectV2AzureRequirementsDataSource_MixedCase keeps upper-cased ids as
 // configured. The API matches them case-insensitively and echoes them as
 // sent, and a second plan is empty.
-func TestAccCloudconnectV2AzureRequirements_MixedCase(t *testing.T) {
+func TestAccCloudconnectV2AzureRequirementsDataSource_MixedCase(t *testing.T) {
 	tenantID := strings.ToUpper(os.Getenv("TEST_AZURE_TENANT_ID"))
 	groupID := strings.ToUpper(os.Getenv("TEST_AZURE_MANAGEMENT_GROUP_ID"))
 	config := testAccCloudconnectV2AzureRequirementsConfig(fmt.Sprintf(`
@@ -164,9 +164,9 @@ func TestAccCloudconnectV2AzureRequirements_MixedCase(t *testing.T) {
 	})
 }
 
-// TestAccCloudconnectV2AzureRequirements_PinnedPolicyVersion keeps a pinned
+// TestAccCloudconnectV2AzureRequirementsDataSource_PinnedPolicyVersion keeps a pinned
 // policy_version on a discovery call.
-func TestAccCloudconnectV2AzureRequirements_PinnedPolicyVersion(t *testing.T) {
+func TestAccCloudconnectV2AzureRequirementsDataSource_PinnedPolicyVersion(t *testing.T) {
 	resource.ParallelTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck:                 testAccPreCheckFunc(t),

@@ -13,9 +13,9 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 )
 
-// TestAccLabelAssignmentsResource_Basic creates a label and a report,
+// TestAccLabelAssignments_Basic creates a label and a report,
 // assigns the report to the label, and verifies the assignment.
-func TestAccLabelAssignmentsResource_Basic(t *testing.T) {
+func TestAccLabelAssignments_Basic(t *testing.T) {
 	n := acctest.RandInt()
 
 	resource.ParallelTest(t, resource.TestCase{
@@ -97,9 +97,9 @@ resource "doit_label_assignments" "test" {
 `, i, i)
 }
 
-// TestAccLabelAssignmentsResource_Update creates assignments, then adds a second
+// TestAccLabelAssignments_Update creates assignments, then adds a second
 // report and verifies the diff-based update works correctly.
-func TestAccLabelAssignmentsResource_Update(t *testing.T) {
+func TestAccLabelAssignments_Update(t *testing.T) {
 	n := acctest.RandInt()
 
 	resource.ParallelTest(t, resource.TestCase{
@@ -254,9 +254,9 @@ resource "doit_label_assignments" "test" {
 `, i, i, i)
 }
 
-// TestAccLabelAssignmentsResource_MixedObjectTypes assigns different object types
+// TestAccLabelAssignments_MixedObjectTypes assigns different object types
 // (report, budget, alert) to the same label and verifies they all work together.
-func TestAccLabelAssignmentsResource_MixedObjectTypes(t *testing.T) {
+func TestAccLabelAssignments_MixedObjectTypes(t *testing.T) {
 	n := acctest.RandInt()
 	attribution := os.Getenv("TEST_ATTRIBUTION")
 	if attribution == "" {
@@ -390,9 +390,9 @@ resource "doit_label_assignments" "test" {
 `, budgetStartPeriod(), i, i, i, attribution, testUserEmail, i)
 }
 
-// TestAccLabelAssignmentsResource_AllocationAssignment tests assigning an allocation
+// TestAccLabelAssignments_AllocationAssignment tests assigning an allocation
 // to a label.
-func TestAccLabelAssignmentsResource_AllocationAssignment(t *testing.T) {
+func TestAccLabelAssignments_AllocationAssignment(t *testing.T) {
 	n := acctest.RandInt()
 
 	resource.ParallelTest(t, resource.TestCase{
@@ -451,9 +451,9 @@ resource "doit_label_assignments" "test" {
 `, i, i, project)
 }
 
-// TestAccLabelAssignmentsResource_AnnotationAssignment tests assigning an annotation
+// TestAccLabelAssignments_AnnotationAssignment tests assigning an annotation
 // to a label.
-func TestAccLabelAssignmentsResource_AnnotationAssignment(t *testing.T) {
+func TestAccLabelAssignments_AnnotationAssignment(t *testing.T) {
 	n := acctest.RandInt()
 
 	resource.ParallelTest(t, resource.TestCase{
@@ -499,13 +499,13 @@ resource "doit_label_assignments" "test" {
 `, i, i)
 }
 
-// TestAccLabelAssignmentsResource_ReportLabelsConflict tests the interaction between
+// TestAccLabelAssignments_ReportLabelsConflict tests the interaction between
 // the report resource's `labels` attribute and the `doit_label_assignments` resource.
 //
 // Scenario: A report is created with a label assigned via the report's `labels`
 // attribute, and separately the SAME label is also managed by doit_label_assignments.
 // This tests whether both mechanisms can coexist or if they cause drift/errors.
-func TestAccLabelAssignmentsResource_ReportLabelsConflict(t *testing.T) {
+func TestAccLabelAssignments_ReportLabelsConflict(t *testing.T) {
 	n := acctest.RandInt()
 
 	resource.ParallelTest(t, resource.TestCase{
@@ -581,7 +581,7 @@ resource "doit_label_assignments" "test" {
 `, i, i)
 }
 
-// TestAccLabelAssignmentsResource_ReportLabelsDifferent tests the scenario where
+// TestAccLabelAssignments_ReportLabelsDifferent tests the scenario where
 // a report has one label set via its `labels` attribute and a DIFFERENT label is
 // managed via doit_label_assignments.
 //
@@ -590,7 +590,7 @@ resource "doit_label_assignments" "test" {
 // On refresh, the report resource sees an extra label it didn't configure and
 // plans to remove it. This test documents this behavior to warn users against
 // mixing both mechanisms with DIFFERENT labels on the same report.
-func TestAccLabelAssignmentsResource_ReportLabelsDifferent(t *testing.T) {
+func TestAccLabelAssignments_ReportLabelsDifferent(t *testing.T) {
 	n := acctest.RandInt()
 
 	resource.ParallelTest(t, resource.TestCase{
@@ -653,12 +653,12 @@ resource "doit_label_assignments" "test" {
 `, i, i, i)
 }
 
-// TestAccLabelAssignmentsResource_ReportLabelsAddedLater tests the reverse
+// TestAccLabelAssignments_ReportLabelsAddedLater tests the reverse
 // dependency: a report is created WITHOUT labels, then a label is assigned via
 // doit_label_assignments, and THEN the report is updated to add a label via
 // its `labels` attribute. This reveals whether the report's update overwrites
 // the assignment-managed label.
-func TestAccLabelAssignmentsResource_ReportLabelsAddedLater(t *testing.T) {
+func TestAccLabelAssignments_ReportLabelsAddedLater(t *testing.T) {
 	n := acctest.RandInt()
 
 	resource.ParallelTest(t, resource.TestCase{
@@ -838,7 +838,7 @@ resource "doit_label_assignments" "test" {
 }
 
 // values are rejected at plan time.
-func TestAccLabelAssignmentsResource_InvalidType(t *testing.T) {
+func TestAccLabelAssignments_InvalidType(t *testing.T) {
 	resource.ParallelTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck:                 testAccPreCheckFunc(t),

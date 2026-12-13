@@ -2,7 +2,6 @@ package provider_test
 
 import (
 	"fmt"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -16,7 +15,6 @@ import (
 )
 
 const (
-	testAccUserNotificationDataSourceAddr  = "data.doit_user_notification.test"
 	testAccUserNotificationsDataSourceAddr = "data.doit_user_notifications.test"
 	testAccUserNotificationCopyAddr        = "doit_user_notification.copy"
 )
@@ -24,116 +22,6 @@ const (
 // TEST_USER is shared with every other user notification test running in
 // parallel, so the list tests find their notification by ID or name and never
 // assert a count or an index. The copy tests are the only writers on TEST_USER_2.
-
-func testAccUserNotificationDataSourceConfig(rName, name, costAnomalies string) string {
-	return testAccUserNotificationConfig(rName, name, costAnomalies) + `
-data "doit_user_notification" "test" {
-  user_id = doit_user_notification.this.user_id
-  id      = doit_user_notification.this.id
-}
-`
-}
-
-func TestAccUserNotificationDataSource_Basic(t *testing.T) {
-	rName := acctest.RandomWithPrefix("tf-acc-un-ds")
-	config := testAccUserNotificationDataSourceConfig(rName, rName, testAccUserNotificationMinimalSettings)
-
-	resource.ParallelTest(t, resource.TestCase{
-		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
-		PreCheck:                 testAccPreCheckFunc(t),
-		TerraformVersionChecks:   testAccTFVersionChecks,
-		Steps: []resource.TestStep{
-			{
-				Config: config,
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttrPair(testAccUserNotificationDataSourceAddr, "id", testAccUserNotificationAddr, "id"),
-					resource.TestCheckResourceAttrPair(testAccUserNotificationDataSourceAddr, "user_id", testAccUserNotificationAddr, "user_id"),
-					resource.TestCheckResourceAttrPair(testAccUserNotificationDataSourceAddr, "name", testAccUserNotificationAddr, "name"),
-					resource.TestCheckResourceAttrPair(testAccUserNotificationDataSourceAddr, "etag", testAccUserNotificationAddr, "etag"),
-					resource.TestCheckResourceAttrPair(testAccUserNotificationDataSourceAddr, "create_time", testAccUserNotificationAddr, "create_time"),
-					resource.TestCheckResourceAttrPair(testAccUserNotificationDataSourceAddr, "update_time", testAccUserNotificationAddr, "update_time"),
-					resource.TestCheckResourceAttrPair(testAccUserNotificationDataSourceAddr, "destinations.#", testAccUserNotificationAddr, "destinations.#"),
-					resource.TestCheckResourceAttrPair(testAccUserNotificationDataSourceAddr, "destinations.0.address", testAccUserNotificationAddr, "destinations.0.address"),
-					resource.TestCheckResourceAttr(testAccUserNotificationDataSourceAddr, "destinations.0.type", "email"),
-					resource.TestCheckResourceAttr(testAccUserNotificationDataSourceAddr, "settings.cost_anomalies.min_severity", "warning"),
-					// The data source reports the API's spelling of the amount, not the configured "1000000".
-					resource.TestCheckResourceAttr(testAccUserNotificationDataSourceAddr, "settings.cost_anomalies.min_excess_cost.amount", "1000000.00"),
-					resource.TestCheckResourceAttr(testAccUserNotificationDataSourceAddr, "settings.cost_anomalies.min_excess_cost.currency", "USD"),
-					resource.TestCheckResourceAttr(testAccUserNotificationDataSourceAddr, "settings.cost_anomalies.allocations.mode", "all"),
-					resource.TestCheckNoResourceAttr(testAccUserNotificationDataSourceAddr, "settings.cost_anomalies.repeat.every_hours"),
-				),
-				ConfigStateChecks: []statecheck.StateCheck{
-					statecheck.ExpectKnownValue(testAccUserNotificationDataSourceAddr, tfjsonpath.New("settings").AtMapKey("cost_anomalies").AtMapKey("allocations").AtMapKey("ids"), knownvalue.ListExact([]knownvalue.Check{})),
-					statecheck.ExpectKnownValue(testAccUserNotificationDataSourceAddr,
-						testAccUserNotificationPath("repeat"), knownvalue.Null()),
-				},
-			},
-			testAccUserNotificationDriftCheck(config),
-		},
-	})
-}
-
-func TestAccUserNotificationDataSource_Repeat(t *testing.T) {
-	rName := acctest.RandomWithPrefix("tf-acc-un-ds-rep")
-	config := testAccUserNotificationDataSourceConfig(rName, rName, `
-      min_severity    = "critical"
-      min_excess_cost = { amount = "1000000", currency = "USD" }
-      allocations     = { mode = "include", ids = [doit_allocation.a.id, doit_allocation.b.id] }
-      repeat = {
-        every_hours = 12
-        when_cost_grows = {
-          match            = "and"
-          percent_increase = 10
-          min_increase     = { amount = "150", currency = "USD" }
-          within_hours     = 6
-        }
-      }
-`)
-
-	resource.ParallelTest(t, resource.TestCase{
-		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
-		PreCheck:                 testAccPreCheckFunc(t),
-		TerraformVersionChecks:   testAccTFVersionChecks,
-		Steps: []resource.TestStep{
-			{
-				Config: config,
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr(testAccUserNotificationDataSourceAddr, "settings.cost_anomalies.min_severity", "critical"),
-					resource.TestCheckResourceAttr(testAccUserNotificationDataSourceAddr, "settings.cost_anomalies.allocations.mode", "include"),
-					resource.TestCheckResourceAttr(testAccUserNotificationDataSourceAddr, "settings.cost_anomalies.allocations.ids.#", "2"),
-					resource.TestCheckResourceAttr(testAccUserNotificationDataSourceAddr, "settings.cost_anomalies.repeat.every_hours", "12"),
-					resource.TestCheckResourceAttr(testAccUserNotificationDataSourceAddr, "settings.cost_anomalies.repeat.when_cost_grows.match", "and"),
-					resource.TestCheckResourceAttr(testAccUserNotificationDataSourceAddr, "settings.cost_anomalies.repeat.when_cost_grows.percent_increase", "10"),
-					resource.TestCheckResourceAttr(testAccUserNotificationDataSourceAddr, "settings.cost_anomalies.repeat.when_cost_grows.within_hours", "6"),
-					resource.TestCheckResourceAttr(testAccUserNotificationDataSourceAddr, "settings.cost_anomalies.repeat.when_cost_grows.min_increase.amount", "150.00"),
-					resource.TestCheckResourceAttr(testAccUserNotificationDataSourceAddr, "settings.cost_anomalies.repeat.when_cost_grows.min_increase.currency", "USD"),
-				),
-			},
-			testAccUserNotificationDriftCheck(config),
-		},
-	})
-}
-
-func TestAccUserNotificationDataSource_NotFound(t *testing.T) {
-	resource.ParallelTest(t, resource.TestCase{
-		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
-		PreCheck:                 testAccPreCheckFunc(t),
-		TerraformVersionChecks:   testAccTFVersionChecks,
-		Steps: []resource.TestStep{{
-			Config: fmt.Sprintf(`
-data "doit_users" "test" {
-  email = %q
-}
-
-data "doit_user_notification" "missing" {
-  user_id = data.doit_users.test.users[0].id
-  id      = "nonexistent-notification-id"
-}
-`, testUser()),
-			ExpectError: regexp.MustCompile(`(?i)error reading user notification|404`),
-		}},
-	})
-}
 
 func TestAccUserNotificationsDataSource_Basic(t *testing.T) {
 	rName := acctest.RandomWithPrefix("tf-acc-un-dss")
@@ -228,7 +116,7 @@ resource "doit_user_notification" "copy" {
 `, testUser2(), rName, copyName)
 }
 
-func TestAccUserNotificationDataSource_CopyToAnotherUser(t *testing.T) {
+func TestAccUserNotificationsDataSource_CopyToAnotherUser(t *testing.T) {
 	if testUser2() == "" {
 		t.Skip("TEST_USER_2 must be set")
 	}
@@ -257,7 +145,7 @@ func TestAccUserNotificationDataSource_CopyToAnotherUser(t *testing.T) {
 	})
 }
 
-func TestAccUserNotificationDataSource_CopyToAnotherUserWithRepeat(t *testing.T) {
+func TestAccUserNotificationsDataSource_CopyToAnotherUserWithRepeat(t *testing.T) {
 	if testUser2() == "" {
 		t.Skip("TEST_USER_2 must be set")
 	}
@@ -304,7 +192,7 @@ func TestAccUserNotificationDataSource_CopyToAnotherUserWithRepeat(t *testing.T)
 // TEST_USER_2's role lacks Billing Transfer Admin: an update sends the whole
 // settings object, with null for every type it does not subscribe, the
 // billing_transfer_* types included.
-func TestAccUserNotificationDataSource_CopySettingsTypesToAnotherUser(t *testing.T) {
+func TestAccUserNotificationsDataSource_CopySettingsTypesToAnotherUser(t *testing.T) {
 	if testUser2() == "" {
 		t.Skip("TEST_USER_2 must be set")
 	}

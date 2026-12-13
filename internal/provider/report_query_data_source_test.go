@@ -11,6 +11,7 @@ import (
 	"os"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -1534,4 +1535,380 @@ data "doit_report_query" "test" {
     }
 }
 `, sortDimensions)
+}
+
+const attributionTestQueryConfig = `
+data "doit_report_query" "this" {
+  config = {
+    %s
+    time_interval = "day"
+    time_range = {
+      mode            = "last"
+      amount          = 7
+      unit            = "day"
+      include_current = true
+    }
+    group = [%s]
+  }
+}
+`
+
+func TestAccReportQueryDataSource_AttributionValidation(t *testing.T) {
+	steps := []struct {
+		dataSource string
+		group      string
+		wantError  string
+	}{
+		{
+			// Tier dimensions without the attribution data source.
+			group:     `{ id = "set_a", type = "attribution_tier_1" }`,
+			wantError: `require\s+` + "`" + `data_source = "attribution"` + "`",
+		},
+		{
+			// Attribution data source without a tier dimension.
+			dataSource: `data_source = "attribution"`,
+			group:      `{ id = "service_description", type = "fixed" }`,
+			wantError:  `requires at least one\s+` + "`" + `attribution_tier_1` + "`",
+		},
+		{
+			// Tier dimensions of two attributions.
+			dataSource: `data_source = "attribution"`,
+			group:      `{ id = "set_a", type = "attribution_tier_1" }, { id = "set_b", type = "attribution_tier_2" }`,
+			wantError:  `must belong to the same\s+attribution`,
+		},
+		{
+			// An empty id is an id too, wherever it appears in the list.
+			dataSource: `data_source = "attribution"`,
+			group:      `{ id = "", type = "attribution_tier_1" }, { id = "set_a", type = "attribution_tier_1" }`,
+			wantError:  `must belong to the same\s+attribution`,
+		},
+	}
+
+	testSteps := make([]resource.TestStep, 0, len(steps))
+	for _, step := range steps {
+		testSteps = append(testSteps, resource.TestStep{
+			Config:      fmt.Sprintf(attributionTestQueryConfig, step.dataSource, step.group),
+			PlanOnly:    true,
+			ExpectError: regexp.MustCompile(`Invalid Attribution Query Configuration(.|\n)*` + step.wantError),
+		})
+	}
+
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccReportPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps:                    testSteps,
+	})
+}
+
+// TestAccReportQueryDataSource_AttributionReachesAPI checks that a valid
+// attribution query passes provider validation and is sent to the API, which
+// rejects it because the CI tenant has no Attribute plan. If the CI tenant ever
+// gets one, replace this with a test that reads real attribution results.
+func TestAccReportQueryDataSource_AttributionReachesAPI(t *testing.T) {
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccReportPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{{
+			Config: fmt.Sprintf(attributionTestQueryConfig,
+				`data_source = "attribution"`,
+				`{ id = "set_a", type = "attribution_tier_1" }`),
+			ExpectError: regexp.MustCompile(`(?i)entitlement_not_enabled|enable\s+Attribute`),
+		}},
+	})
+}
+
+// excludePartialQueryRows reads the (year, month) of every row of a query over the
+// year and month dimensions from result_json.
+func excludePartialQueryRows(s *terraform.State, address string) ([][2]int, error) {
+	rs, ok := s.RootModule().Resources[address]
+	if !ok {
+		return nil, fmt.Errorf("%s not found in state", address)
+	}
+	var result struct {
+		Rows [][]any `json:"rows"`
+	}
+	if err := json.Unmarshal([]byte(rs.Primary.Attributes["result_json"]), &result); err != nil {
+		return nil, fmt.Errorf("%s result_json: %w", address, err)
+	}
+	rows := make([][2]int, 0, len(result.Rows))
+	for _, row := range result.Rows {
+		if len(row) < 2 {
+			return nil, fmt.Errorf("%s: row %v has fewer than two columns", address, row)
+		}
+		year, err1 := strconv.Atoi(fmt.Sprint(row[0]))
+		month, err2 := strconv.Atoi(fmt.Sprint(row[1]))
+		if err1 != nil || err2 != nil {
+			return nil, fmt.Errorf("%s: row %v does not start with year and month", address, row)
+		}
+		rows = append(rows, [2]int{year, month})
+	}
+	return rows, nil
+}
+
+// TestAccReportQueryDataSource_ExcludePartialIntervals runs the same monthly query
+// with and without the option. The control holds a row for the current month, which
+// is what the option removes, so the assertion can fail.
+func TestAccReportQueryDataSource_ExcludePartialIntervals(t *testing.T) {
+	query := func(name, excludeLine string) string {
+		return fmt.Sprintf(`
+data "doit_report_query" %q {
+    config = {
+        metrics = [{
+          type  = "basic"
+          value = "cost"
+        }]
+        aggregation    = "total"
+        time_interval  = "month"
+        data_source    = "billing"
+        display_values = "actuals_only"
+        currency       = "USD"
+        layout         = "table"
+        time_range = {
+          mode            = "last"
+          amount          = 3
+          unit            = "month"
+          include_current = true
+        }
+        dimensions = [
+          {
+            id   = "year"
+            type = "datetime"
+          },
+          {
+            id   = "month"
+            type = "datetime"
+          }
+        ]
+        %s
+    }
+}
+`, name, excludeLine)
+	}
+
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccReportPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			{
+				Config: query("excluded", "exclude_partial_intervals = true") + query("control", ""),
+				// An omitted attribute stays null in the data source's config, like the
+				// other omitted config attributes.
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("data.doit_report_query.control",
+						tfjsonpath.New("config").AtMapKey("exclude_partial_intervals"), knownvalue.Null()),
+					statecheck.ExpectKnownValue("data.doit_report_query.excluded",
+						tfjsonpath.New("config").AtMapKey("exclude_partial_intervals"), knownvalue.Bool(true)),
+				},
+				Check: func(s *terraform.State) error {
+					now := time.Now().UTC()
+					current := [2]int{now.Year(), int(now.Month())}
+
+					control, err := excludePartialQueryRows(s, "data.doit_report_query.control")
+					if err != nil {
+						return err
+					}
+					if !slices.Contains(control, current) {
+						t.Skipf("the control query has no row for the current month %v (rows %v), so it cannot show the option's effect", current, control)
+					}
+
+					excluded, err := excludePartialQueryRows(s, "data.doit_report_query.excluded")
+					if err != nil {
+						return err
+					}
+					if len(excluded) == 0 {
+						return fmt.Errorf("the query with exclude_partial_intervals returned no rows")
+					}
+					if slices.Contains(excluded, current) {
+						return fmt.Errorf("exclude_partial_intervals = true still returned the current month %v (rows %v)", current, excluded)
+					}
+					return nil
+				},
+			},
+		},
+	})
+}
+
+// TestAccReportQueryDataSource_CustomTimeRangeWithoutUnit asserts an ad-hoc
+// query over an explicit date range succeeds with only mode = "custom" set, no
+// unit configured.
+func TestAccReportQueryDataSource_CustomTimeRangeWithoutUnit(t *testing.T) {
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccReportPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccReportQueryCustomTimeRangeConfig(""),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(
+						"data.doit_report_query.test",
+						tfjsonpath.New("result_json"),
+						knownvalue.NotNull()),
+					statecheck.ExpectKnownValue(
+						"data.doit_report_query.test",
+						tfjsonpath.New("row_count"),
+						knownvalue.NotNull()),
+				},
+			},
+		},
+	})
+}
+
+// TestAccReportQueryDataSource_CustomTimeRangeUnitRejected asserts
+// reportCustomTimeRangeUnitValidator refuses a unit alongside mode = "custom"
+// at plan time, so no request is made.
+func TestAccReportQueryDataSource_CustomTimeRangeUnitRejected(t *testing.T) {
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccReportPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			{
+				Config:      testAccReportQueryCustomTimeRangeConfig(`unit = "day"`),
+				ExpectError: regexp.MustCompile(`Invalid Time Range Configuration`),
+			},
+		},
+	})
+}
+
+// TestAccReportQueryDataSource_MultiMetricReturnsAllColumns asserts every
+// requested metric reaches the result. The schema for this config is
+// [year, month, cost, usage, timestamp], the trailing timestamp column being
+// appended for the datetime dimensions, so row width is compared against the
+// schema rather than a literal.
+func TestAccReportQueryDataSource_MultiMetricReturnsAllColumns(t *testing.T) {
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccReportPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccReportQueryMultiMetricConfig(),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					// Both metric columns present, in the order requested.
+					resource.TestCheckOutput("query_metric_columns", "cost,usage"),
+					// Row width matches the schema, so a schema column without a
+					// corresponding cell fails. "no_rows" marks the check
+					// inconclusive rather than passing it.
+					resource.TestCheckOutput("query_row_matches_schema", "true"),
+				),
+			},
+		},
+	})
+}
+
+// testAccReportQueryCustomTimeRangeConfig builds a custom-range query.
+// extraTimeRange is injected into the time_range block so one config serves both
+// the unit-less and unit-present cases.
+func testAccReportQueryCustomTimeRangeConfig(extraTimeRange string) string {
+	return fmt.Sprintf(`
+data "doit_report_query" "test" {
+    config = {
+        metrics = [
+          {
+            type  = "basic"
+            value = "cost"
+          }
+        ]
+        aggregation    = "total"
+        time_interval  = "day"
+        data_source    = "billing"
+        display_values = "actuals_only"
+        currency       = "USD"
+        layout         = "table"
+        custom_time_range = {
+          from = "2026-07-27T00:00:00Z"
+          to   = "2026-07-29T00:00:00Z"
+        }
+        time_range = {
+          mode = "custom"
+          %s
+        }
+    }
+}
+`, extraTimeRange)
+}
+
+func testAccReportQueryMultiMetricConfig() string {
+	return `
+data "doit_report_query" "test" {
+    config = {
+        metrics = [
+          {
+            type  = "basic"
+            value = "cost"
+          },
+          {
+            type  = "basic"
+            value = "usage"
+          }
+        ]
+        aggregation    = "total"
+        time_interval  = "month"
+        data_source    = "billing"
+        display_values = "actuals_only"
+        currency       = "USD"
+        layout         = "table"
+        time_range = {
+          mode            = "last"
+          amount          = 3
+          unit            = "month"
+          include_current = false
+        }
+        dimensions = [
+          {
+            id   = "year"
+            type = "datetime"
+          },
+          {
+            id   = "month"
+            type = "datetime"
+          }
+        ]
+    }
+}
+
+locals {
+  query_result = jsondecode(data.doit_report_query.test.result_json)
+}
+
+output "query_metric_columns" {
+  value = join(",", [
+    for field in local.query_result.schema : field.name
+    if contains(["cost", "usage"], field.name)
+  ])
+}
+
+output "query_row_matches_schema" {
+  value = length(local.query_result.rows) == 0 ? "no_rows" : tostring(
+    length(local.query_result.rows[0]) == length(local.query_result.schema)
+  )
+}
+`
+}
+
+// TestAccReportQueryDataSource_LimitByChange_Rejected verifies the report_query
+// data source applies the same limit_by_change rules at plan time.
+func TestAccReportQueryDataSource_LimitByChange_Rejected(t *testing.T) {
+	countSpec := lbcSpec{aggregation: "count", count: true, secondary: true, limitByChange: true, metrics: []string{lbcCostMetric}, limitMetric: "cost"}
+	notListedSpec := lbcSpec{aggregation: "total", secondary: true, limitByChange: true, metrics: []string{lbcCostMetric}, limitMetric: "usage"}
+
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccReportPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			{
+				Config:      countSpec.query(),
+				ExpectError: regexp.MustCompile(lbcCountError),
+			},
+			{
+				Config:      notListedSpec.query(),
+				ExpectError: regexp.MustCompile(lbcMetricError),
+			},
+		},
+	})
 }

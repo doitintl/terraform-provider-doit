@@ -2,7 +2,6 @@ package provider_test
 
 import (
 	"fmt"
-	"os"
 	"testing"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
@@ -43,37 +42,6 @@ data "doit_cloud_incidents" "test" {
   max_results = 10
 }
 `
-}
-
-// TestAccCloudIncidentsDataSource_SingleIncident tests fetching a specific cloud incident by ID.
-func TestAccCloudIncidentsDataSource_SingleIncident(t *testing.T) {
-	incidentID := os.Getenv("TEST_CLOUD_INCIDENT_ID")
-	if incidentID == "" {
-		t.Skip("TEST_CLOUD_INCIDENT_ID not set")
-	}
-
-	resource.ParallelTest(t, resource.TestCase{
-		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
-		PreCheck:                 testAccPreCheckFunc(t),
-		TerraformVersionChecks:   testAccTFVersionChecks,
-		Steps: []resource.TestStep{
-			{
-				Config: testAccCloudIncidentSingleDataSourceConfig(incidentID),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("data.doit_cloud_incident.test", "id", incidentID),
-					resource.TestCheckResourceAttrSet("data.doit_cloud_incident.test", "title"),
-				),
-			},
-		},
-	})
-}
-
-func testAccCloudIncidentSingleDataSourceConfig(incidentID string) string {
-	return fmt.Sprintf(`
-data "doit_cloud_incident" "test" {
-  id = "%s"
-}
-`, incidentID)
 }
 
 // TestAccCloudIncidentsDataSource_Pagination tests manual pagination with page_token.

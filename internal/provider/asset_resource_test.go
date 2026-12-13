@@ -14,9 +14,9 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 )
 
-// TestAccAssetResource_Import tests importing an existing G Suite asset and
+// TestAccAsset_Import tests importing an existing G Suite asset and
 // verifying all computed fields are populated, and that subsequent plans are empty.
-func TestAccAssetResource_Import(t *testing.T) {
+func TestAccAsset_Import(t *testing.T) {
 	assetID := os.Getenv("TEST_ASSET_ID")
 	if assetID == "" {
 		t.Skip("TEST_ASSET_ID environment variable not set")
@@ -71,9 +71,9 @@ func TestAccAssetResource_Import(t *testing.T) {
 	})
 }
 
-// TestAccAssetResource_ImportAWS tests importing an AWS asset, which does not
+// TestAccAsset_ImportAWS tests importing an AWS asset, which does not
 // have a quantity field.
-func TestAccAssetResource_ImportAWS(t *testing.T) {
+func TestAccAsset_ImportAWS(t *testing.T) {
 	assetID := os.Getenv("TEST_ASSET_ID_AWS")
 	if assetID == "" {
 		t.Skip("TEST_ASSET_ID_AWS environment variable not set")
@@ -127,9 +127,9 @@ func TestAccAssetResource_ImportAWS(t *testing.T) {
 	})
 }
 
-// TestAccAssetResource_CreateErrors tests that creating an asset without
+// TestAccAsset_CreateErrors tests that creating an asset without
 // importing produces a clear error message.
-func TestAccAssetResource_CreateErrors(t *testing.T) {
+func TestAccAsset_CreateErrors(t *testing.T) {
 	resource.ParallelTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck:                 testAccPreCheckFunc(t),
@@ -143,11 +143,11 @@ func TestAccAssetResource_CreateErrors(t *testing.T) {
 	})
 }
 
-// TestAccAssetResource_UpdateQuantity tests updating the quantity field on a
+// TestAccAsset_UpdateQuantity tests updating the quantity field on a
 // G Suite asset after import. It fetches the current quantity from the API,
 // increments it by one, then restores the original value so subsequent test
 // runs aren't no-ops.
-func TestAccAssetResource_UpdateQuantity(t *testing.T) {
+func TestAccAsset_UpdateQuantity(t *testing.T) {
 	assetID := os.Getenv("TEST_ASSET_ID")
 	if assetID == "" {
 		t.Skip("TEST_ASSET_ID environment variable not set")

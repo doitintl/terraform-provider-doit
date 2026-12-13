@@ -17,9 +17,9 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
-// TestAccCustomerResource_CreateErrors asserts that creating a customer without
+// TestAccCustomer_CreateErrors asserts that creating a customer without
 // importing produces a clear error message.
-func TestAccCustomerResource_CreateErrors(t *testing.T) {
+func TestAccCustomer_CreateErrors(t *testing.T) {
 	resource.Test(t, resource.TestCase{ //nolint:paralleltest // singleton resource: parallel tests interfere via shared customer settings
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck:                 testAccPreCheckFunc(t),
@@ -33,9 +33,9 @@ func TestAccCustomerResource_CreateErrors(t *testing.T) {
 	})
 }
 
-// TestAccCustomerResource_InvalidURLSlug asserts that invalid url_slug values
+// TestAccCustomer_InvalidURLSlug asserts that invalid url_slug values
 // are rejected at plan time with descriptive diagnostics.
-func TestAccCustomerResource_InvalidURLSlug(t *testing.T) {
+func TestAccCustomer_InvalidURLSlug(t *testing.T) {
 	resource.Test(t, resource.TestCase{ //nolint:paralleltest // singleton resource: parallel tests interfere via shared customer settings
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck:                 testAccPreCheckFunc(t),
@@ -57,9 +57,9 @@ func TestAccCustomerResource_InvalidURLSlug(t *testing.T) {
 	})
 }
 
-// TestAccCustomerResource_ImportNotFound asserts that attempting to import a non-existent
+// TestAccCustomer_ImportNotFound asserts that attempting to import a non-existent
 // customer ID errors appropriately.
-func TestAccCustomerResource_ImportNotFound(t *testing.T) {
+func TestAccCustomer_ImportNotFound(t *testing.T) {
 	resource.Test(t, resource.TestCase{ //nolint:paralleltest // singleton resource: parallel tests interfere via shared customer settings
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck:                 testAccPreCheckFunc(t),
@@ -76,9 +76,9 @@ func TestAccCustomerResource_ImportNotFound(t *testing.T) {
 	})
 }
 
-// TestAccCustomerResource_ReadOnlyCustomerID asserts that attempting to set customer_id in HCL
+// TestAccCustomer_ReadOnlyCustomerID asserts that attempting to set customer_id in HCL
 // is rejected because customer_id is a computed/read-only attribute.
-func TestAccCustomerResource_ReadOnlyCustomerID(t *testing.T) {
+func TestAccCustomer_ReadOnlyCustomerID(t *testing.T) {
 	config := testAccCustomerResourceConfig(`
   customer_id = "different-customer-id-12345"
 `)
@@ -96,8 +96,8 @@ func TestAccCustomerResource_ReadOnlyCustomerID(t *testing.T) {
 	})
 }
 
-// TestAccCustomerResource_Import tests importing the customer resource and verifying drift.
-func TestAccCustomerResource_Import(t *testing.T) {
+// TestAccCustomer_Import tests importing the customer resource and verifying drift.
+func TestAccCustomer_Import(t *testing.T) {
 	customer := testAccGetCustomer(t)
 	t.Cleanup(func() {
 		testAccRestoreCustomer(t, customer)
@@ -148,9 +148,9 @@ func TestAccCustomerResource_Import(t *testing.T) {
 	})
 }
 
-// TestAccCustomerResource_Lifecycle tests importing, updating, clearing, drift checks,
+// TestAccCustomer_Lifecycle tests importing, updating, clearing, drift checks,
 // and mfa_required settings lifecycle.
-func TestAccCustomerResource_Lifecycle(t *testing.T) {
+func TestAccCustomer_Lifecycle(t *testing.T) {
 	original := testAccGetCustomer(t)
 	t.Cleanup(func() {
 		testAccRestoreCustomer(t, original)

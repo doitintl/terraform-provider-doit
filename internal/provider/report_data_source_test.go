@@ -629,3 +629,29 @@ data "doit_report" "test" {
 }
 `, name)
 }
+
+// TestAccReportDataSource_ExcludePartialIntervals verifies that the report data
+// source reads the option back.
+func TestAccReportDataSource_ExcludePartialIntervals(t *testing.T) {
+	n := acctest.RandInt()
+	cfg := testAccReportExcludePartial(n, "data source", "exclude_partial_intervals = true") + `
+data "doit_report" "this" {
+    id = doit_report.this.id
+}
+`
+
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			{
+				Config: cfg,
+				ConfigStateChecks: []statecheck.StateCheck{statecheck.ExpectKnownValue(
+					"data.doit_report.this",
+					tfjsonpath.New("config").AtMapKey("exclude_partial_intervals"),
+					knownvalue.Bool(true))},
+			},
+		},
+	})
+}
