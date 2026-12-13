@@ -46,11 +46,13 @@ type SelectionResult struct {
 }
 
 var (
-	removedCtorRe       = regexp.MustCompile(`\bNew[A-Z][A-Za-z0-9]*(?:Resource|DataSource)\b`)
-	removedMethodRecvRe = regexp.MustCompile(`^\s*func\s*\(\s*(?:[A-Za-z_][A-Za-z0-9_]*\s+)?\*?([A-Za-z_][A-Za-z0-9_]*)(?:\[[^\]]*\])?\s*\)\s*[A-Za-z_][A-Za-z0-9_]*\s*\(`)
-	removedInitFuncRe   = regexp.MustCompile(`^\s*func\s+init\s*\(`)
-	removedTestAccRe    = regexp.MustCompile(`^\s*func\s+(TestAcc[A-Za-z0-9_]+)\s*\(`)
-	directiveLineRe     = regexp.MustCompile(`^\s*(?://go:|//\s*\+build|/\*go:)`)
+	removedCtorRe        = regexp.MustCompile(`\bNew[A-Z][A-Za-z0-9]*(?:Resource|DataSource)\b`)
+	removedMethodRecvRe  = regexp.MustCompile(`^\s*func\s*\(\s*(?:[A-Za-z_][A-Za-z0-9_]*\s+)?\*?([A-Za-z_][A-Za-z0-9_]*)(?:\[[^\]]*\])?\s*\)\s*[A-Za-z_][A-Za-z0-9_]*\s*\(`)
+	removedInitFuncRe    = regexp.MustCompile(`^\s*func\s+init\s*\(`)
+	removedTestAccRe     = regexp.MustCompile(`^\s*func\s+(TestAcc[A-Za-z0-9_]+)\s*\(`)
+	removedBlankImportRe = regexp.MustCompile(`^\s*(?:import\s+)?_\s+"[^"]+"`)
+	removedDotImportRe   = regexp.MustCompile(`^\s*(?:import\s+)?\.\s+"[^"]+"`)
+	directiveLineRe      = regexp.MustCompile(`^\s*(?://go:|//\s*\+build|/\*go:)`)
 )
 
 var corePlumbingFiles = map[string]bool{
@@ -103,6 +105,26 @@ var ignoredRootFiles = map[string]bool{
 	".github/workflows/release.yml":       true,
 }
 
+func selectDiffOrFallback(g *RepoGraph, diffs []FileDiff, diffErr error, opts SelectOptions) *SelectionResult {
+	if diffErr != nil {
+		return &SelectionResult{
+			Mode:             ModeFull,
+			Regex:            "^TestAcc",
+			Count:            g.TotalMainTests,
+			Total:            g.TotalMainTests,
+			AffectedPrefixes: []string{},
+			OnboardingClouds: []string{"aws", "azure", "gcp"},
+			FullReasons:      []string{fmt.Sprintf("diff parsing/loading failed: %v", diffErr)},
+			Traces: []SelectionTrace{
+				{Target: "onboarding:aws", Path: []string{"diff parsing/loading failed"}},
+				{Target: "onboarding:azure", Path: []string{"diff parsing/loading failed"}},
+				{Target: "onboarding:gcp", Path: []string{"diff parsing/loading failed"}},
+			},
+		}
+	}
+	return selectAcceptanceTests(g, diffs, opts)
+}
+
 func selectAcceptanceTests(g *RepoGraph, diffs []FileDiff, opts SelectOptions) *SelectionResult {
 	if opts.Threshold <= 0 {
 		opts.Threshold = 0.50
@@ -149,6 +171,19 @@ func selectAcceptanceTests(g *RepoGraph, diffs []FileDiff, opts SelectOptions) *
 		}
 	}
 
+	prefixSet := make(map[string]bool)
+	prefixTrace := make(map[string][]string)
+
+	recordPrefixTrace := func(prefix string, path []string) {
+		if len(g.MainTestsByPrefix[prefix]) == 0 {
+			return
+		}
+		prefixSet[prefix] = true
+		if prev, exists := prefixTrace[prefix]; !exists || len(path) < len(prev) {
+			prefixTrace[prefix] = path
+		}
+	}
+
 	for _, fd := range diffs {
 		p := filepath.ToSlash(fd.Path)
 
@@ -182,7 +217,7 @@ func selectAcceptanceTests(g *RepoGraph, diffs []FileDiff, opts SelectOptions) *
 		}
 
 		if p == g.RegistryPath && g.RegistryPath != "" {
-			g.handleRegistryDiff(fd, addSeed, addFullReason)
+			g.handleRegistryDiff(fd, addSeed, recordPrefixTrace, recordCloudTrace, addAllClouds, addFullReason)
 			continue
 		}
 
@@ -192,7 +227,7 @@ func selectAcceptanceTests(g *RepoGraph, diffs []FileDiff, opts SelectOptions) *
 		}
 
 		if isTrackedProviderGoFile(p) {
-			g.handleProviderFileDiff(fd, addSeed, recordCloudTrace, addFullReason)
+			g.handleProviderFileDiff(fd, addSeed, recordCloudTrace, addAllClouds, addFullReason)
 			continue
 		}
 
@@ -213,21 +248,11 @@ func selectAcceptanceTests(g *RepoGraph, diffs []FileDiff, opts SelectOptions) *
 	slices.Sort(seeds)
 	visited := g.bfsReach(seeds)
 
-	// Collect affected main entity prefixes that actually have >=1 TestAcc* function.
-	prefixSet := make(map[string]bool)
-	prefixTrace := make(map[string][]string)
-
-	recordPrefixTrace := func(prefix string, path []string) {
-		if len(g.MainTestsByPrefix[prefix]) == 0 {
-			return
-		}
-		prefixSet[prefix] = true
-		if prev, exists := prefixTrace[prefix]; !exists || len(path) < len(prev) {
-			prefixTrace[prefix] = path
-		}
-	}
-
 	for nodeID := range visited {
+		if g.InitNodes[nodeID] {
+			addFullReason(fmt.Sprintf("change reaches package initializer %s", nodeID))
+			addAllClouds(fmt.Sprintf("package initializer %s", nodeID))
+		}
 		if info, ok := g.Entities[nodeID]; ok {
 			p := tracePath(visited, nodeID)
 			recordPrefixTrace(info.Prefix, p)
@@ -446,7 +471,7 @@ func (g *RepoGraph) handleGeneratedSubpackageDiff(fd FileDiff, subPkg string, ad
 	}
 }
 
-func (g *RepoGraph) handleRegistryDiff(fd FileDiff, addSeed func(string), addFullReason func(string)) {
+func (g *RepoGraph) handleRegistryDiff(fd FileDiff, addSeed func(string), recordPrefixTrace func(string, []string), recordCloudTrace func(string, []string), addAllClouds func(string), addFullReason func(string)) {
 	if fd.Status == StatusDeleted {
 		addFullReason(fmt.Sprintf("registry file deleted: %s", fd.Path))
 		return
@@ -456,13 +481,61 @@ func (g *RepoGraph) handleRegistryDiff(fd FileDiff, addSeed func(string), addFul
 		return
 	}
 
+	g.analyzeFileImports(fd, addSeed, addAllClouds, addFullReason)
+
+	handleRemovedLines := func(lines []string, lineNum int) bool {
+		for _, rm := range lines {
+			if isBlankOrNonDirectiveSingleComment(rm) {
+				continue
+			}
+			ctors := removedCtorRe.FindAllString(rm, -1)
+			if len(ctors) == 0 {
+				addFullReason(fmt.Sprintf("%s: non-constructor deletion at line %d", fd.Path, lineNum))
+				return false
+			}
+			for _, c := range ctors {
+				if _, registered := g.Entities["provider:"+c]; registered {
+					addSeed("provider:" + c)
+					continue
+				}
+				var isRes bool
+				switch {
+				case strings.HasSuffix(c, "Resource"):
+					isRes = true
+				case strings.HasSuffix(c, "DataSource"):
+					isRes = false
+				default:
+					addFullReason(fmt.Sprintf("%s: removed unrecognized constructor %s at line %d", fd.Path, c, lineNum))
+					return false
+				}
+				entity, valid := parseConstructorEntity(c, isRes)
+				if !valid {
+					addFullReason(fmt.Sprintf("%s: removed non-standard constructor %s at line %d", fd.Path, c, lineNum))
+					return false
+				}
+				prefix := "TestAcc" + entity
+				if !isRes {
+					prefix += "DataSource"
+				}
+				trace := []string{fmt.Sprintf("removed from %s: %s", fd.Path, c)}
+				if len(g.MainTestsByPrefix[prefix]) > 0 {
+					recordPrefixTrace(prefix, trace)
+				}
+				for _, cloud := range g.onboardingCloudsForEntity(pascalToSnake(entity), isRes) {
+					recordCloudTrace(cloud, trace)
+				}
+			}
+		}
+		return true
+	}
+
 	for _, h := range fd.Hunks {
 		if g.hunkIsCommentOnly(fd.Path, h) {
 			continue
 		}
 
 		// Handle pure imports safely via standard import logic.
-		if g.tryHandleImportHunk(fd.Path, h, addSeed, addFullReason) {
+		if g.isPureImportHunk(fd.Path, h) {
 			continue
 		}
 
@@ -489,12 +562,14 @@ func (g *RepoGraph) handleRegistryDiff(fd FileDiff, addSeed func(string), addFul
 				addFullReason(fmt.Sprintf("%s:%d-%d outside constructor list", fd.Path, hStart, hEnd))
 				return
 			}
+			if !handleRemovedLines(h.RemovedLines, h.NewStart) {
+				return
+			}
 			continue
 		}
 
 		// Pure deletion (NewCount == 0) inside registry slice:
-		// seed any deleted constructor that still exists at HEAD (e.g. reordered),
-		// and escalate only if non-constructor lines were removed.
+		// seed moved constructors and preserve surviving tests for removed entities.
 		insideSlice := false
 		for _, ms := range g.RegistrySpans {
 			if ms.HasSliceLit && h.NewStart >= ms.SliceStart && h.NewStart <= ms.SliceEnd {
@@ -506,20 +581,8 @@ func (g *RepoGraph) handleRegistryDiff(fd FileDiff, addSeed func(string), addFul
 			addFullReason(fmt.Sprintf("%s: deletion outside constructor list at line %d", fd.Path, h.NewStart))
 			return
 		}
-		for _, rm := range h.RemovedLines {
-			if isBlankOrNonDirectiveSingleComment(rm) {
-				continue
-			}
-			ctors := removedCtorRe.FindAllString(rm, -1)
-			if len(ctors) == 0 {
-				addFullReason(fmt.Sprintf("%s: non-constructor deletion at line %d", fd.Path, h.NewStart))
-				return
-			}
-			for _, c := range ctors {
-				if g.DeclaredSymbols["provider"][c] {
-					addSeed("provider:" + c)
-				}
-			}
+		if !handleRemovedLines(h.RemovedLines, h.NewStart) {
+			return
 		}
 	}
 }
@@ -550,18 +613,31 @@ func (g *RepoGraph) handleModelsDiff(fd FileDiff, isV2 bool, addSeed func(string
 		return
 	}
 
+	g.analyzeFileImports(fd, addSeed, addAllClouds, addFullReason)
+
 	spans := g.FileDecls[fd.Path]
 	for _, h := range fd.Hunks {
 		if g.hunkIsCommentOnly(fd.Path, h) {
 			continue
 		}
-		if g.tryHandleImportHunk(fd.Path, h, addSeed, addFullReason) {
+		if g.isPureImportHunk(fd.Path, h) {
 			continue
+		}
+
+		for _, rm := range h.RemovedLines {
+			if m := removedMethodRecvRe.FindStringSubmatch(rm); m != nil {
+				if g.DeclaredSymbols[pkg][m[1]] {
+					if isCoreModelTarget(pkg, pkg+":"+m[1]) {
+						escalateCore(fmt.Sprintf("%s: removed method on core %s", fd.Path, m[1]))
+						return
+					}
+					addSeed(pkg + ":" + m[1])
+				}
+			}
 		}
 
 		if h.NewCount == 0 {
 			// Check if deletion lies inside an existing declaration (e.g. removing a struct field or interface method).
-			matchedInterior := false
 			for _, sp := range spans {
 				if sp.Kind == DeclKindImport {
 					continue
@@ -583,7 +659,6 @@ func (g *RepoGraph) handleModelsDiff(fd FileDiff, isV2 bool, addSeed func(string
 							escalateCore(fmt.Sprintf("%s: structural deletion in %v at line %d", fd.Path, sp.Targets, h.NewStart))
 							return
 						}
-						matchedInterior = true
 						break
 					}
 					for _, t := range sp.Targets {
@@ -593,24 +668,8 @@ func (g *RepoGraph) handleModelsDiff(fd FileDiff, isV2 bool, addSeed func(string
 						}
 						addSeed(t)
 					}
-					matchedInterior = true
 					if sp.Kind != DeclKindInterfaceMethod {
 						break
-					}
-				}
-			}
-			if !matchedInterior {
-				// Pure deletion of a top-level declaration in models_gen.go.
-				// If a still-referenced symbol was deleted, its callers would fail to compile or also change.
-				for _, rm := range h.RemovedLines {
-					if m := removedMethodRecvRe.FindStringSubmatch(rm); m != nil {
-						if g.DeclaredSymbols[pkg][m[1]] {
-							if isCoreModelTarget(pkg, pkg+":"+m[1]) {
-								escalateCore(fmt.Sprintf("%s: deleted method on core %s", fd.Path, m[1]))
-								return
-							}
-							addSeed(pkg + ":" + m[1])
-						}
 					}
 				}
 			}
@@ -662,9 +721,9 @@ func isCoreModelTarget(pkg, nodeID string) bool {
 	return coreModelSymbols[sym]
 }
 
-func (g *RepoGraph) handleProviderFileDiff(fd FileDiff, addSeed func(string), recordCloudTrace func(string, []string), addFullReason func(string)) {
+func (g *RepoGraph) handleProviderFileDiff(fd FileDiff, addSeed func(string), recordCloudTrace func(string, []string), addAllClouds func(string), addFullReason func(string)) {
 	if fd.Status == StatusDeleted {
-		g.handleDeletedProviderFile(fd, addSeed, recordCloudTrace, addFullReason)
+		g.handleDeletedProviderFile(fd, addSeed, recordCloudTrace, addAllClouds, addFullReason)
 		return
 	}
 
@@ -676,7 +735,9 @@ func (g *RepoGraph) handleProviderFileDiff(fd FileDiff, addSeed func(string), re
 		for _, sp := range spans {
 			if sp.Kind == DeclKindImport {
 				if sp.IsBlankImp {
-					addFullReason(fmt.Sprintf("new blank import in %s", fd.Path))
+					reason := fmt.Sprintf("new blank import in %s", fd.Path)
+					addFullReason(reason)
+					addAllClouds(reason)
 					return
 				}
 				continue
@@ -693,30 +754,41 @@ func (g *RepoGraph) handleProviderFileDiff(fd FileDiff, addSeed func(string), re
 		return
 	}
 
+	g.analyzeFileImports(fd, addSeed, addAllClouds, addFullReason)
+
 	for _, h := range fd.Hunks {
 		if g.hunkIsCommentOnly(fd.Path, h) {
 			continue
 		}
-		if g.tryHandleImportHunk(fd.Path, h, addSeed, addFullReason) {
+
+		// Inspect removed lines for BOTH pure deletions and replacement hunks.
+		for _, rm := range h.RemovedLines {
+			if removedInitFuncRe.MatchString(rm) {
+				reason := fmt.Sprintf("%s: removed init() at line %d", fd.Path, h.NewStart)
+				addFullReason(reason)
+				addAllClouds(reason)
+				return
+			}
+			if removedBlankImportRe.MatchString(rm) {
+				reason := fmt.Sprintf("%s: removed blank import at line %d", fd.Path, h.NewStart)
+				addFullReason(reason)
+				addAllClouds(reason)
+				return
+			}
+			if m := removedMethodRecvRe.FindStringSubmatch(rm); m != nil {
+				for _, pkg := range []string{"provider", "provider_test"} {
+					if g.DeclaredSymbols[pkg][m[1]] {
+						addSeed(pkg + ":" + m[1])
+					}
+				}
+			}
+		}
+
+		if g.isPureImportHunk(fd.Path, h) {
 			continue
 		}
 
 		if h.NewCount == 0 {
-			// Check for deleted init() or method on a receiver type that still exists at HEAD.
-			for _, rm := range h.RemovedLines {
-				if removedInitFuncRe.MatchString(rm) {
-					addFullReason(fmt.Sprintf("%s: deleted init() at line %d", fd.Path, h.NewStart))
-					return
-				}
-				if m := removedMethodRecvRe.FindStringSubmatch(rm); m != nil {
-					for _, pkg := range []string{"provider", "provider_test"} {
-						if g.DeclaredSymbols[pkg][m[1]] {
-							addSeed(pkg + ":" + m[1])
-						}
-					}
-				}
-			}
-
 			// If deletion occurred inside an enclosing declaration at HEAD, seed that declaration.
 			for _, sp := range spans {
 				if sp.Kind == DeclKindImport {
@@ -753,11 +825,19 @@ func (g *RepoGraph) handleProviderFileDiff(fd FileDiff, addSeed func(string), re
 	}
 }
 
-func (g *RepoGraph) handleDeletedProviderFile(fd FileDiff, addSeed func(string), recordCloudTrace func(string, []string), addFullReason func(string)) {
+func (g *RepoGraph) handleDeletedProviderFile(fd FileDiff, addSeed func(string), recordCloudTrace func(string, []string), addAllClouds func(string), addFullReason func(string)) {
 	for _, h := range fd.Hunks {
 		for _, rm := range h.RemovedLines {
 			if removedInitFuncRe.MatchString(rm) {
-				addFullReason(fmt.Sprintf("deleted file %s contained init()", fd.Path))
+				reason := fmt.Sprintf("deleted file %s contained init()", fd.Path)
+				addFullReason(reason)
+				addAllClouds(reason)
+				return
+			}
+			if removedBlankImportRe.MatchString(rm) {
+				reason := fmt.Sprintf("deleted file %s contained blank import", fd.Path)
+				addFullReason(reason)
+				addAllClouds(reason)
 				return
 			}
 			if m := removedMethodRecvRe.FindStringSubmatch(rm); m != nil {
@@ -789,19 +869,142 @@ func (g *RepoGraph) handleDeletedProviderFile(fd FileDiff, addSeed func(string),
 	}
 }
 
-// tryHandleImportHunk checks whether a hunk lies entirely inside the file's import declarations.
-func (g *RepoGraph) tryHandleImportHunk(relPath string, h DiffHunk, addSeed func(string), addFullReason func(string)) bool {
-	spans := g.FileDecls[relPath]
+type importEntry struct {
+	alias   string
+	path    string
+	isBlank bool
+	isDot   bool
+}
+
+func (g *RepoGraph) analyzeFileImports(fd FileDiff, addSeed func(string), addAllClouds func(string), addFullReason func(string)) {
+	addedCounts := make(map[importEntry]int)
+	removedCounts := make(map[importEntry]int)
+
+	for _, h := range fd.Hunks {
+		if g.hunkIsCommentOnly(fd.Path, h) {
+			continue
+		}
+		inBlock := g.isPureImportHunk(fd.Path, h)
+		if h.NewCount > 0 {
+			for _, sp := range g.FileDecls[fd.Path] {
+				if sp.Kind != DeclKindImport {
+					continue
+				}
+				if rangesOverlap(h.NewStart, h.NewStart+h.NewCount-1, sp.StartLine, sp.EndLine) && sp.IsBlankImp {
+					reason := fmt.Sprintf("blank import changed in %s", fd.Path)
+					addFullReason(reason)
+					addAllClouds(reason)
+					return
+				}
+			}
+		}
+		if inBlock {
+			for _, line := range h.AddedLines {
+				if entry, ok := parseImportSpecLine(line); ok {
+					if entry.isBlank {
+						reason := fmt.Sprintf("blank import added in %s", fd.Path)
+						addFullReason(reason)
+						addAllClouds(reason)
+						return
+					}
+					addedCounts[entry]++
+				}
+			}
+			for _, line := range h.RemovedLines {
+				if entry, ok := parseImportSpecLine(line); ok {
+					if entry.isBlank {
+						reason := fmt.Sprintf("blank import removed in %s", fd.Path)
+						addFullReason(reason)
+						addAllClouds(reason)
+						return
+					}
+					removedCounts[entry]++
+				}
+			}
+			continue
+		}
+		for _, line := range h.RemovedLines {
+			if removedBlankImportRe.MatchString(line) {
+				reason := fmt.Sprintf("blank import removed in %s", fd.Path)
+				addFullReason(reason)
+				addAllClouds(reason)
+				return
+			}
+			if removedDotImportRe.MatchString(line) || strings.HasPrefix(strings.TrimSpace(line), "import ") {
+				if entry, ok := parseImportSpecLine(line); ok {
+					removedCounts[entry]++
+				}
+			}
+		}
+	}
+
+	netAdded := false
+	netRemoved := false
+	dotChanged := false
+	for entry, cnt := range addedCounts {
+		if cnt > removedCounts[entry] {
+			netAdded = true
+			if entry.isDot {
+				dotChanged = true
+			}
+		}
+	}
+	for entry, cnt := range removedCounts {
+		if cnt > addedCounts[entry] {
+			netRemoved = true
+			if entry.isDot {
+				dotChanged = true
+			}
+		}
+	}
+
+	// Substitution (net addition + net removal, across single or split hunks) or dot-import change
+	// can change the behavior of every declaration in the file, regardless of internal vs external package.
+	if dotChanged || (netAdded && netRemoved) {
+		for _, decl := range g.FileDecls[fd.Path] {
+			if decl.Kind != DeclKindImport {
+				for _, t := range decl.Targets {
+					addSeed(t)
+				}
+			}
+		}
+	}
+}
+
+func parseImportSpecLine(line string) (importEntry, bool) {
+	trimmed := strings.TrimSpace(line)
+	if trimmed == "" || strings.HasPrefix(trimmed, "//") {
+		return importEntry{}, false
+	}
+	if rest, hasImport := strings.CutPrefix(trimmed, "import"); hasImport {
+		if rest == "" || (rest[0] != ' ' && rest[0] != '\t' && rest[0] != '(' && rest[0] != '"' && rest[0] != '_' && rest[0] != '.') {
+			return importEntry{}, false
+		}
+		trimmed = strings.TrimSpace(rest)
+	}
+	first := strings.IndexByte(trimmed, '"')
+	last := strings.LastIndexByte(trimmed, '"')
+	if first < 0 || last <= first {
+		return importEntry{}, false
+	}
+	path := trimmed[first+1 : last]
+	if path == "" {
+		return importEntry{}, false
+	}
+	alias := strings.TrimSpace(trimmed[:first])
+	return importEntry{
+		alias:   alias,
+		path:    path,
+		isBlank: alias == "_",
+		isDot:   alias == ".",
+	}, true
+}
+
+// isPureImportHunk reports whether a hunk lies entirely inside the file's import declarations.
+func (g *RepoGraph) isPureImportHunk(relPath string, h DiffHunk) bool {
 	blocks := g.FileImportBlocks[relPath]
 	if len(blocks) == 0 {
 		return false
-	}
-
-	var impSpans []DeclSpan
-	for _, sp := range spans {
-		if sp.Kind == DeclKindImport {
-			impSpans = append(impSpans, sp)
-		}
 	}
 
 	inImportBlock := func(start, end int) bool {
@@ -822,69 +1025,12 @@ func (g *RepoGraph) tryHandleImportHunk(relPath string, h DiffHunk, addSeed func
 		return false
 	}
 
-	// Ensure hunk doesn't also overlap non-import declarations.
-	for _, sp := range spans {
+	for _, sp := range g.FileDecls[relPath] {
 		if sp.Kind != DeclKindImport && rangesOverlap(hStart, hEnd, sp.StartLine, sp.EndLine) {
 			return false
 		}
 	}
-
-	// Check added lines inside import block.
-	addedPaths := make(map[string]bool)
-	for _, line := range h.AddedLines {
-		if p := extractImportPathFromLine(line); p != "" {
-			addedPaths[p] = true
-		}
-	}
-	removedPaths := make(map[string]bool)
-	for _, line := range h.RemovedLines {
-		if p := extractImportPathFromLine(line); p != "" {
-			removedPaths[p] = true
-		}
-	}
-
-	for _, sp := range impSpans {
-		if !rangesOverlap(hStart, hEnd, sp.StartLine, sp.EndLine) {
-			continue
-		}
-		if sp.IsBlankImp {
-			addFullReason(fmt.Sprintf("blank import changed in %s", relPath))
-			return true
-		}
-		// Pure reordering: path was both removed and added (or nothing removed).
-		if removedPaths[sp.ImportPath] {
-			continue
-		}
-		// If an import path was substituted (some path removed, new path added under an alias),
-		// seed declarations in this file that exist if any tracked internal pkg changed.
-		if len(removedPaths) > 0 && addedPaths[sp.ImportPath] {
-			if targetPrefix := g.importTargetPrefix(sp.ImportPath); targetPrefix != "" {
-				for _, decl := range spans {
-					if decl.Kind != DeclKindImport {
-						for _, t := range decl.Targets {
-							addSeed(t)
-						}
-					}
-				}
-				return true
-			}
-		}
-	}
-
 	return true
-}
-
-func extractImportPathFromLine(line string) string {
-	trimmed := strings.TrimSpace(line)
-	if trimmed == "" || strings.HasPrefix(trimmed, "//") {
-		return ""
-	}
-	first := strings.IndexByte(trimmed, '"')
-	last := strings.LastIndexByte(trimmed, '"')
-	if first >= 0 && last > first {
-		return trimmed[first+1 : last]
-	}
-	return ""
 }
 
 func rangesOverlap(aStart, aEnd, bStart, bEnd int) bool {

@@ -37,7 +37,6 @@ func main() {
 		log.Fatalf("building repo graph: %v", err)
 	}
 
-	var res *SelectionResult
 	var diffs []FileDiff
 	var diffErr error
 
@@ -53,19 +52,7 @@ func main() {
 		diffs, diffErr = loadGitDiff(absRepo, *base, *head, *twoDot)
 	}
 
-	if diffErr != nil {
-		res = &SelectionResult{
-			Mode:             ModeFull,
-			Regex:            "^TestAcc",
-			Count:            graph.TotalMainTests,
-			Total:            graph.TotalMainTests,
-			AffectedPrefixes: []string{},
-			OnboardingClouds: []string{},
-			FullReasons:      []string{fmt.Sprintf("diff parsing/loading failed: %v", diffErr)},
-		}
-	} else {
-		res = selectAcceptanceTests(graph, diffs, SelectOptions{Threshold: *threshold})
-	}
+	res := selectDiffOrFallback(graph, diffs, diffErr, SelectOptions{Threshold: *threshold})
 
 	if *summaryFile != "" {
 		if err := appendSummary(*summaryFile, formatMarkdownSummary(res)); err != nil {

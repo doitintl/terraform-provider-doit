@@ -116,6 +116,11 @@ type parsedFile struct {
 	hasV2     bool
 }
 
+type onboardingTestFile struct {
+	src    string
+	clouds map[string]bool
+}
+
 // RepoGraph holds the declaration index, reverse-dependency edges, entity registry,
 // and test mappings built from the repository at HEAD.
 type RepoGraph struct {
@@ -147,6 +152,10 @@ type RepoGraph struct {
 	TestNodeToOnboardingCloud map[string]string
 	// OnboardingCloudsByEntity maps constructor node ID -> set of clouds ("aws", "azure", "gcp").
 	OnboardingCloudsByEntity map[string]map[string]bool
+	// OnboardingTestFiles maps onboarding test file path -> source text and covered clouds.
+	OnboardingTestFiles map[string]onboardingTestFile
+	// InitNodes records all package initializer node IDs (func init()).
+	InitNodes map[string]bool
 	// TotalMainTests is the total number of non-onboarding TestAcc* functions in internal/provider.
 	TotalMainTests int
 
@@ -174,6 +183,8 @@ func buildRepoGraph(repoDir string) (*RepoGraph, error) {
 		TestNodeToMainPrefix:      make(map[string]string),
 		TestNodeToOnboardingCloud: make(map[string]string),
 		OnboardingCloudsByEntity:  make(map[string]map[string]bool),
+		OnboardingTestFiles:       make(map[string]onboardingTestFile),
+		InitNodes:                 make(map[string]bool),
 		DeclaredSymbols: map[string]map[string]bool{
 			"models":        make(map[string]bool),
 			"models/v2":     make(map[string]bool),
@@ -415,6 +426,7 @@ func (g *RepoGraph) indexFileDeclarations(pf *parsedFile, knownStructs map[strin
 			endLine := pf.fset.Position(d.End()).Line
 
 			var sym string
+			isInit := false
 			if d.Recv != nil && len(d.Recv.List) > 0 {
 				recvName := exprTypeName(d.Recv.List[0].Type)
 				if recvName != "" {
@@ -425,11 +437,17 @@ func (g *RepoGraph) indexFileDeclarations(pf *parsedFile, knownStructs map[strin
 				} else {
 					sym = d.Name.Name
 				}
+			} else if d.Name.Name == "init" {
+				sym = fmt.Sprintf("init#%s:%d", pf.relPath, startLine)
+				isInit = true
 			} else {
 				sym = d.Name.Name
 			}
 
 			nodeID := pf.pkg + ":" + sym
+			if isInit {
+				g.InitNodes[nodeID] = true
+			}
 			g.DeclaredSymbols[pf.pkg][sym] = true
 			g.FileDecls[pf.relPath] = append(g.FileDecls[pf.relPath], DeclSpan{
 				StartLine: startLine,
@@ -905,21 +923,13 @@ func (g *RepoGraph) indexTestsAndOnboardingClouds(files []*parsedFile) {
 		}
 		base := filepath.Base(pf.relPath)
 		srcStr := string(pf.src)
+		g.OnboardingTestFiles[pf.relPath] = onboardingTestFile{
+			src:    srcStr,
+			clouds: clouds,
+		}
 
 		for ctorNodeID, info := range g.Entities {
-			matched := false
-			if info.IsResource {
-				if (strings.HasPrefix(base, info.Snake+"_") && base != info.Snake+"_data_source_test.go") ||
-					strings.Contains(srcStr, `resource "doit_`+info.Snake+`"`) {
-					matched = true
-				}
-			} else {
-				if strings.HasPrefix(base, info.Snake+"_data_source") ||
-					strings.Contains(srcStr, `data "doit_`+info.Snake+`"`) {
-					matched = true
-				}
-			}
-			if matched {
+			if matchesOnboardingTestFile(base, srcStr, info.Snake, info.IsResource) {
 				if g.OnboardingCloudsByEntity[ctorNodeID] == nil {
 					g.OnboardingCloudsByEntity[ctorNodeID] = make(map[string]bool)
 				}
@@ -942,6 +952,32 @@ func (g *RepoGraph) indexTestsAndOnboardingClouds(files []*parsedFile) {
 			g.OnboardingCloudsByEntity[ctorNodeID][cloud] = true
 		}
 	}
+}
+
+func matchesOnboardingTestFile(base, srcStr, snake string, isResource bool) bool {
+	if isResource {
+		return (strings.HasPrefix(base, snake+"_") && base != snake+"_data_source_test.go") ||
+			strings.Contains(srcStr, `resource "doit_`+snake+`"`)
+	}
+	return strings.HasPrefix(base, snake+"_data_source") ||
+		strings.Contains(srcStr, `data "doit_`+snake+`"`)
+}
+
+func (g *RepoGraph) onboardingCloudsForEntity(snake string, isResource bool) []string {
+	cloudSet := make(map[string]bool)
+	for relPath, tf := range g.OnboardingTestFiles {
+		if matchesOnboardingTestFile(filepath.Base(relPath), tf.src, snake, isResource) {
+			for c := range tf.clouds {
+				cloudSet[c] = true
+			}
+		}
+	}
+	out := make([]string, 0, len(cloudSet))
+	for c := range cloudSet {
+		out = append(out, c)
+	}
+	slices.Sort(out)
+	return out
 }
 
 func (g *RepoGraph) addEdge(dep, dependent string) {
