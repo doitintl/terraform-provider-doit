@@ -265,6 +265,12 @@ func selectAcceptanceTests(g *RepoGraph, diffs []FileDiff, opts SelectOptions) *
 		if info, ok := g.Entities[nodeID]; ok {
 			p := tracePath(visited, nodeID)
 			recordPrefixTrace(info.Prefix, p)
+			if info.IsResource {
+				companionPrefix := info.Prefix + "DataSource"
+				if len(g.MainTestsByPrefix[companionPrefix]) > 0 {
+					recordPrefixTrace(companionPrefix, append(slices.Clone(p), "companion-data-source:"+companionPrefix))
+				}
+			}
 			for c := range g.OnboardingCloudsByEntity[nodeID] {
 				recordCloudTrace(c, p)
 			}
@@ -610,6 +616,12 @@ func (g *RepoGraph) handleRegistryDiff(fd FileDiff, addSeed func(string), record
 				trace := []string{fmt.Sprintf("removed from %s: %s", fd.Path, c)}
 				if len(g.MainTestsByPrefix[prefix]) > 0 {
 					recordPrefixTrace(prefix, trace)
+				}
+				if isRes {
+					companionPrefix := prefix + "DataSource"
+					if len(g.MainTestsByPrefix[companionPrefix]) > 0 {
+						recordPrefixTrace(companionPrefix, append(slices.Clone(trace), "companion-data-source:"+companionPrefix))
+					}
 				}
 				for _, cloud := range g.onboardingCloudsForEntity(pascalToSnake(entity), isRes) {
 					recordCloudTrace(cloud, trace)

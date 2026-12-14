@@ -584,22 +584,22 @@ func TestAccOnboardingGcpBillingAccount_Lifecycle(t *testing.T) {
 			Hunks:  []DiffHunk{{NewStart: line, NewCount: 1}},
 		}}, 0.50)
 
-		// Alert (2) + Budget (1) + Label (1) = 4/9 <= 50% (0.50*9 = 4.5).
-		assertResult(t, res, ModeSubset, "^(TestAccAlert|TestAccBudget|TestAccLabel)(_|$)", 4, []string{"TestAccAlert", "TestAccBudget", "TestAccLabel"}, []string{})
+		// Alert (2) + AlertDataSource (1) + Budget (1) + Label (1) = 5/10 <= 50% (0.50*10 = 5.0).
+		assertResult(t, res, ModeSubset, "^(TestAccAlert|TestAccAlertDataSource|TestAccBudget|TestAccLabel)(_|$)", 5, []string{"TestAccAlert", "TestAccAlertDataSource", "TestAccBudget", "TestAccLabel"}, []string{})
 	})
 
 	t.Run("12_shared_helper_exceeds_threshold_escalates_full", func(t *testing.T) {
 		t.Parallel()
 		files := baseFiles()
 		line := lineContaining(t, files["internal/provider/shared_helpers.go"], `return "ok"`)
-		// With threshold 0.30, 4/9 (44%) exceeds 30% -> full.
+		// With threshold 0.30, 5/10 (50%) exceeds 30% -> full.
 		res := runCase(t, files, []FileDiff{{
 			Path:   "internal/provider/shared_helpers.go",
 			Status: StatusModified,
 			Hunks:  []DiffHunk{{NewStart: line, NewCount: 1}},
 		}}, 0.30)
 
-		assertResult(t, res, ModeFull, "^TestAcc", 10, []string{"TestAccAlert", "TestAccBudget", "TestAccLabel"}, []string{})
+		assertResult(t, res, ModeFull, "^TestAcc", 10, []string{"TestAccAlert", "TestAccAlertDataSource", "TestAccBudget", "TestAccLabel"}, []string{})
 	})
 
 	t.Run("13_generated_schema_single_and_shared", func(t *testing.T) {
@@ -610,7 +610,7 @@ func TestAccOnboardingGcpBillingAccount_Lifecycle(t *testing.T) {
 			Status: StatusModified,
 			Hunks:  []DiffHunk{{NewStart: 3, NewCount: 1}},
 		}}, 0.50)
-		assertResult(t, resSingle, ModeSubset, "^TestAccAlert(_|$)", 2, []string{"TestAccAlert"}, []string{})
+		assertResult(t, resSingle, ModeSubset, "^(TestAccAlert|TestAccAlertDataSource)(_|$)", 3, []string{"TestAccAlert", "TestAccAlertDataSource"}, []string{})
 
 		resShared := runCase(t, files, []FileDiff{{
 			Path:   "internal/provider/datasource_cloudconnect_v2_aws_requirements/req_gen.go",
@@ -699,7 +699,7 @@ func TestAccOnboardingGcpBillingAccount_Lifecycle(t *testing.T) {
 					RemovedLines: []string{"package provider", "", "func (r *alertResource) ModifyPlan() {}"},
 				}},
 			}}, 0.50)
-			assertResult(t, res, ModeSubset, "^TestAccAlert(_|$)", 2, []string{"TestAccAlert"}, []string{})
+			assertResult(t, res, ModeSubset, "^(TestAccAlert|TestAccAlertDataSource)(_|$)", 3, []string{"TestAccAlert", "TestAccAlertDataSource"}, []string{})
 		})
 
 		t.Run("deleted_removed_entity_and_tests", func(t *testing.T) {
@@ -793,8 +793,8 @@ func TestAccOnboardingGcpBillingAccount_Lifecycle(t *testing.T) {
 			Hunks:  []DiffHunk{{NewStart: line, NewCount: 1}},
 		}}, 0.50)
 
-		// Modifying StatusSecond in the iota block seeds StatusFirst too -> sharedHelperForThree -> 3 entities.
-		assertResult(t, res, ModeSubset, "^(TestAccAlert|TestAccBudget|TestAccLabel)(_|$)", 4, []string{"TestAccAlert", "TestAccBudget", "TestAccLabel"}, []string{})
+		// Modifying StatusSecond in the iota block seeds StatusFirst too -> sharedHelperForThree -> 3 entities (+ Alert companion DS).
+		assertResult(t, res, ModeSubset, "^(TestAccAlert|TestAccAlertDataSource|TestAccBudget|TestAccLabel)(_|$)", 5, []string{"TestAccAlert", "TestAccAlertDataSource", "TestAccBudget", "TestAccLabel"}, []string{})
 	})
 
 	t.Run("20_unparseable_or_ambiguous_diff", func(t *testing.T) {
@@ -874,7 +874,7 @@ func TestAccOnboardingGcpBillingAccount_Lifecycle(t *testing.T) {
 					RemovedLines: []string{"\t\tNewAlertResource,"},
 				}},
 			}}, 0.50)
-			assertResult(t, res, ModeSubset, "^TestAccAlert(_|$)", 2, []string{"TestAccAlert"}, []string{})
+			assertResult(t, res, ModeSubset, "^(TestAccAlert|TestAccAlertDataSource)(_|$)", 3, []string{"TestAccAlert", "TestAccAlertDataSource"}, []string{})
 		})
 
 		t.Run("replacement_main_entity_with_surviving_tests", func(t *testing.T) {
@@ -897,7 +897,7 @@ func TestAccOnboardingGcpBillingAccount_Lifecycle(t *testing.T) {
 					RemovedLines: []string{"\t\tNewAlertResource,"},
 				}},
 			}}, 0.50)
-			assertResult(t, res, ModeSubset, "^(TestAccAlert|TestAccLabel)(_|$)", 3, []string{"TestAccAlert", "TestAccLabel"}, []string{})
+			assertResult(t, res, ModeSubset, "^(TestAccAlert|TestAccAlertDataSource|TestAccLabel)(_|$)", 4, []string{"TestAccAlert", "TestAccAlertDataSource", "TestAccLabel"}, []string{})
 		})
 
 		t.Run("pure_deletion_onboarding_entity_with_surviving_tests", func(t *testing.T) {
@@ -940,7 +940,7 @@ func TestAccOnboardingGcpBillingAccount_Lifecycle(t *testing.T) {
 					RemovedLines: []string{"func (r *alertResource) ModifyPlan() {}"},
 				}},
 			}}, 0.50)
-			assertResult(t, res, ModeSubset, "^TestAccAlert(_|$)", 2, []string{"TestAccAlert"}, []string{})
+			assertResult(t, res, ModeSubset, "^(TestAccAlert|TestAccAlertDataSource)(_|$)", 3, []string{"TestAccAlert", "TestAccAlertDataSource"}, []string{})
 		})
 
 		t.Run("replacement_hunk_removes_init", func(t *testing.T) {
@@ -1493,7 +1493,7 @@ type AlertResourceModel struct{}
 					RemovedLines: []string{"// deleted raw string line"},
 				}},
 			}}, 0.50)
-			assertResult(t, resGen, ModeSubset, "^TestAccAlert(_|$)", 2, []string{"TestAccAlert"}, []string{})
+			assertResult(t, resGen, ModeSubset, "^(TestAccAlert|TestAccAlertDataSource)(_|$)", 3, []string{"TestAccAlert", "TestAccAlertDataSource"}, []string{})
 		})
 	})
 
@@ -2605,6 +2605,154 @@ func TestAccBudget_Basic(t *testing.T) {}
 		}}, SelectOptions{Threshold: 0.50})
 
 		assertResult(t, res, ModeNone, "", 0, []string{}, []string{})
+	})
+}
+
+func TestCompanionDataSourceSelection(t *testing.T) {
+	t.Parallel()
+
+	files := map[string]string{
+		"go.mod": "module github.com/doitintl/terraform-provider-doit\n\ngo 1.27.4\n",
+		"internal/provider/provider_registry.go": `package provider
+
+import "context"
+
+func (p *doitProvider) DataSources(_ context.Context) []func() any {
+	return []func() any{NewAlertDataSource}
+}
+
+func (p *doitProvider) Resources(_ context.Context) []func() any {
+	return []func() any{NewAlertResource, NewBudgetResource, NewLabelResource, NewRoleResource, NewFolderResource}
+}
+`,
+		"internal/provider/alert_resource.go": `package provider
+
+type alertResource struct{}
+
+func NewAlertResource() any { return &alertResource{} }
+func (r *alertResource) Create() { _ = 1 }
+`,
+		"internal/provider/alert_data_source.go": `package provider
+
+type alertDataSource struct{}
+
+func NewAlertDataSource() any { return &alertDataSource{} }
+func (d *alertDataSource) Read() { _ = 1 }
+`,
+		"internal/provider/budget_resource.go": `package provider
+
+type budgetResource struct{}
+
+func NewBudgetResource() any { return &budgetResource{} }
+`,
+		"internal/provider/label_resource.go": `package provider
+
+type labelResource struct{}
+
+func NewLabelResource() any { return &labelResource{} }
+func (r *labelResource) Create() { _ = 1 }
+`,
+		"internal/provider/role_resource.go": `package provider
+
+type roleResource struct{}
+
+func NewRoleResource() any { return &roleResource{} }
+`,
+		"internal/provider/folder_resource.go": `package provider
+
+type folderResource struct{}
+
+func NewFolderResource() any { return &folderResource{} }
+`,
+		"internal/provider/alert_resource_test.go": `package provider_test
+
+import "testing"
+
+func TestAccAlert_Basic(t *testing.T) {}
+func TestAccAlert_Update(t *testing.T) {}
+`,
+		"internal/provider/alert_data_source_test.go": `package provider_test
+
+import "testing"
+
+func TestAccAlertDataSource_Basic(t *testing.T) {}
+`,
+		"internal/provider/budget_resource_test.go": `package provider_test
+
+import "testing"
+
+func TestAccBudget_Basic(t *testing.T) {}
+`,
+		"internal/provider/label_resource_test.go": `package provider_test
+
+import "testing"
+
+func TestAccLabel_Basic(t *testing.T) {}
+`,
+		"internal/provider/role_resource_test.go": `package provider_test
+
+import "testing"
+
+func TestAccRole_Basic(t *testing.T) {}
+`,
+		"internal/provider/folder_resource_test.go": `package provider_test
+
+import "testing"
+
+func TestAccFolder_Basic(t *testing.T) {}
+`,
+	}
+
+	dir := writeTestRepoFiles(t, files)
+	g, err := buildRepoGraph(dir)
+	if err != nil {
+		t.Fatalf("buildRepoGraph: %v", err)
+	}
+
+	t.Run("resource_edit_selects_companion_singular_data_source", func(t *testing.T) {
+		t.Parallel()
+		line := lineContaining(t, files["internal/provider/alert_resource.go"], `func (r *alertResource) Create()`)
+		res := selectAcceptanceTests(g, []FileDiff{{
+			Path:   "internal/provider/alert_resource.go",
+			Status: StatusModified,
+			Hunks:  []DiffHunk{{NewStart: line, NewCount: 1}},
+		}}, SelectOptions{Threshold: 0.50})
+
+		assertResult(t, res, ModeSubset, "^(TestAccAlert|TestAccAlertDataSource)(_|$)", 3, []string{"TestAccAlert", "TestAccAlertDataSource"}, []string{})
+		foundCompanionTrace := false
+		for _, tr := range res.Traces {
+			if tr.Target == "TestAccAlertDataSource" && len(tr.Path) > 0 && tr.Path[len(tr.Path)-1] == "companion-data-source:TestAccAlertDataSource" {
+				foundCompanionTrace = true
+				break
+			}
+		}
+		if !foundCompanionTrace {
+			t.Fatalf("expected companion-data-source trace for TestAccAlertDataSource, got %+v", res.Traces)
+		}
+	})
+
+	t.Run("data_source_edit_does_not_select_resource", func(t *testing.T) {
+		t.Parallel()
+		line := lineContaining(t, files["internal/provider/alert_data_source.go"], `func (d *alertDataSource) Read()`)
+		res := selectAcceptanceTests(g, []FileDiff{{
+			Path:   "internal/provider/alert_data_source.go",
+			Status: StatusModified,
+			Hunks:  []DiffHunk{{NewStart: line, NewCount: 1}},
+		}}, SelectOptions{Threshold: 0.50})
+
+		assertResult(t, res, ModeSubset, "^TestAccAlertDataSource(_|$)", 1, []string{"TestAccAlertDataSource"}, []string{})
+	})
+
+	t.Run("resource_without_companion_data_source", func(t *testing.T) {
+		t.Parallel()
+		line := lineContaining(t, files["internal/provider/label_resource.go"], `func (r *labelResource) Create()`)
+		res := selectAcceptanceTests(g, []FileDiff{{
+			Path:   "internal/provider/label_resource.go",
+			Status: StatusModified,
+			Hunks:  []DiffHunk{{NewStart: line, NewCount: 1}},
+		}}, SelectOptions{Threshold: 0.50})
+
+		assertResult(t, res, ModeSubset, "^TestAccLabel(_|$)", 1, []string{"TestAccLabel"}, []string{})
 	})
 }
 
