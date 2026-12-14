@@ -91,57 +91,21 @@ func (d *allocationsDataSource) Read(ctx context.Context, req datasource.ReadReq
 		params.SortOrder = new(models.ListAllocationsParamsSortOrder(data.SortOrder.ValueString()))
 	}
 
-	// Smart pagination: honor user-provided values, otherwise auto-paginate
-	userControlsPagination := !data.MaxResults.IsNull()
-
-	var allAllocations []models.AllocationListItem
-
-	if userControlsPagination {
-		// Manual mode: single API call with user's params
+	if !data.MaxResults.IsNull() {
 		params.MaxResults = new(data.MaxResults.ValueInt64())
-		if !data.PageToken.IsNull() {
-			params.PageToken = new(data.PageToken.ValueString())
-		}
+	}
 
-		apiResp, err := d.client.ListAllocationsWithResponse(ctx, params)
-		if err != nil {
-			resp.Diagnostics.AddError(
-				"Error Reading Allocations",
-				fmt.Sprintf("Unable to read allocations: %v", err),
-			)
-			return
-		}
-
-		if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
-			resp.Diagnostics.AddError(
-				"Error Reading Allocations",
-				fmt.Sprintf("API returned status %d: %s", apiResp.StatusCode(), string(apiResp.Body)),
-			)
-			return
-		}
-
-		result := apiResp.JSON200
-		if result.Allocations != nil {
-			allAllocations = *result.Allocations
-		}
-
-		// Preserve API's page_token for user to fetch next page
-		data.PageToken = types.StringPointerValue(result.PageToken)
-		data.RowCount = listRowCount(result.RowCount, len(allAllocations))
-		// max_results is already set by user, no change needed
-	} else {
-		// Auto mode: fetch all pages, honoring user-provided page_token as starting point
-		if !data.PageToken.IsNull() {
-			params.PageToken = new(data.PageToken.ValueString())
-		}
-		for {
+	res, ok := paginateList(
+		data.MaxResults, data.PageToken, listRowCountPage,
+		func(pageToken *string) ([]models.AllocationListItem, *string, *int, bool) {
+			params.PageToken = pageToken
 			apiResp, err := d.client.ListAllocationsWithResponse(ctx, params)
 			if err != nil {
 				resp.Diagnostics.AddError(
 					"Error Reading Allocations",
 					fmt.Sprintf("Unable to read allocations: %v", err),
 				)
-				return
+				return nil, nil, nil, false
 			}
 
 			if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
@@ -149,26 +113,24 @@ func (d *allocationsDataSource) Read(ctx context.Context, req datasource.ReadReq
 					"Error Reading Allocations",
 					fmt.Sprintf("API returned status %d: %s", apiResp.StatusCode(), string(apiResp.Body)),
 				)
-				return
+				return nil, nil, nil, false
 			}
 
 			result := apiResp.JSON200
+			var items []models.AllocationListItem
 			if result.Allocations != nil {
-				allAllocations = append(allAllocations, *result.Allocations...)
+				items = *result.Allocations
 			}
-
-			if result.PageToken == nil || *result.PageToken == "" {
-				break
-			}
-			params.PageToken = result.PageToken
-		}
-
-		// rowCount counts the items of one page, so row_count counts every page fetched.
-		data.RowCount = types.Int64Value(int64(len(allAllocations)))
-		data.PageToken = types.StringNull()
-		// max_results was not set by user; normalize to null
-		data.MaxResults = types.Int64Null()
+			return items, result.PageToken, result.RowCount, true
+		},
+	)
+	if !ok {
+		return
 	}
+	allAllocations := res.items
+	data.RowCount = res.rowCount
+	data.PageToken = res.pageToken
+	data.MaxResults = res.maxResults
 
 	// Map allocations list
 	if len(allAllocations) > 0 {

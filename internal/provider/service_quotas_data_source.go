@@ -97,85 +97,41 @@ func (d *serviceQuotasDataSource) Read(ctx context.Context, req datasource.ReadR
 		params.MinUtilizationPercent = new(data.MinUtilizationPercent.ValueFloat64())
 	}
 
-	// Smart pagination: honor user-provided values, otherwise auto-paginate
-	userControlsPagination := !data.MaxResults.IsNull()
-
-	var allQuotas []models.ServiceQuota
-
-	if userControlsPagination {
-		// Manual mode: single API call with user's params
+	if !data.MaxResults.IsNull() {
 		params.MaxResults = new(int32(data.MaxResults.ValueInt64())) //nolint:gosec // G115: bounded to [1,200] by int64validator.Between in the generated schema
-		if !data.PageToken.IsNull() {
-			params.PageToken = new(data.PageToken.ValueString())
-		}
+	}
 
-		apiResp, err := d.client.ListServiceQuotasWithResponse(ctx, params)
-		if err != nil {
-			resp.Diagnostics.AddError(
-				"Error Reading Service Quotas",
-				fmt.Sprintf("Unable to read service quotas: %v", err),
-			)
-			return
-		}
-		if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
-			resp.Diagnostics.AddError(
-				"Error Reading Service Quotas",
-				fmt.Sprintf("API returned status %d: %s", apiResp.StatusCode(), string(apiResp.Body)),
-			)
-			return
-		}
-
-		result := apiResp.JSON200
-		allQuotas = result.Items
-
-		// Preserve API's page_token for the user to fetch the next page
-		data.PageToken = types.StringPointerValue(result.PageToken)
-		data.RowCount = listRowCount(&result.RowCount, len(allQuotas))
-		// max_results is already set by the user, no change needed
-	} else {
-		// Auto mode: fetch all pages, honoring a user-provided page_token as the starting point
-		if !data.PageToken.IsNull() {
-			params.PageToken = new(data.PageToken.ValueString())
-		}
-		// rowCount is the total across all pages, the same on every page, so it
-		// is taken from the first page even when a page_token starts the read
-		// after the first item.
-		var apiRowCount *int64
-		for first := true; ; first = false {
+	res, ok := paginateList(
+		data.MaxResults, data.PageToken, listRowCountTotal,
+		func(pageToken *string) ([]models.ServiceQuota, *string, *int64, bool) {
+			params.PageToken = pageToken
 			apiResp, err := d.client.ListServiceQuotasWithResponse(ctx, params)
 			if err != nil {
 				resp.Diagnostics.AddError(
 					"Error Reading Service Quotas",
 					fmt.Sprintf("Unable to read service quotas: %v", err),
 				)
-				return
+				return nil, nil, nil, false
 			}
 			if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
 				resp.Diagnostics.AddError(
 					"Error Reading Service Quotas",
 					fmt.Sprintf("API returned status %d: %s", apiResp.StatusCode(), string(apiResp.Body)),
 				)
-				return
+				return nil, nil, nil, false
 			}
 
 			result := apiResp.JSON200
-			if first {
-				apiRowCount = &result.RowCount
-			}
-			allQuotas = append(allQuotas, result.Items...)
-
-			if result.PageToken == nil || *result.PageToken == "" {
-				break
-			}
-			params.PageToken = result.PageToken
-		}
-
-		// No more pages remain.
-		data.RowCount = listRowCount(apiRowCount, len(allQuotas))
-		data.PageToken = types.StringNull()
-		// max_results was not set by the user; normalize to null
-		data.MaxResults = types.Int64Null()
+			return result.Items, result.PageToken, &result.RowCount, true
+		},
+	)
+	if !ok {
+		return
 	}
+	allQuotas := res.items
+	data.RowCount = res.rowCount
+	data.PageToken = res.pageToken
+	data.MaxResults = res.maxResults
 
 	// Map service quotas to the Terraform model
 	resp.Diagnostics.Append(mapServiceQuotasToModel(ctx, allQuotas, &data)...)

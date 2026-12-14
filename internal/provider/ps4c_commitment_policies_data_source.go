@@ -80,67 +80,35 @@ func (d *ps4cCommitmentPoliciesDataSource) Read(ctx context.Context, req datasou
 	}
 
 	params := &models.ListCommitmentPoliciesParams{}
-	userControlsPagination := !data.MaxResults.IsNull()
-
-	var allItems []models.CommitmentPolicy
-
-	if userControlsPagination {
+	if !data.MaxResults.IsNull() {
 		params.MaxResults = new(int(data.MaxResults.ValueInt64()))
-		if !data.PageToken.IsNull() {
-			params.PageToken = new(data.PageToken.ValueString())
-		}
+	}
 
-		apiResp, err := d.client.ListCommitmentPoliciesWithResponse(ctx, params)
-		if err != nil {
-			resp.Diagnostics.AddError("Error Reading PS4C Commitment Policies", fmt.Sprintf("Unable to read PS4C commitment policies: %v", err))
-			return
-		}
-		if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
-			resp.Diagnostics.AddError("Error Reading PS4C Commitment Policies", fmt.Sprintf("API returned status %d: %s", apiResp.StatusCode(), string(apiResp.Body)))
-			return
-		}
-
-		result := apiResp.JSON200
-		allItems = result.Items
-
-		data.PageToken = types.StringPointerValue(nullableToPointer(result.PageToken))
-		data.RowCount = listRowCount(&result.RowCount, len(allItems))
-	} else {
-		if !data.PageToken.IsNull() {
-			params.PageToken = new(data.PageToken.ValueString())
-		}
-		// rowCount is the total across all pages, the same on every page, so it
-		// is taken from the first page even when a page_token starts the read
-		// after the first item.
-		var apiRowCount *int64
-		for first := true; ; first = false {
+	res, ok := paginateList(
+		data.MaxResults, data.PageToken, listRowCountTotal,
+		func(pageToken *string) ([]models.CommitmentPolicy, *string, *int64, bool) {
+			params.PageToken = pageToken
 			apiResp, err := d.client.ListCommitmentPoliciesWithResponse(ctx, params)
 			if err != nil {
 				resp.Diagnostics.AddError("Error Reading PS4C Commitment Policies", fmt.Sprintf("Unable to read PS4C commitment policies: %v", err))
-				return
+				return nil, nil, nil, false
 			}
 			if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
 				resp.Diagnostics.AddError("Error Reading PS4C Commitment Policies", fmt.Sprintf("API returned status %d: %s", apiResp.StatusCode(), string(apiResp.Body)))
-				return
+				return nil, nil, nil, false
 			}
 
 			result := apiResp.JSON200
-			if first {
-				apiRowCount = &result.RowCount
-			}
-			allItems = append(allItems, result.Items...)
-
-			pageToken := nullableToPointer(result.PageToken)
-			if pageToken == nil || *pageToken == "" {
-				break
-			}
-			params.PageToken = pageToken
-		}
-
-		data.RowCount = listRowCount(apiRowCount, len(allItems))
-		data.PageToken = types.StringNull()
-		data.MaxResults = types.Int64Null()
+			return result.Items, nullableToPointer(result.PageToken), &result.RowCount, true
+		},
+	)
+	if !ok {
+		return
 	}
+	allItems := res.items
+	data.RowCount = res.rowCount
+	data.PageToken = res.pageToken
+	data.MaxResults = res.maxResults
 
 	itemsList, itemsDiags := mapCommitmentPoliciesToItemsList(ctx, allItems)
 	resp.Diagnostics.Append(itemsDiags...)

@@ -97,62 +97,35 @@ func (d *ps4cGcpPlannedPurchasesDataSource) Read(ctx context.Context, req dataso
 		params.Region = new(data.Region.ValueString())
 	}
 
-	userControlsPagination := !data.MaxResults.IsNull()
-
-	var allPurchases []models.GcpPlannedPurchaseByService
-
-	if userControlsPagination {
+	if !data.MaxResults.IsNull() {
 		params.MaxResults = new(int(data.MaxResults.ValueInt64()))
-		if !data.PageToken.IsNull() {
-			params.PageToken = new(data.PageToken.ValueString())
-		}
+	}
 
-		apiResp, err := d.client.ListGcpPlannedPurchasesWithResponse(ctx, billingAccountId, params)
-		if err != nil {
-			resp.Diagnostics.AddError("Error Reading PS4C GCP Planned Purchases", fmt.Sprintf("Unable to read PS4C GCP planned purchases: %v", err))
-			return
-		}
-		if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
-			resp.Diagnostics.AddError("Error Reading PS4C GCP Planned Purchases", fmt.Sprintf("API returned status %d: %s", apiResp.StatusCode(), string(apiResp.Body)))
-			return
-		}
-
-		result := apiResp.JSON200
-		allPurchases = result.Items
-
-		data.PageToken = types.StringPointerValue(nullableToPointer(result.PageToken))
-		data.RowCount = listRowCount(&result.RowCount, len(allPurchases))
-	} else {
-		if !data.PageToken.IsNull() {
-			params.PageToken = new(data.PageToken.ValueString())
-		}
-		for {
+	res, ok := paginateList(
+		data.MaxResults, data.PageToken, listRowCountPage,
+		func(pageToken *string) ([]models.GcpPlannedPurchaseByService, *string, *int64, bool) {
+			params.PageToken = pageToken
 			apiResp, err := d.client.ListGcpPlannedPurchasesWithResponse(ctx, billingAccountId, params)
 			if err != nil {
 				resp.Diagnostics.AddError("Error Reading PS4C GCP Planned Purchases", fmt.Sprintf("Unable to read PS4C GCP planned purchases: %v", err))
-				return
+				return nil, nil, nil, false
 			}
 			if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
 				resp.Diagnostics.AddError("Error Reading PS4C GCP Planned Purchases", fmt.Sprintf("API returned status %d: %s", apiResp.StatusCode(), string(apiResp.Body)))
-				return
+				return nil, nil, nil, false
 			}
 
 			result := apiResp.JSON200
-			allPurchases = append(allPurchases, result.Items...)
-
-			pageToken := nullableToPointer(result.PageToken)
-			if pageToken == nil || *pageToken == "" {
-				break
-			}
-			params.PageToken = pageToken
-		}
-
-		// rowCount counts the items of one page, so row_count counts every page fetched.
-		data.RowCount = types.Int64Value(int64(len(allPurchases)))
-		data.PageToken = types.StringNull()
-		// max_results was not set by user; normalize to null
-		data.MaxResults = types.Int64Null()
+			return result.Items, nullableToPointer(result.PageToken), &result.RowCount, true
+		},
+	)
+	if !ok {
+		return
 	}
+	allPurchases := res.items
+	data.RowCount = res.rowCount
+	data.PageToken = res.pageToken
+	data.MaxResults = res.maxResults
 
 	itemsList, itemsDiags := mapGcpPlannedPurchasesToItemsList(ctx, allPurchases)
 	resp.Diagnostics.Append(itemsDiags...)

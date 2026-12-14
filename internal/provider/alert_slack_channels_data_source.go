@@ -124,87 +124,49 @@ func (d *alertSlackChannelsDataSource) Read(ctx context.Context, req datasource.
 		params.NameContains = new(data.NameContains.ValueString())
 	}
 
-	// Smart pagination: honor user-provided values, otherwise auto-paginate
-	userControlsPagination := !data.MaxResults.IsNull()
+	if !data.MaxResults.IsNull() {
+		params.MaxResults = new(int(data.MaxResults.ValueInt64()))
+	} else {
+		// Use the API's maximum page size to keep the number of requests low.
+		params.MaxResults = new(500)
+	}
 
-	var allChannels []models.AlertSlackChannel
 	var workspaceStatus string
 	var isWorkspaceConnected bool
 	var hasSharedChannel bool
 	channelsComplete := true
 
-	if userControlsPagination {
-		// Manual mode: single API call with user's params
-		params.MaxResults = new(int(data.MaxResults.ValueInt64()))
-		if !data.PageToken.IsNull() {
-			params.PageToken = new(data.PageToken.ValueString())
-		}
-
-		apiResp, err := d.client.ListAlertSlackChannelsWithResponse(ctx, params)
-		if err != nil {
-			resp.Diagnostics.AddError("Error Reading Alert Slack Channels", slackChannelsRequestError(err, params.PageToken != nil))
-			return
-		}
-
-		if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
-			resp.Diagnostics.AddError("Error Reading Alert Slack Channels", slackChannelsStatusError(apiResp.StatusCode(), apiResp.Body, params.PageToken != nil))
-			return
-		}
-
-		result := apiResp.JSON200
-		allChannels = result.Items
-		workspaceStatus = string(result.WorkspaceStatus)
-		isWorkspaceConnected = result.IsWorkspaceConnected
-		hasSharedChannel = result.HasSharedChannel
-		channelsComplete = result.ChannelsComplete
-
-		// Preserve API's page_token for user to fetch next page
-		data.PageToken = types.StringPointerValue(result.PageToken)
-		// The API returns rowCount only when this single request saw the whole list;
-		// otherwise the total is unknown, so row_count stays null instead of
-		// reporting the size of the page as a total.
-		data.RowCount = types.Int64Null()
-		if result.RowCount != nil {
-			data.RowCount = types.Int64Value(int64(*result.RowCount))
-		}
-	} else {
-		// Auto mode: fetch all pages, honoring user-provided page_token as starting point
-		if !data.PageToken.IsNull() {
-			params.PageToken = new(data.PageToken.ValueString())
-		}
-		// Use the API's maximum page size to keep the number of requests low.
-		params.MaxResults = new(500)
-		for {
+	res, ok := paginateList(
+		data.MaxResults, data.PageToken, listRowCountTotalUnlessPaged,
+		func(pageToken *string) ([]models.AlertSlackChannel, *string, *int, bool) {
+			params.PageToken = pageToken
 			apiResp, err := d.client.ListAlertSlackChannelsWithResponse(ctx, params)
 			if err != nil {
 				resp.Diagnostics.AddError("Error Reading Alert Slack Channels", slackChannelsRequestError(err, params.PageToken != nil))
-				return
+				return nil, nil, nil, false
 			}
 
 			if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
 				resp.Diagnostics.AddError("Error Reading Alert Slack Channels", slackChannelsStatusError(apiResp.StatusCode(), apiResp.Body, params.PageToken != nil))
-				return
+				return nil, nil, nil, false
 			}
 
 			result := apiResp.JSON200
-			allChannels = append(allChannels, result.Items...)
 			workspaceStatus = string(result.WorkspaceStatus)
 			isWorkspaceConnected = result.IsWorkspaceConnected
 			hasSharedChannel = result.HasSharedChannel
 			// A single partial page makes the whole listing non-authoritative.
 			channelsComplete = channelsComplete && result.ChannelsComplete
-
-			if result.PageToken == nil || *result.PageToken == "" {
-				break
-			}
-			params.PageToken = result.PageToken
-		}
-
-		// Auto mode: the API omits rowCount on follow-up pages, so count what we fetched
-		data.RowCount = types.Int64Value(int64(len(allChannels)))
-		data.PageToken = types.StringNull()
-		data.MaxResults = types.Int64Null()
+			return result.Items, result.PageToken, result.RowCount, true
+		},
+	)
+	if !ok {
+		return
 	}
+	allChannels := res.items
+	data.RowCount = res.rowCount
+	data.PageToken = res.pageToken
+	data.MaxResults = res.maxResults
 
 	data.WorkspaceStatus = types.StringValue(workspaceStatus)
 	data.IsWorkspaceConnected = types.BoolValue(isWorkspaceConnected)

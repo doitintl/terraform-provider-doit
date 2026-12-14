@@ -103,71 +103,27 @@ func (d *anomaliesDataSource) Read(ctx context.Context, req datasource.ReadReque
 		params.SortOrder = new(models.ListAnomaliesParamsSortOrder(data.SortOrder.ValueString()))
 	}
 
-	// Smart pagination: honor user-provided values, otherwise auto-paginate
-	userControlsPagination := !data.MaxResults.IsNull()
+	if !data.MaxResults.IsNull() {
+		params.MaxResults = new(data.MaxResults.ValueInt64())
+	}
 
-	var allAnomalies []models.AnomalyItem
 	var finalSummary models.AnomaliesResponseAnomalySummary
 	var totalCount int64
 	var totalCountExact bool
 	var truncated bool
+	firstPage := true
 
-	if userControlsPagination {
-		// Manual mode: single API call with user's params
-		params.MaxResults = new(data.MaxResults.ValueInt64())
-		if !data.PageToken.IsNull() {
-			params.PageToken = new(data.PageToken.ValueString())
-		}
-
-		apiResp, err := d.client.ListAnomaliesWithResponse(ctx, params)
-		if err != nil {
-			resp.Diagnostics.AddError(
-				"Error Reading Anomalies",
-				fmt.Sprintf("Unable to read anomalies: %v", err),
-			)
-			return
-		}
-
-		if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
-			resp.Diagnostics.AddError(
-				"Error Reading Anomalies",
-				fmt.Sprintf("API returned status %d: %s", apiResp.StatusCode(), string(apiResp.Body)),
-			)
-			return
-		}
-
-		result := apiResp.JSON200
-		allAnomalies = result.Anomalies
-		finalSummary = result.AnomalySummary
-		totalCount = result.TotalCount
-		totalCountExact = result.TotalCountExact
-		truncated = result.Truncated
-
-		// Preserve API's page_token for user to fetch next page
-		if result.PageToken != nil && *result.PageToken != "" {
-			data.PageToken = types.StringValue(*result.PageToken)
-		} else {
-			data.PageToken = types.StringNull()
-		}
-		data.RowCount = listRowCount(&result.RowCount, len(allAnomalies))
-		data.TotalCount = types.Int64Value(totalCount)
-		data.TotalCountExact = types.BoolValue(totalCountExact)
-		data.Truncated = types.BoolValue(truncated)
-		// max_results is already set by user, no change needed
-	} else {
-		// Auto mode: fetch all pages, honoring user-provided page_token as starting point
-		if !data.PageToken.IsNull() {
-			params.PageToken = new(data.PageToken.ValueString())
-		}
-		firstPage := true
-		for {
+	res, ok := paginateList(
+		data.MaxResults, data.PageToken, listRowCountPage,
+		func(pageToken *string) ([]models.AnomalyItem, *string, *int64, bool) {
+			params.PageToken = pageToken
 			apiResp, err := d.client.ListAnomaliesWithResponse(ctx, params)
 			if err != nil {
 				resp.Diagnostics.AddError(
 					"Error Reading Anomalies",
 					fmt.Sprintf("Unable to read anomalies: %v", err),
 				)
-				return
+				return nil, nil, nil, false
 			}
 
 			if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
@@ -175,35 +131,34 @@ func (d *anomaliesDataSource) Read(ctx context.Context, req datasource.ReadReque
 					"Error Reading Anomalies",
 					fmt.Sprintf("API returned status %d: %s", apiResp.StatusCode(), string(apiResp.Body)),
 				)
-				return
+				return nil, nil, nil, false
 			}
 
 			result := apiResp.JSON200
-			allAnomalies = append(allAnomalies, result.Anomalies...)
 			if firstPage {
 				finalSummary = result.AnomalySummary
 				totalCount = result.TotalCount
 				totalCountExact = result.TotalCountExact
+				truncated = result.Truncated
 				firstPage = false
 			}
-			// In auto mode, by definition all matching pages are fetched
-			truncated = false
-
-			if result.PageToken == nil || *result.PageToken == "" {
-				break
-			}
-			params.PageToken = result.PageToken
-		}
-
-		// rowCount counts the items of one page, so row_count counts every page fetched.
-		data.RowCount = types.Int64Value(int64(len(allAnomalies)))
-		data.PageToken = types.StringNull()
-		data.TotalCount = types.Int64Value(totalCount)
-		data.TotalCountExact = types.BoolValue(totalCountExact)
-		data.Truncated = types.BoolValue(truncated)
-		// max_results was not set by user; normalize to null
-		data.MaxResults = types.Int64Null()
+			return result.Anomalies, result.PageToken, &result.RowCount, true
+		},
+	)
+	if !ok {
+		return
 	}
+	if data.MaxResults.IsNull() {
+		// In auto mode, by definition all matching pages are fetched.
+		truncated = false
+	}
+	allAnomalies := res.items
+	data.RowCount = res.rowCount
+	data.PageToken = res.pageToken
+	data.MaxResults = res.maxResults
+	data.TotalCount = types.Int64Value(totalCount)
+	data.TotalCountExact = types.BoolValue(totalCountExact)
+	data.Truncated = types.BoolValue(truncated)
 
 	data.AnomalySummary = mapAnomalySummary(ctx, finalSummary, &resp.Diagnostics)
 

@@ -92,57 +92,21 @@ func (d *alertsDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 		params.SortOrder = new(models.ListAlertsParamsSortOrder(data.SortOrder.ValueString()))
 	}
 
-	// Smart pagination: honor user-provided values, otherwise auto-paginate
-	userControlsPagination := !data.MaxResults.IsNull()
-
-	var allAlerts []models.AlertListItem
-
-	if userControlsPagination {
-		// Manual mode: single API call with user's params
+	if !data.MaxResults.IsNull() {
 		params.MaxResults = new(data.MaxResults.ValueInt64())
-		if !data.PageToken.IsNull() {
-			params.PageToken = new(data.PageToken.ValueString())
-		}
+	}
 
-		apiResp, err := d.client.ListAlertsWithResponse(ctx, params)
-		if err != nil {
-			resp.Diagnostics.AddError(
-				"Error Reading Alerts",
-				fmt.Sprintf("Unable to read alerts: %v", err),
-			)
-			return
-		}
-
-		if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
-			resp.Diagnostics.AddError(
-				"Error Reading Alerts",
-				fmt.Sprintf("API returned status %d: %s", apiResp.StatusCode(), string(apiResp.Body)),
-			)
-			return
-		}
-
-		result := apiResp.JSON200
-		if result.Alerts != nil {
-			allAlerts = *result.Alerts
-		}
-
-		// Preserve API's page_token for user to fetch next page
-		data.PageToken = types.StringPointerValue(result.PageToken)
-		data.RowCount = listRowCount(result.RowCount, len(allAlerts))
-		// max_results is already set by user, no change needed
-	} else {
-		// Auto mode: fetch all pages, honoring user-provided page_token as starting point
-		if !data.PageToken.IsNull() {
-			params.PageToken = new(data.PageToken.ValueString())
-		}
-		for {
+	res, ok := paginateList(
+		data.MaxResults, data.PageToken, listRowCountPage,
+		func(pageToken *string) ([]models.AlertListItem, *string, *int64, bool) {
+			params.PageToken = pageToken
 			apiResp, err := d.client.ListAlertsWithResponse(ctx, params)
 			if err != nil {
 				resp.Diagnostics.AddError(
 					"Error Reading Alerts",
 					fmt.Sprintf("Unable to read alerts: %v", err),
 				)
-				return
+				return nil, nil, nil, false
 			}
 
 			if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
@@ -150,26 +114,24 @@ func (d *alertsDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 					"Error Reading Alerts",
 					fmt.Sprintf("API returned status %d: %s", apiResp.StatusCode(), string(apiResp.Body)),
 				)
-				return
+				return nil, nil, nil, false
 			}
 
 			result := apiResp.JSON200
+			var items []models.AlertListItem
 			if result.Alerts != nil {
-				allAlerts = append(allAlerts, *result.Alerts...)
+				items = *result.Alerts
 			}
-
-			if result.PageToken == nil || *result.PageToken == "" {
-				break
-			}
-			params.PageToken = result.PageToken
-		}
-
-		// rowCount counts the items of one page, so row_count counts every page fetched.
-		data.RowCount = types.Int64Value(int64(len(allAlerts)))
-		data.PageToken = types.StringNull()
-		// max_results was not set by user; normalize to null
-		data.MaxResults = types.Int64Null()
+			return items, result.PageToken, result.RowCount, true
+		},
+	)
+	if !ok {
+		return
 	}
+	allAlerts := res.items
+	data.RowCount = res.rowCount
+	data.PageToken = res.pageToken
+	data.MaxResults = res.maxResults
 
 	// Map alerts list
 	if len(allAlerts) > 0 {

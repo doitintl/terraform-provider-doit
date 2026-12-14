@@ -91,76 +91,41 @@ func (d *composerRecipesDataSource) Read(ctx context.Context, req datasource.Rea
 		params.SortOrder = new(models.ListComposerRecipesParamsSortOrder(data.SortOrder.ValueString()))
 	}
 
-	var allItems []models.ComposerRecipe
-	userControlsPagination := !data.MaxResults.IsNull()
-
-	if userControlsPagination {
+	if !data.MaxResults.IsNull() {
 		params.MaxResults = new(int(data.MaxResults.ValueInt64()))
-		if !data.PageToken.IsNull() {
-			params.PageToken = new(data.PageToken.ValueString())
-		}
+	}
 
-		apiResp, err := d.client.ListComposerRecipesWithResponse(ctx, params)
-		if err != nil {
-			resp.Diagnostics.AddError(
-				"Error Reading Composer Recipes",
-				fmt.Sprintf("Unable to read composer recipes: %v", err),
-			)
-			return
-		}
-		if apiResp.StatusCode() != http.StatusOK || apiResp.JSON200 == nil {
-			resp.Diagnostics.AddError(
-				"Error Reading Composer Recipes",
-				fmt.Sprintf("API returned status %d: %s", apiResp.StatusCode(), string(apiResp.Body)),
-			)
-			return
-		}
-
-		result := apiResp.JSON200
-		allItems = result.Items
-		data.PageToken = types.StringPointerValue(result.PageToken)
-		data.RowCount = listRowCount(&result.RowCount, len(allItems))
-	} else {
-		if !data.PageToken.IsNull() {
-			params.PageToken = new(data.PageToken.ValueString())
-		}
-		// rowCount is the total across all pages, the same on every page, so it
-		// is taken from the first page even when a page_token starts the read
-		// after the first item.
-		var apiRowCount *int64
-		for first := true; ; first = false {
+	res, ok := paginateList(
+		data.MaxResults, data.PageToken, listRowCountTotal,
+		func(pageToken *string) ([]models.ComposerRecipe, *string, *int64, bool) {
+			params.PageToken = pageToken
 			apiResp, err := d.client.ListComposerRecipesWithResponse(ctx, params)
 			if err != nil {
 				resp.Diagnostics.AddError(
 					"Error Reading Composer Recipes",
 					fmt.Sprintf("Unable to read composer recipes: %v", err),
 				)
-				return
+				return nil, nil, nil, false
 			}
 			if apiResp.StatusCode() != http.StatusOK || apiResp.JSON200 == nil {
 				resp.Diagnostics.AddError(
 					"Error Reading Composer Recipes",
 					fmt.Sprintf("API returned status %d: %s", apiResp.StatusCode(), string(apiResp.Body)),
 				)
-				return
+				return nil, nil, nil, false
 			}
 
 			result := apiResp.JSON200
-			if first {
-				apiRowCount = &result.RowCount
-			}
-			allItems = append(allItems, result.Items...)
-
-			if result.PageToken == nil || *result.PageToken == "" {
-				break
-			}
-			params.PageToken = result.PageToken
-		}
-
-		data.RowCount = listRowCount(apiRowCount, len(allItems))
-		data.PageToken = types.StringNull()
-		data.MaxResults = types.Int64Null()
+			return result.Items, result.PageToken, &result.RowCount, true
+		},
+	)
+	if !ok {
+		return
 	}
+	allItems := res.items
+	data.RowCount = res.rowCount
+	data.PageToken = res.pageToken
+	data.MaxResults = res.maxResults
 
 	itemsList, mapDiags := mapComposerRecipesItemsList(ctx, allItems)
 	resp.Diagnostics.Append(mapDiags...)
