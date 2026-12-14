@@ -88,6 +88,7 @@ A helper that more than one resource or data source family uses belongs in a sha
 | `idempotency.go` | `Idempotency-Key` values |
 | `notification_*.go`, `cost_anomaly.go` | Code shared by the notification and subscription resources |
 | `cloud_diagrams.go` | Code shared by the Cloud Diagrams data sources |
+| `list_data_source_pagination.go` | Smart pagination runner (`paginateList`), row-count helpers (`listRowCount`), and list pagination schema descriptions |
 
 ### Variable Initialization
 

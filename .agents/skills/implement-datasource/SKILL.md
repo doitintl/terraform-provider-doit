@@ -220,51 +220,36 @@ List data sources (e.g., `doit_budgets`, `doit_allocations`) return arrays of it
 
 Each computed attribute means the same in every mode. `page_token` in state is always the token of the next page, and after reading every page there is none. A configured `page_token` is where the read starts; it is not kept in state.
 
-```go
-if !data.PageToken.IsNull() {
-    params.PageToken = new(data.PageToken.ValueString())
-}
+Delegate pagination to `paginateList` (`list_data_source_pagination.go`), passing the endpoint's `listRowCountKind`:
 
-var items []models.Item
+```go
 if !data.MaxResults.IsNull() {
     params.MaxResults = new(data.MaxResults.ValueInt64())
-    page, ok := d.listPage(ctx, params, &resp.Diagnostics)
-    if !ok {
-        return
-    }
-    items = page.Items
-    data.PageToken = types.StringPointerValue(page.PageToken)
-    data.RowCount = listRowCount(nullableToPointer(page.RowCount), len(items))
-} else {
-    // rowCount is the total across all pages, the same on every page, so it
-    // is taken from the first page even when a page_token starts the read
-    // after the first item.
-    var apiRowCount *int64
-    for first := true; ; first = false {
-        page, ok := d.listPage(ctx, params, &resp.Diagnostics)
-        if !ok {
-            return
-        }
-        if first {
-            apiRowCount = nullableToPointer(page.RowCount)
-        }
-        items = append(items, page.Items...)
-        if page.PageToken == nil || *page.PageToken == "" {
-            break
-        }
-        params.PageToken = page.PageToken
-    }
-    // Without a count from the API, the items fetched over all pages stand in for it.
-    data.RowCount = listRowCount(apiRowCount, len(items))
-    data.PageToken = types.StringNull()
-    data.MaxResults = types.Int64Null()
 }
+
+res, ok := paginateList(
+    data.MaxResults, data.PageToken, listRowCountTotal,
+    func(pageToken *string) ([]models.Item, *string, *int64, bool) {
+        params.PageToken = pageToken
+        page, pageOK := d.listPage(ctx, params, &resp.Diagnostics)
+        if !pageOK {
+            return nil, nil, nil, false
+        }
+        return page.Items, page.PageToken, nullableToPointer(page.RowCount), true
+    },
+)
+if !ok {
+    return
+}
+data.RowCount = res.rowCount
+data.PageToken = res.pageToken
+data.MaxResults = res.maxResults
 ```
 
-This is the total-kind form. A page-kind data source sets `data.RowCount = types.Int64Value(int64(len(items)))` after the loop instead.
-
-- **End of the list.** Only an absent or empty token ends the loop. A page can be empty while the token is set, for example when the API stops after scanning a fixed number of slices and a filter removed every item it scanned. Never stop on an empty page.
-- **Envelope types.** Read the generated response type in `models/models_gen.go` before writing the mapping. `rowCount` is `*int`, `*int64`, `nullable.Nullable[int64]` or a required `int64` depending on the endpoint, and `pageToken` can be `nullable.Nullable[string]`. Pass `nullableToPointer(...)` for nullable fields and `&page.RowCount` for a required one.
+- **Query parameters.** Populate `params.MaxResults` (and any auto-mode page size override, such as `alert_slack_channels`'s `new(500)`) before calling `paginateList`. Leave `params.PageToken` to `fetch`, which receives the starting token (or `nil`) on the first call and each next token in auto mode.
+- **API call style.** Call the client directly inside `fetch` for simple endpoints, or extract a `listPage` helper when error handling adds endpoint-specific hints (for example `billing_v2_*` or `cloudconnect_v2_*`).
+- **End of the list.** `paginateList` stops only when `nextPageToken` is `nil` or `""`. A page can be empty while the token is set, for example when the API stops after scanning a fixed number of slices and a filter removed every item it scanned; `paginateList` continues past empty intermediate pages automatically.
+- **Envelope types.** Read the generated response type in `models/models_gen.go` before writing the `fetch` closure. `rowCount` is `*int`, `*int64`, `nullable.Nullable[int64]` or a required `int64` depending on the endpoint, and `pageToken` can be `nullable.Nullable[string]`. Pass `nullableToPointer(...)` for nullable fields and `&page.RowCount` for a required one (`paginateList` infers both `Item` and `Count`).
 
 ### Row Count
 
@@ -272,12 +257,12 @@ This is the total-kind form. A page-kind data source sets `data.RowCount = types
 
 | Kind (`listRowCountKind`) | API `rowCount` | Single page | Auto |
 |---|---|---|---|
-| `listRowCountTotal` | the total across pages, the same on every page | `listRowCount(api, len(page))` | `listRowCount(first page's api, len(all))`, after the loop |
+| `listRowCountTotal` | the total across pages, the same on every page | `listRowCount(api, len(page))` | `listRowCount(first page's api, len(all))` |
 | `listRowCountPage` | the items in this response | `listRowCount(api, len(page))` | `len(all)` |
 | `listRowCountTotalUnlessPaged` | the total, sent only when one request saw every item | the API value, or **null** | `len(all)` |
 
-- `listRowCount` (`list_data_source_pagination.go`) returns the API value, or the fallback when the API sent none. In auto mode the fallback is the number of items over **all** pages, so compute it after the loop. A fallback computed on the first page reports the size of that page. Taking a page-kind endpoint's first-page `rowCount` as a total does the same.
-- Use the null form only when the spec says the count is unknown when paged. A page size reported as a total is worse than no total.
+- Pass `listRowCountTotal`, `listRowCountPage`, or `listRowCountTotalUnlessPaged` directly to `paginateList`; it implements all three modes in both single-page and auto-pagination mode. Single-page-only data sources (such as `cloud_incidents`) call `listRowCount` (`list_data_source_pagination.go`) directly.
+- Use `listRowCountTotalUnlessPaged` only when the spec says the count is unknown when paged. A page size reported as a total is worse than no total.
 - Record the kind in the shared test table (see the testing skill, [List Data Sources](../testing/SKILL.md#list-data-sources)) and in the Pagination Guide's table.
 
 ### Unknown guard

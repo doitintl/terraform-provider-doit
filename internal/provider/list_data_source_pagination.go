@@ -113,3 +113,104 @@ func setPaginationDescriptions(ctx context.Context, s *schema.Schema, kind listR
 
 	return diags
 }
+
+// listPaginationResult holds the items and updated pagination attributes
+// produced by paginateList.
+type listPaginationResult[Item any] struct {
+	items      []Item
+	rowCount   types.Int64
+	pageToken  types.String
+	maxResults types.Int64
+}
+
+// paginateList runs the provider's smart-pagination flow for a list data source.
+//
+// When maxResults is set (non-null), it calls fetch once starting at pageToken
+// (if set), returns that page's items, preserves the next page's token (or null
+// when absent or empty), and keeps maxResults as configured.
+//
+// When maxResults is omitted (null), it calls fetch repeatedly starting at
+// pageToken (if set) until the response has an absent or empty pageToken —
+// continuing past empty intermediate pages — accumulates all items, and
+// normalizes pageToken and maxResults to null.
+//
+// Row count semantics follow kind:
+//   - listRowCountTotal: API rowCount from the first page, falling back to len(items).
+//   - listRowCountPage: API rowCount in single-page mode (falling back to len(items)),
+//     or len(items) across all fetched pages in auto-pagination mode.
+//   - listRowCountTotalUnlessPaged: API rowCount in single-page mode (or null when
+//     omitted), or len(items) across all fetched pages in auto-pagination mode.
+//
+// Callers must populate any endpoint-specific query parameters — including
+// params.MaxResults (and any auto-mode page size override, such as 500) — before
+// calling paginateList; paginateList supplies only the pageToken argument for
+// each request.
+func paginateList[Item any, Count ~int | ~int64](
+	maxResults types.Int64,
+	pageToken types.String,
+	kind listRowCountKind,
+	fetch func(pageToken *string) (items []Item, nextPageToken *string, rowCount *Count, ok bool),
+) (listPaginationResult[Item], bool) {
+	var token *string
+	if !pageToken.IsNull() {
+		token = new(pageToken.ValueString())
+	}
+
+	if !maxResults.IsNull() {
+		items, nextToken, apiRowCount, ok := fetch(token)
+		if !ok {
+			return listPaginationResult[Item]{}, false
+		}
+
+		res := listPaginationResult[Item]{
+			items:      items,
+			maxResults: maxResults,
+			pageToken:  types.StringNull(),
+		}
+		if nextToken != nil && *nextToken != "" {
+			res.pageToken = types.StringValue(*nextToken)
+		}
+
+		switch kind {
+		case listRowCountTotalUnlessPaged:
+			if apiRowCount != nil {
+				res.rowCount = types.Int64Value(int64(*apiRowCount))
+			} else {
+				res.rowCount = types.Int64Null()
+			}
+		case listRowCountTotal, listRowCountPage:
+			res.rowCount = listRowCount(apiRowCount, len(items))
+		}
+		return res, true
+	}
+
+	var items []Item
+	var firstRowCount *Count
+	for first := true; ; first = false {
+		pageItems, nextToken, apiRowCount, ok := fetch(token)
+		if !ok {
+			return listPaginationResult[Item]{}, false
+		}
+		if first && apiRowCount != nil {
+			firstRowCount = new(*apiRowCount)
+		}
+		items = append(items, pageItems...)
+		if nextToken == nil || *nextToken == "" {
+			break
+		}
+		token = nextToken
+	}
+
+	res := listPaginationResult[Item]{
+		items:      items,
+		pageToken:  types.StringNull(),
+		maxResults: types.Int64Null(),
+	}
+	switch kind {
+	case listRowCountTotal:
+		res.rowCount = listRowCount(firstRowCount, len(items))
+	case listRowCountPage, listRowCountTotalUnlessPaged:
+		res.rowCount = types.Int64Value(int64(len(items)))
+	}
+	return res, true
+}

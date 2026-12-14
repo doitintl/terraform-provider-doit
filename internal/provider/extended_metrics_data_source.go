@@ -100,50 +100,29 @@ func (d *extendedMetricsDataSource) Read(ctx context.Context, req datasource.Rea
 	if !data.Filter.IsNull() {
 		params.Filter = new(data.Filter.ValueString())
 	}
-	if !data.PageToken.IsNull() {
-		params.PageToken = new(data.PageToken.ValueString())
-	}
-
-	var items []models.ExtendedMetric
-
-	// Smart pagination: honor a user-provided max_results with a single page,
-	// otherwise fetch every page.
 	if !data.MaxResults.IsNull() {
 		params.MaxResults = new(data.MaxResults.ValueInt64())
-
-		page, ok := d.listPage(ctx, params, &resp.Diagnostics)
-		if !ok {
-			return
-		}
-		items = page.Items
-		// Keep the next page's token for the user.
-		data.PageToken = types.StringPointerValue(page.PageToken)
-		data.RowCount = listRowCount(nullableToPointer(page.RowCount), len(items))
-	} else {
-		// row_count is the API's total across all pages, even when a page_token
-		// starts the read after the first item, so it is taken from the first page.
-		var firstPage *models.ExtendedMetricListResponse
-		for {
-			page, ok := d.listPage(ctx, params, &resp.Diagnostics)
-			if !ok {
-				return
-			}
-			items = append(items, page.Items...)
-			if firstPage == nil {
-				firstPage = page
-			}
-			if page.PageToken == nil || *page.PageToken == "" {
-				break
-			}
-			params.PageToken = page.PageToken
-		}
-		// Without a count from the API, the items read are the best total there is.
-		data.RowCount = listRowCount(nullableToPointer(firstPage.RowCount), len(items))
-		data.PageToken = types.StringNull()
-		data.MaxResults = types.Int64Null()
 	}
 
-	resp.Diagnostics.Append(mapExtendedMetricsToDataSource(ctx, items, &data)...)
+	res, ok := paginateList(
+		data.MaxResults, data.PageToken, listRowCountTotal,
+		func(pageToken *string) ([]models.ExtendedMetric, *string, *int64, bool) {
+			params.PageToken = pageToken
+			page, pageOK := d.listPage(ctx, params, &resp.Diagnostics)
+			if !pageOK {
+				return nil, nil, nil, false
+			}
+			return page.Items, page.PageToken, nullableToPointer(page.RowCount), true
+		},
+	)
+	if !ok {
+		return
+	}
+	data.RowCount = res.rowCount
+	data.PageToken = res.pageToken
+	data.MaxResults = res.maxResults
+
+	resp.Diagnostics.Append(mapExtendedMetricsToDataSource(ctx, res.items, &data)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}

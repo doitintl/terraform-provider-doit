@@ -77,50 +77,29 @@ func (d *customerSubscriptionsDataSource) Read(ctx context.Context, req datasour
 	}
 
 	params := &models.ListCustomerSubscriptionsParams{}
-	if !data.PageToken.IsNull() {
-		params.PageToken = new(data.PageToken.ValueString())
-	}
-
-	var items []models.CustomerSubscription
-
-	// Smart pagination: honor a user-provided max_results with a single page,
-	// otherwise fetch every page.
 	if !data.MaxResults.IsNull() {
 		params.MaxResults = new(data.MaxResults.ValueInt64())
-
-		page, ok := d.listPage(ctx, params, &resp.Diagnostics)
-		if !ok {
-			return
-		}
-		items = page.Items
-		// Keep the next page's token for the user.
-		data.PageToken = types.StringPointerValue(page.PageToken)
-		data.RowCount = listRowCount(&page.RowCount, len(items))
-	} else {
-		// rowCount is the total across all pages, the same on every page, so it
-		// is taken from the first page even when a page_token starts the read
-		// after the first item.
-		var apiRowCount *int64
-		for first := true; ; first = false {
-			page, ok := d.listPage(ctx, params, &resp.Diagnostics)
-			if !ok {
-				return
-			}
-			if first {
-				apiRowCount = &page.RowCount
-			}
-			items = append(items, page.Items...)
-			if page.PageToken == nil || *page.PageToken == "" {
-				break
-			}
-			params.PageToken = page.PageToken
-		}
-		data.RowCount = listRowCount(apiRowCount, len(items))
-		data.PageToken = types.StringNull()
-		data.MaxResults = types.Int64Null()
 	}
 
-	resp.Diagnostics.Append(mapCustomerSubscriptionsToDataSource(ctx, items, &data)...)
+	res, ok := paginateList(
+		data.MaxResults, data.PageToken, listRowCountTotal,
+		func(pageToken *string) ([]models.CustomerSubscription, *string, *int64, bool) {
+			params.PageToken = pageToken
+			page, pageOK := d.listPage(ctx, params, &resp.Diagnostics)
+			if !pageOK {
+				return nil, nil, nil, false
+			}
+			return page.Items, page.PageToken, &page.RowCount, true
+		},
+	)
+	if !ok {
+		return
+	}
+	data.RowCount = res.rowCount
+	data.PageToken = res.pageToken
+	data.MaxResults = res.maxResults
+
+	resp.Diagnostics.Append(mapCustomerSubscriptionsToDataSource(ctx, res.items, &data)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
