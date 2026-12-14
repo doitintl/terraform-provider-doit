@@ -81,68 +81,35 @@ func (d *ps4cGcpBillingAccountsDataSource) Read(ctx context.Context, req datasou
 
 	params := &models.ListGcpBillingAccountsParams{}
 
-	userControlsPagination := !data.MaxResults.IsNull()
-
-	var allAccounts []models.GcpBillingAccount
-
-	if userControlsPagination {
+	if !data.MaxResults.IsNull() {
 		params.MaxResults = new(int(data.MaxResults.ValueInt64()))
-		if !data.PageToken.IsNull() {
-			params.PageToken = new(data.PageToken.ValueString())
-		}
+	}
 
-		apiResp, err := d.client.ListGcpBillingAccountsWithResponse(ctx, params)
-		if err != nil {
-			resp.Diagnostics.AddError("Error Reading PS4C GCP Billing Accounts", fmt.Sprintf("Unable to read PS4C GCP billing accounts: %v", err))
-			return
-		}
-		if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
-			resp.Diagnostics.AddError("Error Reading PS4C GCP Billing Accounts", fmt.Sprintf("API returned status %d: %s", apiResp.StatusCode(), string(apiResp.Body)))
-			return
-		}
-
-		result := apiResp.JSON200
-		allAccounts = result.Items
-
-		data.PageToken = types.StringPointerValue(nullableToPointer(result.PageToken))
-		data.RowCount = listRowCount(nullableToPointer(result.RowCount), len(allAccounts))
-	} else {
-		if !data.PageToken.IsNull() {
-			params.PageToken = new(data.PageToken.ValueString())
-		}
-		// rowCount is the total across all pages, the same on every page, so it
-		// is taken from the first page even when a page_token starts the read
-		// after the first item.
-		var apiRowCount *int64
-		for first := true; ; first = false {
+	res, ok := paginateList(
+		data.MaxResults, data.PageToken, listRowCountTotal,
+		func(pageToken *string) ([]models.GcpBillingAccount, *string, *int64, bool) {
+			params.PageToken = pageToken
 			apiResp, err := d.client.ListGcpBillingAccountsWithResponse(ctx, params)
 			if err != nil {
 				resp.Diagnostics.AddError("Error Reading PS4C GCP Billing Accounts", fmt.Sprintf("Unable to read PS4C GCP billing accounts: %v", err))
-				return
+				return nil, nil, nil, false
 			}
 			if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
 				resp.Diagnostics.AddError("Error Reading PS4C GCP Billing Accounts", fmt.Sprintf("API returned status %d: %s", apiResp.StatusCode(), string(apiResp.Body)))
-				return
+				return nil, nil, nil, false
 			}
 
 			result := apiResp.JSON200
-			if first {
-				apiRowCount = nullableToPointer(result.RowCount)
-			}
-			allAccounts = append(allAccounts, result.Items...)
-
-			pageToken := nullableToPointer(result.PageToken)
-			if pageToken == nil || *pageToken == "" {
-				break
-			}
-			params.PageToken = pageToken
-		}
-
-		// Without a count from the API, the items fetched over all pages stand in for it.
-		data.RowCount = listRowCount(apiRowCount, len(allAccounts))
-		data.PageToken = types.StringNull()
-		data.MaxResults = types.Int64Null()
+			return result.Items, nullableToPointer(result.PageToken), nullableToPointer(result.RowCount), true
+		},
+	)
+	if !ok {
+		return
 	}
+	allAccounts := res.items
+	data.RowCount = res.rowCount
+	data.PageToken = res.pageToken
+	data.MaxResults = res.maxResults
 
 	itemsList, itemsDiags := mapGcpBillingAccountsToItemsList(ctx, allAccounts)
 	resp.Diagnostics.Append(itemsDiags...)

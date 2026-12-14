@@ -98,71 +98,39 @@ func (d *commitmentsDataSource) Read(ctx context.Context, req datasource.ReadReq
 		params.SortOrder = new(models.ListCommitmentsParamsSortOrder(data.SortOrder.ValueString()))
 	}
 
-	// Smart pagination: honor user-provided values, otherwise auto-paginate
-	userControlsPagination := !data.MaxResults.IsNull()
-
-	var allCommitments []models.CommitmentExternalListItem
-
-	if userControlsPagination {
-		// Manual mode: single API call with user's params
+	if !data.MaxResults.IsNull() {
 		params.MaxResults = new(data.MaxResults.ValueInt64())
+	}
 
-		if !data.PageToken.IsNull() {
-			params.PageToken = new(data.PageToken.ValueString())
-		}
-
-		apiResp, err := d.client.ListCommitmentsWithResponse(ctx, params)
-		if err != nil {
-			resp.Diagnostics.AddError("Error listing commitments", err.Error())
-			return
-		}
-		if apiResp.JSON200 == nil {
-			resp.Diagnostics.AddError("Unexpected API response",
-				fmt.Sprintf("Status: %d, Body: %s", apiResp.StatusCode(), string(apiResp.Body)))
-			return
-		}
-
-		if apiResp.JSON200.Commitments != nil {
-			allCommitments = *apiResp.JSON200.Commitments
-		}
-
-		// Set page_token from API response (null when no next page)
-		data.PageToken = types.StringPointerValue(apiResp.JSON200.PageToken)
-		data.RowCount = listRowCount(apiResp.JSON200.RowCount, len(allCommitments))
-	} else {
-		// Auto mode: fetch all pages, honoring user-provided page_token as starting point
-		if !data.PageToken.IsNull() {
-			params.PageToken = new(data.PageToken.ValueString())
-		}
-		for {
+	res, ok := paginateList(
+		data.MaxResults, data.PageToken, listRowCountPage,
+		func(pageToken *string) ([]models.CommitmentExternalListItem, *string, *int64, bool) {
+			params.PageToken = pageToken
 			apiResp, err := d.client.ListCommitmentsWithResponse(ctx, params)
 			if err != nil {
 				resp.Diagnostics.AddError("Error listing commitments", err.Error())
-				return
+				return nil, nil, nil, false
 			}
 			if apiResp.JSON200 == nil {
 				resp.Diagnostics.AddError("Unexpected API response",
 					fmt.Sprintf("Status: %d, Body: %s", apiResp.StatusCode(), string(apiResp.Body)))
-				return
+				return nil, nil, nil, false
 			}
 
+			var items []models.CommitmentExternalListItem
 			if apiResp.JSON200.Commitments != nil {
-				allCommitments = append(allCommitments, *apiResp.JSON200.Commitments...)
+				items = *apiResp.JSON200.Commitments
 			}
-
-			// Check if there are more pages
-			if apiResp.JSON200.PageToken == nil || *apiResp.JSON200.PageToken == "" {
-				break
-			}
-			params.PageToken = apiResp.JSON200.PageToken
-		}
-
-		// rowCount counts the items of one page, so row_count counts every page fetched.
-		data.RowCount = types.Int64Value(int64(len(allCommitments)))
-		data.PageToken = types.StringNull()
-		// max_results was not set by user; normalize to null
-		data.MaxResults = types.Int64Null()
+			return items, apiResp.JSON200.PageToken, apiResp.JSON200.RowCount, true
+		},
+	)
+	if !ok {
+		return
 	}
+	allCommitments := res.items
+	data.RowCount = res.rowCount
+	data.PageToken = res.pageToken
+	data.MaxResults = res.maxResults
 
 	// Map commitment items with proper diagnostics.
 	commitmentsType := datasource_commitments.CommitmentsType{

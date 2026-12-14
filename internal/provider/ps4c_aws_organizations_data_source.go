@@ -81,72 +81,35 @@ func (d *ps4cAwsOrganizationsDataSource) Read(ctx context.Context, req datasourc
 
 	params := &models.ListAwsOrganizationsParams{}
 
-	// Smart pagination: honor user-provided values, otherwise auto-paginate.
-	userControlsPagination := !data.MaxResults.IsNull()
-
-	var allOrgs []models.AwsOrganization
-
-	if userControlsPagination {
+	if !data.MaxResults.IsNull() {
 		params.MaxResults = new(int(data.MaxResults.ValueInt64()))
-		if !data.PageToken.IsNull() {
-			params.PageToken = new(data.PageToken.ValueString())
-		}
+	}
 
-		apiResp, err := d.client.ListAwsOrganizationsWithResponse(ctx, params)
-		if err != nil {
-			resp.Diagnostics.AddError("Error Reading PS4C AWS Organizations", fmt.Sprintf("Unable to read PS4C AWS organizations: %v", err))
-			return
-		}
-		if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
-			resp.Diagnostics.AddError("Error Reading PS4C AWS Organizations", fmt.Sprintf("API returned status %d: %s", apiResp.StatusCode(), string(apiResp.Body)))
-			return
-		}
-
-		result := apiResp.JSON200
-		allOrgs = result.Items
-
-		// Preserve the API's page_token for the user to fetch the next page.
-		data.PageToken = types.StringPointerValue(nullableToPointer(result.PageToken))
-		data.RowCount = listRowCount(nullableToPointer(result.RowCount), len(allOrgs))
-		// max_results is already set by the user, no change needed.
-	} else {
-		// Auto mode: fetch all pages, honoring a user-provided page_token as the starting point.
-		if !data.PageToken.IsNull() {
-			params.PageToken = new(data.PageToken.ValueString())
-		}
-		// rowCount is the total across all pages, the same on every page, so it
-		// is taken from the first page even when a page_token starts the read
-		// after the first item.
-		var apiRowCount *int64
-		for first := true; ; first = false {
+	res, ok := paginateList(
+		data.MaxResults, data.PageToken, listRowCountTotal,
+		func(pageToken *string) ([]models.AwsOrganization, *string, *int64, bool) {
+			params.PageToken = pageToken
 			apiResp, err := d.client.ListAwsOrganizationsWithResponse(ctx, params)
 			if err != nil {
 				resp.Diagnostics.AddError("Error Reading PS4C AWS Organizations", fmt.Sprintf("Unable to read PS4C AWS organizations: %v", err))
-				return
+				return nil, nil, nil, false
 			}
 			if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
 				resp.Diagnostics.AddError("Error Reading PS4C AWS Organizations", fmt.Sprintf("API returned status %d: %s", apiResp.StatusCode(), string(apiResp.Body)))
-				return
+				return nil, nil, nil, false
 			}
 
 			result := apiResp.JSON200
-			if first {
-				apiRowCount = nullableToPointer(result.RowCount)
-			}
-			allOrgs = append(allOrgs, result.Items...)
-
-			pageToken := nullableToPointer(result.PageToken)
-			if pageToken == nil || *pageToken == "" {
-				break
-			}
-			params.PageToken = pageToken
-		}
-
-		// Without a count from the API, the items fetched over all pages stand in for it.
-		data.RowCount = listRowCount(apiRowCount, len(allOrgs))
-		data.PageToken = types.StringNull()
-		// max_results was not set by the user; preserve null.
+			return result.Items, nullableToPointer(result.PageToken), nullableToPointer(result.RowCount), true
+		},
+	)
+	if !ok {
+		return
 	}
+	allOrgs := res.items
+	data.RowCount = res.rowCount
+	data.PageToken = res.pageToken
+	data.MaxResults = res.maxResults
 
 	itemsList, itemsDiags := mapAwsOrganizationsToItemsList(ctx, allOrgs)
 	resp.Diagnostics.Append(itemsDiags...)

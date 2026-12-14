@@ -86,68 +86,35 @@ func (d *ps4cGcpResourceCudsDataSource) Read(ctx context.Context, req datasource
 		params.Status = new(models.ListGcpResourceCudsParamsStatus(data.Status.ValueString()))
 	}
 
-	userControlsPagination := !data.MaxResults.IsNull()
-
-	var allCuds []models.GcpResourceCud
-
-	if userControlsPagination {
+	if !data.MaxResults.IsNull() {
 		params.MaxResults = new(int(data.MaxResults.ValueInt64()))
-		if !data.PageToken.IsNull() {
-			params.PageToken = new(data.PageToken.ValueString())
-		}
+	}
 
-		apiResp, err := d.client.ListGcpResourceCudsWithResponse(ctx, billingAccountId, params)
-		if err != nil {
-			resp.Diagnostics.AddError("Error Reading PS4C GCP Resource CUDs", fmt.Sprintf("Unable to read PS4C GCP resource CUDs: %v", err))
-			return
-		}
-		if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
-			resp.Diagnostics.AddError("Error Reading PS4C GCP Resource CUDs", fmt.Sprintf("API returned status %d: %s", apiResp.StatusCode(), string(apiResp.Body)))
-			return
-		}
-
-		result := apiResp.JSON200
-		allCuds = result.Items
-
-		data.PageToken = types.StringPointerValue(nullableToPointer(result.PageToken))
-		data.RowCount = listRowCount(nullableToPointer(result.RowCount), len(allCuds))
-	} else {
-		if !data.PageToken.IsNull() {
-			params.PageToken = new(data.PageToken.ValueString())
-		}
-		// rowCount is the total across all pages, the same on every page, so it
-		// is taken from the first page even when a page_token starts the read
-		// after the first item.
-		var apiRowCount *int64
-		for first := true; ; first = false {
+	res, ok := paginateList(
+		data.MaxResults, data.PageToken, listRowCountTotal,
+		func(pageToken *string) ([]models.GcpResourceCud, *string, *int64, bool) {
+			params.PageToken = pageToken
 			apiResp, err := d.client.ListGcpResourceCudsWithResponse(ctx, billingAccountId, params)
 			if err != nil {
 				resp.Diagnostics.AddError("Error Reading PS4C GCP Resource CUDs", fmt.Sprintf("Unable to read PS4C GCP resource CUDs: %v", err))
-				return
+				return nil, nil, nil, false
 			}
 			if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
 				resp.Diagnostics.AddError("Error Reading PS4C GCP Resource CUDs", fmt.Sprintf("API returned status %d: %s", apiResp.StatusCode(), string(apiResp.Body)))
-				return
+				return nil, nil, nil, false
 			}
 
 			result := apiResp.JSON200
-			if first {
-				apiRowCount = nullableToPointer(result.RowCount)
-			}
-			allCuds = append(allCuds, result.Items...)
-
-			pageToken := nullableToPointer(result.PageToken)
-			if pageToken == nil || *pageToken == "" {
-				break
-			}
-			params.PageToken = pageToken
-		}
-
-		// Without a count from the API, the items fetched over all pages stand in for it.
-		data.RowCount = listRowCount(apiRowCount, len(allCuds))
-		data.PageToken = types.StringNull()
-		data.MaxResults = types.Int64Null()
+			return result.Items, nullableToPointer(result.PageToken), nullableToPointer(result.RowCount), true
+		},
+	)
+	if !ok {
+		return
 	}
+	allCuds := res.items
+	data.RowCount = res.rowCount
+	data.PageToken = res.pageToken
+	data.MaxResults = res.maxResults
 
 	itemsList, itemsDiags := mapGcpResourceCudsToItemsList(ctx, allCuds)
 	resp.Diagnostics.Append(itemsDiags...)
