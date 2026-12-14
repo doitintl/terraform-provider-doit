@@ -110,10 +110,18 @@ func (d *cloudconnectV2AwsAccountsDataSource) Read(ctx context.Context, req data
 		data.MaxResults, data.PageToken, listRowCountTotal,
 		func(pageToken *string) ([]modelsv2.AwsCloudConnectAccount, *string, *int64, bool) {
 			params.PageToken = pageToken
-			page, pageOK := d.listPage(ctx, params, &resp.Diagnostics)
-			if !pageOK {
+			apiResp, err := d.client.ListAwsCloudConnectAccountsWithResponse(ctx, params)
+			if err != nil {
+				resp.Diagnostics.AddError("Error Reading Cloud Connect AWS Accounts",
+					apiErrorDetail("Could not list AWS account connections", err)+cloudconnectV2ListHint(err, "accountId and featureIds"))
 				return nil, nil, nil, false
 			}
+			if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
+				resp.Diagnostics.AddError("Error Reading Cloud Connect AWS Accounts",
+					fmt.Sprintf("Could not list AWS account connections, status: %d, body: %s", apiResp.StatusCode(), string(apiResp.Body)))
+				return nil, nil, nil, false
+			}
+			page := apiResp.JSON200
 			return page.Items, page.PageToken, nullableToPointer(page.RowCount), true
 		},
 	)
@@ -131,30 +139,6 @@ func (d *cloudconnectV2AwsAccountsDataSource) Read(ctx context.Context, req data
 	}
 	data.Items = itemList
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
-}
-
-// listPage fetches one page and validates the response.
-func (d *cloudconnectV2AwsAccountsDataSource) listPage(ctx context.Context, params *modelsv2.ListAwsCloudConnectAccountsParams, diags *diag.Diagnostics) (*modelsv2.AwsCloudConnectAccountListResponse, bool) {
-	apiResp, err := d.client.ListAwsCloudConnectAccountsWithResponse(ctx, params)
-	if err != nil {
-		detail := apiErrorDetail("Could not list AWS account connections", err)
-		if problem, ok := problemFromError(err); ok {
-			switch problem.Code {
-			case problemCodeFilterKeyNotSupported:
-				detail += "\nThe filter keys are accountId and featureIds."
-			case problemCodePaginationTokenInvalid, problemCodePaginationTokenExpired:
-				detail += "\nThe page_token may be invalid or expired."
-			}
-		}
-		diags.AddError("Error Reading Cloud Connect AWS Accounts", detail)
-		return nil, false
-	}
-	if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
-		diags.AddError("Error Reading Cloud Connect AWS Accounts",
-			fmt.Sprintf("Could not list AWS account connections, status: %d, body: %s", apiResp.StatusCode(), string(apiResp.Body)))
-		return nil, false
-	}
-	return apiResp.JSON200, true
 }
 
 // mapCloudconnectV2AwsAccountsToItems maps each connection with the

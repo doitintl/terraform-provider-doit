@@ -109,10 +109,18 @@ func (d *cloudconnectV2AzureManagementGroupsDataSource) Read(ctx context.Context
 		data.MaxResults, data.PageToken, listRowCountTotal,
 		func(pageToken *string) ([]modelsv2.AzureCloudConnectManagementGroup, *string, *int64, bool) {
 			params.PageToken = pageToken
-			page, pageOK := d.listPage(ctx, params, &resp.Diagnostics)
-			if !pageOK {
+			apiResp, err := d.client.ListAzureCloudConnectManagementGroupsWithResponse(ctx, params)
+			if err != nil {
+				resp.Diagnostics.AddError("Error Reading Cloud Connect Azure Management Groups",
+					apiErrorDetail("Could not list Azure management group connections", err)+cloudconnectV2ListHint(err, "tenantId, managementGroupId and featureIds"))
 				return nil, nil, nil, false
 			}
+			if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
+				resp.Diagnostics.AddError("Error Reading Cloud Connect Azure Management Groups",
+					fmt.Sprintf("Could not list Azure management group connections, status: %d, body: %s", apiResp.StatusCode(), string(apiResp.Body)))
+				return nil, nil, nil, false
+			}
+			page := apiResp.JSON200
 			return page.Items, page.PageToken, nullableToPointer(page.RowCount), true
 		},
 	)
@@ -130,30 +138,6 @@ func (d *cloudconnectV2AzureManagementGroupsDataSource) Read(ctx context.Context
 	}
 	data.Items = itemList
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
-}
-
-// listPage fetches one page and validates the response.
-func (d *cloudconnectV2AzureManagementGroupsDataSource) listPage(ctx context.Context, params *modelsv2.ListAzureCloudConnectManagementGroupsParams, diags *diag.Diagnostics) (*modelsv2.AzureCloudConnectManagementGroupListResponse, bool) {
-	apiResp, err := d.client.ListAzureCloudConnectManagementGroupsWithResponse(ctx, params)
-	if err != nil {
-		detail := apiErrorDetail("Could not list Azure management group connections", err)
-		if problem, ok := problemFromError(err); ok {
-			switch problem.Code {
-			case problemCodeFilterKeyNotSupported:
-				detail += "\nThe filter keys are tenantId, managementGroupId and featureIds."
-			case problemCodePaginationTokenInvalid, problemCodePaginationTokenExpired:
-				detail += "\nThe page_token may be invalid or expired."
-			}
-		}
-		diags.AddError("Error Reading Cloud Connect Azure Management Groups", detail)
-		return nil, false
-	}
-	if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
-		diags.AddError("Error Reading Cloud Connect Azure Management Groups",
-			fmt.Sprintf("Could not list Azure management group connections, status: %d, body: %s", apiResp.StatusCode(), string(apiResp.Body)))
-		return nil, false
-	}
-	return apiResp.JSON200, true
 }
 
 // mapCloudconnectV2AzureManagementGroupsToItems maps each connection with the

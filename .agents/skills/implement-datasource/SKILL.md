@@ -231,10 +231,19 @@ res, ok := paginateList(
     data.MaxResults, data.PageToken, listRowCountTotal,
     func(pageToken *string) ([]models.Item, *string, *int64, bool) {
         params.PageToken = pageToken
-        page, pageOK := d.listPage(ctx, params, &resp.Diagnostics)
-        if !pageOK {
+        apiResp, err := d.client.ListItemsWithResponse(ctx, params)
+        if err != nil {
+            resp.Diagnostics.AddError("Error Reading Items", fmt.Sprintf("Unable to read items: %v", err))
             return nil, nil, nil, false
         }
+        if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
+            resp.Diagnostics.AddError(
+                "Error Reading Items",
+                fmt.Sprintf("status: %d, body: %s", apiResp.StatusCode(), string(apiResp.Body)),
+            )
+            return nil, nil, nil, false
+        }
+        page := apiResp.JSON200
         return page.Items, page.PageToken, nullableToPointer(page.RowCount), true
     },
 )
@@ -247,7 +256,7 @@ data.MaxResults = res.maxResults
 ```
 
 - **Query parameters.** Populate `params.MaxResults` (and any auto-mode page size override, such as `alert_slack_channels`'s `new(500)`) before calling `paginateList`. Leave `params.PageToken` to `fetch`, which receives the starting token (or `nil`) on the first call and each next token in auto mode.
-- **API call style.** Call the client directly inside `fetch` for simple endpoints, or extract a `listPage` helper when error handling adds endpoint-specific hints (for example `billing_v2_*` or `cloudconnect_v2_*`).
+- **API call style.** Call the client inline inside `fetch` (consistent across all smart-paginating data sources), and keep endpoint-specific error hints in pure helper functions (e.g. `paginationTokenProblemHint`, `cloudconnectV2ListHint`, `slackChannelsRequestError`) rather than extracting single-caller `listPage` wrappers.
 - **End of the list.** `paginateList` stops only when `nextPageToken` is `nil` or `""`. A page can be empty while the token is set, for example when the API stops after scanning a fixed number of slices and a filter removed every item it scanned; `paginateList` continues past empty intermediate pages automatically.
 - **Envelope types.** Read the generated response type in `models/models_gen.go` before writing the `fetch` closure. `rowCount` is `*int`, `*int64`, `nullable.Nullable[int64]` or a required `int64` depending on the endpoint, and `pageToken` can be `nullable.Nullable[string]`. Pass `nullableToPointer(...)` for nullable fields and `&page.RowCount` for a required one (`paginateList` infers both `Item` and `Count`).
 

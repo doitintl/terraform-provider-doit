@@ -214,3 +214,17 @@ func paginateList[Item any, Count ~int | ~int64](
 	}
 	return res, true
 }
+
+// paginationTokenProblemHint explains a v2 Problem Details refusal caused by
+// an invalid or expired page_token. It returns "" when the error is not one.
+func paginationTokenProblemHint(err error) string {
+	problem, ok := problemFromError(err)
+	if !ok {
+		return ""
+	}
+	switch problem.Code {
+	case problemCodePaginationTokenInvalid, problemCodePaginationTokenExpired:
+		return "\nThe page_token may be invalid or expired."
+	}
+	return ""
+}
