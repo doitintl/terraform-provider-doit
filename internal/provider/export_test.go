@@ -2,7 +2,9 @@ package provider
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"strings"
 
 	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
 	"github.com/oapi-codegen/nullable"
@@ -165,6 +167,25 @@ func BillingV2AwsAccountExistsForTest(ctx context.Context, host, apiToken, custo
 		return false, nil
 	}
 	return false, fmt.Errorf("reading AWS billing account %s: status %d, body: %s", accountID, getResp.StatusCode(), string(getResp.Body))
+}
+
+// DeleteBillingV2AwsAccountForTest deletes the billing onboarding of the AWS
+// account accountID on the tenant of apiToken, as destroying the resource
+// does. An account that is not onboarded is not an error.
+func DeleteBillingV2AwsAccountForTest(ctx context.Context, host, apiToken, customerContext, accountID string) error {
+	clients, err := newAPIClients(host, apiToken, customerContext, "test", "dev", DefaultRequestTimeout)
+	if err != nil {
+		return err
+	}
+	r := &billingV2AwsAccountResource{client: clients.v2}
+	if diags := r.deleteAccount(ctx, accountID); diags.HasError() {
+		var msgs []string
+		for _, d := range diags.Errors() {
+			msgs = append(msgs, d.Summary()+": "+d.Detail())
+		}
+		return errors.New(strings.Join(msgs, "; "))
+	}
+	return nil
 }
 
 // BillingV2AzureSubscriptionExistsForTest reports whether the Azure
