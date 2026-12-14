@@ -52,6 +52,25 @@ func testAccCheckBillingV2AwsAccountDestroyed(_ *terraform.State) error {
 	return nil
 }
 
+// testAccBillingV2AwsAccountPreCheck is the PreCheck of the tests that onboard
+// the test account. It deletes an onboarding that an aborted run left behind on
+// the onboarding tenant, including one whose activation failed, so the test
+// starts from an account that is not onboarded there. An onboarding of the
+// account by another DoiT customer is out of the token's reach: the create then
+// fails with account_already_connected until that customer disconnects it.
+func testAccBillingV2AwsAccountPreCheck(t *testing.T) func() {
+	return func() {
+		testAccOnboardingPreCheck(t, "Aws", testAccBillingV2AwsAccountVars...)()
+		// The retry client has no elapsed-time limit of its own: bound the delete.
+		ctx, cancel := context.WithTimeout(t.Context(), provider.DefaultDeleteTimeout)
+		defer cancel()
+		if err := provider.DeleteBillingV2AwsAccountForTest(ctx, os.Getenv("DOIT_HOST"), os.Getenv("DOIT_API_TOKEN"),
+			os.Getenv("DOIT_CUSTOMER_CONTEXT"), os.Getenv("TEST_AWS_BILLING_ACCOUNT_ID")); err != nil {
+			t.Fatalf("deleting the leftover onboarding of the test account: %v", err)
+		}
+	}
+}
+
 // TestAccOnboardingAwsBillingAccount onboards the test account with
 // ready_to_activate, which activates billing within the create, then imports
 // it and destroys it. Destroying deletes the account's DoiT assets on the
@@ -62,7 +81,7 @@ func TestAccOnboardingAwsBillingAccount(t *testing.T) {
 
 	resource.Test(t, resource.TestCase{ //nolint:paralleltest // sequential: one AWS billing account
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
-		PreCheck:                 testAccOnboardingPreCheck(t, "Aws", testAccBillingV2AwsAccountVars...),
+		PreCheck:                 testAccBillingV2AwsAccountPreCheck(t),
 		TerraformVersionChecks:   testAccTFVersionChecks,
 		CheckDestroy:             testAccCheckBillingV2AwsAccountDestroyed,
 		Steps: []resource.TestStep{

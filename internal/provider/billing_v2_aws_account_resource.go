@@ -374,14 +374,17 @@ func (r *billingV2AwsAccountResource) Delete(ctx context.Context, req resource.D
 	ctx, cancel := context.WithTimeout(ctx, deleteTimeout)
 	defer cancel()
 
-	id := state.Id.ValueString()
+	resp.Diagnostics.Append(r.deleteAccount(ctx, state.Id.ValueString())...)
+}
 
+// deleteAccount deletes the billing onboarding of the AWS account id. An
+// account that does not exist is not an error.
+func (r *billingV2AwsAccountResource) deleteAccount(ctx context.Context, id string) diag.Diagnostics {
 	// Background steps (discovery, a stack callback) change the ETag, so the
 	// current one is read first instead of sending the stored one.
 	etag, found, diags := r.currentEtag(ctx, id)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() || !found {
-		return
+	if diags.HasError() || !found {
+		return diags
 	}
 
 	deleteWith := func(ifMatch string) (*modelsv2.DeleteAwsBillingAccountResp, error) {
@@ -398,31 +401,32 @@ func (r *billingV2AwsAccountResource) Delete(ctx context.Context, req resource.D
 	}
 	deleteResp, err := deleteWith(etag)
 	if err != nil {
-		resp.Diagnostics.AddError("Error Deleting AWS Billing Account", billingV2AwsDeleteErrorDetail(id, err))
-		return
+		diags.AddError("Error Deleting AWS Billing Account", billingV2AwsDeleteErrorDetail(id, err))
+		return diags
 	}
 
 	// The account changed between the read and the delete: the resource is
 	// being destroyed either way, so retry once with the current ETag
 	// (deleteWith uses a new key: the request changed).
 	if deleteResp.StatusCode() == 412 {
-		etag, found, diags := r.currentEtag(ctx, id)
-		resp.Diagnostics.Append(diags...)
-		if resp.Diagnostics.HasError() || !found {
-			return
+		etag, found, etagDiags := r.currentEtag(ctx, id)
+		diags.Append(etagDiags...)
+		if diags.HasError() || !found {
+			return diags
 		}
 		deleteResp, err = deleteWith(etag)
 		if err != nil {
-			resp.Diagnostics.AddError("Error Deleting AWS Billing Account", billingV2AwsDeleteErrorDetail(id, err))
-			return
+			diags.AddError("Error Deleting AWS Billing Account", billingV2AwsDeleteErrorDetail(id, err))
+			return diags
 		}
 	}
 
 	if deleteResp.StatusCode() != 200 && deleteResp.StatusCode() != 204 && deleteResp.StatusCode() != 404 {
-		resp.Diagnostics.AddError("Error Deleting AWS Billing Account",
+		diags.AddError("Error Deleting AWS Billing Account",
 			fmt.Sprintf("Could not delete the billing onboarding of AWS account %s, status: %d, body: %s",
 				id, deleteResp.StatusCode(), string(deleteResp.Body)))
 	}
+	return diags
 }
 
 // billingV2AwsDeleteErrorDetail describes a refused delete, with what to do

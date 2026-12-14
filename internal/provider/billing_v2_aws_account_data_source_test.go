@@ -60,7 +60,7 @@ data "doit_billing_v2_aws_accounts" "all" {
 
 	resource.Test(t, resource.TestCase{ //nolint:paralleltest // sequential: one AWS billing account
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
-		PreCheck:                 testAccOnboardingPreCheck(t, "Aws", testAccBillingV2AwsAccountVars...),
+		PreCheck:                 testAccBillingV2AwsAccountPreCheck(t),
 		TerraformVersionChecks:   testAccTFVersionChecks,
 		CheckDestroy:             testAccCheckBillingV2AwsAccountDestroyed,
 		Steps: []resource.TestStep{
