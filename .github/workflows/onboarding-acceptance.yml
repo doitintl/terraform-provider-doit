@@ -21,18 +21,21 @@ name: Onboarding Acceptance Tests
 #   - can run long: connecting a billing account starts a real import.
 #
 # When they run:
-#   - a pull request changes the code of a cloud (see the filters below),
-#   - a push to main does the same,
-#   - weekly, for every cloud, which also catches changes to shared code,
+#   - a pull request or push to main runs the AST selector
+#     (tools/select-acc-tests) to trigger only the onboarding clouds whose
+#     tests, resources/data sources, shared helpers, or models/v2 types are
+#     affected (excluding core plumbing such as provider.go, client.go, and
+#     go.mod, which the weekly run covers),
+#   - weekly, for every cloud, which also catches changes to core plumbing,
 #   - on demand: Actions > Onboarding Acceptance Tests > Run workflow, or
 #     gh workflow run onboarding-acceptance.yml -f cloud=aws
 #     (a workflow can only be dispatched once it is on the default branch).
 # Locally: make testacc-onboarding CLOUD=aws|gcp|azure|all
 #
-# The other way round, tests.yml skips the main suite on a pull request that
-# changes only billing_v2.go, billing_v2_* and onboarding_* files (its "acc"
-# filter). A new onboarding product that the main suite does not test is added
-# there too.
+# The other way round, tests.yml uses the same AST selector to skip the main
+# acceptance suite on pull requests that touch only onboarding declarations
+# (including billing_v2_* and onboarding_* and onboarding-only types in
+# models/v2/models_gen.go).
 #
 # A cloud's tests are named TestAccOnboarding<Cloud>..., call
 # testAccOnboardingPreCheck, and are configured by variables of the
@@ -69,79 +72,68 @@ jobs:
       clouds: ${{ steps.clouds.outputs.clouds }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      # Only pull requests and pushes are filtered by path, by file name (the
-      # rule is in onboarding_acc_test.go): the files of an onboarding resource
-      # or data source are named <product>_v2_<cloud>_..., in the provider
-      # directory and in the generated packages, with <product> billing or
-      # cloudconnect; <product>_v2.go and cloudconnect_v2_requirements.go hold
-      # code shared by the products' clouds; the shared test code starts with
-      # onboarding_. General provider helpers heavily used by onboarding
-      # (generated_value_convert.go, acc_knownvalue_test.go and
-      # acc_list_pagination_test.go across all clouds;
-      # planmodifier_requires_replace_unless_case_only.go for Azure)
-      # are listed explicitly. A new onboarding product adds its name to the
-      # patterns of each cloud. Code that nearly every change touches
-      # (provider.go, provider_registry.go, client.go, models/v2, api_problem.go)
-      # is left out on purpose: it would start a long run for almost every pull
-      # request. The weekly run covers a regression there.
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        id: filter
         if: github.event_name == 'pull_request' || github.event_name == 'push'
         with:
-          filters: |
-            shared: &shared
-              - 'internal/provider/onboarding_*'
-              - 'internal/provider/billing_v2.go'
-              - 'internal/provider/cloudconnect_v2.go'
-              - 'internal/provider/cloudconnect_v2_requirements.go'
-              - 'internal/provider/generated_value_convert.go'
-              - 'internal/provider/acc_knownvalue_test.go'
-              - 'internal/provider/acc_list_pagination_test.go'
-              - '.github/workflows/onboarding-acceptance.yml'
-            aws:
-              - *shared
-              - 'internal/provider/*billing_v2_aws*'
-              - 'internal/provider/*billing_v2_aws*/**'
-              - 'internal/provider/*cloudconnect_v2_aws*'
-              - 'internal/provider/*cloudconnect_v2_aws*/**'
-            gcp:
-              - *shared
-              - 'internal/provider/*billing_v2_gcp*'
-              - 'internal/provider/*billing_v2_gcp*/**'
-              - 'internal/provider/*cloudconnect_v2_gcp*'
-              - 'internal/provider/*cloudconnect_v2_gcp*/**'
-            azure:
-              - *shared
-              - 'internal/provider/*billing_v2_azure*'
-              - 'internal/provider/*billing_v2_azure*/**'
-              - 'internal/provider/*cloudconnect_v2_azure*'
-              - 'internal/provider/*cloudconnect_v2_azure*/**'
-              - 'internal/provider/planmodifier_requires_replace_unless_case_only.go'
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        with:
+          go-version-file: "go.mod"
+          cache: true
+
+      # Select affected onboarding clouds via declaration-level AST analysis
+      # (tools/select-acc-tests). Code that nearly every change touches
+      # (provider.go, client.go, timeouts.go, api_error.go, api_problem.go,
+      # go.mod) does not trigger onboarding runs; the weekly schedule covers it.
+      - name: Select affected onboarding clouds
+        id: select
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            go run ./tools/select-acc-tests \
+              -base "$PR_BASE_SHA" \
+              -head HEAD \
+              -format github-output \
+              -summary-file "$GITHUB_STEP_SUMMARY" >> "$GITHUB_OUTPUT"
+          else
+            base="$PUSH_BEFORE_SHA"
+            if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ]; then
+              base="HEAD~1"
+            fi
+            go run ./tools/select-acc-tests \
+              -base "$base" \
+              -head HEAD \
+              -two-dot \
+              -format github-output \
+              -summary-file "$GITHUB_STEP_SUMMARY" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Select clouds
         id: clouds
         env:
           EVENT: ${{ github.event_name }}
           INPUT_CLOUD: ${{ inputs.cloud }}
-          AWS: ${{ steps.filter.outputs.aws }}
-          GCP: ${{ steps.filter.outputs.gcp }}
-          AZURE: ${{ steps.filter.outputs.azure }}
+          ONBOARDING_CLOUDS: ${{ steps.select.outputs.onboarding_clouds }}
         run: |
-          list=""
           case "$EVENT" in
-            schedule) list="aws gcp azure" ;;
+            schedule) clouds='["aws","gcp","azure"]' ;;
             workflow_dispatch)
-              if [ "$INPUT_CLOUD" = all ]; then list="aws gcp azure"; else list="$INPUT_CLOUD"; fi ;;
+              if [ "$INPUT_CLOUD" = all ]; then
+                clouds='["aws","gcp","azure"]'
+              else
+                clouds=$(jq -cn --arg c "$INPUT_CLOUD" '[$c]')
+              fi
+              ;;
             *)
-              [ "$AWS" = true ] && list="$list aws"
-              [ "$GCP" = true ] && list="$list gcp"
-              [ "$AZURE" = true ] && list="$list azure"
+              clouds="${ONBOARDING_CLOUDS:-[]}"
               ;;
           esac
-          clouds=$(jq -cn --arg l "$list" '$l | split(" ") | map(select(. != ""))')
           echo "clouds=$clouds" >> "$GITHUB_OUTPUT"
           echo "Clouds to test: $clouds"
 
