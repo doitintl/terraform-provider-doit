@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"math/big"
@@ -907,4 +908,95 @@ func TestPaginateList(t *testing.T) {
 			t.Errorf("rowCount = %v, want 7", res.rowCount)
 		}
 	})
+}
+
+func TestPaginationTokenProblemHint(t *testing.T) {
+	t.Parallel()
+	problem := func(status int, body string) error { return testFailure(status, nil, body) }
+	for _, tt := range []struct {
+		name string
+		err  error
+		want string
+	}{
+		{
+			name: "invalid page token",
+			err:  problem(http.StatusBadRequest, fmt.Sprintf(`{"code":%q}`, problemCodePaginationTokenInvalid)),
+			want: "\nThe page_token may be invalid or expired.",
+		},
+		{
+			name: "expired page token",
+			err:  problem(http.StatusBadRequest, fmt.Sprintf(`{"code":%q}`, problemCodePaginationTokenExpired)),
+			want: "\nThe page_token may be invalid or expired.",
+		},
+		{
+			name: "other problem code",
+			err:  problem(http.StatusBadRequest, `{"code":"validation_failed"}`),
+			want: "",
+		},
+		{
+			name: "plain error",
+			err:  errors.New("boom"),
+			want: "",
+		},
+		{
+			name: "nil error",
+			err:  nil,
+			want: "",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := paginationTokenProblemHint(tt.err); got != tt.want {
+				t.Errorf("paginationTokenProblemHint() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestCloudconnectV2ListHint(t *testing.T) {
+	t.Parallel()
+	problem := func(status int, body string) error { return testFailure(status, nil, body) }
+	for _, tt := range []struct {
+		name string
+		err  error
+		want string
+	}{
+		{
+			name: "invalid page token",
+			err:  problem(http.StatusBadRequest, fmt.Sprintf(`{"code":%q}`, problemCodePaginationTokenInvalid)),
+			want: "\nThe page_token may be invalid or expired.",
+		},
+		{
+			name: "expired page token",
+			err:  problem(http.StatusBadRequest, fmt.Sprintf(`{"code":%q}`, problemCodePaginationTokenExpired)),
+			want: "\nThe page_token may be invalid or expired.",
+		},
+		{
+			name: "unsupported filter key",
+			err:  problem(http.StatusBadRequest, fmt.Sprintf(`{"code":%q}`, problemCodeFilterKeyNotSupported)),
+			want: "\nThe filter keys are accountId and featureIds.",
+		},
+		{
+			name: "other problem code",
+			err:  problem(http.StatusBadRequest, `{"code":"validation_failed"}`),
+			want: "",
+		},
+		{
+			name: "plain error",
+			err:  errors.New("boom"),
+			want: "",
+		},
+		{
+			name: "nil error",
+			err:  nil,
+			want: "",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := cloudconnectV2ListHint(tt.err, "accountId and featureIds"); got != tt.want {
+				t.Errorf("cloudconnectV2ListHint() = %q, want %q", got, tt.want)
+			}
+		})
+	}
 }

@@ -115,10 +115,18 @@ func (d *cloudconnectV2GcpConnectionsDataSource) Read(ctx context.Context, req d
 		data.MaxResults, data.PageToken, listRowCountTotal,
 		func(pageToken *string) ([]modelsv2.GcpCloudConnectConnection, *string, *int64, bool) {
 			params.PageToken = pageToken
-			page, pageOK := d.listPage(ctx, params, &resp.Diagnostics)
-			if !pageOK {
+			apiResp, err := d.client.ListGcpCloudConnectConnectionsWithResponse(ctx, params)
+			if err != nil {
+				resp.Diagnostics.AddError("Error Reading Cloud Connect GCP Connections",
+					apiErrorDetail("Could not list Google Cloud connections", err)+cloudconnectV2GcpConnectionsListHint(err))
 				return nil, nil, nil, false
 			}
+			if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
+				resp.Diagnostics.AddError("Error Reading Cloud Connect GCP Connections",
+					fmt.Sprintf("Could not list Google Cloud connections, status: %d, body: %s", apiResp.StatusCode(), string(apiResp.Body)))
+				return nil, nil, nil, false
+			}
+			page := apiResp.JSON200
 			return page.Items, page.PageToken, nullableToPointer(page.RowCount), true
 		},
 	)
@@ -138,34 +146,15 @@ func (d *cloudconnectV2GcpConnectionsDataSource) Read(ctx context.Context, req d
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
-// listPage fetches one page and validates the response.
-func (d *cloudconnectV2GcpConnectionsDataSource) listPage(ctx context.Context, params *modelsv2.ListGcpCloudConnectConnectionsParams, diags *diag.Diagnostics) (*modelsv2.GcpCloudConnectConnectionListResponse, bool) {
-	apiResp, err := d.client.ListGcpCloudConnectConnectionsWithResponse(ctx, params)
-	if err != nil {
-		diags.AddError("Error Reading Cloud Connect GCP Connections",
-			apiErrorDetail("Could not list Google Cloud connections", err)+cloudconnectV2GcpConnectionsListHint(err))
-		return nil, false
-	}
-	if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
-		diags.AddError("Error Reading Cloud Connect GCP Connections",
-			fmt.Sprintf("Could not list Google Cloud connections, status: %d, body: %s", apiResp.StatusCode(), string(apiResp.Body)))
-		return nil, false
-	}
-	return apiResp.JSON200, true
-}
-
 // cloudconnectV2GcpConnectionsListHint explains the refusals of a list request
 // that the configuration can cause.
 func cloudconnectV2GcpConnectionsListHint(err error) string {
+	if hint := cloudconnectV2ListHint(err, "scopeKind, organizationId, projectId, datasetId and featureIds"); hint != "" {
+		return hint
+	}
 	problem, ok := problemFromError(err)
 	if !ok {
 		return ""
-	}
-	switch problem.Code {
-	case problemCodeFilterKeyNotSupported:
-		return "\nThe filter keys are scopeKind, organizationId, projectId, datasetId and featureIds."
-	case problemCodePaginationTokenInvalid, problemCodePaginationTokenExpired:
-		return "\nThe page_token may be invalid or expired."
 	}
 	for _, detail := range problem.Details {
 		if detail.Issue == problemIssueFilterRequiresKind {

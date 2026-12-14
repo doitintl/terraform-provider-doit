@@ -106,12 +106,22 @@ func (d *billingV2AzureSubscriptionsDataSource) Read(ctx context.Context, req da
 
 	res, ok := paginateList(
 		data.MaxResults, data.PageToken, listRowCountTotal,
+		// A page_token the API did not issue, or one from another list, gets 400
+		// pagination_token_invalid (checked 2026-12-11).
 		func(pageToken *string) ([]modelsv2.AzureBillingSubscription, *string, *int64, bool) {
 			params.PageToken = pageToken
-			page, pageOK := d.listPage(ctx, params, &resp.Diagnostics)
-			if !pageOK {
+			apiResp, err := d.client.ListAzureBillingSubscriptionsWithResponse(ctx, params)
+			if err != nil {
+				resp.Diagnostics.AddError("Error Reading Azure Billing Subscriptions",
+					apiErrorDetail("Could not list the Azure billing connections", err)+paginationTokenProblemHint(err)+billingV2AzureEntitlementHint(err))
 				return nil, nil, nil, false
 			}
+			if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
+				resp.Diagnostics.AddError("Error Reading Azure Billing Subscriptions",
+					fmt.Sprintf("Could not list the Azure billing connections, status: %d, body: %s", apiResp.StatusCode(), string(apiResp.Body)))
+				return nil, nil, nil, false
+			}
+			page := apiResp.JSON200
 			return page.Items, page.PageToken, nullableToPointer(page.RowCount), true
 		},
 	)
@@ -129,30 +139,6 @@ func (d *billingV2AzureSubscriptionsDataSource) Read(ctx context.Context, req da
 	}
 	data.Items = itemList
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
-}
-
-// listPage fetches one page and validates the response. A page_token the API
-// did not issue, or one from another list, gets 400 pagination_token_invalid
-// (checked 2026-12-11).
-func (d *billingV2AzureSubscriptionsDataSource) listPage(ctx context.Context, params *modelsv2.ListAzureBillingSubscriptionsParams, diags *diag.Diagnostics) (*modelsv2.AzureBillingSubscriptionListResponse, bool) {
-	apiResp, err := d.client.ListAzureBillingSubscriptionsWithResponse(ctx, params)
-	if err != nil {
-		detail := apiErrorDetail("Could not list the Azure billing connections", err)
-		if problem, ok := problemFromError(err); ok {
-			switch problem.Code {
-			case problemCodePaginationTokenInvalid, problemCodePaginationTokenExpired:
-				detail += "\nThe page_token may be invalid or expired."
-			}
-		}
-		diags.AddError("Error Reading Azure Billing Subscriptions", detail+billingV2AzureEntitlementHint(err))
-		return nil, false
-	}
-	if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
-		diags.AddError("Error Reading Azure Billing Subscriptions",
-			fmt.Sprintf("Could not list the Azure billing connections, status: %d, body: %s", apiResp.StatusCode(), string(apiResp.Body)))
-		return nil, false
-	}
-	return apiResp.JSON200, true
 }
 
 // mapBillingV2AzureSubscriptionsToItems maps each connection with the

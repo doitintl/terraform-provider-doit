@@ -9,7 +9,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -108,10 +107,16 @@ func (d *extendedMetricsDataSource) Read(ctx context.Context, req datasource.Rea
 		data.MaxResults, data.PageToken, listRowCountTotal,
 		func(pageToken *string) ([]models.ExtendedMetric, *string, *int64, bool) {
 			params.PageToken = pageToken
-			page, pageOK := d.listPage(ctx, params, &resp.Diagnostics)
-			if !pageOK {
+			apiResp, err := d.client.ListExtendedMetricsWithResponse(ctx, params)
+			if err != nil {
+				resp.Diagnostics.AddError("Error Reading Extended Metrics", fmt.Sprintf("Could not list extended metrics: %v", err))
 				return nil, nil, nil, false
 			}
+			if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
+				resp.Diagnostics.AddError("Error Reading Extended Metrics", fmt.Sprintf("status %d, body: %s", apiResp.StatusCode(), string(apiResp.Body)))
+				return nil, nil, nil, false
+			}
+			page := apiResp.JSON200
 			return page.Items, page.PageToken, nullableToPointer(page.RowCount), true
 		},
 	)
@@ -127,18 +132,4 @@ func (d *extendedMetricsDataSource) Read(ctx context.Context, req datasource.Rea
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
-}
-
-// listPage fetches one page and validates the response.
-func (d *extendedMetricsDataSource) listPage(ctx context.Context, params *models.ListExtendedMetricsParams, diags *diag.Diagnostics) (*models.ExtendedMetricListResponse, bool) {
-	apiResp, err := d.client.ListExtendedMetricsWithResponse(ctx, params)
-	if err != nil {
-		diags.AddError("Error Reading Extended Metrics", fmt.Sprintf("Could not list extended metrics: %v", err))
-		return nil, false
-	}
-	if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
-		diags.AddError("Error Reading Extended Metrics", fmt.Sprintf("status %d, body: %s", apiResp.StatusCode(), string(apiResp.Body)))
-		return nil, false
-	}
-	return apiResp.JSON200, true
 }

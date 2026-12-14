@@ -103,12 +103,22 @@ func (d *billingV2AwsAccountsDataSource) Read(ctx context.Context, req datasourc
 
 	res, ok := paginateList(
 		data.MaxResults, data.PageToken, listRowCountTotal,
+		// A page_token the API did not issue, or one from another list, gets 400
+		// pagination_token_invalid (checked 2026-12-11).
 		func(pageToken *string) ([]modelsv2.AwsBillingAccount, *string, *int64, bool) {
 			params.PageToken = pageToken
-			page, pageOK := d.listPage(ctx, params, &resp.Diagnostics)
-			if !pageOK {
+			apiResp, err := d.client.ListAwsBillingAccountsWithResponse(ctx, params)
+			if err != nil {
+				resp.Diagnostics.AddError("Error Reading AWS Billing Accounts",
+					apiErrorDetail("Could not list the AWS billing accounts", err)+paginationTokenProblemHint(err)+billingV2AwsCustomerTypeHint(err))
 				return nil, nil, nil, false
 			}
+			if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
+				resp.Diagnostics.AddError("Error Reading AWS Billing Accounts",
+					fmt.Sprintf("Could not list the AWS billing accounts, status: %d, body: %s", apiResp.StatusCode(), string(apiResp.Body)))
+				return nil, nil, nil, false
+			}
+			page := apiResp.JSON200
 			return page.Items, page.PageToken, nullableToPointer(page.RowCount), true
 		},
 	)
@@ -126,30 +136,6 @@ func (d *billingV2AwsAccountsDataSource) Read(ctx context.Context, req datasourc
 	}
 	data.Items = itemList
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
-}
-
-// listPage fetches one page and validates the response. A page_token the API
-// did not issue, or one from another list, gets 400 pagination_token_invalid
-// (checked 2026-12-11).
-func (d *billingV2AwsAccountsDataSource) listPage(ctx context.Context, params *modelsv2.ListAwsBillingAccountsParams, diags *diag.Diagnostics) (*modelsv2.AwsBillingAccountListResponse, bool) {
-	apiResp, err := d.client.ListAwsBillingAccountsWithResponse(ctx, params)
-	if err != nil {
-		detail := apiErrorDetail("Could not list the AWS billing accounts", err)
-		if problem, ok := problemFromError(err); ok {
-			switch problem.Code {
-			case problemCodePaginationTokenInvalid, problemCodePaginationTokenExpired:
-				detail += "\nThe page_token may be invalid or expired."
-			}
-		}
-		diags.AddError("Error Reading AWS Billing Accounts", detail+billingV2AwsCustomerTypeHint(err))
-		return nil, false
-	}
-	if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
-		diags.AddError("Error Reading AWS Billing Accounts",
-			fmt.Sprintf("Could not list the AWS billing accounts, status: %d, body: %s", apiResp.StatusCode(), string(apiResp.Body)))
-		return nil, false
-	}
-	return apiResp.JSON200, true
 }
 
 // mapBillingV2AwsAccountsToItems maps each account with the resource's mapper

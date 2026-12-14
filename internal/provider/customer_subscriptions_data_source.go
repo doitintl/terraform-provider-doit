@@ -8,7 +8,6 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
-	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -85,10 +84,16 @@ func (d *customerSubscriptionsDataSource) Read(ctx context.Context, req datasour
 		data.MaxResults, data.PageToken, listRowCountTotal,
 		func(pageToken *string) ([]models.CustomerSubscription, *string, *int64, bool) {
 			params.PageToken = pageToken
-			page, pageOK := d.listPage(ctx, params, &resp.Diagnostics)
-			if !pageOK {
+			apiResp, err := d.client.ListCustomerSubscriptionsWithResponse(ctx, params)
+			if err != nil {
+				resp.Diagnostics.AddError("Error Reading Customer Subscriptions", fmt.Sprintf("Could not list customer subscriptions: %v", err))
 				return nil, nil, nil, false
 			}
+			if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
+				resp.Diagnostics.AddError("Error Reading Customer Subscriptions", fmt.Sprintf("status %d, body: %s", apiResp.StatusCode(), string(apiResp.Body)))
+				return nil, nil, nil, false
+			}
+			page := apiResp.JSON200
 			return page.Items, page.PageToken, &page.RowCount, true
 		},
 	)
@@ -104,18 +109,4 @@ func (d *customerSubscriptionsDataSource) Read(ctx context.Context, req datasour
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
-}
-
-// listPage fetches one page and validates the response.
-func (d *customerSubscriptionsDataSource) listPage(ctx context.Context, params *models.ListCustomerSubscriptionsParams, diags *diag.Diagnostics) (*models.CustomerSubscriptionListResponse, bool) {
-	apiResp, err := d.client.ListCustomerSubscriptionsWithResponse(ctx, params)
-	if err != nil {
-		diags.AddError("Error Reading Customer Subscriptions", fmt.Sprintf("Could not list customer subscriptions: %v", err))
-		return nil, false
-	}
-	if apiResp.StatusCode() != 200 || apiResp.JSON200 == nil {
-		diags.AddError("Error Reading Customer Subscriptions", fmt.Sprintf("status %d, body: %s", apiResp.StatusCode(), string(apiResp.Body)))
-		return nil, false
-	}
-	return apiResp.JSON200, true
 }

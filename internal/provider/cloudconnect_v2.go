@@ -108,3 +108,16 @@ func addCloudconnectV2FollowUpWarnings(diags *diag.Diagnostics, failed []modelsv
 		diags.AddWarning("Cloud Connect Follow-Up Step Failed", detail)
 	}
 }
+
+// cloudconnectV2ListHint explains list-request refusals that the configuration
+// can cause: an invalid/expired page_token or an unsupported filter key
+// (described by filterKeys, e.g. "accountId and featureIds").
+func cloudconnectV2ListHint(err error, filterKeys string) string {
+	if hint := paginationTokenProblemHint(err); hint != "" {
+		return hint
+	}
+	if problem, ok := problemFromError(err); ok && problem.Code == problemCodeFilterKeyNotSupported {
+		return "\nThe filter keys are " + filterKeys + "."
+	}
+	return ""
+}
