@@ -16,6 +16,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
@@ -575,4 +576,335 @@ func TestListDataSourceRead(t *testing.T) {
 			})
 		}
 	}
+}
+
+func TestPaginateList(t *testing.T) {
+	type pageStub struct {
+		items         []string
+		nextPageToken *string
+		rowCount      *int64
+		fail          bool
+	}
+
+	assertCalls := func(t *testing.T, got, want []*string) {
+		t.Helper()
+		if len(got) != len(want) {
+			t.Fatalf("fetch called %d times, want %d", len(got), len(want))
+		}
+		for i := range want {
+			switch {
+			case want[i] == nil && got[i] != nil:
+				t.Errorf("call %d token = %q, want nil", i, *got[i])
+			case want[i] != nil && got[i] == nil:
+				t.Errorf("call %d token = nil, want %q", i, *want[i])
+			case want[i] != nil && got[i] != nil && *got[i] != *want[i]:
+				t.Errorf("call %d token = %q, want %q", i, *got[i], *want[i])
+			}
+		}
+	}
+
+	rows := []struct {
+		name           string
+		maxResults     types.Int64
+		pageToken      types.String
+		kind           listRowCountKind
+		pages          []pageStub
+		wantOK         bool
+		wantTokens     []*string
+		wantItems      []string
+		wantRowCount   types.Int64
+		wantPageToken  types.String
+		wantMaxResults types.Int64
+	}{
+		{
+			name:           "single page preserves next token and max_results",
+			maxResults:     types.Int64Value(2),
+			pageToken:      types.StringValue("start"),
+			kind:           listRowCountTotal,
+			pages:          []pageStub{{items: []string{"a", "b"}, nextPageToken: new("next"), rowCount: new(int64(10))}, {items: []string{"c"}}},
+			wantOK:         true,
+			wantTokens:     []*string{new("start")},
+			wantItems:      []string{"a", "b"},
+			wantRowCount:   types.Int64Value(10),
+			wantPageToken:  types.StringValue("next"),
+			wantMaxResults: types.Int64Value(2),
+		},
+		{
+			name:           "single page normalizes nil next token to null",
+			maxResults:     types.Int64Value(2),
+			pageToken:      types.StringNull(),
+			kind:           listRowCountPage,
+			pages:          []pageStub{{items: []string{"a"}, nextPageToken: nil, rowCount: new(int64(1))}},
+			wantOK:         true,
+			wantTokens:     []*string{nil},
+			wantItems:      []string{"a"},
+			wantRowCount:   types.Int64Value(1),
+			wantPageToken:  types.StringNull(),
+			wantMaxResults: types.Int64Value(2),
+		},
+		{
+			name:           "single page normalizes empty next token to null",
+			maxResults:     types.Int64Value(5),
+			pageToken:      types.StringNull(),
+			kind:           listRowCountTotal,
+			pages:          []pageStub{{items: []string{"a", "b"}, nextPageToken: new(""), rowCount: new(int64(2))}},
+			wantOK:         true,
+			wantTokens:     []*string{nil},
+			wantItems:      []string{"a", "b"},
+			wantRowCount:   types.Int64Value(2),
+			wantPageToken:  types.StringNull(),
+			wantMaxResults: types.Int64Value(5),
+		},
+		{
+			name:           "single page total falls back to len when rowCount is nil",
+			maxResults:     types.Int64Value(2),
+			pageToken:      types.StringNull(),
+			kind:           listRowCountTotal,
+			pages:          []pageStub{{items: []string{"a", "b"}, nextPageToken: new("t1"), rowCount: nil}},
+			wantOK:         true,
+			wantTokens:     []*string{nil},
+			wantItems:      []string{"a", "b"},
+			wantRowCount:   types.Int64Value(2),
+			wantPageToken:  types.StringValue("t1"),
+			wantMaxResults: types.Int64Value(2),
+		},
+		{
+			name:           "single page page-kind falls back to len when rowCount is nil",
+			maxResults:     types.Int64Value(2),
+			pageToken:      types.StringNull(),
+			kind:           listRowCountPage,
+			pages:          []pageStub{{items: []string{"a", "b"}, nextPageToken: new("t1"), rowCount: nil}},
+			wantOK:         true,
+			wantTokens:     []*string{nil},
+			wantItems:      []string{"a", "b"},
+			wantRowCount:   types.Int64Value(2),
+			wantPageToken:  types.StringValue("t1"),
+			wantMaxResults: types.Int64Value(2),
+		},
+		{
+			name:           "single page total-unless-paged returns API rowCount when present",
+			maxResults:     types.Int64Value(5),
+			pageToken:      types.StringNull(),
+			kind:           listRowCountTotalUnlessPaged,
+			pages:          []pageStub{{items: []string{"a", "b"}, nextPageToken: nil, rowCount: new(int64(2))}},
+			wantOK:         true,
+			wantTokens:     []*string{nil},
+			wantItems:      []string{"a", "b"},
+			wantRowCount:   types.Int64Value(2),
+			wantPageToken:  types.StringNull(),
+			wantMaxResults: types.Int64Value(5),
+		},
+		{
+			name:           "single page total-unless-paged returns null when rowCount is nil",
+			maxResults:     types.Int64Value(2),
+			pageToken:      types.StringNull(),
+			kind:           listRowCountTotalUnlessPaged,
+			pages:          []pageStub{{items: []string{"a", "b"}, nextPageToken: new("t1"), rowCount: nil}},
+			wantOK:         true,
+			wantTokens:     []*string{nil},
+			wantItems:      []string{"a", "b"},
+			wantRowCount:   types.Int64Null(),
+			wantPageToken:  types.StringValue("t1"),
+			wantMaxResults: types.Int64Value(2),
+		},
+		{
+			name:       "auto mode accumulates pages, forwards starting token, stops on nil",
+			maxResults: types.Int64Null(),
+			pageToken:  types.StringValue("t1"),
+			kind:       listRowCountTotal,
+			pages: []pageStub{
+				{items: []string{"a", "b"}, nextPageToken: new("t2"), rowCount: new(int64(10))},
+				{items: []string{"c"}, nextPageToken: nil, rowCount: new(int64(99))},
+			},
+			wantOK:         true,
+			wantTokens:     []*string{new("t1"), new("t2")},
+			wantItems:      []string{"a", "b", "c"},
+			wantRowCount:   types.Int64Value(10),
+			wantPageToken:  types.StringNull(),
+			wantMaxResults: types.Int64Null(),
+		},
+		{
+			name:       "auto mode continues past empty intermediate pages and stops on empty token",
+			maxResults: types.Int64Null(),
+			pageToken:  types.StringNull(),
+			kind:       listRowCountTotal,
+			pages: []pageStub{
+				{items: nil, nextPageToken: new("t1"), rowCount: new(int64(10))},
+				{items: []string{}, nextPageToken: new("t2"), rowCount: new(int64(11))},
+				{items: []string{"x", "y"}, nextPageToken: new(""), rowCount: new(int64(12))},
+			},
+			wantOK:         true,
+			wantTokens:     []*string{nil, new("t1"), new("t2")},
+			wantItems:      []string{"x", "y"},
+			wantRowCount:   types.Int64Value(10),
+			wantPageToken:  types.StringNull(),
+			wantMaxResults: types.Int64Null(),
+		},
+		{
+			name:       "auto mode total falls back to len(all) when first page omits rowCount",
+			maxResults: types.Int64Null(),
+			pageToken:  types.StringNull(),
+			kind:       listRowCountTotal,
+			pages: []pageStub{
+				{items: []string{"a"}, nextPageToken: new("t1"), rowCount: nil},
+				{items: []string{"b", "c"}, nextPageToken: nil, rowCount: new(int64(99))},
+			},
+			wantOK:         true,
+			wantTokens:     []*string{nil, new("t1")},
+			wantItems:      []string{"a", "b", "c"},
+			wantRowCount:   types.Int64Value(3),
+			wantPageToken:  types.StringNull(),
+			wantMaxResults: types.Int64Null(),
+		},
+		{
+			name:       "auto mode page-kind ignores API rowCount and reports len(all)",
+			maxResults: types.Int64Null(),
+			pageToken:  types.StringNull(),
+			kind:       listRowCountPage,
+			pages: []pageStub{
+				{items: []string{"a", "b"}, nextPageToken: new("t1"), rowCount: new(int64(2))},
+				{items: []string{"c"}, nextPageToken: nil, rowCount: new(int64(1))},
+			},
+			wantOK:         true,
+			wantTokens:     []*string{nil, new("t1")},
+			wantItems:      []string{"a", "b", "c"},
+			wantRowCount:   types.Int64Value(3),
+			wantPageToken:  types.StringNull(),
+			wantMaxResults: types.Int64Null(),
+		},
+		{
+			name:       "auto mode total-unless-paged ignores API rowCount and reports len(all)",
+			maxResults: types.Int64Null(),
+			pageToken:  types.StringNull(),
+			kind:       listRowCountTotalUnlessPaged,
+			pages: []pageStub{
+				{items: []string{"a", "b"}, nextPageToken: new("t1"), rowCount: new(int64(99))},
+				{items: []string{"c"}, nextPageToken: nil, rowCount: nil},
+			},
+			wantOK:         true,
+			wantTokens:     []*string{nil, new("t1")},
+			wantItems:      []string{"a", "b", "c"},
+			wantRowCount:   types.Int64Value(3),
+			wantPageToken:  types.StringNull(),
+			wantMaxResults: types.Int64Null(),
+		},
+		{
+			name:       "single page failure returns false",
+			maxResults: types.Int64Value(2),
+			pageToken:  types.StringNull(),
+			kind:       listRowCountTotal,
+			pages:      []pageStub{{fail: true}},
+			wantOK:     false,
+			wantTokens: []*string{nil},
+		},
+		{
+			name:       "auto mode failure on page 1 returns false",
+			maxResults: types.Int64Null(),
+			pageToken:  types.StringNull(),
+			kind:       listRowCountTotal,
+			pages:      []pageStub{{fail: true}},
+			wantOK:     false,
+			wantTokens: []*string{nil},
+		},
+		{
+			name:       "auto mode failure on page 2 stops immediately",
+			maxResults: types.Int64Null(),
+			pageToken:  types.StringNull(),
+			kind:       listRowCountTotal,
+			pages: []pageStub{
+				{items: []string{"a"}, nextPageToken: new("t1"), rowCount: new(int64(10))},
+				{fail: true},
+				{items: []string{"b"}},
+			},
+			wantOK:     false,
+			wantTokens: []*string{nil, new("t1")},
+		},
+	}
+
+	for _, row := range rows {
+		t.Run(row.name, func(t *testing.T) {
+			var gotTokens []*string
+			idx := 0
+			res, ok := paginateList(
+				row.maxResults, row.pageToken, row.kind,
+				func(pageToken *string) ([]string, *string, *int64, bool) {
+					var tokCopy *string
+					if pageToken != nil {
+						tokCopy = new(*pageToken)
+					}
+					gotTokens = append(gotTokens, tokCopy)
+					p := row.pages[idx]
+					idx++
+					if p.fail {
+						return nil, nil, nil, false
+					}
+					return p.items, p.nextPageToken, p.rowCount, true
+				},
+			)
+			assertCalls(t, gotTokens, row.wantTokens)
+			if ok != row.wantOK {
+				t.Fatalf("ok = %v, want %v", ok, row.wantOK)
+			}
+			if !row.wantOK {
+				return
+			}
+			if !slices.Equal(res.items, row.wantItems) {
+				t.Errorf("items = %v, want %v", res.items, row.wantItems)
+			}
+			if !res.rowCount.Equal(row.wantRowCount) {
+				t.Errorf("rowCount = %v, want %v", res.rowCount, row.wantRowCount)
+			}
+			if !res.pageToken.Equal(row.wantPageToken) {
+				t.Errorf("pageToken = %v, want %v", res.pageToken, row.wantPageToken)
+			}
+			if !res.maxResults.Equal(row.wantMaxResults) {
+				t.Errorf("maxResults = %v, want %v", res.maxResults, row.wantMaxResults)
+			}
+		})
+	}
+
+	t.Run("reused rowCount pointer across auto pages keeps first page value", func(t *testing.T) {
+		sharedCount := int64(10)
+		page := 0
+		res, ok := paginateList(
+			types.Int64Null(), types.StringNull(), listRowCountTotal,
+			func(_ *string) ([]string, *string, *int64, bool) {
+				page++
+				if page == 1 {
+					return []string{"a"}, new("t1"), &sharedCount, true
+				}
+				sharedCount = 99
+				return []string{"b"}, nil, &sharedCount, true
+			},
+		)
+		if !ok {
+			t.Fatal("ok = false, want true")
+		}
+		if !res.rowCount.Equal(types.Int64Value(10)) {
+			t.Errorf("rowCount = %v, want 10", res.rowCount)
+		}
+	})
+
+	t.Run("generic Count supports int", func(t *testing.T) {
+		page := 0
+		res, ok := paginateList(
+			types.Int64Null(), types.StringNull(), listRowCountTotal,
+			func(_ *string) ([]int, *string, *int, bool) {
+				page++
+				if page == 1 {
+					return []int{1, 2}, new("t1"), new(7), true
+				}
+				return []int{3}, nil, new(99), true
+			},
+		)
+		if !ok {
+			t.Fatal("ok = false, want true")
+		}
+		if !slices.Equal(res.items, []int{1, 2, 3}) {
+			t.Errorf("items = %v, want [1 2 3]", res.items)
+		}
+		if !res.rowCount.Equal(types.Int64Value(7)) {
+			t.Errorf("rowCount = %v, want 7", res.rowCount)
+		}
+	})
 }
