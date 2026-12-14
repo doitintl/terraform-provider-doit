@@ -126,6 +126,29 @@ testacc-run:
 		--packages='./internal/provider/...' \
 		-- -timeout 120m -run '$(value TEST)'
 
+# Run only acceptance tests affected by changes relative to BASE (default: origin/main),
+# including uncommitted working-tree changes.
+# Usage: make testacc-affected [BASE=origin/main]
+BASE ?= origin/main
+testacc-affected:
+	@set -e; \
+	result=$$(go run ./tools/select-acc-tests -base "$(BASE)" -format github-output -summary-file /dev/stderr); \
+	mode=$$(printf '%s\n' "$$result" | sed -n 's/^mode=//p'); \
+	regex=$$(printf '%s\n' "$$result" | sed -n 's/^regex=//p'); \
+	if [ "$$mode" = "none" ]; then \
+		echo "No main acceptance tests affected; skipping."; \
+		exit 0; \
+	fi; \
+	$(LOAD_ACC_ENV); \
+	TF_ACC=1 TF_ACC_SWEEP=1 $(GOTESTSUM) \
+		--format standard-verbose \
+		--rerun-fails=2 \
+		--rerun-fails-max-failures=5 \
+		--rerun-fails-report=/tmp/testacc-reruns.txt \
+		--packages='./internal/provider/...' \
+		--junitfile test-results.xml \
+		-- -timeout 120m -run "$$regex"
+
 # Run the onboarding acceptance tests, which use the credentials of a different
 # DoiT tenant than `make testacc` and can run long.
 # Usage: make testacc-onboarding [CLOUD=aws|gcp|azure|all]   (default: all)
@@ -218,4 +241,4 @@ sync-spec-v2:
 	gh release download "$$TAG" --repo doiteng/api-specs -p external-api-v2.yaml -O OpenAPI/openapi_spec_v2.yml --clobber && \
 	echo "Synced OpenAPI/openapi_spec_v2.yml from doiteng/api-specs release $$TAG"
 
-.PHONY: fmt lint lint-build lint-tools test testacc testacc-run testacc-onboarding build install generate generate-v2 docs validate-docs validate-examples apply-pr sync-spec sync-spec-v2
+.PHONY: fmt lint lint-build lint-tools test testacc testacc-run testacc-affected testacc-onboarding build install generate generate-v2 docs validate-docs validate-examples apply-pr sync-spec sync-spec-v2

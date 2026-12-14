@@ -9,6 +9,13 @@ on:
   schedule:
     # Run daily at 5am UTC
     - cron: "0 5 * * *"
+  workflow_dispatch:
+    inputs:
+      test_filter:
+        description: "Optional Go test -run regex (leave empty for full ^TestAcc suite)"
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -23,25 +30,25 @@ jobs:
       code: ${{ steps.filter.outputs.code }}
       docs: ${{ steps.filter.outputs.docs }}
       examples: ${{ steps.filter.outputs.examples }}
-      # Whether a pull request needs the acceptance tests: build files, or
-      # provider code other than that which only the onboarding suite tests.
-      acceptance: ${{ steps.filter.outputs.build == 'true' || steps.acc.outputs.provider == 'true' }}
+      acceptance: ${{ steps.acc.outputs.acceptance }}
+      acceptance_mode: ${{ steps.acc.outputs.mode }}
+      acceptance_regex: ${{ steps.acc.outputs.regex }}
+      acceptance_count: ${{ steps.acc.outputs.count }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
+        if: github.event_name == 'pull_request'
         with:
           filters: |
             code:
               - 'internal/**'
-              - 'main.go'
-              - 'go.mod'
-              - 'go.sum'
-              - 'GNUmakefile'
-              - '.github/workflows/tests.yml'
-            build:
+              - 'tools/select-acc-tests/**'
+              - 'tools/extract-inline-schemas/**'
               - 'main.go'
               - 'go.mod'
               - 'go.sum'
@@ -57,33 +64,69 @@ jobs:
               - 'scripts/validate_examples.sh'
               - '.github/workflows/tests.yml'
 
-      # Provider code that the acceptance tests below cover: everything under
-      # internal/ except the code that only the onboarding acceptance tests
-      # (onboarding-acceptance.yml, see onboarding_acc_test.go) exercise:
-      #   - billing_v2.go and billing_v2_*: the billing onboarding resources,
-      #     data sources, shared constants and generated packages. This suite's
-      #     tenant, a reseller's customer, gets 403 on every billing route, so
-      #     all their acceptance tests are TestAccOnboarding... and skip here.
-      #   - onboarding_*: test code shared by the onboarding tests.
-      # cloudconnect_v2_* (including cloudconnect_v2_requirements.go) stays in:
-      # this suite tests the Cloud Connect v2 AWS and GCP resources and data
-      # sources and the Azure requirements and management groups data sources,
-      # and the latter shares code with the onboarding-only management group
-      # resource. Unit tests still run for every internal/ change (the code
-      # filter above).
-      # Negated patterns need predicate-quantifier: every (a file must match
-      # all patterns), which applies to a whole step, hence a step of its own.
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        id: acc
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: github.event_name == 'pull_request'
         with:
-          predicate-quantifier: every
-          filters: |
-            provider:
-              - 'internal/**'
-              - '!internal/provider/billing_v2.go'
-              - '!internal/provider/*billing_v2_*'
-              - '!internal/provider/*billing_v2_*/**'
-              - '!internal/provider/onboarding_*'
+          go-version-file: "go.mod"
+          cache: true
+
+      - name: Select affected acceptance tests
+        id: select
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          go run ./tools/select-acc-tests \
+            -base "$BASE_SHA" \
+            -head HEAD \
+            -format github-output \
+            -summary-file "$GITHUB_STEP_SUMMARY" >> "$GITHUB_OUTPUT"
+
+      - name: Resolve acceptance test selection
+        id: acc
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_TEST_FILTER: ${{ inputs.test_filter }}
+          SELECT_MODE: ${{ steps.select.outputs.mode }}
+          SELECT_REGEX: ${{ steps.select.outputs.regex }}
+          SELECT_COUNT: ${{ steps.select.outputs.count }}
+        run: |
+          case "$EVENT" in
+            push|schedule)
+              acceptance="true"
+              mode="full"
+              regex="^TestAcc"
+              count=""
+              ;;
+            workflow_dispatch)
+              acceptance="true"
+              mode="dispatch"
+              regex="${INPUT_TEST_FILTER:-^TestAcc}"
+              count=""
+              ;;
+            pull_request)
+              if [ "$SELECT_MODE" = "none" ]; then
+                acceptance="false"
+              else
+                acceptance="true"
+              fi
+              mode="$SELECT_MODE"
+              regex="$SELECT_REGEX"
+              count="$SELECT_COUNT"
+              ;;
+            *)
+              acceptance="true"
+              mode="full"
+              regex="^TestAcc"
+              count=""
+              ;;
+          esac
+          {
+            echo "acceptance=$acceptance"
+            echo "mode=$mode"
+            echo "regex=$regex"
+            echo "count=$count"
+          } >> "$GITHUB_OUTPUT"
 
   validate-examples:
     name: Validate Examples
@@ -170,6 +213,7 @@ jobs:
       github.event.pull_request.draft == false &&
       (github.event_name == 'schedule' ||
        github.event_name == 'push' ||
+       github.event_name == 'workflow_dispatch' ||
        needs.changes.outputs.acceptance == 'true')
     # Acceptance tests mutate shared remote resources, so only one test run
     # may execute at a time across all branches and PRs.
@@ -221,6 +265,7 @@ jobs:
 
       - name: Run Acceptance Tests
         env:
+          TEST_REGEX: ${{ needs.changes.outputs.acceptance_regex }}
           TF_ACC: "1"
           TF_ACC_SWEEP: "1"
           DOIT_API_TOKEN: ${{ secrets.DOIT_API_TOKEN }}
@@ -270,7 +315,7 @@ jobs:
             --rerun-fails-max-failures=5 \
             --packages='./...' \
             --junitfile test-results.xml \
-            -- -timeout 120m -run '^TestAcc'
+            -- -timeout 120m -run "$TEST_REGEX"
 
       - name: Publish Test Report
         uses: mikepenz/action-junit-report@a16be3a69023e9bd7e748ede768b3282ea7b30ce # v6.7.1
