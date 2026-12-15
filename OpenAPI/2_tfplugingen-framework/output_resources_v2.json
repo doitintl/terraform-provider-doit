@@ -198,6 +198,78 @@
 							"computed_optional_required": "computed",
 							"attributes": [
 								{
+									"name": "invalid_items",
+									"list_nested": {
+										"computed_optional_required": "computed",
+										"nested_object": {
+											"attributes": [
+												{
+													"name": "bucket",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "format",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "granularity",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "id",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "Stable identifier of the export across discoveries."
+													}
+												},
+												{
+													"name": "name",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "The export's name in AWS."
+													}
+												},
+												{
+													"name": "path_prefix",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "selected",
+													"bool": {
+														"computed_optional_required": "computed",
+														"description": "True for the export billing is active with."
+													}
+												},
+												{
+													"name": "validation_errors",
+													"list": {
+														"computed_optional_required": "computed",
+														"element_type": {
+															"string": {}
+														},
+														"description": "Why the export doesn't meet DoiT's requirements; empty when it does."
+													}
+												},
+												{
+													"name": "version",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												}
+											]
+										},
+										"description": "Exports in the bucket that failed validation in a discovery that also found valid ones, each with its `validationErrors`. An export is in `items` or `invalidItems`, never both. A discovery that finds no valid export records its validation failures in `errors` instead. Empty once billing is active."
+									}
+								},
+								{
 									"name": "items",
 									"list_nested": {
 										"computed_optional_required": "computed",

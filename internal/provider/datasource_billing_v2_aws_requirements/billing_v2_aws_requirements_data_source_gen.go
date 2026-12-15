@@ -32,6 +32,12 @@ func BillingV2AwsRequirementsDataSourceSchema(ctx context.Context) schema.Schema
 								Description:         "Recommended S3 report overwrite behavior for the Data Export.",
 								MarkdownDescription: "Recommended S3 report overwrite behavior for the Data Export.",
 							},
+							"recommended_columns": schema.ListAttribute{
+								ElementType:         types.StringType,
+								Computed:            true,
+								Description:         "CUR 2.0 column names to select in the export query on `table`, sorted by name. Includes every column in `requiredColumns`, plus the resource IDs, amortized Reserved Instance and Savings Plans costs and on-demand pricing Cloud Analytics needs. The list assumes the recommended `tableConfigurations`: `line_item_resource_id`, the `capacity_reservation_*` columns and `line_item_iam_principal` exist only when `INCLUDE_RESOURCES`, `INCLUDE_CAPACITY_RESERVATION_DATA` and `INCLUDE_IAM_PRINCIPAL_DATA` are `\"TRUE\"`. Column order doesn't matter to DoiT, and updating the query of an export billing is already active with when this list changes is safe: DoiT reads each column beyond `requiredColumns` only when the export has it.",
+								MarkdownDescription: "CUR 2.0 column names to select in the export query on `table`, sorted by name. Includes every column in `requiredColumns`, plus the resource IDs, amortized Reserved Instance and Savings Plans costs and on-demand pricing Cloud Analytics needs. The list assumes the recommended `tableConfigurations`: `line_item_resource_id`, the `capacity_reservation_*` columns and `line_item_iam_principal` exist only when `INCLUDE_RESOURCES`, `INCLUDE_CAPACITY_RESERVATION_DATA` and `INCLUDE_IAM_PRINCIPAL_DATA` are `\"TRUE\"`. Column order doesn't matter to DoiT, and updating the query of an export billing is already active with when this list changes is safe: DoiT reads each column beyond `requiredColumns` only when the export has it.",
+							},
 							"recommended_format": schema.SingleNestedAttribute{
 								Attributes: map[string]schema.Attribute{
 									"compression": schema.StringAttribute{
@@ -112,8 +118,8 @@ func BillingV2AwsRequirementsDataSourceSchema(ctx context.Context) schema.Schema
 							},
 						},
 						Computed:            true,
-						Description:         "Recommended AWS Billing and Cost Management Data Exports (CUR 2.0) configuration. Discovery validates `supportedFormats` and `requiredColumns`; the other fields are recommended values.",
-						MarkdownDescription: "Recommended AWS Billing and Cost Management Data Exports (CUR 2.0) configuration. Discovery validates `supportedFormats` and `requiredColumns`; the other fields are recommended values.",
+						Description:         "Recommended AWS Billing and Cost Management Data Exports (CUR 2.0) configuration. Discovery validates `supportedFormats` and `requiredColumns`; the other fields, `recommendedColumns` among them, are recommended values.",
+						MarkdownDescription: "Recommended AWS Billing and Cost Management Data Exports (CUR 2.0) configuration. Discovery validates `supportedFormats` and `requiredColumns`; the other fields, `recommendedColumns` among them, are recommended values.",
 					},
 					"default_version": schema.StringAttribute{
 						Computed:            true,
@@ -772,6 +778,24 @@ func (t DataExportType) ValueFromObject(ctx context.Context, in basetypes.Object
 			fmt.Sprintf(`overwrite expected to be basetypes.StringValue, was: %T`, overwriteAttribute))
 	}
 
+	recommendedColumnsAttribute, ok := attributes["recommended_columns"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`recommended_columns is missing from object`)
+
+		return nil, diags
+	}
+
+	recommendedColumnsVal, ok := recommendedColumnsAttribute.(basetypes.ListValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`recommended_columns expected to be basetypes.ListValue, was: %T`, recommendedColumnsAttribute))
+	}
+
 	recommendedFormatAttribute, ok := attributes["recommended_format"]
 
 	if !ok {
@@ -931,6 +955,7 @@ func (t DataExportType) ValueFromObject(ctx context.Context, in basetypes.Object
 	return DataExportValue{
 		OutputType:             outputTypeVal,
 		Overwrite:              overwriteVal,
+		RecommendedColumns:     recommendedColumnsVal,
 		RecommendedFormat:      recommendedFormatVal,
 		RefreshCadence:         refreshCadenceVal,
 		RequiredColumns:        requiredColumnsVal,
@@ -1039,6 +1064,24 @@ func NewDataExportValue(attributeTypes map[string]attr.Type, attributes map[stri
 		diags.AddError(
 			"Attribute Wrong Type",
 			fmt.Sprintf(`overwrite expected to be basetypes.StringValue, was: %T`, overwriteAttribute))
+	}
+
+	recommendedColumnsAttribute, ok := attributes["recommended_columns"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`recommended_columns is missing from object`)
+
+		return NewDataExportValueUnknown(), diags
+	}
+
+	recommendedColumnsVal, ok := recommendedColumnsAttribute.(basetypes.ListValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`recommended_columns expected to be basetypes.ListValue, was: %T`, recommendedColumnsAttribute))
 	}
 
 	recommendedFormatAttribute, ok := attributes["recommended_format"]
@@ -1174,6 +1217,7 @@ func NewDataExportValue(attributeTypes map[string]attr.Type, attributes map[stri
 	return DataExportValue{
 		OutputType:             outputTypeVal,
 		Overwrite:              overwriteVal,
+		RecommendedColumns:     recommendedColumnsVal,
 		RecommendedFormat:      recommendedFormatVal,
 		RefreshCadence:         refreshCadenceVal,
 		RequiredColumns:        requiredColumnsVal,
@@ -1255,6 +1299,7 @@ var _ basetypes.ObjectValuable = DataExportValue{}
 type DataExportValue struct {
 	OutputType             basetypes.StringValue  `tfsdk:"output_type"`
 	Overwrite              basetypes.StringValue  `tfsdk:"overwrite"`
+	RecommendedColumns     basetypes.ListValue    `tfsdk:"recommended_columns"`
 	RecommendedFormat      RecommendedFormatValue `tfsdk:"recommended_format"`
 	RefreshCadence         basetypes.StringValue  `tfsdk:"refresh_cadence"`
 	RequiredColumns        basetypes.ListValue    `tfsdk:"required_columns"`
@@ -1266,13 +1311,16 @@ type DataExportValue struct {
 }
 
 func (v DataExportValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
-	attrTypes := make(map[string]tftypes.Type, 9)
+	attrTypes := make(map[string]tftypes.Type, 10)
 
 	var val tftypes.Value
 	var err error
 
 	attrTypes["output_type"] = basetypes.StringType{}.TerraformType(ctx)
 	attrTypes["overwrite"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["recommended_columns"] = basetypes.ListType{
+		ElemType: types.StringType,
+	}.TerraformType(ctx)
 	attrTypes["recommended_format"] = RecommendedFormatType{
 		basetypes.ObjectType{
 			AttrTypes: RecommendedFormatValue{}.AttributeTypes(ctx),
@@ -1295,7 +1343,7 @@ func (v DataExportValue) ToTerraformValue(ctx context.Context) (tftypes.Value, e
 
 	switch v.state {
 	case attr.ValueStateKnown:
-		vals := make(map[string]tftypes.Value, 9)
+		vals := make(map[string]tftypes.Value, 10)
 
 		val, err = v.OutputType.ToTerraformValue(ctx)
 
@@ -1312,6 +1360,14 @@ func (v DataExportValue) ToTerraformValue(ctx context.Context) (tftypes.Value, e
 		}
 
 		vals["overwrite"] = val
+
+		val, err = v.RecommendedColumns.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["recommended_columns"] = val
 
 		val, err = v.RecommendedFormat.ToTerraformValue(ctx)
 
@@ -1410,6 +1466,45 @@ func (v DataExportValue) ToObjectValue(ctx context.Context) (basetypes.ObjectVal
 		supportedFormats = v.SupportedFormats
 	}
 
+	var recommendedColumnsVal basetypes.ListValue
+	switch {
+	case v.RecommendedColumns.IsUnknown():
+		recommendedColumnsVal = types.ListUnknown(types.StringType)
+	case v.RecommendedColumns.IsNull():
+		recommendedColumnsVal = types.ListNull(types.StringType)
+	default:
+		var d diag.Diagnostics
+		recommendedColumnsVal, d = types.ListValue(types.StringType, v.RecommendedColumns.Elements())
+		diags.Append(d...)
+	}
+
+	if diags.HasError() {
+		return types.ObjectUnknown(map[string]attr.Type{
+			"output_type": basetypes.StringType{},
+			"overwrite":   basetypes.StringType{},
+			"recommended_columns": basetypes.ListType{
+				ElemType: types.StringType,
+			},
+			"recommended_format": RecommendedFormatType{
+				basetypes.ObjectType{
+					AttrTypes: RecommendedFormatValue{}.AttributeTypes(ctx),
+				},
+			},
+			"refresh_cadence": basetypes.StringType{},
+			"required_columns": basetypes.ListType{
+				ElemType: types.StringType,
+			},
+			"s3bucket_policy_document": basetypes.StringType{},
+			"supported_formats": basetypes.ListType{
+				ElemType: SupportedFormatsValue{}.Type(ctx),
+			},
+			"table": basetypes.StringType{},
+			"table_configurations": basetypes.MapType{
+				ElemType: types.StringType,
+			},
+		}), diags
+	}
+
 	var requiredColumnsVal basetypes.ListValue
 	switch {
 	case v.RequiredColumns.IsUnknown():
@@ -1426,6 +1521,9 @@ func (v DataExportValue) ToObjectValue(ctx context.Context) (basetypes.ObjectVal
 		return types.ObjectUnknown(map[string]attr.Type{
 			"output_type": basetypes.StringType{},
 			"overwrite":   basetypes.StringType{},
+			"recommended_columns": basetypes.ListType{
+				ElemType: types.StringType,
+			},
 			"recommended_format": RecommendedFormatType{
 				basetypes.ObjectType{
 					AttrTypes: RecommendedFormatValue{}.AttributeTypes(ctx),
@@ -1462,6 +1560,9 @@ func (v DataExportValue) ToObjectValue(ctx context.Context) (basetypes.ObjectVal
 		return types.ObjectUnknown(map[string]attr.Type{
 			"output_type": basetypes.StringType{},
 			"overwrite":   basetypes.StringType{},
+			"recommended_columns": basetypes.ListType{
+				ElemType: types.StringType,
+			},
 			"recommended_format": RecommendedFormatType{
 				basetypes.ObjectType{
 					AttrTypes: RecommendedFormatValue{}.AttributeTypes(ctx),
@@ -1485,6 +1586,9 @@ func (v DataExportValue) ToObjectValue(ctx context.Context) (basetypes.ObjectVal
 	attributeTypes := map[string]attr.Type{
 		"output_type": basetypes.StringType{},
 		"overwrite":   basetypes.StringType{},
+		"recommended_columns": basetypes.ListType{
+			ElemType: types.StringType,
+		},
 		"recommended_format": RecommendedFormatType{
 			basetypes.ObjectType{
 				AttrTypes: RecommendedFormatValue{}.AttributeTypes(ctx),
@@ -1517,6 +1621,7 @@ func (v DataExportValue) ToObjectValue(ctx context.Context) (basetypes.ObjectVal
 		map[string]attr.Value{
 			"output_type":              v.OutputType,
 			"overwrite":                v.Overwrite,
+			"recommended_columns":      recommendedColumnsVal,
 			"recommended_format":       recommendedFormat,
 			"refresh_cadence":          v.RefreshCadence,
 			"required_columns":         requiredColumnsVal,
@@ -1549,6 +1654,10 @@ func (v DataExportValue) Equal(o attr.Value) bool {
 	}
 
 	if !v.Overwrite.Equal(other.Overwrite) {
+		return false
+	}
+
+	if !v.RecommendedColumns.Equal(other.RecommendedColumns) {
 		return false
 	}
 
@@ -1595,6 +1704,9 @@ func (v DataExportValue) AttributeTypes(ctx context.Context) map[string]attr.Typ
 	return map[string]attr.Type{
 		"output_type": basetypes.StringType{},
 		"overwrite":   basetypes.StringType{},
+		"recommended_columns": basetypes.ListType{
+			ElemType: types.StringType,
+		},
 		"recommended_format": RecommendedFormatType{
 			basetypes.ObjectType{
 				AttrTypes: RecommendedFormatValue{}.AttributeTypes(ctx),

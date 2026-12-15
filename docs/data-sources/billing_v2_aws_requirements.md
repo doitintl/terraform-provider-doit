@@ -5,7 +5,7 @@ subcategory: ""
 description: |-
   Resolves what DoiT needs in an AWS management (payer) account to onboard its billing without the CloudFormation stack (onboarding API v2): the IAM role to create with its path and description, the external ID and trust policy of the role, the customer managed policies to attach to it, scoped to account_id and s3_bucket, and the CUR 2.0 Data Export configuration, bucket encryption and bucket policy DoiT expects (export). The output is the same for the same inputs, and the read has no side effects.
   With the aws provider, in this order:
-  Create the role and policies (aws_iam_role, aws_iam_policy, aws_iam_role_policy_attachment).Configure s3_bucket with SSE-S3 encryption (aws_s3_bucket_server_side_encryption_configuration) and the bucket policy of export.data_export (aws_s3_bucket_policy).Create the Data Export (aws_bcmdataexports_export) as export.data_export describes it.Create the billing account (doit_billing_v2_aws_account).
+  Create the role and policies (aws_iam_role, aws_iam_policy, aws_iam_role_policy_attachment).Configure s3_bucket with SSE-S3 encryption (aws_s3_bucket_server_side_encryption_configuration) and the bucket policy of export.data_export (aws_s3_bucket_policy).Create the Data Export (aws_bcmdataexports_export) as export.data_export describes it, selecting export.data_export.recommended_columns.Create the billing account (doit_billing_v2_aws_account).
   export describes a CUR 2.0 Data Export only. An account can still use a legacy Cost and Usage Report (CUR 1.0), but this data source does not describe one.
 ---
 
@@ -17,7 +17,7 @@ With the `aws` provider, in this order:
 
 1. Create the role and policies (`aws_iam_role`, `aws_iam_policy`, `aws_iam_role_policy_attachment`).
 2. Configure `s3_bucket` with SSE-S3 encryption (`aws_s3_bucket_server_side_encryption_configuration`) and the bucket policy of `export.data_export` (`aws_s3_bucket_policy`).
-3. Create the Data Export (`aws_bcmdataexports_export`) as `export.data_export` describes it.
+3. Create the Data Export (`aws_bcmdataexports_export`) as `export.data_export` describes it, selecting `export.data_export.recommended_columns`.
 4. Create the billing account (`doit_billing_v2_aws_account`).
 
 `export` describes a CUR 2.0 Data Export only. An account can still use a legacy Cost and Usage Report (CUR 1.0), but this data source does not describe one.
@@ -59,9 +59,10 @@ resource "aws_iam_role_policy_attachment" "doit_billing" {
   policy_arn = each.value.arn
 }
 
-# The columns the Data Export must select, at least.
-output "required_columns" {
-  value = data.doit_billing_v2_aws_requirements.this.export.data_export.required_columns
+# The columns to select in the Data Export query. They include
+# export.data_export.required_columns, the minimum DoiT needs to find the export.
+output "recommended_columns" {
+  value = data.doit_billing_v2_aws_requirements.this.export.data_export.recommended_columns
 }
 
 output "prerequisites" {
@@ -105,7 +106,7 @@ Optional:
 
 Read-Only:
 
-- `data_export` (Attributes) Data Export (CUR 2.0) configuration for `aws_bcmdataexports_export`. DoiT enforces only `supported_formats` and `required_columns`; the other values are recommendations. (see [below for nested schema](#nestedatt--export--data_export))
+- `data_export` (Attributes) Data Export (CUR 2.0) configuration for `aws_bcmdataexports_export`. DoiT enforces only `supported_formats` and `required_columns`; the other values, `recommended_columns` among them, are recommendations. (see [below for nested schema](#nestedatt--export--data_export))
 - `default_version` (String) Export version DoiT expects by default: `2.0`, a CUR 2.0 Data Export.
 - `s3encryption` (String) Server-side encryption `s3_bucket` must use, the `sse_algorithm` of `aws_s3_bucket_server_side_encryption_configuration`: `AES256` (SSE-S3), not a customer managed KMS key.
 
@@ -116,9 +117,10 @@ Read-Only:
 
 - `output_type` (String) Recommended `output_type` of `s3_output_configurations`.
 - `overwrite` (String) Recommended `overwrite` of `s3_output_configurations`.
+- `recommended_columns` (List of String) Columns to select in the `query_statement` of `aws_bcmdataexports_export`: DoiT's standard CUR 2.0 column set, sorted by name. It includes every column of `required_columns`. `line_item_resource_id`, the `capacity_reservation_*` columns and `line_item_iam_principal` exist only when `INCLUDE_RESOURCES`, `INCLUDE_CAPACITY_RESERVATION_DATA` and `INCLUDE_IAM_PRINCIPAL_DATA` are `"TRUE"`, as `table_configurations` recommends. The order does not matter to DoiT. When the list changes, updating the query of an export billing is already active with is safe: DoiT reads each column beyond `required_columns` only when the export has it.
 - `recommended_format` (Attributes) File format and compression pair DoiT recommends. (see [below for nested schema](#nestedatt--export--data_export--recommended_format))
 - `refresh_cadence` (String) Recommended `frequency` of `refresh_cadence`.
-- `required_columns` (List of String) Columns the export's `SELECT` list must include, at least. DoiT finds the export only when it includes all of them; more columns are allowed.
+- `required_columns` (List of String) Columns the export's `SELECT` list must include, at least. DoiT finds the export only when it includes all of them; more columns are allowed. They are only the minimum: an export that selects no more than these lacks the resource IDs, the amortized Reserved Instance and Savings Plans costs and the on-demand pricing in Cloud Analytics. Select `recommended_columns` instead.
 - `s3bucket_policy_document` (String) Bucket policy that lets AWS Data Exports write to `s3_bucket`, as a compact JSON string, scoped to `account_id` and the bucket. For a new bucket, use it as the `policy` of `aws_s3_bucket_policy` as it is. For a bucket that already has a policy, merge its `Statement` into that policy rather than replacing it.
 - `supported_formats` (Attributes List) File format and compression pairs DoiT can read. DoiT finds the export only with one of these pairs. (see [below for nested schema](#nestedatt--export--data_export--supported_formats))
 - `table` (String) Source table of the export, the table to select from in the `query_statement` of `aws_bcmdataexports_export`.

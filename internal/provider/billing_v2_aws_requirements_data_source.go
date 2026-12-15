@@ -68,7 +68,7 @@ func (d *billingV2AwsRequirementsDataSource) Schema(ctx context.Context, _ datas
 		"1. Create the role and policies (`aws_iam_role`, `aws_iam_policy`, `aws_iam_role_policy_attachment`).\n" +
 		"2. Configure `s3_bucket` with SSE-S3 encryption (`aws_s3_bucket_server_side_encryption_configuration`) " +
 		"and the bucket policy of `export.data_export` (`aws_s3_bucket_policy`).\n" +
-		"3. Create the Data Export (`aws_bcmdataexports_export`) as `export.data_export` describes it.\n" +
+		"3. Create the Data Export (`aws_bcmdataexports_export`) as `export.data_export` describes it, selecting `export.data_export.recommended_columns`.\n" +
 		"4. Create the billing account (`doit_billing_v2_aws_account`).\n\n" +
 		"`export` describes a CUR 2.0 Data Export only. An account can still use a legacy Cost and Usage Report (CUR 1.0), " +
 		"but this data source does not describe one."
@@ -180,7 +180,15 @@ func setBillingV2AwsRequirementsExportDescriptions(attributes map[string]schema.
 		"table_configurations": "Recommended table configuration of `table`, for `table_configurations` of `aws_bcmdataexports_export`. " +
 			"It holds only the keys DoiT recommends a value for, not every key the table accepts.",
 		"required_columns": "Columns the export's `SELECT` list must include, at least. " +
-			"DoiT finds the export only when it includes all of them; more columns are allowed.",
+			"DoiT finds the export only when it includes all of them; more columns are allowed. " +
+			"They are only the minimum: an export that selects no more than these lacks the resource IDs, " +
+			"the amortized Reserved Instance and Savings Plans costs and the on-demand pricing in Cloud Analytics. Select `recommended_columns` instead.",
+		"recommended_columns": "Columns to select in the `query_statement` of `aws_bcmdataexports_export`: DoiT's standard CUR 2.0 column set, sorted by name. " +
+			"It includes every column of `required_columns`. " +
+			"`line_item_resource_id`, the `capacity_reservation_*` columns and `line_item_iam_principal` exist only when " +
+			"`INCLUDE_RESOURCES`, `INCLUDE_CAPACITY_RESERVATION_DATA` and `INCLUDE_IAM_PRINCIPAL_DATA` are `\"TRUE\"`, as `table_configurations` recommends. " +
+			"The order does not matter to DoiT. When the list changes, updating the query of an export billing is already active with is safe: " +
+			"DoiT reads each column beyond `required_columns` only when the export has it.",
 		"s3bucket_policy_document": "Bucket policy that lets AWS Data Exports write to `s3_bucket`, as a compact JSON string, scoped to `account_id` and the bucket. " +
 			"For a new bucket, use it as the `policy` of `aws_s3_bucket_policy` as it is. " +
 			"For a bucket that already has a policy, merge its `Statement` into that policy rather than replacing it.",
@@ -192,7 +200,7 @@ func setBillingV2AwsRequirementsExportDescriptions(attributes map[string]schema.
 		"s3encryption": "Server-side encryption `s3_bucket` must use, the `sse_algorithm` of `aws_s3_bucket_server_side_encryption_configuration`: " +
 			"`AES256` (SSE-S3), not a customer managed KMS key.",
 		"data_export": "Data Export (CUR 2.0) configuration for `aws_bcmdataexports_export`. " +
-			"DoiT enforces only `supported_formats` and `required_columns`; the other values are recommendations.",
+			"DoiT enforces only `supported_formats` and `required_columns`; the other values, `recommended_columns` among them, are recommendations.",
 	})
 	attributes["export"] = export
 }

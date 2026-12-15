@@ -156,6 +156,10 @@ func (r *billingV2AwsAccountResource) Schema(ctx context.Context, _ resource.Sch
 		})
 		s.Attributes["stack"] = stack
 	}
+	if exports, ok := s.Attributes["exports"].(schema.SingleNestedAttribute); ok {
+		setAttributeDescriptions(exports.Attributes, billingV2AwsExportsDescriptions)
+		s.Attributes["exports"] = exports
+	}
 
 	s.Attributes["timeouts"] = timeouts.Attributes(ctx, timeouts.Opts{
 		Create: true,

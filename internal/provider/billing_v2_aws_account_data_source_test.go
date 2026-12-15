@@ -38,12 +38,17 @@ data "doit_billing_v2_aws_accounts" "all" {
 		statecheck.ExpectKnownValue(testBillingV2AwsDataSourceAddr, tfjsonpath.New("state"), knownvalue.StringExact("active")),
 		statecheck.ExpectKnownValue(testBillingV2AwsDataSourceAddr, tfjsonpath.New("next"), knownvalue.Null()),
 		statecheck.ExpectKnownValue(testBillingV2AwsDataSourceAddr, tfjsonpath.New("errors"), knownvalue.ListExact([]knownvalue.Check{})),
+		// An active account has no invalid exports.
+		statecheck.ExpectKnownValue(testBillingV2AwsDataSourceAddr, tfjsonpath.New("exports").AtMapKey("invalid_items"), knownvalue.ListExact([]knownvalue.Check{})),
 		statecheck.ExpectKnownValue(testBillingV2AwsListDataSourceAddr, tfjsonpath.New("items"),
 			anyListElement{knownvalue.ObjectPartial(map[string]knownvalue.Check{
 				"id":                knownvalue.StringExact(accountID),
 				"account_id":        knownvalue.StringExact(accountID),
 				"state":             knownvalue.StringExact("active"),
 				"ready_to_activate": knownvalue.Bool(true),
+				"exports": knownvalue.ObjectPartial(map[string]knownvalue.Check{
+					"invalid_items": knownvalue.ListExact([]knownvalue.Check{}),
+				}),
 			})}),
 		statecheck.ExpectKnownValue(testBillingV2AwsListDataSourceAddr, tfjsonpath.New("page_token"), knownvalue.Null()),
 		statecheck.ExpectKnownValue(testBillingV2AwsListDataSourceAddr, tfjsonpath.New("max_results"), knownvalue.Null()),

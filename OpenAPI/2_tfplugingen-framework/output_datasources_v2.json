@@ -89,6 +89,78 @@
 							"computed_optional_required": "computed",
 							"attributes": [
 								{
+									"name": "invalid_items",
+									"list_nested": {
+										"computed_optional_required": "computed",
+										"nested_object": {
+											"attributes": [
+												{
+													"name": "bucket",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "format",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "granularity",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "id",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "Stable identifier of the export across discoveries."
+													}
+												},
+												{
+													"name": "name",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "The export's name in AWS."
+													}
+												},
+												{
+													"name": "path_prefix",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												},
+												{
+													"name": "selected",
+													"bool": {
+														"computed_optional_required": "computed",
+														"description": "True for the export billing is active with."
+													}
+												},
+												{
+													"name": "validation_errors",
+													"list": {
+														"computed_optional_required": "computed",
+														"element_type": {
+															"string": {}
+														},
+														"description": "Why the export doesn't meet DoiT's requirements; empty when it does."
+													}
+												},
+												{
+													"name": "version",
+													"string": {
+														"computed_optional_required": "computed"
+													}
+												}
+											]
+										},
+										"description": "Exports in the bucket that failed validation in a discovery that also found valid ones, each with its `validationErrors`. An export is in `items` or `invalidItems`, never both. A discovery that finds no valid export records its validation failures in `errors` instead. Empty once billing is active."
+									}
+								},
+								{
 									"name": "items",
 									"list_nested": {
 										"computed_optional_required": "computed",
@@ -382,6 +454,78 @@
 											"computed_optional_required": "computed",
 											"attributes": [
 												{
+													"name": "invalid_items",
+													"list_nested": {
+														"computed_optional_required": "computed",
+														"nested_object": {
+															"attributes": [
+																{
+																	"name": "bucket",
+																	"string": {
+																		"computed_optional_required": "computed"
+																	}
+																},
+																{
+																	"name": "format",
+																	"string": {
+																		"computed_optional_required": "computed"
+																	}
+																},
+																{
+																	"name": "granularity",
+																	"string": {
+																		"computed_optional_required": "computed"
+																	}
+																},
+																{
+																	"name": "id",
+																	"string": {
+																		"computed_optional_required": "computed",
+																		"description": "Stable identifier of the export across discoveries."
+																	}
+																},
+																{
+																	"name": "name",
+																	"string": {
+																		"computed_optional_required": "computed",
+																		"description": "The export's name in AWS."
+																	}
+																},
+																{
+																	"name": "path_prefix",
+																	"string": {
+																		"computed_optional_required": "computed"
+																	}
+																},
+																{
+																	"name": "selected",
+																	"bool": {
+																		"computed_optional_required": "computed",
+																		"description": "True for the export billing is active with."
+																	}
+																},
+																{
+																	"name": "validation_errors",
+																	"list": {
+																		"computed_optional_required": "computed",
+																		"element_type": {
+																			"string": {}
+																		},
+																		"description": "Why the export doesn't meet DoiT's requirements; empty when it does."
+																	}
+																},
+																{
+																	"name": "version",
+																	"string": {
+																		"computed_optional_required": "computed"
+																	}
+																}
+															]
+														},
+														"description": "Exports in the bucket that failed validation in a discovery that also found valid ones, each with its `validationErrors`. An export is in `items` or `invalidItems`, never both. A discovery that finds no valid export records its validation failures in `errors` instead. Empty once billing is active."
+													}
+												},
+												{
 													"name": "items",
 													"list_nested": {
 														"computed_optional_required": "computed",
@@ -608,6 +752,16 @@
 												}
 											},
 											{
+												"name": "recommended_columns",
+												"list": {
+													"computed_optional_required": "computed",
+													"element_type": {
+														"string": {}
+													},
+													"description": "CUR 2.0 column names to select in the export query on `table`, sorted by name. Includes every column in `requiredColumns`, plus the resource IDs, amortized Reserved Instance and Savings Plans costs and on-demand pricing Cloud Analytics needs. The list assumes the recommended `tableConfigurations`: `line_item_resource_id`, the `capacity_reservation_*` columns and `line_item_iam_principal` exist only when `INCLUDE_RESOURCES`, `INCLUDE_CAPACITY_RESERVATION_DATA` and `INCLUDE_IAM_PRINCIPAL_DATA` are `\"TRUE\"`. Column order doesn't matter to DoiT, and updating the query of an export billing is already active with when this list changes is safe: DoiT reads each column beyond `requiredColumns` only when the export has it."
+												}
+											},
+											{
 												"name": "recommended_format",
 												"single_nested": {
 													"computed_optional_required": "computed",
@@ -697,7 +851,7 @@
 												}
 											}
 										],
-										"description": "Recommended AWS Billing and Cost Management Data Exports (CUR 2.0) configuration. Discovery validates `supportedFormats` and `requiredColumns`; the other fields are recommended values."
+										"description": "Recommended AWS Billing and Cost Management Data Exports (CUR 2.0) configuration. Discovery validates `supportedFormats` and `requiredColumns`; the other fields, `recommendedColumns` among them, are recommended values."
 									}
 								},
 								{

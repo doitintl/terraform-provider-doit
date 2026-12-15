@@ -1798,7 +1798,7 @@ type AwsBillingActivationFailedAllOf1DetailsItem struct {
 	// Examples: exportName
 	Field *string `json:"field,omitempty"`
 
-	// Issue Why billing wasn't activated: the error type the step recorded, such as `role_not_assumable`, `insufficient_permissions`, `stack_account_mismatch`, `linked_account` or `general` (for example no export in the bucket meeting the requirements, at `export_refresh`); `export_not_found` when the named export isn't among the discovered ones; or `not_activated` when discovery found the export but didn't activate it. The list is open; handle values you don't recognise.
+	// Issue Why billing wasn't activated: the error type the step recorded, such as `role_not_assumable`, `insufficient_permissions`, `stack_account_mismatch`, `linked_account` or `general` (for example no export in the bucket meeting the requirements, at `export_refresh`); `export_not_found` when the named export isn't among the valid discovered ones (the problem's `detail` gives its validation failures when it failed validation); or `not_activated` when discovery found the export but didn't activate it. The list is open; handle values you don't recognise.
 	//
 	// Examples: role_not_assumable
 	Issue string `json:"issue"`
@@ -1889,7 +1889,7 @@ type AwsBillingConflictAllOf1DetailsItem struct {
 	AdditionalProperties map[string]any `json:"-"`
 }
 
-// AwsBillingDataExportConfig Recommended AWS Billing and Cost Management Data Exports (CUR 2.0) configuration. Discovery validates `supportedFormats` and `requiredColumns`; the other fields are recommended values.
+// AwsBillingDataExportConfig Recommended AWS Billing and Cost Management Data Exports (CUR 2.0) configuration. Discovery validates `supportedFormats` and `requiredColumns`; the other fields, `recommendedColumns` among them, are recommended values.
 type AwsBillingDataExportConfig struct {
 	// OutputType Recommended S3 output type for the Data Export.
 	//
@@ -1901,6 +1901,11 @@ type AwsBillingDataExportConfig struct {
 	// Examples: OVERWRITE_REPORT
 	Overwrite string `json:"overwrite"`
 
+	// RecommendedColumns CUR 2.0 column names to select in the export query on `table`, sorted by name. Includes every column in `requiredColumns`, plus the resource IDs, amortized Reserved Instance and Savings Plans costs and on-demand pricing Cloud Analytics needs. The list assumes the recommended `tableConfigurations`: `line_item_resource_id`, the `capacity_reservation_*` columns and `line_item_iam_principal` exist only when `INCLUDE_RESOURCES`, `INCLUDE_CAPACITY_RESERVATION_DATA` and `INCLUDE_IAM_PRINCIPAL_DATA` are `"TRUE"`. Column order doesn't matter to DoiT, and updating the query of an export billing is already active with when this list changes is safe: DoiT reads each column beyond `requiredColumns` only when the export has it.
+	//
+	// Examples: ["bill_bill_type","identity_line_item_id","line_item_product_code","line_item_resource_id","line_item_usage_account_id","pricing_public_on_demand_cost","savings_plan_savings_plan_effective_cost","tags"]
+	RecommendedColumns []string `json:"recommendedColumns"`
+
 	// RecommendedFormat Supported billing export file format and matching compression pair.
 	RecommendedFormat *AwsBillingExportFormat `json:"recommendedFormat,omitempty"`
 
@@ -1911,7 +1916,7 @@ type AwsBillingDataExportConfig struct {
 
 	// RequiredColumns Minimum CUR 2.0 column names that must be present in the export query `SELECT` list.
 	//
-	// Examples: ["line_item_usage_account_id","line_item_product_code","tags"]
+	// Examples: ["line_item_usage_account_id","line_item_product_code","identity_line_item_id","tags"]
 	RequiredColumns []string `json:"requiredColumns"`
 
 	// S3BucketPolicyDocument Compact canonical S3 bucket policy JSON granting `bcm-data-exports.amazonaws.com` delivery access scoped to the account and bucket. Merge its `Statement` into an existing bucket policy rather than replacing it.
@@ -1988,7 +1993,7 @@ type AwsBillingExportFormat struct {
 
 // AwsBillingExportRequirements Recommended CUR 2.0 Data Export settings and delivery requirements for the destination S3 bucket.
 type AwsBillingExportRequirements struct {
-	// DataExport Recommended AWS Billing and Cost Management Data Exports (CUR 2.0) configuration. Discovery validates `supportedFormats` and `requiredColumns`; the other fields are recommended values.
+	// DataExport Recommended AWS Billing and Cost Management Data Exports (CUR 2.0) configuration. Discovery validates `supportedFormats` and `requiredColumns`; the other fields, `recommendedColumns` among them, are recommended values.
 	DataExport *AwsBillingDataExportConfig `json:"dataExport,omitempty"`
 
 	// DefaultVersion Default billing export version.
@@ -2004,7 +2009,9 @@ type AwsBillingExportRequirements struct {
 
 // AwsBillingExports The exports the last discovery found in the account's bucket; absent before the first discovery.
 type AwsBillingExports struct {
-	Items []AwsBillingExport `json:"items"`
+	// InvalidItems Exports in the bucket that failed validation in a discovery that also found valid ones, each with its `validationErrors`. An export is in `items` or `invalidItems`, never both. A discovery that finds no valid export records its validation failures in `errors` instead. Empty once billing is active.
+	InvalidItems []AwsBillingExport `json:"invalidItems"`
+	Items        []AwsBillingExport `json:"items"`
 
 	// State Examples: valid
 	State AwsBillingExportsState `json:"state"`
@@ -2214,7 +2221,7 @@ type AwsBillingRequirementsResponse struct {
 
 	// Prerequisites Ordered setup steps to complete in AWS before creating the account with `readyToActivate`.
 	//
-	// Examples: ["Create the IAM role doitintl_cmp at path / with trustPolicyDocument in the AWS Organizations management (payer) account, and create and attach each policy in policies as a customer managed policy of the same name and path.","Configure s3Bucket with SSE-S3 (AES256) encryption (not a customer-managed KMS key) and apply export.dataExport.s3BucketPolicyDocument, merging its Statement into any existing bucket policy so existing statements are not overwritten.","Create a Data Export (2.0) writing to s3Bucket matching export.dataExport (selecting all requiredColumns), then create the account with exportName and readyToActivate set to true."]
+	// Examples: ["Create the IAM role doitintl_cmp at path / with trustPolicyDocument in the AWS Organizations management (payer) account, and create and attach each policy in policies as a customer managed policy of the same name and path.","Configure s3Bucket with SSE-S3 (AES256) encryption (not a customer-managed KMS key) and apply export.dataExport.s3BucketPolicyDocument, merging its Statement into any existing bucket policy so existing statements are not overwritten.","Create a Data Export (2.0) writing to s3Bucket matching export.dataExport (selecting recommendedColumns, which include every column in requiredColumns), then create the account with exportName and readyToActivate set to true."]
 	Prerequisites []string `json:"prerequisites"`
 
 	// RoleDescription Description to set on the IAM role.
@@ -8198,7 +8205,12 @@ type ClientInterface interface {
 	// without the named export reads `activation_failed` with an
 	// `export_not_found` error naming the exports found, and
 	// `next: fix_export`: create the export in AWS or change the name with
-	// `PATCH`, and the next discovery activates it.
+	// `PATCH`, and the next discovery activates it. When the named export is
+	// in the bucket but fails validation while other exports there are
+	// valid, the `export_not_found` error gives its validation errors
+	// instead and the export is listed in `exports.invalidItems`: fix it in
+	// AWS against its `validationErrors`, and the next discovery activates
+	// it.
 	//
 	// With `readyToActivate: true` (requires `exportName`), no stack is
 	// deployed: the caller has already created, for example with Terraform,
@@ -8220,7 +8232,9 @@ type ClientInterface interface {
 	// discovery fails (for example `role_not_assumable`, or `general` at
 	// `export_refresh` when no export in the bucket meets the requirements,
 	// with the validation failures in `detail`), and `export_not_found`
-	// when the named export isn't among the discovered ones. Fix
+	// when the named export isn't among the valid discovered ones (with its
+	// validation failures in the problem's `detail` when the bucket also
+	// holds valid exports). Fix
 	// the cause in AWS and repeat the create with a new `Idempotency-Key`:
 	// a failed response is replayed for the same key. Until billing is
 	// active, the repeat may also correct `s3Bucket` or the export, since a
@@ -8283,7 +8297,12 @@ type ClientInterface interface {
 	// without the named export reads `activation_failed` with an
 	// `export_not_found` error naming the exports found, and
 	// `next: fix_export`: create the export in AWS or change the name with
-	// `PATCH`, and the next discovery activates it.
+	// `PATCH`, and the next discovery activates it. When the named export is
+	// in the bucket but fails validation while other exports there are
+	// valid, the `export_not_found` error gives its validation errors
+	// instead and the export is listed in `exports.invalidItems`: fix it in
+	// AWS against its `validationErrors`, and the next discovery activates
+	// it.
 	//
 	// With `readyToActivate: true` (requires `exportName`), no stack is
 	// deployed: the caller has already created, for example with Terraform,
@@ -8305,7 +8324,9 @@ type ClientInterface interface {
 	// discovery fails (for example `role_not_assumable`, or `general` at
 	// `export_refresh` when no export in the bucket meets the requirements,
 	// with the validation failures in `detail`), and `export_not_found`
-	// when the named export isn't among the discovered ones. Fix
+	// when the named export isn't among the valid discovered ones (with its
+	// validation failures in the problem's `detail` when the bucket also
+	// holds valid exports). Fix
 	// the cause in AWS and repeat the create with a new `Idempotency-Key`:
 	// a failed response is replayed for the same key. Until billing is
 	// active, the repeat may also correct `s3Bucket` or the export, since a
@@ -9092,7 +9113,12 @@ func (c *Client) ListAwsBillingAccounts(ctx context.Context, params *ListAwsBill
 // without the named export reads `activation_failed` with an
 // `export_not_found` error naming the exports found, and
 // `next: fix_export`: create the export in AWS or change the name with
-// `PATCH`, and the next discovery activates it.
+// `PATCH`, and the next discovery activates it. When the named export is
+// in the bucket but fails validation while other exports there are
+// valid, the `export_not_found` error gives its validation errors
+// instead and the export is listed in `exports.invalidItems`: fix it in
+// AWS against its `validationErrors`, and the next discovery activates
+// it.
 //
 // With `readyToActivate: true` (requires `exportName`), no stack is
 // deployed: the caller has already created, for example with Terraform,
@@ -9114,7 +9140,9 @@ func (c *Client) ListAwsBillingAccounts(ctx context.Context, params *ListAwsBill
 // discovery fails (for example `role_not_assumable`, or `general` at
 // `export_refresh` when no export in the bucket meets the requirements,
 // with the validation failures in `detail`), and `export_not_found`
-// when the named export isn't among the discovered ones. Fix
+// when the named export isn't among the valid discovered ones (with its
+// validation failures in the problem's `detail` when the bucket also
+// holds valid exports). Fix
 // the cause in AWS and repeat the create with a new `Idempotency-Key`:
 // a failed response is replayed for the same key. Until billing is
 // active, the repeat may also correct `s3Bucket` or the export, since a
@@ -9187,7 +9215,12 @@ func (c *Client) CreateAwsBillingAccountWithBody(ctx context.Context, params *Cr
 // without the named export reads `activation_failed` with an
 // `export_not_found` error naming the exports found, and
 // `next: fix_export`: create the export in AWS or change the name with
-// `PATCH`, and the next discovery activates it.
+// `PATCH`, and the next discovery activates it. When the named export is
+// in the bucket but fails validation while other exports there are
+// valid, the `export_not_found` error gives its validation errors
+// instead and the export is listed in `exports.invalidItems`: fix it in
+// AWS against its `validationErrors`, and the next discovery activates
+// it.
 //
 // With `readyToActivate: true` (requires `exportName`), no stack is
 // deployed: the caller has already created, for example with Terraform,
@@ -9209,7 +9242,9 @@ func (c *Client) CreateAwsBillingAccountWithBody(ctx context.Context, params *Cr
 // discovery fails (for example `role_not_assumable`, or `general` at
 // `export_refresh` when no export in the bucket meets the requirements,
 // with the validation failures in `detail`), and `export_not_found`
-// when the named export isn't among the discovered ones. Fix
+// when the named export isn't among the valid discovered ones (with its
+// validation failures in the problem's `detail` when the bucket also
+// holds valid exports). Fix
 // the cause in AWS and repeat the create with a new `Idempotency-Key`:
 // a failed response is replayed for the same key. Until billing is
 // active, the repeat may also correct `s3Bucket` or the export, since a
@@ -13301,7 +13336,12 @@ type ClientWithResponsesInterface interface {
 	// without the named export reads `activation_failed` with an
 	// `export_not_found` error naming the exports found, and
 	// `next: fix_export`: create the export in AWS or change the name with
-	// `PATCH`, and the next discovery activates it.
+	// `PATCH`, and the next discovery activates it. When the named export is
+	// in the bucket but fails validation while other exports there are
+	// valid, the `export_not_found` error gives its validation errors
+	// instead and the export is listed in `exports.invalidItems`: fix it in
+	// AWS against its `validationErrors`, and the next discovery activates
+	// it.
 	//
 	// With `readyToActivate: true` (requires `exportName`), no stack is
 	// deployed: the caller has already created, for example with Terraform,
@@ -13323,7 +13363,9 @@ type ClientWithResponsesInterface interface {
 	// discovery fails (for example `role_not_assumable`, or `general` at
 	// `export_refresh` when no export in the bucket meets the requirements,
 	// with the validation failures in `detail`), and `export_not_found`
-	// when the named export isn't among the discovered ones. Fix
+	// when the named export isn't among the valid discovered ones (with its
+	// validation failures in the problem's `detail` when the bucket also
+	// holds valid exports). Fix
 	// the cause in AWS and repeat the create with a new `Idempotency-Key`:
 	// a failed response is replayed for the same key. Until billing is
 	// active, the repeat may also correct `s3Bucket` or the export, since a
@@ -13386,7 +13428,12 @@ type ClientWithResponsesInterface interface {
 	// without the named export reads `activation_failed` with an
 	// `export_not_found` error naming the exports found, and
 	// `next: fix_export`: create the export in AWS or change the name with
-	// `PATCH`, and the next discovery activates it.
+	// `PATCH`, and the next discovery activates it. When the named export is
+	// in the bucket but fails validation while other exports there are
+	// valid, the `export_not_found` error gives its validation errors
+	// instead and the export is listed in `exports.invalidItems`: fix it in
+	// AWS against its `validationErrors`, and the next discovery activates
+	// it.
 	//
 	// With `readyToActivate: true` (requires `exportName`), no stack is
 	// deployed: the caller has already created, for example with Terraform,
@@ -13408,7 +13455,9 @@ type ClientWithResponsesInterface interface {
 	// discovery fails (for example `role_not_assumable`, or `general` at
 	// `export_refresh` when no export in the bucket meets the requirements,
 	// with the validation failures in `detail`), and `export_not_found`
-	// when the named export isn't among the discovered ones. Fix
+	// when the named export isn't among the valid discovered ones (with its
+	// validation failures in the problem's `detail` when the bucket also
+	// holds valid exports). Fix
 	// the cause in AWS and repeat the create with a new `Idempotency-Key`:
 	// a failed response is replayed for the same key. Until billing is
 	// active, the repeat may also correct `s3Bucket` or the export, since a
@@ -21633,7 +21682,12 @@ func (c *ClientWithResponses) ListAwsBillingAccountsWithResponse(ctx context.Con
 // without the named export reads `activation_failed` with an
 // `export_not_found` error naming the exports found, and
 // `next: fix_export`: create the export in AWS or change the name with
-// `PATCH`, and the next discovery activates it.
+// `PATCH`, and the next discovery activates it. When the named export is
+// in the bucket but fails validation while other exports there are
+// valid, the `export_not_found` error gives its validation errors
+// instead and the export is listed in `exports.invalidItems`: fix it in
+// AWS against its `validationErrors`, and the next discovery activates
+// it.
 //
 // With `readyToActivate: true` (requires `exportName`), no stack is
 // deployed: the caller has already created, for example with Terraform,
@@ -21655,7 +21709,9 @@ func (c *ClientWithResponses) ListAwsBillingAccountsWithResponse(ctx context.Con
 // discovery fails (for example `role_not_assumable`, or `general` at
 // `export_refresh` when no export in the bucket meets the requirements,
 // with the validation failures in `detail`), and `export_not_found`
-// when the named export isn't among the discovered ones. Fix
+// when the named export isn't among the valid discovered ones (with its
+// validation failures in the problem's `detail` when the bucket also
+// holds valid exports). Fix
 // the cause in AWS and repeat the create with a new `Idempotency-Key`:
 // a failed response is replayed for the same key. Until billing is
 // active, the repeat may also correct `s3Bucket` or the export, since a
@@ -21724,7 +21780,12 @@ func (c *ClientWithResponses) CreateAwsBillingAccountWithBodyWithResponse(ctx co
 // without the named export reads `activation_failed` with an
 // `export_not_found` error naming the exports found, and
 // `next: fix_export`: create the export in AWS or change the name with
-// `PATCH`, and the next discovery activates it.
+// `PATCH`, and the next discovery activates it. When the named export is
+// in the bucket but fails validation while other exports there are
+// valid, the `export_not_found` error gives its validation errors
+// instead and the export is listed in `exports.invalidItems`: fix it in
+// AWS against its `validationErrors`, and the next discovery activates
+// it.
 //
 // With `readyToActivate: true` (requires `exportName`), no stack is
 // deployed: the caller has already created, for example with Terraform,
@@ -21746,7 +21807,9 @@ func (c *ClientWithResponses) CreateAwsBillingAccountWithBodyWithResponse(ctx co
 // discovery fails (for example `role_not_assumable`, or `general` at
 // `export_refresh` when no export in the bucket meets the requirements,
 // with the validation failures in `detail`), and `export_not_found`
-// when the named export isn't among the discovered ones. Fix
+// when the named export isn't among the valid discovered ones (with its
+// validation failures in the problem's `detail` when the bucket also
+// holds valid exports). Fix
 // the cause in AWS and repeat the create with a new `Idempotency-Key`:
 // a failed response is replayed for the same key. Until billing is
 // active, the repeat may also correct `s3Bucket` or the export, since a

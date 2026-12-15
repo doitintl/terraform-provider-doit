@@ -47,7 +47,7 @@ func testBillingAwsActiveJSON(etag string, withActivation bool) string {
   "readyToActivate": true, "state": "active", "next": null,
   "stack": {"state": "skipped", "updateTime": "2026-12-10T08:53:32.346293Z", "templateUrl": "", "stackName": "", "region": "", "roleName": "", "parameters": {}},
   "exports": {"state": "valid", "items": [{"id": "ff743ce7f2e43fe4", "name": "` + testBillingAwsExport + `", "version": "2.0",
-    "bucket": "` + testBillingAwsBucket + `", "pathPrefix": "doit", "selected": true, "validationErrors": []}]},
+    "bucket": "` + testBillingAwsBucket + `", "pathPrefix": "doit", "selected": true, "validationErrors": []}], "invalidItems": []},
   "errors": [], "activateTime": "2026-12-10T08:53:32.346286Z"` + activation + `}`
 }
 
@@ -61,11 +61,33 @@ const testBillingAwsPendingJSON = `{"etag": "\"b1.p\"", "id": "078091753773", "a
     "stackName": "DoiTSaaSAddBillingOrg", "region": "us-east-1", "roleName": "doitintl_cmp", "parameters": {"CustomerId": "C1"}},
   "errors": [{"step": "export_discovery", "type": "role_not_assumable", "message": "m", "updateTime": "2026-12-10T08:00:00+02:00"}]}`
 
+// testBillingAwsDiscoveredJSON is an account whose discovery found a valid
+// export and an invalid one, before activation (doiteng/omni#75639).
+const testBillingAwsDiscoveredJSON = `{"etag": "\"b1.d\"", "id": "` + testBillingAwsAccountID + `", "accountId": "` + testBillingAwsAccountID + `",
+  "s3Bucket": "` + testBillingAwsBucket + `", "exportName": "minimal-export", "exportVersion": "2.0", "readyToActivate": true,
+  "state": "activation_failed", "next": "fix_export",
+  "exports": {"state": "valid",
+    "items": [{"id": "a1", "name": "` + testBillingAwsExport + `", "version": "2.0", "bucket": "` + testBillingAwsBucket + `",
+      "pathPrefix": "doit", "format": "PARQUET", "granularity": "HOURLY", "selected": false, "validationErrors": []}],
+    "invalidItems": [{"id": "b2", "name": "minimal-export", "version": "2.0", "bucket": "` + testBillingAwsBucket + `",
+      "pathPrefix": "minimal", "selected": false,
+      "validationErrors": ["Missing required columns in export query statement: identity_line_item_id"]}]},
+  "errors": []}`
+
 // testBillingAwsActivationFailed is the 422 of a create whose export is not
 // among the discovered ones, as the API returned it on 2026-12-10.
 const testBillingAwsActivationFailed = `{"type": "https://developer.doit.com/errors/onboarding.billing_activation_failed",
   "title": "Billing wasn't activated; the reason is in details", "status": 422,
   "detail": "export no-such-export (version 2.0) isn't among the account's discovered exports: doitintl-export (version 2.0)",
+  "code": "onboarding.billing_activation_failed", "retryable": false,
+  "details": [{"field": "exportName", "issue": "export_not_found", "step": "activation"}]}`
+
+// testBillingAwsActivationFailedInvalidExport is the 422 of a create whose
+// export is in the bucket but fails validation next to a valid one: detail
+// gives its validation errors (doiteng/omni#75639, billing_aws_ready_test.go).
+const testBillingAwsActivationFailedInvalidExport = `{"type": "https://developer.doit.com/errors/onboarding.billing_activation_failed",
+  "title": "Billing wasn't activated; the reason is in details", "status": 422,
+  "detail": "export minimal-export (version 2.0) failed validation: Missing required columns in export query statement: identity_line_item_id; the account's valid exports: doitintl-export (version 2.0)",
   "code": "onboarding.billing_activation_failed", "retryable": false,
   "details": [{"field": "exportName", "issue": "export_not_found", "step": "activation"}]}`
 
@@ -102,6 +124,28 @@ func testBillingAwsModel(ctx context.Context) billingV2AwsAccountResourceModel {
 
 func testBillingAwsErrorType(ctx context.Context) resource_billing_v2_aws_account.ErrorsType {
 	return resource_billing_v2_aws_account.ErrorsType{AttrTypes: resource_billing_v2_aws_account.ErrorsValue{}.AttributeTypes(ctx)}
+}
+
+func testBillingAwsItemType(ctx context.Context) resource_billing_v2_aws_account.ItemsType {
+	return resource_billing_v2_aws_account.ItemsType{AttrTypes: resource_billing_v2_aws_account.ItemsValue{}.AttributeTypes(ctx)}
+}
+
+func testBillingAwsInvalidItemType(ctx context.Context) resource_billing_v2_aws_account.InvalidItemsType {
+	return resource_billing_v2_aws_account.InvalidItemsType{AttrTypes: resource_billing_v2_aws_account.InvalidItemsValue{}.AttributeTypes(ctx)}
+}
+
+// testBillingAwsExportsJSON renders exports as JSON for exact comparison.
+func testBillingAwsExportsJSON(t *testing.T, v resource_billing_v2_aws_account.ExportsValue) string {
+	t.Helper()
+	raw, err := v.ToTerraformValue(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := json.MarshalIndent(testTerraformValueToAny(t, raw), "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }
 
 // testBillingAwsConfig is the configuration of a create: the inputs set,
@@ -369,10 +413,9 @@ func TestMapBillingV2AwsAccountToModel(t *testing.T) {
 			m.Exports = resource_billing_v2_aws_account.NewExportsValueMust(
 				resource_billing_v2_aws_account.ExportsValue{}.AttributeTypes(ctx),
 				map[string]attr.Value{
-					"items": types.ListValueMust(resource_billing_v2_aws_account.ItemsType{
-						AttrTypes: resource_billing_v2_aws_account.ItemsValue{}.AttributeTypes(ctx),
-					}, []attr.Value{item}),
-					"state": types.StringValue("valid"),
+					"items":         types.ListValueMust(testBillingAwsItemType(ctx), []attr.Value{item}),
+					"invalid_items": types.ListValueMust(testBillingAwsInvalidItemType(ctx), []attr.Value{}),
+					"state":         types.StringValue("valid"),
 				})
 			m.Errors = types.ListValueMust(testBillingAwsErrorType(ctx), []attr.Value{})
 			return m
@@ -381,6 +424,58 @@ func TestMapBillingV2AwsAccountToModel(t *testing.T) {
 			t.Errorf("state =\n%s\nwant\n%s", got, want)
 		}
 	})
+
+	// An export that failed validation next to a valid one is in
+	// invalid_items with its validation errors, not in items.
+	t.Run("invalid export next to a valid one", func(t *testing.T) {
+		got := testBillingAwsExportsJSON(t, testBillingAwsMapped(t, testBillingAwsDiscoveredJSON).Exports)
+		exportAttrs := func(id, name, prefix string, format, granularity types.String, validationErrors ...string) map[string]attr.Value {
+			errs := make([]attr.Value, 0, len(validationErrors))
+			for _, e := range validationErrors {
+				errs = append(errs, types.StringValue(e))
+			}
+			return map[string]attr.Value{
+				"bucket":            types.StringValue(testBillingAwsBucket),
+				"format":            format,
+				"granularity":       granularity,
+				"id":                types.StringValue(id),
+				"name":              types.StringValue(name),
+				"path_prefix":       types.StringValue(prefix),
+				"selected":          types.BoolValue(false),
+				"validation_errors": types.ListValueMust(types.StringType, errs),
+				"version":           types.StringValue("2.0"),
+			}
+		}
+		valid := resource_billing_v2_aws_account.NewItemsValueMust(resource_billing_v2_aws_account.ItemsValue{}.AttributeTypes(ctx),
+			exportAttrs("a1", testBillingAwsExport, "doit", types.StringValue("PARQUET"), types.StringValue("HOURLY")))
+		invalid := resource_billing_v2_aws_account.NewInvalidItemsValueMust(resource_billing_v2_aws_account.InvalidItemsValue{}.AttributeTypes(ctx),
+			exportAttrs("b2", "minimal-export", "minimal", types.StringNull(), types.StringNull(),
+				"Missing required columns in export query statement: identity_line_item_id"))
+		want := testBillingAwsExportsJSON(t, resource_billing_v2_aws_account.NewExportsValueMust(
+			resource_billing_v2_aws_account.ExportsValue{}.AttributeTypes(ctx),
+			map[string]attr.Value{
+				"items":         types.ListValueMust(testBillingAwsItemType(ctx), []attr.Value{valid}),
+				"invalid_items": types.ListValueMust(testBillingAwsInvalidItemType(ctx), []attr.Value{invalid}),
+				"state":         types.StringValue("valid"),
+			}))
+		if got != want {
+			t.Errorf("exports =\n%s\nwant\n%s", got, want)
+		}
+	})
+
+	// invalidItems is required in the spec; a response without it, or with
+	// null, maps to an empty list, which for_each can iterate.
+	for name, replacement := range map[string]string{"invalid items absent": ``, "invalid items null": `, "invalidItems": null`} {
+		t.Run(name, func(t *testing.T) {
+			m := testBillingAwsMapped(t, strings.Replace(testBillingAwsActiveJSON(`"b1.a"`, true), `, "invalidItems": []`, replacement, 1))
+			if l := m.Exports.InvalidItems; l.IsNull() || l.IsUnknown() || len(l.Elements()) != 0 {
+				t.Errorf("exports.invalid_items = %v, want an empty list", l)
+			}
+			if l := m.Exports.Items; len(l.Elements()) != 1 {
+				t.Errorf("exports.items = %v, want the valid export", l)
+			}
+		})
+	}
 
 	t.Run("console account waiting for its stack", func(t *testing.T) {
 		m := testBillingAwsMapped(t, testBillingAwsPendingJSON)
@@ -591,48 +686,65 @@ func TestBillingV2AwsAccountCreate(t *testing.T) {
 // A failed activation saves no state, so the next apply creates again, with a
 // new Idempotency-Key (the API replays the 422 for the same key).
 func TestBillingV2AwsAccountCreate_ActivationFailedSavesNoState(t *testing.T) {
-	ctx := t.Context()
-	rec := &testCCV2Server{}
-	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		rec.record(r)
-		if len(rec.all()) == 1 {
-			writeCCV2Response(w, http.StatusUnprocessableEntity, "application/problem+json", testBillingAwsActivationFailed)
-			return
-		}
-		writeCCV2Response(w, http.StatusCreated, "application/json", testBillingAwsActiveJSON(`"b1.a"`, true))
-	}))
-	r := newTestBillingAwsResource(t, server)
+	for _, tt := range []struct {
+		name string
+		body string
+		want []string // in the diagnostic's detail, next to the hint
+	}{
+		{"export not discovered", testBillingAwsActivationFailed,
+			[]string{"isn't among the account's discovered exports: doitintl-export (version 2.0)"}},
+		// The validation errors of the named export reach the user unchanged.
+		{"export failed validation next to a valid one", testBillingAwsActivationFailedInvalidExport,
+			[]string{"export minimal-export (version 2.0) failed validation: Missing required columns in export query statement: identity_line_item_id"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := t.Context()
+			rec := &testCCV2Server{}
+			server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				rec.record(r)
+				if len(rec.all()) == 1 {
+					writeCCV2Response(w, http.StatusUnprocessableEntity, "application/problem+json", tt.body)
+					return
+				}
+				writeCCV2Response(w, http.StatusCreated, "application/json", testBillingAwsActiveJSON(`"b1.a"`, true))
+			}))
+			r := newTestBillingAwsResource(t, server)
 
-	resp := &resource.CreateResponse{State: testBillingAwsEmptyState(t)}
-	r.Create(ctx, resource.CreateRequest{Plan: testBillingAwsPlan(t, testBillingAwsCreatePlan(ctx))}, resp)
-	if got := summaries(resp.Diagnostics); len(got) != 1 || got[0] != "Error: Error Creating AWS Billing Account" {
-		t.Fatalf("diagnostics = %v", got)
-	}
-	detail := resp.Diagnostics[0].Detail()
-	for _, want := range []string{"onboarding.billing_activation_failed", "exportName: export_not_found (step activation)", "nothing was saved in Terraform state"} {
-		if !strings.Contains(detail, want) {
-			t.Errorf("detail does not contain %q:\n%s", want, detail)
-		}
-	}
-	if strings.Contains(detail, "propagate") {
-		t.Errorf("detail has the IAM propagation hint for export_not_found:\n%s", detail)
-	}
-	if !resp.State.Raw.IsNull() {
-		t.Error("a failed create saved state")
-	}
+			resp := &resource.CreateResponse{State: testBillingAwsEmptyState(t)}
+			r.Create(ctx, resource.CreateRequest{Plan: testBillingAwsPlan(t, testBillingAwsCreatePlan(ctx))}, resp)
+			if got := summaries(resp.Diagnostics); len(got) != 1 || got[0] != "Error: Error Creating AWS Billing Account" {
+				t.Fatalf("diagnostics = %v", got)
+			}
+			detail := resp.Diagnostics[0].Detail()
+			for _, want := range append([]string{
+				"onboarding.billing_activation_failed", "exportName: export_not_found (step activation)",
+				"nothing was saved in Terraform state", "exports.invalid_items", "recommended_columns",
+			}, tt.want...) {
+				if !strings.Contains(detail, want) {
+					t.Errorf("detail does not contain %q:\n%s", want, detail)
+				}
+			}
+			if strings.Contains(detail, "propagate") {
+				t.Errorf("detail has the IAM propagation hint for export_not_found:\n%s", detail)
+			}
+			if !resp.State.Raw.IsNull() {
+				t.Error("a failed create saved state")
+			}
 
-	// The next apply.
-	resp = &resource.CreateResponse{State: testBillingAwsEmptyState(t)}
-	r.Create(ctx, resource.CreateRequest{Plan: testBillingAwsPlan(t, testBillingAwsCreatePlan(ctx))}, resp)
-	if len(resp.Diagnostics) != 0 {
-		t.Fatalf("diagnostics: %v", resp.Diagnostics)
-	}
-	requests := rec.all()
-	if len(requests) != 2 {
-		t.Fatalf("requests = %d, want 2", len(requests))
-	}
-	if k0, k1 := requests[0].header.Get("Idempotency-Key"), requests[1].header.Get("Idempotency-Key"); k0 == "" || k0 == k1 {
-		t.Errorf("keys = %q, %q; want a new key for the repeated create", k0, k1)
+			// The next apply.
+			resp = &resource.CreateResponse{State: testBillingAwsEmptyState(t)}
+			r.Create(ctx, resource.CreateRequest{Plan: testBillingAwsPlan(t, testBillingAwsCreatePlan(ctx))}, resp)
+			if len(resp.Diagnostics) != 0 {
+				t.Fatalf("diagnostics: %v", resp.Diagnostics)
+			}
+			requests := rec.all()
+			if len(requests) != 2 {
+				t.Fatalf("requests = %d, want 2", len(requests))
+			}
+			if k0, k1 := requests[0].header.Get("Idempotency-Key"), requests[1].header.Get("Idempotency-Key"); k0 == "" || k0 == k1 {
+				t.Errorf("keys = %q, %q; want a new key for the repeated create", k0, k1)
+			}
+		})
 	}
 }
 
@@ -646,16 +758,18 @@ func TestBillingV2AwsCreateHint(t *testing.T) {
 		want          []string
 		wantNone      []string
 	}{
-		// export_not_found also stands for an export DoiT found invalid; the
-		// requirements differ between a Data Export and a legacy report.
+		// export_not_found also stands for an export that failed validation
+		// next to valid ones; the requirements differ between a Data Export
+		// and a legacy report.
 		{"export not found, Data Export", exportNotFound, new("2.0"),
-			[]string{"nothing was saved", "does not meet its requirements", "Data Export", "required_columns", "supported_formats"},
+			[]string{"nothing was saved", "export_name, export_version and s3bucket", "validation failure", "exports.invalid_items",
+				"doit_billing_v2_aws_account", "falls back to legacy", "Data Export", "required_columns", "recommended_columns", "supported_formats"},
 			[]string{"propagate", "HOURLY"}},
 		{"export not found, version left to the API", exportNotFound, nil,
-			[]string{"Data Export", "required_columns"}, []string{"HOURLY"}},
+			[]string{"Data Export", "required_columns", "recommended_columns"}, []string{"HOURLY"}},
 		{"export not found, legacy CUR", exportNotFound, new("1.0"),
-			[]string{"nothing was saved", "does not meet its requirements", "Cost and Usage Report", "HOURLY", "RESOURCES"},
-			[]string{"required_columns", "supported_formats", "propagate"}},
+			[]string{"nothing was saved", "validation failure", "exports.invalid_items", "Cost and Usage Report", "HOURLY", "RESOURCES"},
+			[]string{"required_columns", "recommended_columns", "supported_formats", "propagate"}},
 		{"role not assumable", problem(422, `{"code":"onboarding.billing_activation_failed","details":[{"issue":"role_not_assumable","step":"export_discovery"}]}`), nil,
 			[]string{"nothing was saved", "propagate"}, []string{"required_columns"}},
 		{"insufficient permissions", problem(422, `{"code":"onboarding.billing_activation_failed","details":[{"issue":"insufficient_permissions"}]}`), nil,

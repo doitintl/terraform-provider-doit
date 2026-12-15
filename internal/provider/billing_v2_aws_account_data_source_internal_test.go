@@ -38,6 +38,7 @@ func testBillingAwsActiveDataSourceItem(etag string) map[string]any {
 				"id": "ff743ce7f2e43fe4", "name": testBillingAwsExport, "version": "2.0", "bucket": testBillingAwsBucket,
 				"path_prefix": "doit", "selected": true, "validation_errors": []any{}, "format": nil, "granularity": nil,
 			}},
+			"invalid_items": []any{},
 		},
 		"errors":        []any{},
 		"activate_time": "2026-12-10T08:53:32.346286Z",
@@ -120,6 +121,39 @@ func TestBillingV2AwsAccountDataSourceRead(t *testing.T) {
 			body: testBillingAwsActiveJSON(`"b1.a"`, true),
 			id:   testBillingAwsAccountID,
 			want: testBillingAwsActiveDataSourceItem(`"b1.a"`),
+		},
+		{
+			// An export that failed validation next to a valid one is in
+			// exports.invalid_items with its validation errors.
+			name: "invalid export next to a valid one",
+			body: testBillingAwsDiscoveredJSON,
+			id:   testBillingAwsAccountID,
+			want: map[string]any{
+				"id":                testBillingAwsAccountID,
+				"etag":              `"b1.d"`,
+				"account_id":        testBillingAwsAccountID,
+				"s3bucket":          testBillingAwsBucket,
+				"export_name":       "minimal-export",
+				"export_version":    "2.0",
+				"ready_to_activate": true,
+				"state":             "activation_failed",
+				"next":              "fix_export",
+				"stack":             nil,
+				"exports": map[string]any{
+					"state": "valid",
+					"items": []any{map[string]any{
+						"id": "a1", "name": testBillingAwsExport, "version": "2.0", "bucket": testBillingAwsBucket,
+						"path_prefix": "doit", "selected": false, "validation_errors": []any{}, "format": "PARQUET", "granularity": "HOURLY",
+					}},
+					"invalid_items": []any{map[string]any{
+						"id": "b2", "name": "minimal-export", "version": "2.0", "bucket": testBillingAwsBucket,
+						"path_prefix": "minimal", "selected": false, "format": nil, "granularity": nil,
+						"validation_errors": []any{"Missing required columns in export query statement: identity_line_item_id"},
+					}},
+				},
+				"errors":        []any{},
+				"activate_time": nil,
+			},
 		},
 		{
 			name: "onboarded in the console, waiting for the stack",
