@@ -15,7 +15,7 @@ import (
 )
 
 // Read maps an omitted API value of config.exclude_partial_intervals to false, the
-// API's default, not null: a configured false must read back as false. Both mappers
+// API's default, not null: a configured false must read back as false. Both reads
 // read the same response.
 func TestMapReportToModel_ExcludePartialIntervals(t *testing.T) {
 	ctx := t.Context()
@@ -43,10 +43,8 @@ func TestMapReportToModel_ExcludePartialIntervals(t *testing.T) {
 				t.Errorf("resource exclude_partial_intervals = %v, want %v", got, tt.want)
 			}
 
-			dsState := &reportDataSourceModel{}
-			if diags := (&reportDataSource{}).populateState(ctx, dsState, resp); diags.HasError() {
-				t.Fatalf("populateState: %v", diags)
-			}
+			var dsState reportDataSourceModel
+			readDataSourceFixture(t, NewReportDataSource(), "report-1", resp, &dsState)
 			dsGot := dsState.Config.ExcludePartialIntervals
 			if dsGot.IsNull() || dsGot.IsUnknown() || dsGot.ValueBool() != tt.want {
 				t.Errorf("data source exclude_partial_intervals = %v, want %v", dsGot, tt.want)
@@ -177,7 +175,7 @@ func TestExcludePartialIntervalsDescriptions(t *testing.T) {
 }
 
 // Read maps a nil API value of a defaulted config attribute to its schema default, in
-// the resource and the data source mapper.
+// the resource and the data source.
 func TestMapReportToModel_DefaultedAttributesNil(t *testing.T) {
 	ctx := t.Context()
 	resp := &models.ExternalReport{Config: &models.ExternalConfig{}}
@@ -186,10 +184,8 @@ func TestMapReportToModel_DefaultedAttributesNil(t *testing.T) {
 	if diags := mapReportToModel(ctx, resp, state); diags.HasError() {
 		t.Fatalf("mapReportToModel: %v", diags)
 	}
-	dsState := &reportDataSourceModel{}
-	if diags := (&reportDataSource{}).populateState(ctx, dsState, resp); diags.HasError() {
-		t.Fatalf("populateState: %v", diags)
-	}
+	var dsState reportDataSourceModel
+	readDataSourceFixture(t, NewReportDataSource(), "report-1", resp, &dsState)
 
 	wantBool := map[string][2]types.Bool{
 		"include_subtotals":         {state.Config.IncludeSubtotals, dsState.Config.IncludeSubtotals},

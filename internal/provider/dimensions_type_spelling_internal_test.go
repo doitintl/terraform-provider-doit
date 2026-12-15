@@ -26,7 +26,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
-	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_alert"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_alerts"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_budgets"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 )
 
@@ -220,13 +221,6 @@ func nullTimeouts(t *testing.T, s resourceschema.Schema) timeouts.Value {
 		t.Fatalf("timeouts attribute has type %T", s.Attributes["timeouts"].GetType())
 	}
 	return timeouts.Value{Object: types.ObjectNull(typ.AttrTypes)}
-}
-
-func requireNoDiags(t *testing.T, what string, diags diag.Diagnostics) {
-	t.Helper()
-	if diags.HasError() {
-		t.Fatalf("%s: %v", what, diags)
-	}
 }
 
 // assertSpellings compares the collected type and id strings with the
@@ -485,7 +479,7 @@ func TestReportDimensionsTypeSpellingMatrix(t *testing.T) {
 		t.Run(fmt.Sprintf("data source, API %s", configSpelling), func(t *testing.T) {
 			t.Parallel()
 			var state reportDataSourceModel
-			requireNoDiags(t, "populateState", (&reportDataSource{}).populateState(ctx, &state, reportSpellingFixture(configSpelling, true)))
+			readDataSourceFixture(t, NewReportDataSource(), "report-1", reportSpellingFixture(configSpelling, true), &state)
 			raw, err := state.Config.ToTerraformValue(ctx)
 			if err != nil {
 				t.Fatalf("config value: %v", err)
@@ -728,7 +722,7 @@ func TestScopeDataSourcesUseNewDimensionsTypeSpelling(t *testing.T) {
 		t.Run(fmt.Sprintf("doit_budget, API %s", apiSpelling), func(t *testing.T) {
 			t.Parallel()
 			var data budgetDataSourceModel
-			requireNoDiags(t, "mapBudgetToModel", (&budgetDataSource{}).mapBudgetToModel(ctx, budgetSpellingResponse(apiSpelling, true), &data))
+			readDataSourceFixture(t, NewBudgetDataSource(), "budget-1", budgetSpellingResponse(apiSpelling, true), &data)
 			raw, err := data.Scopes.ToTerraformValue(ctx)
 			if err != nil {
 				t.Fatalf("scopes value: %v", err)
@@ -738,10 +732,14 @@ func TestScopeDataSourcesUseNewDimensionsTypeSpelling(t *testing.T) {
 
 		t.Run(fmt.Sprintf("doit_budgets, API %s", apiSpelling), func(t *testing.T) {
 			t.Parallel()
-			scopes := budgetScopeSpellingFixture(apiSpelling, true)
-			list, diags := mapBudgetScopes(ctx, &scopes)
-			requireNoDiags(t, "mapBudgetScopes", diags)
-			raw, err := list.ToTerraformValue(ctx)
+			var data budgetsDataSourceModel
+			readDataSourceFixture(t, NewBudgetsDataSource(), "", map[string]any{"budgets": []any{budgetSpellingResponse(apiSpelling, true)}}, &data)
+			var items []datasource_budgets.BudgetsValue
+			requireNoDiags(t, "items", data.Budgets.ElementsAs(ctx, &items, false))
+			if len(items) != 1 {
+				t.Fatalf("got %d items, want one", len(items))
+			}
+			raw, err := items[0].Scopes.ToTerraformValue(ctx)
 			if err != nil {
 				t.Fatalf("scopes value: %v", err)
 			}
@@ -750,8 +748,8 @@ func TestScopeDataSourcesUseNewDimensionsTypeSpelling(t *testing.T) {
 
 		t.Run(fmt.Sprintf("doit_alert, API %s", apiSpelling), func(t *testing.T) {
 			t.Parallel()
-			var state datasource_alert.AlertModel
-			requireNoDiags(t, "mapAlertToModel", (&alertDataSource{}).mapAlertToModel(ctx, alertSpellingResponse(apiSpelling, true), &state))
+			var state alertDataSourceModel
+			readDataSourceFixture(t, NewAlertDataSource(), "alert-1", alertSpellingResponse(apiSpelling, true), &state)
 			raw, err := state.Config.ToTerraformValue(ctx)
 			if err != nil {
 				t.Fatalf("config value: %v", err)
@@ -761,11 +759,14 @@ func TestScopeDataSourcesUseNewDimensionsTypeSpelling(t *testing.T) {
 
 		t.Run(fmt.Sprintf("doit_alerts, API %s", apiSpelling), func(t *testing.T) {
 			t.Parallel()
-			scopes := scopeSpellingFixture(apiSpelling, true)
-			var diags diag.Diagnostics
-			list := mapAlertScopes(ctx, &scopes, &diags)
-			requireNoDiags(t, "mapAlertScopes", diags)
-			raw, err := list.ToTerraformValue(ctx)
+			var data alertsDataSourceModel
+			readDataSourceFixture(t, NewAlertsDataSource(), "", map[string]any{"alerts": []any{alertSpellingResponse(apiSpelling, true)}}, &data)
+			var items []datasource_alerts.AlertsValue
+			requireNoDiags(t, "items", data.Alerts.ElementsAs(ctx, &items, false))
+			if len(items) != 1 {
+				t.Fatalf("got %d items, want one", len(items))
+			}
+			raw, err := items[0].Config.Scopes.ToTerraformValue(ctx)
 			if err != nil {
 				t.Fatalf("scopes value: %v", err)
 			}

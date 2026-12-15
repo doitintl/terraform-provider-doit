@@ -105,7 +105,7 @@ func TestCloudconnectV2AzureManagementGroupDataSourceRead(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			server, _ := testCCV2JSONServer(t, http.StatusOK, "application/json", tt.body)
-			state, diags := readTestCCV2DataSource(t, NewCloudconnectV2AzureManagementGroupDataSource(), server,
+			state, diags := readTestDataSource(t, NewCloudconnectV2AzureManagementGroupDataSource(), server,
 				map[string]tftypes.Value{"id": tftypes.NewValue(tftypes.String, tt.id)})
 			if diags.HasError() {
 				t.Fatalf("read: %v", diags)
@@ -138,7 +138,7 @@ func TestCloudconnectV2AzureManagementGroupDataSourceReadNestedLists(t *testing.
 	t.Parallel()
 	ctx := t.Context()
 	server, _ := testCCV2JSONServer(t, http.StatusOK, "application/json", testCCV2AzureFullJSON)
-	state, diags := readTestCCV2DataSource(t, NewCloudconnectV2AzureManagementGroupDataSource(), server,
+	state, diags := readTestDataSource(t, NewCloudconnectV2AzureManagementGroupDataSource(), server,
 		map[string]tftypes.Value{"id": tftypes.NewValue(tftypes.String, "microsoft-azure-22222222-2222-4222-8222-222222222222")})
 	if diags.HasError() {
 		t.Fatalf("read: %v", diags)
@@ -231,7 +231,7 @@ func TestCloudconnectV2AzureManagementGroupDataSourceReadErrors(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			server, _ := testCCV2JSONServer(t, tt.status, tt.contentType, tt.body)
-			_, diags := readTestCCV2DataSource(t, NewCloudconnectV2AzureManagementGroupDataSource(), server,
+			_, diags := readTestDataSource(t, NewCloudconnectV2AzureManagementGroupDataSource(), server,
 				map[string]tftypes.Value{"id": tftypes.NewValue(tftypes.String, "missing-id")})
 			errs := diags.Errors()
 			if len(errs) != 1 {
@@ -279,7 +279,7 @@ func TestCloudconnectV2AzureManagementGroupDataSourceUnknownConfig(t *testing.T)
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			server, requests := testCCV2JSONServer(t, http.StatusOK, "application/json", testCCV2AzureFullJSON)
-			state, diags := readTestCCV2DataSource(t, NewCloudconnectV2AzureManagementGroupDataSource(), server, tt.config)
+			state, diags := readTestDataSource(t, NewCloudconnectV2AzureManagementGroupDataSource(), server, tt.config)
 			if diags.HasError() {
 				t.Fatalf("read: %v", diags)
 			}

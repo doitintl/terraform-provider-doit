@@ -130,7 +130,7 @@ func TestBillingV2AzureSubscriptionDataSourceRead(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			server, requests := testCCV2JSONServer(t, http.StatusOK, "application/json", tt.body)
-			state, diags := readTestCCV2DataSource(t, NewBillingV2AzureSubscriptionDataSource(), server,
+			state, diags := readTestDataSource(t, NewBillingV2AzureSubscriptionDataSource(), server,
 				map[string]tftypes.Value{"id": tftypes.NewValue(tftypes.String, tt.id)})
 			if diags.HasError() {
 				t.Fatalf("read: %v", diags)
@@ -208,7 +208,7 @@ func TestBillingV2AzureSubscriptionDataSourceReadErrors(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			server, _ := testCCV2JSONServer(t, tt.status, tt.contentType, tt.body)
-			_, diags := readTestCCV2DataSource(t, NewBillingV2AzureSubscriptionDataSource(), server,
+			_, diags := readTestDataSource(t, NewBillingV2AzureSubscriptionDataSource(), server,
 				map[string]tftypes.Value{"id": tftypes.NewValue(tftypes.String, testBillingAzureSubscriptionID)})
 			errs := diags.Errors()
 			if len(errs) != 1 {
@@ -255,7 +255,7 @@ func TestBillingV2AzureSubscriptionDataSourceUnknownConfig(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			server, requests := testCCV2JSONServer(t, http.StatusOK, "application/json", testBillingAzureDefaultJSON(`"314c"`))
-			state, diags := readTestCCV2DataSource(t, NewBillingV2AzureSubscriptionDataSource(), server, tt.config)
+			state, diags := readTestDataSource(t, NewBillingV2AzureSubscriptionDataSource(), server, tt.config)
 			if diags.HasError() {
 				t.Fatalf("read: %v", diags)
 			}

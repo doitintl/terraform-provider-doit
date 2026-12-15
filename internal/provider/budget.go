@@ -9,6 +9,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 // overlayBudgetComputedFields uses the two-phase overlay pattern to reconcile
@@ -535,10 +536,27 @@ func (r *budgetResource) populateState(ctx context.Context, state *budgetResourc
 	return mapBudgetToModel(ctx, resp, state)
 }
 
-// mapBudgetToModel maps the full API response to the Terraform model.
-// This is used ONLY by Read and ImportState — Create/Update use overlayBudgetComputedFields instead.
-// This function contains sentinel restoration and alias normalization for the Read path.
-func mapBudgetToModel(ctx context.Context, resp *models.BudgetAPI, state *budgetResourceModel) (diags diag.Diagnostics) {
+func budgetAttrTypes(ctx context.Context) map[string]attr.Type {
+	return schemaAttrTypes(resource_budget.BudgetResourceSchema(ctx).Attributes)
+}
+
+// budgetTerraformValue maps a data source read without prior resource state.
+func budgetTerraformValue(ctx context.Context, apiResp *models.BudgetAPI, attrTypes map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
+	var model budgetResourceModel
+	diags := mapBudgetToModelFor(ctx, apiResp, &model, dataSourceMapping)
+	if diags.HasError() {
+		return tftypes.Value{}, diags
+	}
+	tv, d := generatedModelTerraformValue(ctx, model.BudgetModel, attrTypes)
+	diags.Append(d...)
+	return tv, diags
+}
+
+func mapBudgetToModel(ctx context.Context, resp *models.BudgetAPI, state *budgetResourceModel) diag.Diagnostics {
+	return mapBudgetToModelFor(ctx, resp, state, resourceMapping)
+}
+
+func mapBudgetToModelFor(ctx context.Context, resp *models.BudgetAPI, state *budgetResourceModel, target mappingTarget) (diags diag.Diagnostics) {
 	if resp == nil {
 		diags.AddError(
 			"Error converting budget API response to Terraform model",
@@ -574,6 +592,8 @@ func mapBudgetToModel(ctx context.Context, resp *models.BudgetAPI, state *budget
 
 	if resp.AllowGrowth != nil {
 		state.AllowGrowth = types.BoolValue(*resp.AllowGrowth)
+	} else if target == dataSourceMapping {
+		state.AllowGrowth = types.BoolNull()
 	} else {
 		state.AllowGrowth = types.BoolValue(false)
 	}
@@ -609,6 +629,8 @@ func mapBudgetToModel(ctx context.Context, resp *models.BudgetAPI, state *budget
 	state.DataSource = types.StringPointerValue((*string)(resp.DataSource))
 	if resp.Description != nil {
 		state.Description = types.StringValue(*resp.Description)
+	} else if target == dataSourceMapping {
+		state.Description = types.StringNull()
 	} else {
 		state.Description = types.StringValue("")
 	}
@@ -621,11 +643,15 @@ func mapBudgetToModel(ctx context.Context, resp *models.BudgetAPI, state *budget
 
 	if resp.GrowthPerPeriod != nil {
 		state.GrowthPerPeriod = float64Decimal(*resp.GrowthPerPeriod)
+	} else if target == dataSourceMapping {
+		state.GrowthPerPeriod = types.Float64Null()
 	} else {
 		state.GrowthPerPeriod = float64Decimal(0)
 	}
 	if resp.Metric != nil {
 		state.Metric = types.StringValue(*resp.Metric)
+	} else if target == dataSourceMapping {
+		state.Metric = types.StringNull()
 	} else {
 		state.Metric = types.StringValue("cost")
 	}
@@ -638,7 +664,7 @@ func mapBudgetToModel(ctx context.Context, resp *models.BudgetAPI, state *budget
 	}
 
 	var d diag.Diagnostics
-	state.Rollover, d = mapBudgetRollover(ctx, resp.Rollover, state.Rollover)
+	state.Rollover, d = mapBudgetRollover(ctx, resp.Rollover, state.Rollover, target)
 	diags.Append(d...)
 
 	// Convert recipients list
@@ -679,8 +705,69 @@ func mapBudgetToModel(ctx context.Context, resp *models.BudgetAPI, state *budget
 		state.RecipientsSlackChannels = emptyChannels
 	}
 
+	var scopeDiags diag.Diagnostics
+	state.Scopes, scopeDiags = budgetScopesValue(ctx, resp.Scopes, state.Scopes, target)
+	diags.Append(scopeDiags...)
+
+	// Convert seasonal_amounts list
+	if resp.SeasonalAmounts != nil {
+		seasonalAmountsList, listDiags := float64DecimalList(*resp.SeasonalAmounts)
+		diags.Append(listDiags...)
+		state.SeasonalAmounts = seasonalAmountsList
+	} else {
+		// Return empty list for nil to avoid inconsistent result if user sets []
+		var emptyDiags diag.Diagnostics
+		state.SeasonalAmounts, emptyDiags = types.ListValue(types.Float64Type, []attr.Value{})
+		diags.Append(emptyDiags...)
+	}
+
+	state.StartPeriod = types.Int64Value(resp.StartPeriod)
+	state.TimeInterval = types.StringValue(resp.TimeInterval)
+	state.Type = types.StringValue(resp.Type)
+	if resp.UsePrevSpend != nil {
+		state.UsePrevSpend = types.BoolValue(*resp.UsePrevSpend)
+	} else if target == dataSourceMapping {
+		state.UsePrevSpend = types.BoolNull()
+	} else {
+		state.UsePrevSpend = types.BoolValue(false)
+	}
+
+	// Populate read-only fields
+	state.CreateTime = types.Int64PointerValue(resp.CreateTime)
+	state.UpdateTime = types.Int64PointerValue(resp.UpdateTime)
+	state.CurrentUtilization = float64DecimalPointer(resp.CurrentUtilization)
+	state.ForecastedUtilization = float64DecimalPointer(resp.ForecastedUtilization)
+
+	return diags
+}
+
+// mapBudgetRollover maps the rollover of an API budget. The API returns a
+// disabled rollover ({enabled: false, limit: 0}) for every budget that does
+// not use it. Because the leaves of rollover are Required, Terraform plans to
+// remove a stored rollover that the configuration omits, so a disabled one is
+// kept out of state unless the prior state (or plan) already holds a rollover:
+// that is a configured one, such as {enabled = false, limit = 3}, and is
+// mapped as returned. An enabled rollover is always mapped, so one enabled
+// outside Terraform shows up as a change. Data sources always expose the
+// returned object, including a disabled rollover.
+func mapBudgetRollover(ctx context.Context, apiRollover *models.BudgetRollover, prior resource_budget.RolloverValue, target mappingTarget) (resource_budget.RolloverValue, diag.Diagnostics) {
+	if apiRollover == nil {
+		return resource_budget.NewRolloverValueNull(), nil
+	}
+	if target == resourceMapping && !apiRollover.Enabled && (prior.IsNull() || prior.IsUnknown()) {
+		return resource_budget.NewRolloverValueNull(), nil
+	}
+	return resource_budget.NewRolloverValue(resource_budget.RolloverValue{}.AttributeTypes(ctx), map[string]attr.Value{
+		"enabled": types.BoolValue(apiRollover.Enabled),
+		"limit":   types.Int64Value(apiRollover.Limit),
+	})
+}
+
+// budgetScopesValue also maps the scopes in budget list summaries.
+func budgetScopesValue(ctx context.Context, scopes []models.ExternalConfigFilter, prior types.List, target mappingTarget) (types.List, diag.Diagnostics) {
+	var diags diag.Diagnostics
 	// Convert scopes list
-	if len(resp.Scopes) > 0 {
+	if len(scopes) > 0 {
 		// Extract existing scope types, IDs, and includeNull from state for alias normalization
 		// and preserving user-configured values the API does not echo back.
 		// When called from Create/Update, state already contains the user's plan values
@@ -690,9 +777,9 @@ func mapBudgetToModel(ctx context.Context, resp *models.BudgetAPI, state *budget
 		var existingScopeIncludeNull []*bool
 		var existingScopeCaseInsensitive []*bool
 		var existingScopeValues []types.List
-		if !state.Scopes.IsNull() && !state.Scopes.IsUnknown() {
+		if !prior.IsNull() && !prior.IsUnknown() {
 			var existingScopes []resource_budget.ScopesValue
-			if d := state.Scopes.ElementsAs(ctx, &existingScopes, false); !d.HasError() {
+			if d := prior.ElementsAs(ctx, &existingScopes, false); !d.HasError() {
 				for _, es := range existingScopes {
 					existingScopeTypes = append(existingScopeTypes, es.ScopesType.ValueString())
 					existingScopeIDs = append(existingScopeIDs, es.Id.ValueString())
@@ -703,8 +790,8 @@ func mapBudgetToModel(ctx context.Context, resp *models.BudgetAPI, state *budget
 			}
 		}
 
-		scopesList := make([]resource_budget.ScopesValue, len(resp.Scopes))
-		for i, scope := range resp.Scopes {
+		scopesList := make([]resource_budget.ScopesValue, len(scopes))
+		for i, scope := range scopes {
 			// Sentinel-restoration logic (mirrors report.go):
 			// The API strips legacy "[... N/A]" NullFallback sentinels from scope values
 			// and converts them to includeNull=true. We restore any stripped sentinels
@@ -743,21 +830,11 @@ func mapBudgetToModel(ctx context.Context, resp *models.BudgetAPI, state *budget
 			// regardless of the value sent. Always prefer the plan/state value when available.
 			// The API response is only used as a fallback (e.g., during ImportState when there
 			// is no prior plan/state).
-			includeNullVal := types.BoolValue(false)
-			if i < len(existingScopeIncludeNull) && existingScopeIncludeNull[i] != nil {
-				includeNullVal = types.BoolValue(*existingScopeIncludeNull[i])
-			} else if scope.IncludeNull != nil {
-				includeNullVal = types.BoolValue(*scope.IncludeNull)
-			}
+			includeNullVal := target.filterBool(scope.IncludeNull, existingScopeIncludeNull, i)
 
 			// The API may not reliably echo caseInsensitive — always prefer the plan/state
 			// value when available.
-			caseInsensitiveVal := types.BoolValue(false)
-			if i < len(existingScopeCaseInsensitive) && existingScopeCaseInsensitive[i] != nil {
-				caseInsensitiveVal = types.BoolValue(*existingScopeCaseInsensitive[i])
-			} else if scope.CaseInsensitive != nil {
-				caseInsensitiveVal = types.BoolValue(*scope.CaseInsensitive)
-			}
+			caseInsensitiveVal := target.filterBool(scope.CaseInsensitive, existingScopeCaseInsensitive, i)
 
 			scopeAttrs := map[string]attr.Value{
 				"case_insensitive": caseInsensitiveVal,
@@ -772,63 +849,9 @@ func mapBudgetToModel(ctx context.Context, resp *models.BudgetAPI, state *budget
 			scopesList[i], d = resource_budget.NewScopesValue(resource_budget.ScopesValue{}.AttributeTypes(ctx), scopeAttrs)
 			diags.Append(d...)
 		}
-		scopesListValue, d := types.ListValueFrom(ctx, resource_budget.ScopesValue{}.Type(ctx), scopesList)
+		result, d := types.ListValueFrom(ctx, resource_budget.ScopesValue{}.Type(ctx), scopesList)
 		diags.Append(d...)
-		state.Scopes = scopesListValue
-	} else {
-		// Return empty list for nil to avoid inconsistent result if user sets []
-		emptyScopes, d := types.ListValueFrom(ctx, resource_budget.ScopesValue{}.Type(ctx), []resource_budget.ScopesValue{})
-		diags.Append(d...)
-		state.Scopes = emptyScopes
+		return result, diags
 	}
-
-	// Convert seasonal_amounts list
-	if resp.SeasonalAmounts != nil {
-		seasonalAmountsList, listDiags := float64DecimalList(*resp.SeasonalAmounts)
-		diags.Append(listDiags...)
-		state.SeasonalAmounts = seasonalAmountsList
-	} else {
-		// Return empty list for nil to avoid inconsistent result if user sets []
-		var emptyDiags diag.Diagnostics
-		state.SeasonalAmounts, emptyDiags = types.ListValue(types.Float64Type, []attr.Value{})
-		diags.Append(emptyDiags...)
-	}
-
-	state.StartPeriod = types.Int64Value(resp.StartPeriod)
-	state.TimeInterval = types.StringValue(resp.TimeInterval)
-	state.Type = types.StringValue(resp.Type)
-	if resp.UsePrevSpend != nil {
-		state.UsePrevSpend = types.BoolValue(*resp.UsePrevSpend)
-	} else {
-		state.UsePrevSpend = types.BoolValue(false)
-	}
-
-	// Populate read-only fields
-	state.CreateTime = types.Int64PointerValue(resp.CreateTime)
-	state.UpdateTime = types.Int64PointerValue(resp.UpdateTime)
-	state.CurrentUtilization = float64DecimalPointer(resp.CurrentUtilization)
-	state.ForecastedUtilization = float64DecimalPointer(resp.ForecastedUtilization)
-
-	return diags
-}
-
-// mapBudgetRollover maps the rollover of an API budget. The API returns a
-// disabled rollover ({enabled: false, limit: 0}) for every budget that does
-// not use it. Because the leaves of rollover are Required, Terraform plans to
-// remove a stored rollover that the configuration omits, so a disabled one is
-// kept out of state unless the prior state (or plan) already holds a rollover:
-// that is a configured one, such as {enabled = false, limit = 3}, and is
-// mapped as returned. An enabled rollover is always mapped, so one enabled
-// outside Terraform shows up as a change.
-func mapBudgetRollover(ctx context.Context, apiRollover *models.BudgetRollover, prior resource_budget.RolloverValue) (resource_budget.RolloverValue, diag.Diagnostics) {
-	if apiRollover == nil {
-		return resource_budget.NewRolloverValueNull(), nil
-	}
-	if !apiRollover.Enabled && (prior.IsNull() || prior.IsUnknown()) {
-		return resource_budget.NewRolloverValueNull(), nil
-	}
-	return resource_budget.NewRolloverValue(resource_budget.RolloverValue{}.AttributeTypes(ctx), map[string]attr.Value{
-		"enabled": types.BoolValue(apiRollover.Enabled),
-		"limit":   types.Int64Value(apiRollover.Limit),
-	})
+	return types.ListValueFrom(ctx, resource_budget.ScopesValue{}.Type(ctx), []resource_budget.ScopesValue{})
 }

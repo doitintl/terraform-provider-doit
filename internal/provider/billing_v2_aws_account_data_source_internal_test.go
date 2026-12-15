@@ -165,7 +165,7 @@ func TestBillingV2AwsAccountDataSourceRead(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			server, requests := testCCV2JSONServer(t, http.StatusOK, "application/json", tt.body)
-			state, diags := readTestCCV2DataSource(t, NewBillingV2AwsAccountDataSource(), server,
+			state, diags := readTestDataSource(t, NewBillingV2AwsAccountDataSource(), server,
 				map[string]tftypes.Value{"id": tftypes.NewValue(tftypes.String, tt.id)})
 			if diags.HasError() {
 				t.Fatalf("read: %v", diags)
@@ -232,7 +232,7 @@ func TestBillingV2AwsAccountDataSourceReadErrors(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			server, _ := testCCV2JSONServer(t, tt.status, tt.contentType, tt.body)
-			_, diags := readTestCCV2DataSource(t, NewBillingV2AwsAccountDataSource(), server,
+			_, diags := readTestDataSource(t, NewBillingV2AwsAccountDataSource(), server,
 				map[string]tftypes.Value{"id": tftypes.NewValue(tftypes.String, "111111111111")})
 			errs := diags.Errors()
 			if len(errs) != 1 {
@@ -279,7 +279,7 @@ func TestBillingV2AwsAccountDataSourceUnknownConfig(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			server, requests := testCCV2JSONServer(t, http.StatusOK, "application/json", testBillingAwsActiveJSON(`"b1.a"`, false))
-			state, diags := readTestCCV2DataSource(t, NewBillingV2AwsAccountDataSource(), server, tt.config)
+			state, diags := readTestDataSource(t, NewBillingV2AwsAccountDataSource(), server, tt.config)
 			if diags.HasError() {
 				t.Fatalf("read: %v", diags)
 			}

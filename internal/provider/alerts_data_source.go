@@ -6,12 +6,14 @@ import (
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_alerts"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_alert"
 
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 var _ datasource.DataSource = (*alertsDataSource)(nil)
@@ -128,214 +130,44 @@ func (d *alertsDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 	if !ok {
 		return
 	}
-	allAlerts := res.items
 	data.RowCount = res.rowCount
 	data.PageToken = res.pageToken
 	data.MaxResults = res.maxResults
 
-	// Map alerts list
-	if len(allAlerts) > 0 {
-		alertVals := make([]datasource_alerts.AlertsValue, 0, len(allAlerts))
-		for _, alert := range allAlerts {
-			// Map nested config
-			configVal := mapAlertConfig(ctx, alert.Config, &resp.Diagnostics)
-
-			// Handle recipients list
-			var recipientsList types.List
-			if alert.Recipients != nil {
-				recipientVals := make([]attr.Value, 0, len(*alert.Recipients))
-				for _, r := range *alert.Recipients {
-					recipientVals = append(recipientVals, types.StringValue(r))
-				}
-				var diags diag.Diagnostics
-				recipientsList, diags = types.ListValue(types.StringType, recipientVals)
-				resp.Diagnostics.Append(diags...)
-			} else {
-				emptyList1, d := types.ListValueFrom(ctx, types.StringType, []string{})
-				resp.Diagnostics.Append(d...)
-				recipientsList = emptyList1
-			}
-
-			// Map recipients_slack_channels
-			slackChannelsList := mapAlertsSlackChannels(ctx, alert.RecipientsSlackChannels, &resp.Diagnostics)
-
-			alertVal, diags := datasource_alerts.NewAlertsValue(
-				datasource_alerts.AlertsValue{}.AttributeTypes(ctx),
-				map[string]attr.Value{
-					"config":                    configVal,
-					"create_time":               types.Int64PointerValue(alert.CreateTime),
-					"id":                        types.StringPointerValue(alert.Id),
-					"last_alerted":              types.Int64PointerValue(nullableToPointer(alert.LastAlerted)),
-					"name":                      types.StringValue(alert.Name),
-					"owner":                     types.StringPointerValue(alert.Owner),
-					"recipients":                recipientsList,
-					"recipients_slack_channels": slackChannelsList,
-					"update_time":               types.Int64PointerValue(alert.UpdateTime),
-				},
-			)
-			resp.Diagnostics.Append(diags...)
-			alertVals = append(alertVals, alertVal)
-		}
-
-		alertList, diags := types.ListValueFrom(ctx, datasource_alerts.AlertsValue{}.Type(ctx), alertVals)
-		resp.Diagnostics.Append(diags...)
-		data.Alerts = alertList
-	} else {
-		emptyList, diags := types.ListValueFrom(ctx, datasource_alerts.AlertsValue{}.Type(ctx), []datasource_alerts.AlertsValue{})
-		resp.Diagnostics.Append(diags...)
-		data.Alerts = emptyList
+	// The list includes the owner in addition to the full alert.
+	itemTypes := alertAttrTypes(ctx)
+	itemTypes["owner"] = types.StringType
+	items, diags := convertGeneratedList(ctx, res.items, datasource_alerts.AlertsValue{}.Type(ctx),
+		itemTypes, alertItemTerraformValue)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
 	}
-
+	data.Alerts = items
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
-// mapAlertConfig maps API AlertConfig to Terraform ConfigValue.
-func mapAlertConfig(ctx context.Context, config *models.AlertConfig, diagnostics *diag.Diagnostics) datasource_alerts.ConfigValue {
-	if config == nil {
-		return datasource_alerts.NewConfigValueNull()
+func alertItemTerraformValue(ctx context.Context, item *models.AlertListItem, attrTypes map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
+	alert := models.Alert{
+		Config:                  item.Config,
+		CreateTime:              item.CreateTime,
+		Id:                      item.Id,
+		LastAlerted:             item.LastAlerted,
+		Name:                    item.Name,
+		Recipients:              item.Recipients,
+		RecipientsSlackChannels: item.RecipientsSlackChannels,
+		UpdateTime:              item.UpdateTime,
 	}
-
-	// Map scopes list
-	scopesList := mapAlertScopes(ctx, config.Scopes, diagnostics)
-
-	// Map metric
-	metricVal := mapAlertMetric(ctx, config.Metric, diagnostics)
-
-	// Map condition (Condition type to string)
-	var conditionVal types.String
-	if config.Condition != nil {
-		conditionVal = types.StringValue(string(*config.Condition))
-	} else {
-		conditionVal = types.StringNull()
+	var model alertResourceModel
+	diags := mapAlertToModelFor(ctx, &alert, &model, dataSourceMapping)
+	if diags.HasError() {
+		return tftypes.Value{}, diags
 	}
-
-	// Map currency enum
-	var currencyVal types.String
-	if config.Currency != nil {
-		currencyVal = types.StringValue(string(*config.Currency))
-	} else {
-		currencyVal = types.StringNull()
-	}
-
-	// Map ignore_values_range
-	var ignoreValuesRange datasource_alerts.IgnoreValuesRangeValue
-	if ivr := nullableToPointer(config.IgnoreValuesRange); ivr != nil {
-		var d diag.Diagnostics
-		ignoreValuesRange, d = datasource_alerts.NewIgnoreValuesRangeValue(
-			datasource_alerts.IgnoreValuesRangeValue{}.AttributeTypes(ctx),
-			map[string]attr.Value{
-				"lower_bound": float64Decimal(ivr.LowerBound),
-				"upper_bound": float64Decimal(ivr.UpperBound),
-			},
-		)
-		diagnostics.Append(d...)
-	} else {
-		ignoreValuesRange = datasource_alerts.NewIgnoreValuesRangeValueNull()
-	}
-
-	configVal, diags := datasource_alerts.NewConfigValue(
-		datasource_alerts.ConfigValue{}.AttributeTypes(ctx),
-		map[string]attr.Value{
-			"condition":           conditionVal,
-			"currency":            currencyVal,
-			"data_source":         types.StringPointerValue((*string)(config.DataSource)),
-			"evaluate_for_each":   types.StringPointerValue(config.EvaluateForEach),
-			"ignore_values_range": ignoreValuesRange,
-			"metric":              metricVal,
-			"operator":            types.StringValue(string(config.Operator)),
-			"scopes":              scopesList,
-			"time_interval":       types.StringValue(string(config.TimeInterval)),
-			"value":               float64Decimal(config.Value),
-		},
-	)
-	diagnostics.Append(diags...)
-	return configVal
-}
-
-// mapAlertMetric maps API MetricConfig to Terraform MetricValue.
-func mapAlertMetric(ctx context.Context, metric models.MetricConfig, diagnostics *diag.Diagnostics) datasource_alerts.MetricValue {
-	metricVal, diags := datasource_alerts.NewMetricValue(
-		datasource_alerts.MetricValue{}.AttributeTypes(ctx),
-		map[string]attr.Value{
-			"type":  types.StringValue(metric.Type),
-			"value": types.StringValue(metric.Value),
-		},
-	)
-	diagnostics.Append(diags...)
-	return metricVal
-}
-
-// mapAlertScopes maps API ExternalScopeFilter slice to Terraform scopes list.
-func mapAlertScopes(ctx context.Context, scopes *[]models.ExternalScopeFilter, diagnostics *diag.Diagnostics) types.List {
-	if scopes == nil || len(*scopes) == 0 {
-		emptyScopesList, d := types.ListValueFrom(ctx, datasource_alerts.ScopesValue{}.Type(ctx), []datasource_alerts.ScopesValue{})
-		diagnostics.Append(d...)
-		return emptyScopesList
-	}
-
-	vals := make([]datasource_alerts.ScopesValue, 0, len(*scopes))
-	for _, s := range *scopes {
-		// Handle values list
-		var valuesList types.List
-		if s.Values != nil {
-			valStrs := make([]attr.Value, 0, len(*s.Values))
-			for _, v := range *s.Values {
-				valStrs = append(valStrs, types.StringValue(v))
-			}
-			var diags diag.Diagnostics
-			valuesList, diags = types.ListValue(types.StringType, valStrs)
-			diagnostics.Append(diags...)
-		} else {
-			emptyVals, d := types.ListValueFrom(ctx, types.StringType, []string{})
-			diagnostics.Append(d...)
-			valuesList = emptyVals
-		}
-
-		scopeVal, diags := datasource_alerts.NewScopesValue(
-			datasource_alerts.ScopesValue{}.AttributeTypes(ctx),
-			map[string]attr.Value{
-				"case_insensitive": types.BoolPointerValue(s.CaseInsensitive),
-				"id":               types.StringValue(canonicalDimensionsID(s.Id, string(s.Type))),
-				"include_null":     types.BoolPointerValue(s.IncludeNull),
-				"inverse":          types.BoolPointerValue(s.Inverse),
-				"mode":             types.StringPointerValue((*string)(s.Mode)),
-				"type":             types.StringValue(canonicalDimensionsType(string(s.Type))),
-				"values":           valuesList,
-			},
-		)
-		diagnostics.Append(diags...)
-		vals = append(vals, scopeVal)
-	}
-
-	list, diags := types.ListValueFrom(ctx, datasource_alerts.ScopesValue{}.Type(ctx), vals)
-	diagnostics.Append(diags...)
-	return list
-}
-
-func mapAlertsSlackChannels(ctx context.Context, apiChannels *[]models.AlertSlackChannel, diags *diag.Diagnostics) types.List {
-	if apiChannels != nil && len(*apiChannels) > 0 {
-		channels := make([]datasource_alerts.RecipientsSlackChannelsValue, len(*apiChannels))
-		for i, ch := range *apiChannels {
-			var d diag.Diagnostics
-			channels[i], d = datasource_alerts.NewRecipientsSlackChannelsValue(
-				datasource_alerts.RecipientsSlackChannelsValue{}.AttributeTypes(ctx),
-				map[string]attr.Value{
-					"customer_id": types.StringPointerValue(ch.CustomerId),
-					"id":          types.StringValue(ch.Id),
-					"name":        types.StringPointerValue(ch.Name),
-					"shared":      normalizeSlackChannelShared(ch.Shared),
-					"type":        types.StringPointerValue((*string)(ch.Type)),
-					"workspace":   normalizeSlackChannelWorkspace(ch.Workspace),
-				},
-			)
-			diags.Append(d...)
-		}
-		slackChannelsList, d := types.ListValueFrom(ctx, datasource_alerts.RecipientsSlackChannelsValue{}.Type(ctx), channels)
-		diags.Append(d...)
-		return slackChannelsList
-	}
-
-	emptyList, d := types.ListValueFrom(ctx, datasource_alerts.RecipientsSlackChannelsValue{}.Type(ctx), []datasource_alerts.RecipientsSlackChannelsValue{})
+	row := struct {
+		resource_alert.AlertModel
+		Owner types.String `tfsdk:"owner"`
+	}{model.AlertModel, types.StringPointerValue(item.Owner)}
+	tv, d := generatedModelTerraformValue(ctx, row, attrTypes)
 	diags.Append(d...)
-	return emptyList
+	return tv, diags
 }

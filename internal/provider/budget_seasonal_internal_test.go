@@ -359,7 +359,7 @@ func TestMapBudgetRollover(t *testing.T) {
 					want = testRollover(t, types.BoolValue(api.Enabled), types.Int64Value(api.Limit))
 				}
 
-				got, diags := mapBudgetRollover(ctx, api, prior())
+				got, diags := mapBudgetRollover(ctx, api, prior(), resourceMapping)
 				if diags.HasError() {
 					t.Fatalf("mapBudgetRollover: %v", diags)
 				}

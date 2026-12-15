@@ -3,7 +3,6 @@ package provider
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
@@ -14,6 +13,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 // overlayAllocationComputedFields uses the two-phase overlay pattern to reconcile
@@ -362,7 +362,7 @@ func convertValueExtractionToModel(ctx context.Context, ve resource_allocation.V
 	return valueToNullable(modelVE), diags
 }
 
-func toValueExtractionValue(ctx context.Context, nullableVE nullable.Nullable[models.AllocationValueExtraction]) (resource_allocation.ValueExtractionValue, diag.Diagnostics) {
+func toValueExtractionValue(ctx context.Context, nullableVE nullable.Nullable[models.AllocationValueExtraction], target mappingTarget) (resource_allocation.ValueExtractionValue, diag.Diagnostics) {
 	var diags diag.Diagnostics
 	ve := nullableToPointer(nullableVE)
 	if ve == nil {
@@ -383,6 +383,10 @@ func toValueExtractionValue(ctx context.Context, nullableVE nullable.Nullable[mo
 			if diags.HasError() {
 				return resource_allocation.NewValueExtractionValueNull(), diags
 			}
+		} else if target == dataSourceMapping {
+			var d diag.Diagnostics
+			provList, d = types.ListValue(types.StringType, []attr.Value{})
+			diags.Append(d...)
 		} else {
 			provList = types.ListNull(types.StringType)
 		}
@@ -633,10 +637,27 @@ func (r *allocationResource) populateState(ctx context.Context, state *allocatio
 	return mapAllocationToModel(ctx, r.client, httpResp.JSON200, state)
 }
 
-// mapAllocationToModel maps an Allocation API response to the Terraform resource model.
-// This is used by both populateState (for Read) and directly by Create/Update
-// when the API returns the full object in the response.
-func mapAllocationToModel(ctx context.Context, client *models.ClientWithResponses, resp *models.Allocation, state *allocationResourceModel) (diags diag.Diagnostics) {
+func allocationAttrTypes(ctx context.Context) map[string]attr.Type {
+	return schemaAttrTypes(resource_allocation.AllocationResourceSchema(ctx).Attributes)
+}
+
+// allocationTerraformValue maps a data source read without prior resource state.
+func allocationTerraformValue(ctx context.Context, client *models.ClientWithResponses, apiResp *models.Allocation, attrTypes map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
+	var model allocationResourceModel
+	diags := mapAllocationToModelFor(ctx, client, apiResp, &model, dataSourceMapping)
+	if diags.HasError() {
+		return tftypes.Value{}, diags
+	}
+	tv, d := generatedModelTerraformValue(ctx, model.AllocationModel, attrTypes)
+	diags.Append(d...)
+	return tv, diags
+}
+
+func mapAllocationToModel(ctx context.Context, client *models.ClientWithResponses, resp *models.Allocation, state *allocationResourceModel) diag.Diagnostics {
+	return mapAllocationToModelFor(ctx, client, resp, state, resourceMapping)
+}
+
+func mapAllocationToModelFor(ctx context.Context, client *models.ClientWithResponses, resp *models.Allocation, state *allocationResourceModel, target mappingTarget) (diags diag.Diagnostics) {
 	state.Id = types.StringPointerValue(resp.Id)
 	state.Type = types.StringPointerValue(resp.Type)
 	state.Description = types.StringPointerValue(resp.Description)
@@ -645,13 +666,7 @@ func mapAllocationToModel(ctx context.Context, client *models.ClientWithResponse
 	state.UpdateTime = types.Int64PointerValue(resp.UpdateTime)
 	state.Name = types.StringPointerValue(resp.Name)
 	state.UnallocatedCosts = types.StringPointerValue(nullableToPointer(resp.UnallocatedCosts))
-	// Defend against API returning nil: fall back to "root" to match the
-	// schema default and prevent perpetual plan drift.
-	if resp.FolderId != nil {
-		state.FolderId = types.StringValue(*resp.FolderId)
-	} else {
-		state.FolderId = types.StringValue("root")
-	}
+	state.FolderId = target.folderID(resp.FolderId)
 
 	if resp.AllocationType != nil {
 		state.AllocationType = types.StringValue(string(*resp.AllocationType))
@@ -672,12 +687,12 @@ func mapAllocationToModel(ctx context.Context, client *models.ClientWithResponse
 		// The single GET returns rule.valueExtraction itself (no detail fetch needed,
 		// unlike group members); an absent or null value maps to a typed null.
 		var veDiags diag.Diagnostics
-		m["value_extraction"], veDiags = toValueExtractionValue(ctx, rule.ValueExtraction)
+		m["value_extraction"], veDiags = toValueExtractionValue(ctx, rule.ValueExtraction, target)
 		diags.Append(veDiags...)
 		if veDiags.HasError() {
 			return
 		}
-		if rule.Components != nil {
+		if rule.Components != nil || target == dataSourceMapping {
 			// Preserve existing component values from state for alias-type normalization.
 			// - includeNull, inverse, caseInsensitive: use API value (reliably echoed),
 			//   falling back to state only when API returns nil.
@@ -691,7 +706,7 @@ func mapAllocationToModel(ctx context.Context, client *models.ClientWithResponse
 				}
 			}
 			var d diag.Diagnostics
-			m["components"], d = toAllocationRuleComponentsListValue(ctx, rule.Components, existingComponents)
+			m["components"], d = toAllocationRuleComponentsListValue(ctx, rule.Components, existingComponents, target)
 			diags.Append(d...)
 			if d.HasError() {
 				return
@@ -769,7 +784,15 @@ func mapAllocationToModel(ctx context.Context, client *models.ClientWithResponse
 
 			detailFailed := false
 			detailSucceeded := false
-			if (formula == "" || components == nil || !rule.ValidityPeriods.IsSpecified() || !rule.ValueExtraction.IsSpecified() || rule.Name == nil || rule.Description == nil) && rule.Id != nil && action != "select" && client != nil {
+			// Imports and selected resource rules skip detail reads. Data sources
+			// fill missing rule fields even for select, but keep group metadata.
+			missingFormula := rule.Formula == nil
+			missingDetails := rule.Components == nil || !rule.ValidityPeriods.IsSpecified() || !rule.ValueExtraction.IsSpecified()
+			if target == resourceMapping {
+				missingFormula = formula == ""
+				missingDetails = missingDetails || rule.Name == nil || rule.Description == nil
+			}
+			if (missingFormula || missingDetails) && rule.Id != nil && client != nil && (target == dataSourceMapping || action != "select") {
 				// Fetch full allocation to get formula, components, validity periods, and value extraction
 				respHTTPFullAlloc, err := client.GetAllocationWithResponse(ctx, *rule.Id)
 				if err != nil {
@@ -786,14 +809,14 @@ func mapAllocationToModel(ctx context.Context, client *models.ClientWithResponse
 					)
 				} else {
 					fullAlloc := respHTTPFullAlloc.JSON200
-					if rule.Name == nil {
+					if target == resourceMapping && rule.Name == nil {
 						rule.Name = fullAlloc.Name
 					}
-					if rule.Description == nil {
+					if target == resourceMapping && rule.Description == nil {
 						rule.Description = fullAlloc.Description
 					}
 					if rulePtr := nullableToPointer(fullAlloc.Rule); rulePtr != nil {
-						if formula == "" {
+						if missingFormula {
 							formula = rulePtr.Formula
 						}
 						if components == nil && rulePtr.Components != nil {
@@ -802,24 +825,14 @@ func mapAllocationToModel(ctx context.Context, client *models.ClientWithResponse
 						if !rule.ValidityPeriods.IsSpecified() && rulePtr.ValidityPeriods.IsSpecified() {
 							rule.ValidityPeriods = rulePtr.ValidityPeriods
 						}
+						if !rule.ValueExtraction.IsSpecified() && rulePtr.ValueExtraction.IsSpecified() {
+							rule.ValueExtraction = rulePtr.ValueExtraction
+						}
 					}
-					var allocDetail struct {
-						Rule struct {
-							ValueExtraction nullable.Nullable[models.AllocationValueExtraction] `json:"valueExtraction"`
-						} `json:"rule"`
-					}
-					if uerr := json.Unmarshal(respHTTPFullAlloc.Body, &allocDetail); uerr != nil {
-						detailFailed = true
-						diags.AddError(
-							"Error Reading Allocation Rule Details",
-							fmt.Sprintf("Could not parse child allocation value extraction for ID %s: %s", *rule.Id, uerr.Error()),
-						)
-					} else if !rule.ValueExtraction.IsSpecified() && allocDetail.Rule.ValueExtraction.IsSpecified() {
-						rule.ValueExtraction = allocDetail.Rule.ValueExtraction
-					}
-					if !detailFailed {
-						detailSucceeded = true
-					}
+					detailSucceeded = true
+				}
+				if detailFailed && target == dataSourceMapping {
+					return diags
 				}
 			}
 
@@ -846,7 +859,7 @@ func mapAllocationToModel(ctx context.Context, client *models.ClientWithResponse
 				valueExtractionVal = priorRule.ValueExtraction
 			} else {
 				var veDiags diag.Diagnostics
-				valueExtractionVal, veDiags = toValueExtractionValue(ctx, rule.ValueExtraction)
+				valueExtractionVal, veDiags = toValueExtractionValue(ctx, rule.ValueExtraction, target)
 				diags.Append(veDiags...)
 				if veDiags.HasError() {
 					return
@@ -885,7 +898,7 @@ func mapAllocationToModel(ctx context.Context, client *models.ClientWithResponse
 					}
 				}
 				var d diag.Diagnostics
-				m["components"], d = toAllocationRuleComponentsListValue(ctx, components, existingComponents)
+				m["components"], d = toAllocationRuleComponentsListValue(ctx, components, existingComponents, target)
 				diags.Append(d...)
 				if d.HasError() {
 					return
@@ -914,7 +927,7 @@ func mapAllocationToModel(ctx context.Context, client *models.ClientWithResponse
 		if d.HasError() {
 			return
 		}
-	} else if nullableToPointer(resp.Rule) != nil {
+	} else if target == resourceMapping && nullableToPointer(resp.Rule) != nil {
 		// Single-rule allocation: the API returns rules=nil because this isn't a
 		// group allocation. Keep state.Rules null so it's omitted from subsequent
 		// update requests. Sending "rules": [] to the API causes a 500 error.
@@ -933,12 +946,19 @@ func mapAllocationToModel(ctx context.Context, client *models.ClientWithResponse
 		isGroup = *resp.AllocationType == models.AllocationAllocationTypeGroup
 	}
 	var d diag.Diagnostics
-	state.Splits, d = toAllocationSplitsListValue(ctx, resp.Splits, isGroup)
+	state.Splits, d = toAllocationSplitsListValue(ctx, resp.Splits, isGroup || target == dataSourceMapping)
 	diags.Append(d...)
 	return
 }
 
-func toAllocationRuleComponentsListValue(ctx context.Context, components []models.AllocationComponent, existingComponents []resource_allocation.ComponentsValue) (res basetypes.ListValue, diags diag.Diagnostics) {
+func (target mappingTarget) componentFlag(api *bool, prior types.Bool) types.Bool {
+	if api == nil && target == resourceMapping {
+		return types.BoolValue(prior.ValueBool())
+	}
+	return types.BoolPointerValue(api)
+}
+
+func toAllocationRuleComponentsListValue(ctx context.Context, components []models.AllocationComponent, existingComponents []resource_allocation.ComponentsValue, target mappingTarget) (res basetypes.ListValue, diags diag.Diagnostics) {
 	// Handle empty slice: return an empty list without indexing stateComponents[0].
 	if len(components) == 0 {
 		res, diags = types.ListValueFrom(ctx, resource_allocation.ComponentsValue{}.Type(ctx), []resource_allocation.ComponentsValue{})
@@ -966,26 +986,13 @@ func toAllocationRuleComponentsListValue(ctx context.Context, components []model
 		// the source of truth, falling back to state only when the API returns nil
 		// (shouldn't happen, but defensive). This ensures real drift (e.g. external
 		// modifications) is detected.
-		caseInsensitiveVal := types.BoolValue(false)
-		if component.CaseInsensitive != nil {
-			caseInsensitiveVal = types.BoolValue(*component.CaseInsensitive)
-		} else if prior != nil {
-			caseInsensitiveVal = types.BoolValue(prior.CaseInsensitive.ValueBool())
+		var priorFlags resource_allocation.ComponentsValue
+		if prior != nil {
+			priorFlags = *prior
 		}
-
-		includeNullVal := types.BoolValue(false)
-		if component.IncludeNull != nil {
-			includeNullVal = types.BoolValue(*component.IncludeNull)
-		} else if prior != nil {
-			includeNullVal = types.BoolValue(prior.IncludeNull.ValueBool())
-		}
-
-		inverseVal := types.BoolValue(false)
-		if component.Inverse != nil {
-			inverseVal = types.BoolValue(*component.Inverse)
-		} else if prior != nil {
-			inverseVal = types.BoolValue(prior.Inverse.ValueBool())
-		}
+		caseInsensitiveVal := target.componentFlag(component.CaseInsensitive, priorFlags.CaseInsensitive)
+		includeNullVal := target.componentFlag(component.IncludeNull, priorFlags.IncludeNull)
+		inverseVal := target.componentFlag(component.Inverse, priorFlags.Inverse)
 
 		m := map[string]attr.Value{
 			"case_insensitive": caseInsensitiveVal,

@@ -14,7 +14,7 @@ func TestBillingV2AzureSubscriptionsDataSourceRead(t *testing.T) {
 
 	body := `{"items": [` + testBillingAzureDefaultJSON(`"314c"`) + `, ` + testBillingAzureLegacyJSON + `], "rowCount": 2}`
 	server, requests := testCCV2JSONServer(t, http.StatusOK, "application/json", body)
-	state, diags := readTestCCV2DataSource(t, NewBillingV2AzureSubscriptionsDataSource(), server, nil)
+	state, diags := readTestDataSource(t, NewBillingV2AzureSubscriptionsDataSource(), server, nil)
 	if diags.HasError() {
 		t.Fatalf("read: %v", diags)
 	}
@@ -47,7 +47,7 @@ func TestBillingV2AzureSubscriptionsDataSourceRead(t *testing.T) {
 func TestBillingV2AzureSubscriptionsDataSourceReadEmpty(t *testing.T) {
 	t.Parallel()
 	server, _ := testCCV2JSONServer(t, http.StatusOK, "application/json", `{"items": [], "rowCount": 0}`)
-	state, diags := readTestCCV2DataSource(t, NewBillingV2AzureSubscriptionsDataSource(), server, nil)
+	state, diags := readTestDataSource(t, NewBillingV2AzureSubscriptionsDataSource(), server, nil)
 	if diags.HasError() {
 		t.Fatalf("read: %v", diags)
 	}
@@ -90,7 +90,7 @@ func TestBillingV2AzureSubscriptionsDataSourceReadErrors(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			server, _ := testCCV2JSONServer(t, tt.status, "application/problem+json", tt.body)
-			_, diags := readTestCCV2DataSource(t, NewBillingV2AzureSubscriptionsDataSource(), server, tt.config)
+			_, diags := readTestDataSource(t, NewBillingV2AzureSubscriptionsDataSource(), server, tt.config)
 			errs := diags.Errors()
 			if len(errs) != 1 {
 				t.Fatalf("diagnostics = %v, want one error", diags)

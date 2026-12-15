@@ -8,6 +8,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 // overlayAlertComputedFields uses the two-phase overlay pattern to reconcile
@@ -427,8 +428,27 @@ func (r *alertResource) populateState(ctx context.Context, state *alertResourceM
 	return mapAlertToModel(ctx, resp, state)
 }
 
-// mapAlertToModel maps the API response to the Terraform model.
-func mapAlertToModel(ctx context.Context, resp *models.Alert, state *alertResourceModel) (diags diag.Diagnostics) {
+func alertAttrTypes(ctx context.Context) map[string]attr.Type {
+	return schemaAttrTypes(resource_alert.AlertResourceSchema(ctx).Attributes)
+}
+
+// alertTerraformValue maps a data source read without prior resource state.
+func alertTerraformValue(ctx context.Context, apiResp *models.Alert, attrTypes map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
+	var model alertResourceModel
+	diags := mapAlertToModelFor(ctx, apiResp, &model, dataSourceMapping)
+	if diags.HasError() {
+		return tftypes.Value{}, diags
+	}
+	tv, d := generatedModelTerraformValue(ctx, model.AlertModel, attrTypes)
+	diags.Append(d...)
+	return tv, diags
+}
+
+func mapAlertToModel(ctx context.Context, resp *models.Alert, state *alertResourceModel) diag.Diagnostics {
+	return mapAlertToModelFor(ctx, resp, state, resourceMapping)
+}
+
+func mapAlertToModelFor(ctx context.Context, resp *models.Alert, state *alertResourceModel, target mappingTarget) (diags diag.Diagnostics) {
 	if resp == nil {
 		diags.AddError(
 			"Error converting alert API response to Terraform model",
@@ -505,7 +525,7 @@ func mapAlertToModel(ctx context.Context, resp *models.Alert, state *alertResour
 				}
 			}
 		}
-		configVal, configDiags := mapAlertConfigToModel(ctx, resp.Config, existingScopeTypes, existingScopeIDs, existingScopeIncludeNull, existingScopeCaseInsensitive, existingScopeValues)
+		configVal, configDiags := mapAlertConfigToModel(ctx, resp.Config, target, existingScopeTypes, existingScopeIDs, existingScopeIncludeNull, existingScopeCaseInsensitive, existingScopeValues)
 		diags.Append(configDiags...)
 		state.Config = configVal
 	}
@@ -514,7 +534,7 @@ func mapAlertToModel(ctx context.Context, resp *models.Alert, state *alertResour
 }
 
 // mapAlertConfigToModel maps the API AlertConfig to the Terraform ConfigValue.
-func mapAlertConfigToModel(ctx context.Context, config *models.AlertConfig, existingScopeTypes, existingScopeIDs []string, existingScopeIncludeNull []*bool, existingScopeCaseInsensitive []*bool, existingScopeValues []types.List) (resource_alert.ConfigValue, diag.Diagnostics) {
+func mapAlertConfigToModel(ctx context.Context, config *models.AlertConfig, target mappingTarget, existingScopeTypes, existingScopeIDs []string, existingScopeIncludeNull []*bool, existingScopeCaseInsensitive []*bool, existingScopeValues []types.List) (resource_alert.ConfigValue, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
 	// Build scopes list
@@ -560,21 +580,11 @@ func mapAlertConfigToModel(ctx context.Context, config *models.AlertConfig, exis
 			// regardless of the value sent. Always prefer the plan/state value when available.
 			// The API response is only used as a fallback (e.g., during ImportState when there
 			// is no prior plan/state).
-			includeNullVal := types.BoolValue(false)
-			if i < len(existingScopeIncludeNull) && existingScopeIncludeNull[i] != nil {
-				includeNullVal = types.BoolValue(*existingScopeIncludeNull[i])
-			} else if scope.IncludeNull != nil {
-				includeNullVal = types.BoolValue(*scope.IncludeNull)
-			}
+			includeNullVal := target.filterBool(scope.IncludeNull, existingScopeIncludeNull, i)
 
 			// The API may not reliably echo caseInsensitive — always prefer the plan/state
 			// value when available.
-			caseInsensitiveVal := types.BoolValue(false)
-			if i < len(existingScopeCaseInsensitive) && existingScopeCaseInsensitive[i] != nil {
-				caseInsensitiveVal = types.BoolValue(*existingScopeCaseInsensitive[i])
-			} else if scope.CaseInsensitive != nil {
-				caseInsensitiveVal = types.BoolValue(*scope.CaseInsensitive)
-			}
+			caseInsensitiveVal := target.filterBool(scope.CaseInsensitive, existingScopeCaseInsensitive, i)
 
 			scopeAttrs := map[string]attr.Value{
 				"case_insensitive": caseInsensitiveVal,

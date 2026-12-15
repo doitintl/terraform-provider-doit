@@ -66,14 +66,14 @@ func convertSplitsToModels(ctx context.Context, list basetypes.ListValue) ([]mod
 }
 
 // toAllocationSplitsListValue maps the API splits to the resource model. The API
-// omits splits when an allocation has none. A group maps that to [], the value
+// omits splits when an allocation has none. Groups and data sources map that to [], the value
 // the clearing modifier plans for an omitted attribute. A single allocation maps
 // it to null: it cannot carry splits, and the rule/splits conflict validator must
 // accept the configuration generated from its state.
-func toAllocationSplitsListValue(ctx context.Context, apiSplits *[]models.AllocationSplit, isGroup bool) (basetypes.ListValue, diag.Diagnostics) {
+func toAllocationSplitsListValue(ctx context.Context, apiSplits *[]models.AllocationSplit, emptyWhenAbsent bool) (basetypes.ListValue, diag.Diagnostics) {
 	var diags diag.Diagnostics
 	elemType := resource_allocation.SplitsValue{}.Type(ctx)
-	if !isGroup && (apiSplits == nil || len(*apiSplits) == 0) {
+	if !emptyWhenAbsent && (apiSplits == nil || len(*apiSplits) == 0) {
 		return types.ListNull(elemType), diags //nolint:listnullread // intentional: single allocations cannot carry splits (API 400), null keeps them out of requests and generated config
 	}
 	if apiSplits == nil {

@@ -36,7 +36,7 @@ func TestCloudconnectV2AwsAccountsDataSourceRead(t *testing.T) {
 	}, `{"items": [`+testCCV2FullAccountJSON+`, `+testCCV2LegacyAccountJSON+`], "rowCount": 2}`)
 
 	filter := "accountId:123456789012|featureIds:core,real-time-data"
-	state, diags := readTestCCV2DataSource(t, NewCloudconnectV2AwsAccountsDataSource(), server,
+	state, diags := readTestDataSource(t, NewCloudconnectV2AwsAccountsDataSource(), server,
 		map[string]tftypes.Value{"filter": tftypes.NewValue(tftypes.String, filter)})
 	if diags.HasError() {
 		t.Fatalf("read: %v", diags)
@@ -95,7 +95,7 @@ func TestCloudconnectV2AwsAccountsDataSourceReadEmpty(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	server := newCCV2ListServer(t, nil, `{"items": [], "rowCount": 0}`)
-	state, diags := readTestCCV2DataSource(t, NewCloudconnectV2AwsAccountsDataSource(), server, nil)
+	state, diags := readTestDataSource(t, NewCloudconnectV2AwsAccountsDataSource(), server, nil)
 	if diags.HasError() {
 		t.Fatalf("read: %v", diags)
 	}
@@ -130,7 +130,7 @@ func TestCloudconnectV2AwsAccountsDataSourceReadErrors(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			server, _ := testCCV2JSONServer(t, http.StatusBadRequest, "application/problem+json", testCCV2Problem(http.StatusBadRequest, tt.code, false))
-			_, diags := readTestCCV2DataSource(t, NewCloudconnectV2AwsAccountsDataSource(), server,
+			_, diags := readTestDataSource(t, NewCloudconnectV2AwsAccountsDataSource(), server,
 				map[string]tftypes.Value{"filter": tftypes.NewValue(tftypes.String, "bogus:x")})
 			errs := diags.Errors()
 			if len(errs) != 1 {

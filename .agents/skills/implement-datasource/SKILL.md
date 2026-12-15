@@ -109,9 +109,26 @@ and a copy of the attribute types. Never mutate the shared source types.
 Record each omission in the parity test's `withoutSingular` or `withoutItems`
 and cover the behavior in a read test.
 
+When a list item adds a field, extend a fresh resource attribute map once
+before calling `convertGeneratedList`. In the callback, embed the generated
+resource model in a struct with the additional `tfsdk` field. Declare the
+field and its type in the parity test's `extraItems`. See `owner` in
+`alerts_data_source.go`.
+
+A fresh resource model gives dimensions their canonical spelling, but a
+resource import can apply defaults that the data source must leave null.
+When the two differ, keep `mapXxxToModel` as the resource entry point and
+share the mapping in `mapXxxToModelFor` with an explicit `mappingTarget`.
+Use `resourceMapping` for the resource and `dataSourceMapping` for the
+data source. Check omitted and explicit values through `Read` with
+`readDataSourceFixture`. For extra API calls, use `readTestDataSource`
+with a server that verifies the requests, as in the allocation tests.
+
 For a distinct API representation, such as a list of summaries, keep dedicated
-mapping in `_data_source.go` or a companion file. Simple scalar assignments
-can stay inline in `Read`.
+mapping in `_data_source.go` or a companion file. Reuse matching nested
+values with `convertGeneratedAttrValue` and test their Terraform types
+separately, as in `TestBudgetListScopesMatchResource`. Simple scalar
+assignments can stay inline in `Read`.
 
 ### Input schemas derived from a resource
 

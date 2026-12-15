@@ -1,7 +1,6 @@
 package provider
 
 import (
-	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -9,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
-	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -17,42 +15,6 @@ import (
 )
 
 // Helpers shared by the unit tests of the onboarding (v2) data sources.
-
-// readTestCCV2DataSource configures ds with a v2 client that reaches server
-// through the provider's retry client and reads it with config on top of an
-// all-null configuration.
-func readTestCCV2DataSource(t *testing.T, ds datasource.DataSource, server *httptest.Server, config map[string]tftypes.Value) (tfsdk.State, diag.Diagnostics) {
-	t.Helper()
-	ctx := t.Context()
-	httpClient := server.Client() // starts the server and sets server.URL
-	clients, err := newAPIClientsWithHTTPClient(server.URL, "token", "", "test", "dev", httpClient)
-	if err != nil {
-		t.Fatalf("client: %v", err)
-	}
-	configurable, ok := ds.(datasource.DataSourceWithConfigure)
-	if !ok {
-		t.Fatal("data source does not implement Configure")
-	}
-	var configureResp datasource.ConfigureResponse
-	configurable.Configure(ctx, datasource.ConfigureRequest{ProviderData: clients}, &configureResp)
-	if configureResp.Diagnostics.HasError() {
-		t.Fatal(configureResp.Diagnostics)
-	}
-
-	s := listDataSourceSchema(ctx, t, ds)
-	objectType, ok := s.Type().TerraformType(ctx).(tftypes.Object)
-	if !ok {
-		t.Fatalf("schema type is %T", s.Type().TerraformType(ctx))
-	}
-	values := map[string]tftypes.Value{}
-	for name, attrType := range objectType.AttributeTypes {
-		values[name] = tftypes.NewValue(attrType, nil)
-	}
-	maps.Copy(values, config)
-	resp := datasource.ReadResponse{State: tfsdk.State{Schema: s, Raw: tftypes.NewValue(objectType, nil)}}
-	ds.Read(ctx, datasource.ReadRequest{Config: tfsdk.Config{Schema: s, Raw: tftypes.NewValue(objectType, values)}}, &resp)
-	return resp.State, resp.Diagnostics
-}
 
 // testCCV2JSONServer answers every request with status and body and counts
 // the requests.

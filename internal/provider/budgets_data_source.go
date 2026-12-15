@@ -141,6 +141,9 @@ func (d *budgetsDataSource) Read(ctx context.Context, req datasource.ReadRequest
 
 	riskAggVal, diags := mapRiskAggregations(ctx, riskAggregations)
 	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	data.RiskAggregations = riskAggVal
 
 	// Map budgets list
@@ -154,6 +157,9 @@ func (d *budgetsDataSource) Read(ctx context.Context, req datasource.ReadRequest
 			// Handle nested scopes
 			scopesList, diags := mapBudgetScopes(ctx, budget.Scopes)
 			resp.Diagnostics.Append(diags...)
+			if resp.Diagnostics.HasError() {
+				return
+			}
 
 			budgetVal, diags := datasource_budgets.NewBudgetsValue(
 				datasource_budgets.BudgetsValue{}.AttributeTypes(ctx),
@@ -190,6 +196,9 @@ func (d *budgetsDataSource) Read(ctx context.Context, req datasource.ReadRequest
 		data.Budgets = emptyList
 	}
 
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
@@ -219,57 +228,13 @@ func mapAlertThresholds(ctx context.Context, thresholds *[]models.AlertThreshold
 }
 
 func mapBudgetScopes(ctx context.Context, scopes *[]models.ExternalConfigFilter) (types.List, diag.Diagnostics) {
-	if scopes == nil || len(*scopes) == 0 {
-		return types.ListValueFrom(ctx, datasource_budgets.ScopesValue{}.Type(ctx), []datasource_budgets.ScopesValue{})
+	mapped, diags := budgetScopesValue(ctx, sliceFromPointer(scopes), types.List{}, dataSourceMapping)
+	if diags.HasError() {
+		return types.List{}, diags
 	}
-
-	vals := make([]datasource_budgets.ScopesValue, 0, len(*scopes))
-	for _, s := range *scopes {
-		// Handle values list
-		var valuesList types.List
-		if s.Values != nil {
-			valStrs := make([]attr.Value, 0, len(*s.Values))
-			for _, v := range *s.Values {
-				valStrs = append(valStrs, types.StringValue(v))
-			}
-			var d diag.Diagnostics
-			valuesList, d = types.ListValue(types.StringType, valStrs)
-			if d.HasError() {
-				emptyScopes, ed := types.ListValueFrom(ctx, datasource_budgets.ScopesValue{}.Type(ctx), []datasource_budgets.ScopesValue{})
-				d.Append(ed...)
-				return emptyScopes, d
-			}
-		} else {
-			emptyVals, d := types.ListValueFrom(ctx, types.StringType, []string{})
-			if d.HasError() {
-				emptyScopes, ed := types.ListValueFrom(ctx, datasource_budgets.ScopesValue{}.Type(ctx), []datasource_budgets.ScopesValue{})
-				d.Append(ed...)
-				return emptyScopes, d
-			}
-			valuesList = emptyVals
-		}
-
-		val, diags := datasource_budgets.NewScopesValue(
-			datasource_budgets.ScopesValue{}.AttributeTypes(ctx),
-			map[string]attr.Value{
-				"case_insensitive": types.BoolPointerValue(s.CaseInsensitive),
-				"id":               types.StringValue(canonicalDimensionsID(s.Id, string(s.Type))),
-				"include_null":     types.BoolPointerValue(s.IncludeNull),
-				"inverse":          types.BoolPointerValue(s.Inverse),
-				"mode":             types.StringPointerValue((*string)(s.Mode)),
-				"type":             types.StringValue(canonicalDimensionsType(string(s.Type))),
-				"values":           valuesList,
-			},
-		)
-		if diags.HasError() {
-			emptyScopes, d := types.ListValueFrom(ctx, datasource_budgets.ScopesValue{}.Type(ctx), []datasource_budgets.ScopesValue{})
-			diags.Append(d...)
-			return emptyScopes, diags
-		}
-		vals = append(vals, val)
-	}
-
-	return types.ListValueFrom(ctx, datasource_budgets.ScopesValue{}.Type(ctx), vals)
+	list, d := convertGeneratedAttrValue[types.List](ctx, mapped, types.ListType{ElemType: datasource_budgets.ScopesValue{}.Type(ctx)})
+	diags.Append(d...)
+	return list, diags
 }
 
 func mapRiskAggregations(ctx context.Context, riskAgg *models.RiskAggregations) (datasource_budgets.RiskAggregationsValue, diag.Diagnostics) {

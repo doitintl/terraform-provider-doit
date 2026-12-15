@@ -21,7 +21,7 @@ type chartOptionBools struct {
 	showDataLabels, logarithmicScale, showTotalsPanel *bool
 }
 
-// Read mapping: both mappers must fill the chart options, or the generated
+// Read mapping: both reads must fill the chart options, or the generated
 // NewDisplaySettingsValue rejects the object for a missing attribute.
 func TestMapReportToModel_DisplaySettingsChartOptions(t *testing.T) {
 	ctx := t.Context()
@@ -70,10 +70,8 @@ func TestMapReportToModel_DisplaySettingsChartOptions(t *testing.T) {
 				t.Errorf("resource: got %v, want %v", got, tt.want)
 			}
 
-			dsState := &reportDataSourceModel{}
-			if diags := (&reportDataSource{}).populateState(ctx, dsState, resp); diags.HasError() {
-				t.Fatalf("populateState returned errors: %v", diags)
-			}
+			var dsState reportDataSourceModel
+			readDataSourceFixture(t, NewReportDataSource(), "report-1", resp, &dsState)
 			dds := dsState.Config.DisplaySettings
 			dgot := [3]types.Bool{dds.ShowDataLabels, dds.LogarithmicScale, dds.ShowTotalsPanel}
 			if dgot != tt.want {

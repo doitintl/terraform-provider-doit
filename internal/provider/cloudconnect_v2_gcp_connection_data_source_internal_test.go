@@ -126,7 +126,7 @@ func TestCloudconnectV2GcpConnectionDataSourceRead(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			server, _ := testCCV2JSONServer(t, http.StatusOK, "application/json", tt.body)
-			state, diags := readTestCCV2DataSource(t, NewCloudconnectV2GcpConnectionDataSource(), server,
+			state, diags := readTestDataSource(t, NewCloudconnectV2GcpConnectionDataSource(), server,
 				map[string]tftypes.Value{"id": tftypes.NewValue(tftypes.String, tt.id)})
 			if diags.HasError() {
 				t.Fatalf("read: %v", diags)
@@ -163,7 +163,7 @@ func TestCloudconnectV2GcpConnectionDataSourceReadNestedLists(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	server, _ := testCCV2JSONServer(t, http.StatusOK, "application/json", testCCV2GcpFullJSON)
-	state, diags := readTestCCV2DataSource(t, NewCloudconnectV2GcpConnectionDataSource(), server,
+	state, diags := readTestDataSource(t, NewCloudconnectV2GcpConnectionDataSource(), server,
 		map[string]tftypes.Value{"id": tftypes.NewValue(tftypes.String, "google-cloud-107678493379958534672")})
 	if diags.HasError() {
 		t.Fatalf("read: %v", diags)
@@ -271,7 +271,7 @@ func TestCloudconnectV2GcpConnectionDataSourceReadErrors(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			server, _ := testCCV2JSONServer(t, tt.status, tt.contentType, tt.body)
-			_, diags := readTestCCV2DataSource(t, NewCloudconnectV2GcpConnectionDataSource(), server,
+			_, diags := readTestDataSource(t, NewCloudconnectV2GcpConnectionDataSource(), server,
 				map[string]tftypes.Value{"id": tftypes.NewValue(tftypes.String, "missing-id")})
 			errs := diags.Errors()
 			if len(errs) != 1 {
@@ -319,7 +319,7 @@ func TestCloudconnectV2GcpConnectionDataSourceUnknownConfig(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			server, requests := testCCV2JSONServer(t, http.StatusOK, "application/json", testCCV2GcpFullJSON)
-			state, diags := readTestCCV2DataSource(t, NewCloudconnectV2GcpConnectionDataSource(), server, tt.config)
+			state, diags := readTestDataSource(t, NewCloudconnectV2GcpConnectionDataSource(), server, tt.config)
 			if diags.HasError() {
 				t.Fatalf("read: %v", diags)
 			}

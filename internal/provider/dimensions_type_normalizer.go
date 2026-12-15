@@ -106,13 +106,6 @@ func normalizeDimensionsID(apiID, stateID, apiType, stateType string) string {
 	return apiID
 }
 
-// canonicalDimensionsID returns the id a data source exposes for the dimension
-// type apiType: the current spelling of the id when the type is the
-// allocation rule type, otherwise the id unchanged (see normalizeDimensionsID).
-func canonicalDimensionsID(apiID, apiType string) string {
-	return normalizeDimensionsID(apiID, "", apiType, "")
-}
-
 // priorString returns values[i], or "" when the prior list has no element i,
 // so an element that is new to the state still goes through the normalizers.
 func priorString(values []string, i int) string {

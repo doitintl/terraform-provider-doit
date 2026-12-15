@@ -12,6 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 // overlayReportComputedFields preserves all user-configured values from the Terraform
@@ -1016,19 +1017,33 @@ func toExternalConfig(ctx context.Context, config resource_report.ConfigValue) (
 	return externalConfig, diags
 }
 
+func reportAttrTypes(ctx context.Context) map[string]attr.Type {
+	return schemaAttrTypes(resource_report.ReportResourceSchema(ctx).Attributes)
+}
+
+// reportTerraformValue maps a data source read without prior resource state.
+func reportTerraformValue(ctx context.Context, apiResp *models.ExternalReport, attrTypes map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
+	var model reportResourceModel
+	diags := mapReportToModelFor(ctx, apiResp, &model, dataSourceMapping)
+	if diags.HasError() {
+		return tftypes.Value{}, diags
+	}
+	tv, d := generatedModelTerraformValue(ctx, model.ReportModel, attrTypes)
+	diags.Append(d...)
+	return tv, diags
+}
+
 func mapReportToModel(ctx context.Context, resp *models.ExternalReport, state *reportResourceModel) diag.Diagnostics {
+	return mapReportToModelFor(ctx, resp, state, resourceMapping)
+}
+
+func mapReportToModelFor(ctx context.Context, resp *models.ExternalReport, state *reportResourceModel, target mappingTarget) diag.Diagnostics {
 	var diags diag.Diagnostics
 
 	state.Id = types.StringPointerValue(resp.Id)
 	state.Name = types.StringValue(resp.Name)
 	state.Description = types.StringPointerValue(resp.Description)
-	// Defend against API returning nil: fall back to "root" to match the
-	// schema default and prevent perpetual plan drift.
-	if resp.FolderId != nil {
-		state.FolderId = types.StringValue(*resp.FolderId)
-	} else {
-		state.FolderId = types.StringValue("root")
-	}
+	state.FolderId = target.folderID(resp.FolderId)
 	if resp.Type != nil {
 		state.Type = types.StringValue(string(*resp.Type))
 	} else {
@@ -1267,12 +1282,7 @@ func mapReportToModel(ctx context.Context, resp *models.ExternalReport, state *r
 			// a NullFallback sentinel was stripped — see the sentinel restoration logic below),
 			// but keeping state-first ensures round-trip stability if the field is ever
 			// omitted from a response.
-			includeNullVal := types.BoolValue(false)
-			if i < len(existingFilterIncludeNull) && existingFilterIncludeNull[i] != nil {
-				includeNullVal = types.BoolValue(*existingFilterIncludeNull[i])
-			} else if f.IncludeNull != nil {
-				includeNullVal = types.BoolValue(*f.IncludeNull)
-			}
+			includeNullVal := target.filterBool(f.IncludeNull, existingFilterIncludeNull, i)
 			// When the API doesn't echo inverse, preserve the plan/state value.
 			var inverseVal attr.Value
 			if f.Inverse != nil {
@@ -1285,12 +1295,7 @@ func mapReportToModel(ctx context.Context, resp *models.ExternalReport, state *r
 
 			// The API may not reliably echo caseInsensitive — always prefer the plan/state
 			// value when available.
-			caseInsensitiveVal := types.BoolValue(false)
-			if i < len(existingFilterCaseInsensitive) && existingFilterCaseInsensitive[i] != nil {
-				caseInsensitiveVal = types.BoolValue(*existingFilterCaseInsensitive[i])
-			} else if f.CaseInsensitive != nil {
-				caseInsensitiveVal = types.BoolValue(*f.CaseInsensitive)
-			}
+			caseInsensitiveVal := target.filterBool(f.CaseInsensitive, existingFilterCaseInsensitive, i)
 
 			m := map[string]attr.Value{
 				"case_insensitive": caseInsensitiveVal,
@@ -1723,6 +1728,8 @@ func mapReportToModel(ctx context.Context, resp *models.ExternalReport, state *r
 		}
 		if config.DisplaySettings.ThemeId != nil {
 			dsMap["theme_id"] = types.StringValue(*config.DisplaySettings.ThemeId)
+		} else if target == dataSourceMapping {
+			dsMap["theme_id"] = types.StringNull()
 		}
 		dsVal, dsDiags := resource_report.NewDisplaySettingsValue(resource_report.DisplaySettingsValue{}.AttributeTypes(ctx), dsMap)
 		diags.Append(dsDiags...)
@@ -1733,8 +1740,9 @@ func mapReportToModel(ctx context.Context, resp *models.ExternalReport, state *r
 
 	// Nested Object: ForecastSettings
 	fs := nullableToPointer(config.ForecastSettings)
+	// Data sources expose even an empty settings object and never infer one from forecast.
 	if fs != nil &&
-		(fs.FutureTimeIntervals != nil ||
+		(target == dataSourceMapping || fs.FutureTimeIntervals != nil ||
 			fs.HistoricalTimeIntervals != nil ||
 			fs.FutureCustomDateRange != nil ||
 			fs.HistoricalCustomDateRange != nil ||
@@ -1828,7 +1836,7 @@ func mapReportToModel(ctx context.Context, resp *models.ExternalReport, state *r
 		fsVal, fsDiags := resource_report.NewForecastSettingsValue(resource_report.ForecastSettingsValue{}.AttributeTypes(ctx), fsMap)
 		diags.Append(fsDiags...)
 		configMap["forecast_settings"] = fsVal
-	} else if config.AdvancedAnalysis != nil && config.AdvancedAnalysis.Forecast != nil && *config.AdvancedAnalysis.Forecast {
+	} else if target == resourceMapping && config.AdvancedAnalysis != nil && config.AdvancedAnalysis.Forecast != nil && *config.AdvancedAnalysis.Forecast {
 		if !state.Config.IsNull() && !state.Config.IsUnknown() &&
 			!state.Config.ForecastSettings.IsNull() && !state.Config.ForecastSettings.IsUnknown() {
 			configMap["forecast_settings"] = state.Config.ForecastSettings

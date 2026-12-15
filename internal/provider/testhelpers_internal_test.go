@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -12,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -200,5 +202,72 @@ func assertStringPtr(t *testing.T, label string, got, want *string) {
 		t.Errorf("%s data_source = %v, want %v", label, got, want)
 	case *got != *want:
 		t.Errorf("%s data_source = %q, want %q", label, *got, *want)
+	}
+}
+
+func requireNoDiags(t *testing.T, what string, diags diag.Diagnostics) {
+	t.Helper()
+	if diags.HasError() {
+		t.Fatalf("%s: %v", what, diags)
+	}
+}
+
+// readTestDataSource configures ds with both API clients that reach server
+// through the provider's retry client and reads it with config on top of an
+// all-null configuration.
+func readTestDataSource(t *testing.T, ds datasource.DataSource, server *httptest.Server, config map[string]tftypes.Value) (tfsdk.State, diag.Diagnostics) {
+	t.Helper()
+	ctx := t.Context()
+	httpClient := server.Client() // starts the server and sets server.URL
+	clients, err := newAPIClientsWithHTTPClient(server.URL, "token", "", "test", "dev", httpClient)
+	if err != nil {
+		t.Fatalf("client: %v", err)
+	}
+	configurable, ok := ds.(datasource.DataSourceWithConfigure)
+	if !ok {
+		t.Fatal("data source does not implement Configure")
+	}
+	var configureResp datasource.ConfigureResponse
+	configurable.Configure(ctx, datasource.ConfigureRequest{ProviderData: clients}, &configureResp)
+	if configureResp.Diagnostics.HasError() {
+		t.Fatal(configureResp.Diagnostics)
+	}
+
+	s := listDataSourceSchema(ctx, t, ds)
+	objectType, ok := s.Type().TerraformType(ctx).(tftypes.Object)
+	if !ok {
+		t.Fatalf("schema type is %T", s.Type().TerraformType(ctx))
+	}
+	values := map[string]tftypes.Value{}
+	for name, attrType := range objectType.AttributeTypes {
+		values[name] = tftypes.NewValue(attrType, nil)
+	}
+	maps.Copy(values, config)
+	resp := datasource.ReadResponse{State: tfsdk.State{Schema: s, Raw: tftypes.NewValue(objectType, nil)}}
+	ds.Read(ctx, datasource.ReadRequest{Config: tfsdk.Config{Schema: s, Raw: tftypes.NewValue(objectType, values)}}, &resp)
+	return resp.State, resp.Diagnostics
+}
+
+// readDataSourceFixture serves one JSON response and decodes the resulting
+// Terraform state. List data sources take an empty id.
+func readDataSourceFixture(t *testing.T, ds datasource.DataSource, id string, fixture, out any) {
+	t.Helper()
+	body, err := json.Marshal(fixture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := newRecordingServer(t, func(w http.ResponseWriter, _ url.Values) {
+		writeJSON(w, http.StatusOK, string(body))
+	})
+	config := map[string]tftypes.Value{}
+	if id != "" {
+		config["id"] = tftypes.NewValue(tftypes.String, id)
+	}
+	state, diags := readTestDataSource(t, ds, server.Server, config)
+	if diags.HasError() {
+		t.Fatalf("Read: %v", diags)
+	}
+	if diags := state.Get(t.Context(), out); diags.HasError() {
+		t.Fatalf("state: %v", diags)
 	}
 }
