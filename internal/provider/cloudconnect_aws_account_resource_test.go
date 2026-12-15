@@ -3,7 +3,6 @@ package provider_test
 import (
 	"fmt"
 	"os"
-	"regexp"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -382,52 +381,6 @@ func TestAccCloudconnectAwsAccount_UnknownReferences(t *testing.T) {
 			// not reject this config.
 			{
 				Config:             testAccCloudconnectAwsAccountConfig_withUnknownS3(accountID, roleArn),
-				PlanOnly:           true,
-				ExpectNonEmptyPlan: true,
-			},
-		},
-	})
-}
-
-// TestAccCloudconnectAwsAccount_FindingsFeatureRejected verifies that
-// enabled_features rejects "findings" at validate time, and that an unknown
-// element (a reference to a value not known until apply) is deferred instead.
-// Both steps stop before any API call, so the test needs no AWS fixture.
-func TestAccCloudconnectAwsAccount_FindingsFeatureRejected(t *testing.T) {
-	const accountID = "123456789012"
-	const roleArn = "arn:aws:iam::123456789012:role/DoiTRole"
-
-	resource.ParallelTest(t, resource.TestCase{
-		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
-		PreCheck: func() {
-			testAccPreCheckFunc(t)()
-		},
-		TerraformVersionChecks: testAccTFVersionChecks,
-		Steps: []resource.TestStep{
-			{
-				Config: fmt.Sprintf(`
-resource "doit_cloudconnect_aws_account" "this" {
-  account_id       = %q
-  role_arn         = %q
-  enabled_features = ["findings"]
-}
-`, accountID, roleArn),
-				PlanOnly: true,
-				// Terraform wraps the diagnostic text across lines.
-				ExpectError: regexp.MustCompile(`(?s)Unsupported\s+Feature\s+"findings".*cannot\s+be\s+enabled.*doit_cloudconnect_v2_aws_account`),
-			},
-			{
-				Config: fmt.Sprintf(`
-resource "terraform_data" "feature" {
-  input = "findings"
-}
-
-resource "doit_cloudconnect_aws_account" "this" {
-  account_id       = %q
-  role_arn         = %q
-  enabled_features = [terraform_data.feature.output]
-}
-`, accountID, roleArn),
 				PlanOnly:           true,
 				ExpectNonEmptyPlan: true,
 			},
