@@ -75,6 +75,56 @@ func BillingV2AwsAccountDataSourceSchema(ctx context.Context) schema.Schema {
 			},
 			"exports": schema.SingleNestedAttribute{
 				Attributes: map[string]schema.Attribute{
+					"invalid_items": schema.ListNestedAttribute{
+						NestedObject: schema.NestedAttributeObject{
+							Attributes: map[string]schema.Attribute{
+								"bucket": schema.StringAttribute{
+									Computed: true,
+								},
+								"format": schema.StringAttribute{
+									Computed: true,
+								},
+								"granularity": schema.StringAttribute{
+									Computed: true,
+								},
+								"id": schema.StringAttribute{
+									Computed:            true,
+									Description:         "Stable identifier of the export across discoveries.",
+									MarkdownDescription: "Stable identifier of the export across discoveries.",
+								},
+								"name": schema.StringAttribute{
+									Computed:            true,
+									Description:         "The export's name in AWS.",
+									MarkdownDescription: "The export's name in AWS.",
+								},
+								"path_prefix": schema.StringAttribute{
+									Computed: true,
+								},
+								"selected": schema.BoolAttribute{
+									Computed:            true,
+									Description:         "True for the export billing is active with.",
+									MarkdownDescription: "True for the export billing is active with.",
+								},
+								"validation_errors": schema.ListAttribute{
+									ElementType:         types.StringType,
+									Computed:            true,
+									Description:         "Why the export doesn't meet DoiT's requirements; empty when it does.",
+									MarkdownDescription: "Why the export doesn't meet DoiT's requirements; empty when it does.",
+								},
+								"version": schema.StringAttribute{
+									Computed: true,
+								},
+							},
+							CustomType: InvalidItemsType{
+								ObjectType: types.ObjectType{
+									AttrTypes: InvalidItemsValue{}.AttributeTypes(ctx),
+								},
+							},
+						},
+						Computed:            true,
+						Description:         "Exports in the bucket that failed validation in a discovery that also found valid ones, each with its `validationErrors`. An export is in `items` or `invalidItems`, never both. A discovery that finds no valid export records its validation failures in `errors` instead. Empty once billing is active.",
+						MarkdownDescription: "Exports in the bucket that failed validation in a discovery that also found valid ones, each with its `validationErrors`. An export is in `items` or `invalidItems`, never both. A discovery that finds no valid export records its validation failures in `errors` instead. Empty once billing is active.",
+					},
 					"items": schema.ListNestedAttribute{
 						NestedObject: schema.NestedAttributeObject{
 							Attributes: map[string]schema.Attribute{
@@ -762,6 +812,24 @@ func (t ExportsType) ValueFromObject(ctx context.Context, in basetypes.ObjectVal
 
 	attributes := in.Attributes()
 
+	invalidItemsAttribute, ok := attributes["invalid_items"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`invalid_items is missing from object`)
+
+		return nil, diags
+	}
+
+	invalidItemsVal, ok := invalidItemsAttribute.(basetypes.ListValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`invalid_items expected to be basetypes.ListValue, was: %T`, invalidItemsAttribute))
+	}
+
 	itemsAttribute, ok := attributes["items"]
 
 	if !ok {
@@ -803,9 +871,10 @@ func (t ExportsType) ValueFromObject(ctx context.Context, in basetypes.ObjectVal
 	}
 
 	return ExportsValue{
-		Items: itemsVal,
-		State: stateVal,
-		state: attr.ValueStateKnown,
+		InvalidItems: invalidItemsVal,
+		Items:        itemsVal,
+		State:        stateVal,
+		state:        attr.ValueStateKnown,
 	}, diags
 }
 
@@ -872,6 +941,24 @@ func NewExportsValue(attributeTypes map[string]attr.Type, attributes map[string]
 		return NewExportsValueUnknown(), diags
 	}
 
+	invalidItemsAttribute, ok := attributes["invalid_items"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`invalid_items is missing from object`)
+
+		return NewExportsValueUnknown(), diags
+	}
+
+	invalidItemsVal, ok := invalidItemsAttribute.(basetypes.ListValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`invalid_items expected to be basetypes.ListValue, was: %T`, invalidItemsAttribute))
+	}
+
 	itemsAttribute, ok := attributes["items"]
 
 	if !ok {
@@ -913,9 +1000,10 @@ func NewExportsValue(attributeTypes map[string]attr.Type, attributes map[string]
 	}
 
 	return ExportsValue{
-		Items: itemsVal,
-		State: stateVal,
-		state: attr.ValueStateKnown,
+		InvalidItems: invalidItemsVal,
+		Items:        itemsVal,
+		State:        stateVal,
+		state:        attr.ValueStateKnown,
 	}, diags
 }
 
@@ -987,17 +1075,21 @@ func (t ExportsType) ValueType(ctx context.Context) attr.Value {
 var _ basetypes.ObjectValuable = ExportsValue{}
 
 type ExportsValue struct {
-	Items basetypes.ListValue   `tfsdk:"items"`
-	State basetypes.StringValue `tfsdk:"state"`
-	state attr.ValueState
+	InvalidItems basetypes.ListValue   `tfsdk:"invalid_items"`
+	Items        basetypes.ListValue   `tfsdk:"items"`
+	State        basetypes.StringValue `tfsdk:"state"`
+	state        attr.ValueState
 }
 
 func (v ExportsValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
-	attrTypes := make(map[string]tftypes.Type, 2)
+	attrTypes := make(map[string]tftypes.Type, 3)
 
 	var val tftypes.Value
 	var err error
 
+	attrTypes["invalid_items"] = basetypes.ListType{
+		ElemType: InvalidItemsValue{}.Type(ctx),
+	}.TerraformType(ctx)
 	attrTypes["items"] = basetypes.ListType{
 		ElemType: ItemsValue{}.Type(ctx),
 	}.TerraformType(ctx)
@@ -1007,7 +1099,15 @@ func (v ExportsValue) ToTerraformValue(ctx context.Context) (tftypes.Value, erro
 
 	switch v.state {
 	case attr.ValueStateKnown:
-		vals := make(map[string]tftypes.Value, 2)
+		vals := make(map[string]tftypes.Value, 3)
+
+		val, err = v.InvalidItems.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["invalid_items"] = val
 
 		val, err = v.Items.ToTerraformValue(ctx)
 
@@ -1054,6 +1154,12 @@ func (v ExportsValue) String() string {
 func (v ExportsValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
+	var invalidItems attr.Value
+
+	{
+		invalidItems = v.InvalidItems
+	}
+
 	var items attr.Value
 
 	{
@@ -1061,6 +1167,9 @@ func (v ExportsValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue,
 	}
 
 	attributeTypes := map[string]attr.Type{
+		"invalid_items": basetypes.ListType{
+			ElemType: InvalidItemsValue{}.Type(ctx),
+		},
 		"items": basetypes.ListType{
 			ElemType: ItemsValue{}.Type(ctx),
 		},
@@ -1078,8 +1187,9 @@ func (v ExportsValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue,
 	objVal, diags := types.ObjectValue(
 		attributeTypes,
 		map[string]attr.Value{
-			"items": items,
-			"state": v.State,
+			"invalid_items": invalidItems,
+			"items":         items,
+			"state":         v.State,
 		})
 
 	return objVal, diags
@@ -1098,6 +1208,10 @@ func (v ExportsValue) Equal(o attr.Value) bool {
 
 	if v.state != attr.ValueStateKnown {
 		return true
+	}
+
+	if !v.InvalidItems.Equal(other.InvalidItems) {
+		return false
 	}
 
 	if !v.Items.Equal(other.Items) {
@@ -1121,10 +1235,819 @@ func (v ExportsValue) Type(ctx context.Context) attr.Type {
 
 func (v ExportsValue) AttributeTypes(ctx context.Context) map[string]attr.Type {
 	return map[string]attr.Type{
+		"invalid_items": basetypes.ListType{
+			ElemType: InvalidItemsValue{}.Type(ctx),
+		},
 		"items": basetypes.ListType{
 			ElemType: ItemsValue{}.Type(ctx),
 		},
 		"state": basetypes.StringType{},
+	}
+}
+
+var _ basetypes.ObjectTypable = InvalidItemsType{}
+
+type InvalidItemsType struct {
+	basetypes.ObjectType
+}
+
+func (t InvalidItemsType) Equal(o attr.Type) bool {
+	other, ok := o.(InvalidItemsType)
+
+	if !ok {
+		return false
+	}
+
+	return t.ObjectType.Equal(other.ObjectType)
+}
+
+func (t InvalidItemsType) String() string {
+	return "InvalidItemsType"
+}
+
+func (t InvalidItemsType) ValueFromObject(ctx context.Context, in basetypes.ObjectValue) (basetypes.ObjectValuable, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	if in.IsNull() {
+		return NewInvalidItemsValueNull(), diags
+	}
+
+	if in.IsUnknown() {
+		return NewInvalidItemsValueUnknown(), diags
+	}
+
+	attributes := in.Attributes()
+
+	bucketAttribute, ok := attributes["bucket"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`bucket is missing from object`)
+
+		return nil, diags
+	}
+
+	bucketVal, ok := bucketAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`bucket expected to be basetypes.StringValue, was: %T`, bucketAttribute))
+	}
+
+	formatAttribute, ok := attributes["format"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`format is missing from object`)
+
+		return nil, diags
+	}
+
+	formatVal, ok := formatAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`format expected to be basetypes.StringValue, was: %T`, formatAttribute))
+	}
+
+	granularityAttribute, ok := attributes["granularity"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`granularity is missing from object`)
+
+		return nil, diags
+	}
+
+	granularityVal, ok := granularityAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`granularity expected to be basetypes.StringValue, was: %T`, granularityAttribute))
+	}
+
+	idAttribute, ok := attributes["id"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`id is missing from object`)
+
+		return nil, diags
+	}
+
+	idVal, ok := idAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`id expected to be basetypes.StringValue, was: %T`, idAttribute))
+	}
+
+	nameAttribute, ok := attributes["name"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`name is missing from object`)
+
+		return nil, diags
+	}
+
+	nameVal, ok := nameAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`name expected to be basetypes.StringValue, was: %T`, nameAttribute))
+	}
+
+	pathPrefixAttribute, ok := attributes["path_prefix"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`path_prefix is missing from object`)
+
+		return nil, diags
+	}
+
+	pathPrefixVal, ok := pathPrefixAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`path_prefix expected to be basetypes.StringValue, was: %T`, pathPrefixAttribute))
+	}
+
+	selectedAttribute, ok := attributes["selected"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`selected is missing from object`)
+
+		return nil, diags
+	}
+
+	selectedVal, ok := selectedAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`selected expected to be basetypes.BoolValue, was: %T`, selectedAttribute))
+	}
+
+	validationErrorsAttribute, ok := attributes["validation_errors"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`validation_errors is missing from object`)
+
+		return nil, diags
+	}
+
+	validationErrorsVal, ok := validationErrorsAttribute.(basetypes.ListValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`validation_errors expected to be basetypes.ListValue, was: %T`, validationErrorsAttribute))
+	}
+
+	versionAttribute, ok := attributes["version"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`version is missing from object`)
+
+		return nil, diags
+	}
+
+	versionVal, ok := versionAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`version expected to be basetypes.StringValue, was: %T`, versionAttribute))
+	}
+
+	if diags.HasError() {
+		return nil, diags
+	}
+
+	return InvalidItemsValue{
+		Bucket:           bucketVal,
+		Format:           formatVal,
+		Granularity:      granularityVal,
+		Id:               idVal,
+		Name:             nameVal,
+		PathPrefix:       pathPrefixVal,
+		Selected:         selectedVal,
+		ValidationErrors: validationErrorsVal,
+		Version:          versionVal,
+		state:            attr.ValueStateKnown,
+	}, diags
+}
+
+func NewInvalidItemsValueNull() InvalidItemsValue {
+	return InvalidItemsValue{
+		state: attr.ValueStateNull,
+	}
+}
+
+func NewInvalidItemsValueUnknown() InvalidItemsValue {
+	return InvalidItemsValue{
+		state: attr.ValueStateUnknown,
+	}
+}
+
+func NewInvalidItemsValue(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) (InvalidItemsValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	// Reference: https://github.com/hashicorp/terraform-plugin-framework/issues/521
+	ctx := context.Background()
+
+	for name, attributeType := range attributeTypes {
+		attribute, ok := attributes[name]
+
+		if !ok {
+			diags.AddError(
+				"Missing InvalidItemsValue Attribute Value",
+				"While creating a InvalidItemsValue value, a missing attribute value was detected. "+
+					"A InvalidItemsValue must contain values for all attributes, even if null or unknown. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("InvalidItemsValue Attribute Name (%s) Expected Type: %s", name, attributeType.String()),
+			)
+
+			continue
+		}
+
+		if !attributeType.Equal(attribute.Type(ctx)) {
+			diags.AddError(
+				"Invalid InvalidItemsValue Attribute Type",
+				"While creating a InvalidItemsValue value, an invalid attribute value was detected. "+
+					"A InvalidItemsValue must use a matching attribute type for the value. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("InvalidItemsValue Attribute Name (%s) Expected Type: %s\n", name, attributeType.String())+
+					fmt.Sprintf("InvalidItemsValue Attribute Name (%s) Given Type: %s", name, attribute.Type(ctx)),
+			)
+		}
+	}
+
+	for name := range attributes {
+		_, ok := attributeTypes[name]
+
+		if !ok {
+			diags.AddError(
+				"Extra InvalidItemsValue Attribute Value",
+				"While creating a InvalidItemsValue value, an extra attribute value was detected. "+
+					"A InvalidItemsValue must not contain values beyond the expected attribute types. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("Extra InvalidItemsValue Attribute Name: %s", name),
+			)
+		}
+	}
+
+	if diags.HasError() {
+		return NewInvalidItemsValueUnknown(), diags
+	}
+
+	bucketAttribute, ok := attributes["bucket"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`bucket is missing from object`)
+
+		return NewInvalidItemsValueUnknown(), diags
+	}
+
+	bucketVal, ok := bucketAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`bucket expected to be basetypes.StringValue, was: %T`, bucketAttribute))
+	}
+
+	formatAttribute, ok := attributes["format"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`format is missing from object`)
+
+		return NewInvalidItemsValueUnknown(), diags
+	}
+
+	formatVal, ok := formatAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`format expected to be basetypes.StringValue, was: %T`, formatAttribute))
+	}
+
+	granularityAttribute, ok := attributes["granularity"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`granularity is missing from object`)
+
+		return NewInvalidItemsValueUnknown(), diags
+	}
+
+	granularityVal, ok := granularityAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`granularity expected to be basetypes.StringValue, was: %T`, granularityAttribute))
+	}
+
+	idAttribute, ok := attributes["id"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`id is missing from object`)
+
+		return NewInvalidItemsValueUnknown(), diags
+	}
+
+	idVal, ok := idAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`id expected to be basetypes.StringValue, was: %T`, idAttribute))
+	}
+
+	nameAttribute, ok := attributes["name"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`name is missing from object`)
+
+		return NewInvalidItemsValueUnknown(), diags
+	}
+
+	nameVal, ok := nameAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`name expected to be basetypes.StringValue, was: %T`, nameAttribute))
+	}
+
+	pathPrefixAttribute, ok := attributes["path_prefix"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`path_prefix is missing from object`)
+
+		return NewInvalidItemsValueUnknown(), diags
+	}
+
+	pathPrefixVal, ok := pathPrefixAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`path_prefix expected to be basetypes.StringValue, was: %T`, pathPrefixAttribute))
+	}
+
+	selectedAttribute, ok := attributes["selected"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`selected is missing from object`)
+
+		return NewInvalidItemsValueUnknown(), diags
+	}
+
+	selectedVal, ok := selectedAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`selected expected to be basetypes.BoolValue, was: %T`, selectedAttribute))
+	}
+
+	validationErrorsAttribute, ok := attributes["validation_errors"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`validation_errors is missing from object`)
+
+		return NewInvalidItemsValueUnknown(), diags
+	}
+
+	validationErrorsVal, ok := validationErrorsAttribute.(basetypes.ListValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`validation_errors expected to be basetypes.ListValue, was: %T`, validationErrorsAttribute))
+	}
+
+	versionAttribute, ok := attributes["version"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`version is missing from object`)
+
+		return NewInvalidItemsValueUnknown(), diags
+	}
+
+	versionVal, ok := versionAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`version expected to be basetypes.StringValue, was: %T`, versionAttribute))
+	}
+
+	if diags.HasError() {
+		return NewInvalidItemsValueUnknown(), diags
+	}
+
+	return InvalidItemsValue{
+		Bucket:           bucketVal,
+		Format:           formatVal,
+		Granularity:      granularityVal,
+		Id:               idVal,
+		Name:             nameVal,
+		PathPrefix:       pathPrefixVal,
+		Selected:         selectedVal,
+		ValidationErrors: validationErrorsVal,
+		Version:          versionVal,
+		state:            attr.ValueStateKnown,
+	}, diags
+}
+
+func NewInvalidItemsValueMust(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) InvalidItemsValue {
+	object, diags := NewInvalidItemsValue(attributeTypes, attributes)
+
+	if diags.HasError() {
+		// This could potentially be added to the diag package.
+		diagsStrings := make([]string, 0, len(diags))
+
+		for _, diagnostic := range diags {
+			diagsStrings = append(diagsStrings, fmt.Sprintf(
+				"%s | %s | %s",
+				diagnostic.Severity(),
+				diagnostic.Summary(),
+				diagnostic.Detail()))
+		}
+
+		panic("NewInvalidItemsValueMust received error(s): " + strings.Join(diagsStrings, "\n"))
+	}
+
+	return object
+}
+
+func (t InvalidItemsType) ValueFromTerraform(ctx context.Context, in tftypes.Value) (attr.Value, error) {
+	if in.Type() == nil {
+		return NewInvalidItemsValueNull(), nil
+	}
+
+	if !in.Type().Equal(t.TerraformType(ctx)) {
+		return nil, fmt.Errorf("expected %s, got %s", t.TerraformType(ctx), in.Type())
+	}
+
+	if !in.IsKnown() {
+		return NewInvalidItemsValueUnknown(), nil
+	}
+
+	if in.IsNull() {
+		return NewInvalidItemsValueNull(), nil
+	}
+
+	attributes := map[string]attr.Value{}
+
+	val := map[string]tftypes.Value{}
+
+	err := in.As(&val)
+
+	if err != nil {
+		return nil, err
+	}
+
+	for k, v := range val {
+		a, err := t.AttrTypes[k].ValueFromTerraform(ctx, v)
+
+		if err != nil {
+			return nil, err
+		}
+
+		attributes[k] = a
+	}
+
+	return NewInvalidItemsValueMust(InvalidItemsValue{}.AttributeTypes(ctx), attributes), nil
+}
+
+func (t InvalidItemsType) ValueType(ctx context.Context) attr.Value {
+	return InvalidItemsValue{}
+}
+
+var _ basetypes.ObjectValuable = InvalidItemsValue{}
+
+type InvalidItemsValue struct {
+	Bucket           basetypes.StringValue `tfsdk:"bucket"`
+	Format           basetypes.StringValue `tfsdk:"format"`
+	Granularity      basetypes.StringValue `tfsdk:"granularity"`
+	Id               basetypes.StringValue `tfsdk:"id"`
+	Name             basetypes.StringValue `tfsdk:"name"`
+	PathPrefix       basetypes.StringValue `tfsdk:"path_prefix"`
+	Selected         basetypes.BoolValue   `tfsdk:"selected"`
+	ValidationErrors basetypes.ListValue   `tfsdk:"validation_errors"`
+	Version          basetypes.StringValue `tfsdk:"version"`
+	state            attr.ValueState
+}
+
+func (v InvalidItemsValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
+	attrTypes := make(map[string]tftypes.Type, 9)
+
+	var val tftypes.Value
+	var err error
+
+	attrTypes["bucket"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["format"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["granularity"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["id"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["name"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["path_prefix"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["selected"] = basetypes.BoolType{}.TerraformType(ctx)
+	attrTypes["validation_errors"] = basetypes.ListType{
+		ElemType: types.StringType,
+	}.TerraformType(ctx)
+	attrTypes["version"] = basetypes.StringType{}.TerraformType(ctx)
+
+	objectType := tftypes.Object{AttributeTypes: attrTypes}
+
+	switch v.state {
+	case attr.ValueStateKnown:
+		vals := make(map[string]tftypes.Value, 9)
+
+		val, err = v.Bucket.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["bucket"] = val
+
+		val, err = v.Format.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["format"] = val
+
+		val, err = v.Granularity.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["granularity"] = val
+
+		val, err = v.Id.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["id"] = val
+
+		val, err = v.Name.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["name"] = val
+
+		val, err = v.PathPrefix.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["path_prefix"] = val
+
+		val, err = v.Selected.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["selected"] = val
+
+		val, err = v.ValidationErrors.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["validation_errors"] = val
+
+		val, err = v.Version.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["version"] = val
+
+		if err := tftypes.ValidateValue(objectType, vals); err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		return tftypes.NewValue(objectType, vals), nil
+	case attr.ValueStateNull:
+		return tftypes.NewValue(objectType, nil), nil
+	case attr.ValueStateUnknown:
+		return tftypes.NewValue(objectType, tftypes.UnknownValue), nil
+	default:
+		panic(fmt.Sprintf("unhandled Object state in ToTerraformValue: %s", v.state))
+	}
+}
+
+func (v InvalidItemsValue) IsNull() bool {
+	return v.state == attr.ValueStateNull
+}
+
+func (v InvalidItemsValue) IsUnknown() bool {
+	return v.state == attr.ValueStateUnknown
+}
+
+func (v InvalidItemsValue) String() string {
+	return "InvalidItemsValue"
+}
+
+func (v InvalidItemsValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	var validationErrorsVal basetypes.ListValue
+	switch {
+	case v.ValidationErrors.IsUnknown():
+		validationErrorsVal = types.ListUnknown(types.StringType)
+	case v.ValidationErrors.IsNull():
+		validationErrorsVal = types.ListNull(types.StringType)
+	default:
+		var d diag.Diagnostics
+		validationErrorsVal, d = types.ListValue(types.StringType, v.ValidationErrors.Elements())
+		diags.Append(d...)
+	}
+
+	if diags.HasError() {
+		return types.ObjectUnknown(map[string]attr.Type{
+			"bucket":      basetypes.StringType{},
+			"format":      basetypes.StringType{},
+			"granularity": basetypes.StringType{},
+			"id":          basetypes.StringType{},
+			"name":        basetypes.StringType{},
+			"path_prefix": basetypes.StringType{},
+			"selected":    basetypes.BoolType{},
+			"validation_errors": basetypes.ListType{
+				ElemType: types.StringType,
+			},
+			"version": basetypes.StringType{},
+		}), diags
+	}
+
+	attributeTypes := map[string]attr.Type{
+		"bucket":      basetypes.StringType{},
+		"format":      basetypes.StringType{},
+		"granularity": basetypes.StringType{},
+		"id":          basetypes.StringType{},
+		"name":        basetypes.StringType{},
+		"path_prefix": basetypes.StringType{},
+		"selected":    basetypes.BoolType{},
+		"validation_errors": basetypes.ListType{
+			ElemType: types.StringType,
+		},
+		"version": basetypes.StringType{},
+	}
+
+	if v.IsNull() {
+		return types.ObjectNull(attributeTypes), diags
+	}
+
+	if v.IsUnknown() {
+		return types.ObjectUnknown(attributeTypes), diags
+	}
+
+	objVal, diags := types.ObjectValue(
+		attributeTypes,
+		map[string]attr.Value{
+			"bucket":            v.Bucket,
+			"format":            v.Format,
+			"granularity":       v.Granularity,
+			"id":                v.Id,
+			"name":              v.Name,
+			"path_prefix":       v.PathPrefix,
+			"selected":          v.Selected,
+			"validation_errors": validationErrorsVal,
+			"version":           v.Version,
+		})
+
+	return objVal, diags
+}
+
+func (v InvalidItemsValue) Equal(o attr.Value) bool {
+	other, ok := o.(InvalidItemsValue)
+
+	if !ok {
+		return false
+	}
+
+	if v.state != other.state {
+		return false
+	}
+
+	if v.state != attr.ValueStateKnown {
+		return true
+	}
+
+	if !v.Bucket.Equal(other.Bucket) {
+		return false
+	}
+
+	if !v.Format.Equal(other.Format) {
+		return false
+	}
+
+	if !v.Granularity.Equal(other.Granularity) {
+		return false
+	}
+
+	if !v.Id.Equal(other.Id) {
+		return false
+	}
+
+	if !v.Name.Equal(other.Name) {
+		return false
+	}
+
+	if !v.PathPrefix.Equal(other.PathPrefix) {
+		return false
+	}
+
+	if !v.Selected.Equal(other.Selected) {
+		return false
+	}
+
+	if !v.ValidationErrors.Equal(other.ValidationErrors) {
+		return false
+	}
+
+	if !v.Version.Equal(other.Version) {
+		return false
+	}
+
+	return true
+}
+
+func (v InvalidItemsValue) Type(ctx context.Context) attr.Type {
+	return InvalidItemsType{
+		basetypes.ObjectType{
+			AttrTypes: v.AttributeTypes(ctx),
+		},
+	}
+}
+
+func (v InvalidItemsValue) AttributeTypes(ctx context.Context) map[string]attr.Type {
+	return map[string]attr.Type{
+		"bucket":      basetypes.StringType{},
+		"format":      basetypes.StringType{},
+		"granularity": basetypes.StringType{},
+		"id":          basetypes.StringType{},
+		"name":        basetypes.StringType{},
+		"path_prefix": basetypes.StringType{},
+		"selected":    basetypes.BoolType{},
+		"validation_errors": basetypes.ListType{
+			ElemType: types.StringType,
+		},
+		"version": basetypes.StringType{},
 	}
 }
 

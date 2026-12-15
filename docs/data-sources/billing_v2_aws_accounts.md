@@ -111,8 +111,25 @@ Read-Only:
 
 Read-Only:
 
+- `invalid_items` (Attributes List) Exports in the bucket that failed validation in a discovery that also found valid ones, each with its `validation_errors`. An export is in `items` or `invalid_items`, never both. A discovery that finds no valid export records its validation failures in `errors` instead. Empty once billing is active. (see [below for nested schema](#nestedatt--items--exports--invalid_items))
 - `items` (Attributes List) (see [below for nested schema](#nestedatt--items--exports--items))
 - `state` (String)
+
+<a id="nestedatt--items--exports--invalid_items"></a>
+### Nested Schema for `items.exports.invalid_items`
+
+Read-Only:
+
+- `bucket` (String)
+- `format` (String)
+- `granularity` (String)
+- `id` (String) Stable identifier of the export across discoveries.
+- `name` (String) The export's name in AWS.
+- `path_prefix` (String)
+- `selected` (Boolean) True for the export billing is active with.
+- `validation_errors` (List of String) Why the export doesn't meet DoiT's requirements; empty when it does.
+- `version` (String)
+
 
 <a id="nestedatt--items--exports--items"></a>
 ### Nested Schema for `items.exports.items`

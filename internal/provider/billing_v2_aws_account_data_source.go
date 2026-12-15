@@ -72,6 +72,10 @@ func setBillingV2AwsAccountDataSourceDescriptions(attributes map[string]schema.A
 		setDataSourceAttributeDescriptions(stack.Attributes, billingV2AwsAccountDataSourceStackDescriptions)
 		attributes["stack"] = stack
 	}
+	if exports, ok := attributes["exports"].(schema.SingleNestedAttribute); ok {
+		setDataSourceAttributeDescriptions(exports.Attributes, billingV2AwsExportsDescriptions)
+		attributes["exports"] = exports
+	}
 }
 
 func (d *billingV2AwsAccountDataSource) Metadata(_ context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {

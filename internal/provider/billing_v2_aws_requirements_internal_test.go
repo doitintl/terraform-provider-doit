@@ -61,6 +61,7 @@ const testBillingV2AwsReqResponse = `{
       "refreshCadence": "SYNCHRONOUS",
       "tableConfigurations": {"TIME_GRANULARITY": "HOURLY", "INCLUDE_RESOURCES": "TRUE"},
       "requiredColumns": ["line_item_usage_account_id", "product", "tags"],
+      "recommendedColumns": ["bill_bill_type", "line_item_resource_id", "line_item_usage_account_id", "product", "tags"],
       "s3BucketPolicyDocument": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"AllowDataExportsToWriteAndCheckPolicy\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"bcm-data-exports.amazonaws.com\"}}]}"
     }
   },
@@ -195,6 +196,7 @@ func TestBillingV2AwsRequirementsRead_RequestAndMapping(t *testing.T) {
 				"refresh_cadence":          "SYNCHRONOUS",
 				"table_configurations":     map[string]any{"TIME_GRANULARITY": "HOURLY", "INCLUDE_RESOURCES": "TRUE"},
 				"required_columns":         []any{"line_item_usage_account_id", "product", "tags"},
+				"recommended_columns":      []any{"bill_bill_type", "line_item_resource_id", "line_item_usage_account_id", "product", "tags"},
 				"s3bucket_policy_document": `{"Version":"2012-10-17","Statement":[{"Sid":"AllowDataExportsToWriteAndCheckPolicy","Effect":"Allow","Principal":{"Service":"bcm-data-exports.amazonaws.com"}}]}`,
 			},
 		},
@@ -215,11 +217,11 @@ func TestBillingV2AwsRequirementsRead_EmptyLists(t *testing.T) {
 	emptyDataExport := map[string]any{
 		"table": "COST_AND_USAGE_REPORT", "supported_formats": []any{}, "recommended_format": map[string]any{"format": "PARQUET", "compression": "PARQUET"},
 		"overwrite": "OVERWRITE_REPORT", "output_type": "CUSTOM", "refresh_cadence": "SYNCHRONOUS",
-		"table_configurations": map[string]any{}, "required_columns": []any{}, "s3bucket_policy_document": "{}",
+		"table_configurations": map[string]any{}, "required_columns": []any{}, "recommended_columns": []any{}, "s3bucket_policy_document": "{}",
 	}
 	for name, collections := range map[string]string{
-		"empty":   `"supportedFormats":[],"tableConfigurations":{},"requiredColumns":[]`,
-		"null":    `"supportedFormats":null,"tableConfigurations":null,"requiredColumns":null`,
+		"empty":   `"supportedFormats":[],"tableConfigurations":{},"requiredColumns":[],"recommendedColumns":[]`,
+		"null":    `"supportedFormats":null,"tableConfigurations":null,"requiredColumns":null,"recommendedColumns":null`,
 		"omitted": ``,
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -272,7 +274,7 @@ func TestBillingV2AwsRequirementsRead_MissingExportObjects(t *testing.T) {
 			want: map[string]any{"default_version": "2.0", "s3encryption": "AES256", "data_export": map[string]any{
 				"table": "T", "supported_formats": []any{map[string]any{"format": "PARQUET", "compression": "PARQUET"}},
 				"recommended_format": nil, "overwrite": "O", "output_type": "C", "refresh_cadence": "S",
-				"table_configurations": map[string]any{"K": "V"}, "required_columns": []any{"c"}, "s3bucket_policy_document": "{}",
+				"table_configurations": map[string]any{"K": "V"}, "required_columns": []any{"c"}, "recommended_columns": []any{}, "s3bucket_policy_document": "{}",
 			}},
 		},
 	} {
@@ -452,7 +454,7 @@ func TestBillingV2AwsRequirementsSchema_Attributes(t *testing.T) {
 
 // TestBillingV2AwsRequirementsSchema_ExportDescriptions checks the statements
 // the export descriptions make that the API documents: what DoiT enforces,
-// that required_columns is a minimum, and that the bucket policy is merged
+// that required_columns is a minimum and recommended_columns includes it, and that the bucket policy is merged
 // into an existing one.
 func TestBillingV2AwsRequirementsSchema_ExportDescriptions(t *testing.T) {
 	s := testBillingV2AwsReqSchema(t)
@@ -471,9 +473,11 @@ func TestBillingV2AwsRequirementsSchema_ExportDescriptions(t *testing.T) {
 	}{
 		{"export.s3encryption", export.Attributes["s3encryption"].GetMarkdownDescription(), []string{"`AES256`", "sse_algorithm"}},
 		{"export.data_export", export.Attributes["data_export"].GetMarkdownDescription(),
-			[]string{"enforces only `supported_formats` and `required_columns`", "recommendations"}},
+			[]string{"enforces only `supported_formats` and `required_columns`", "`recommended_columns` among them", "recommendations"}},
 		{"export.data_export.required_columns", dataExport.Attributes["required_columns"].GetMarkdownDescription(),
-			[]string{"at least", "more columns are allowed"}},
+			[]string{"at least", "more columns are allowed", "minimum", "Select `recommended_columns` instead"}},
+		{"export.data_export.recommended_columns", dataExport.Attributes["recommended_columns"].GetMarkdownDescription(),
+			[]string{"`query_statement`", "includes every column of `required_columns`", "`table_configurations`", "`INCLUDE_RESOURCES`", "is safe"}},
 		{"export.data_export.s3bucket_policy_document", dataExport.Attributes["s3bucket_policy_document"].GetMarkdownDescription(),
 			[]string{"`aws_s3_bucket_policy`", "merge its `Statement`"}},
 	} {

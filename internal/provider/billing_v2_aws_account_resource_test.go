@@ -115,6 +115,9 @@ func TestAccOnboardingAwsBillingAccount(t *testing.T) {
 							"name":     knownvalue.StringExact(os.Getenv("TEST_AWS_BILLING_EXPORT_NAME")),
 							"selected": knownvalue.Bool(true),
 						})}),
+					// Empty once billing is active.
+					statecheck.ExpectKnownValue(testBillingV2AwsAccountAddr, tfjsonpath.New("exports").AtMapKey("invalid_items"),
+						knownvalue.ListExact([]knownvalue.Check{})),
 				},
 			},
 			{

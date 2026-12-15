@@ -105,6 +105,8 @@ func mapBillingV2AwsRequirementsDataExport(ctx context.Context, e *modelsv2.AwsB
 	diags.Append(d...)
 	columns, d := mapStringList(ctx, &e.RequiredColumns)
 	diags.Append(d...)
+	recommendedColumns, d := mapStringList(ctx, &e.RecommendedColumns)
+	diags.Append(d...)
 	tableConfigurations, d := mapCloudconnectV2RequirementsStringMap(ctx, &e.TableConfigurations)
 	diags.Append(d...)
 	if diags.HasError() {
@@ -120,6 +122,7 @@ func mapBillingV2AwsRequirementsDataExport(ctx context.Context, e *modelsv2.AwsB
 		"refresh_cadence":          types.StringValue(e.RefreshCadence),
 		"table_configurations":     tableConfigurations,
 		"required_columns":         columns,
+		"recommended_columns":      recommendedColumns,
 		"s3bucket_policy_document": types.StringValue(e.S3BucketPolicyDocument),
 	})
 	diags.Append(d...)

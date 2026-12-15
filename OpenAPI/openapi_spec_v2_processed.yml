@@ -1961,6 +1961,128 @@ paths:
                           - line_item_line_item_description
                           - product
                           - tags
+                          - identity_line_item_id
+                        recommendedColumns:
+                          - bill_bill_type
+                          - bill_billing_entity
+                          - bill_billing_period_end_date
+                          - bill_billing_period_start_date
+                          - bill_invoice_id
+                          - bill_invoicing_entity
+                          - bill_payer_account_id
+                          - bill_payer_account_name
+                          - capacity_reservation_capacity_reservation_arn
+                          - capacity_reservation_capacity_reservation_status
+                          - capacity_reservation_capacity_reservation_type
+                          - cost_category
+                          - discount
+                          - discount_bundled_discount
+                          - discount_total_discount
+                          - identity_line_item_id
+                          - identity_time_interval
+                          - line_item_availability_zone
+                          - line_item_blended_cost
+                          - line_item_blended_rate
+                          - line_item_currency_code
+                          - line_item_iam_principal
+                          - line_item_legal_entity
+                          - line_item_line_item_description
+                          - line_item_line_item_type
+                          - line_item_net_unblended_cost
+                          - line_item_net_unblended_rate
+                          - line_item_normalization_factor
+                          - line_item_normalized_usage_amount
+                          - line_item_operation
+                          - line_item_product_code
+                          - line_item_resource_id
+                          - line_item_tax_type
+                          - line_item_unblended_cost
+                          - line_item_unblended_rate
+                          - line_item_usage_account_id
+                          - line_item_usage_account_name
+                          - line_item_usage_amount
+                          - line_item_usage_end_date
+                          - line_item_usage_start_date
+                          - line_item_usage_type
+                          - line_item_user_identifier
+                          - pricing_currency
+                          - pricing_lease_contract_length
+                          - pricing_offering_class
+                          - pricing_public_on_demand_cost
+                          - pricing_public_on_demand_rate
+                          - pricing_purchase_option
+                          - pricing_rate_code
+                          - pricing_rate_id
+                          - pricing_term
+                          - pricing_unit
+                          - product
+                          - product_comment
+                          - product_fee_code
+                          - product_fee_description
+                          - product_from_location
+                          - product_from_location_type
+                          - product_from_region_code
+                          - product_instance_family
+                          - product_instance_type
+                          - product_instancesku
+                          - product_location
+                          - product_location_type
+                          - product_operation
+                          - product_pricing_unit
+                          - product_product_family
+                          - product_region_code
+                          - product_servicecode
+                          - product_sku
+                          - product_to_location
+                          - product_to_location_type
+                          - product_to_region_code
+                          - product_usagetype
+                          - reservation_amortized_upfront_cost_for_usage
+                          - reservation_amortized_upfront_fee_for_billing_period
+                          - reservation_availability_zone
+                          - reservation_effective_cost
+                          - reservation_end_time
+                          - reservation_modification_status
+                          - reservation_net_amortized_upfront_cost_for_usage
+                          - reservation_net_amortized_upfront_fee_for_billing_period
+                          - reservation_net_effective_cost
+                          - reservation_net_recurring_fee_for_usage
+                          - reservation_net_unused_amortized_upfront_fee_for_billing_period
+                          - reservation_net_unused_recurring_fee
+                          - reservation_net_upfront_value
+                          - reservation_normalized_units_per_reservation
+                          - reservation_number_of_reservations
+                          - reservation_recurring_fee_for_usage
+                          - reservation_reservation_a_r_n
+                          - reservation_start_time
+                          - reservation_subscription_id
+                          - reservation_total_reserved_normalized_units
+                          - reservation_total_reserved_units
+                          - reservation_units_per_reservation
+                          - reservation_unused_amortized_upfront_fee_for_billing_period
+                          - reservation_unused_normalized_unit_quantity
+                          - reservation_unused_quantity
+                          - reservation_unused_recurring_fee
+                          - reservation_upfront_value
+                          - resource_tags
+                          - savings_plan_amortized_upfront_commitment_for_billing_period
+                          - savings_plan_end_time
+                          - savings_plan_instance_type_family
+                          - savings_plan_net_amortized_upfront_commitment_for_billing_period
+                          - savings_plan_net_recurring_commitment_for_billing_period
+                          - savings_plan_net_savings_plan_effective_cost
+                          - savings_plan_offering_type
+                          - savings_plan_payment_option
+                          - savings_plan_purchase_term
+                          - savings_plan_recurring_commitment_for_billing_period
+                          - savings_plan_region
+                          - savings_plan_savings_plan_a_r_n
+                          - savings_plan_savings_plan_effective_cost
+                          - savings_plan_savings_plan_rate
+                          - savings_plan_start_time
+                          - savings_plan_total_commitment_to_date
+                          - savings_plan_used_commitment
+                          - tags
                         s3BucketPolicyDocument: '{"Version":"2012-10-17","Statement":[{"Sid":"AllowDataExportsToWriteAndCheckPolicy","Effect":"Allow","Principal":{"Service":"bcm-data-exports.amazonaws.com"},"Action":["s3:PutObject","s3:GetBucketPolicy"],"Resource":["arn:aws:s3:::example-cur-bucket","arn:aws:s3:::example-cur-bucket/*"],"Condition":{"ArnLike":{"aws:SourceArn":"arn:aws:bcm-data-exports:us-east-1:123456789012:export/*"},"StringEquals":{"aws:SourceAccount":"123456789012"}}}]}'
                     prerequisites:
                       - >-
@@ -1968,7 +2090,7 @@ paths:
                       - >-
                         Configure s3Bucket with SSE-S3 (AES256) encryption (not a customer-managed KMS key) and apply export.dataExport.s3BucketPolicyDocument, merging its Statement into any existing bucket policy so existing statements are not overwritten.
                       - >-
-                        Create a Data Export (2.0) writing to s3Bucket matching export.dataExport (selecting all requiredColumns), then create the account with exportName and readyToActivate set to true.
+                        Create a Data Export (2.0) writing to s3Bucket matching export.dataExport (selecting recommendedColumns, which include every column in requiredColumns), then create the account with exportName and readyToActivate set to true.
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -2058,6 +2180,7 @@ paths:
                               granularity: HOURLY
                               selected: true
                               validationErrors: []
+                          invalidItems: []
                         errors: []
                         activateTime: "2026-11-26T12:05:00Z"
                     rowCount: 1
@@ -2098,7 +2221,12 @@ paths:
         without the named export reads `activation_failed` with an
         `export_not_found` error naming the exports found, and
         `next: fix_export`: create the export in AWS or change the name with
-        `PATCH`, and the next discovery activates it.
+        `PATCH`, and the next discovery activates it. When the named export is
+        in the bucket but fails validation while other exports there are
+        valid, the `export_not_found` error gives its validation errors
+        instead and the export is listed in `exports.invalidItems`: fix it in
+        AWS against its `validationErrors`, and the next discovery activates
+        it.
 
         With `readyToActivate: true` (requires `exportName`), no stack is
         deployed: the caller has already created, for example with Terraform,
@@ -2120,7 +2248,9 @@ paths:
         discovery fails (for example `role_not_assumable`, or `general` at
         `export_refresh` when no export in the bucket meets the requirements,
         with the validation failures in `detail`), and `export_not_found`
-        when the named export isn't among the discovered ones. Fix
+        when the named export isn't among the valid discovered ones (with its
+        validation failures in the problem's `detail` when the bucket also
+        holds valid exports). Fix
         the cause in AWS and repeat the create with a new `Idempotency-Key`:
         a failed response is replayed for the same key. Until billing is
         active, the repeat may also correct `s3Bucket` or the export, since a
@@ -2265,6 +2395,7 @@ paths:
                           granularity: HOURLY
                           selected: true
                           validationErrors: []
+                      invalidItems: []
                     errors: []
                     activateTime: "2026-11-26T12:00:05Z"
                     activation:
@@ -2429,6 +2560,7 @@ paths:
                           granularity: HOURLY
                           selected: true
                           validationErrors: []
+                      invalidItems: []
                     errors: []
                     activateTime: "2026-11-26T12:05:00Z"
         "400":
@@ -4098,7 +4230,7 @@ components:
         issue:
           type: string
           description: >-
-            Why billing wasn't activated: the error type the step recorded, such as `role_not_assumable`, `insufficient_permissions`, `stack_account_mismatch`, `linked_account` or `general` (for example no export in the bucket meeting the requirements, at `export_refresh`); `export_not_found` when the named export isn't among the discovered ones; or `not_activated` when discovery found the export but didn't activate it. The list is open; handle values you don't recognise.
+            Why billing wasn't activated: the error type the step recorded, such as `role_not_assumable`, `insufficient_permissions`, `stack_account_mismatch`, `linked_account` or `general` (for example no export in the bucket meeting the requirements, at `export_refresh`); `export_not_found` when the named export isn't among the valid discovered ones (the problem's `detail` gives its validation failures when it failed validation); or `not_activated` when discovery found the export but didn't activate it. The list is open; handle values you don't recognise.
           examples:
             - role_not_assumable
         step:
@@ -4237,9 +4369,10 @@ components:
         - refreshCadence
         - tableConfigurations
         - requiredColumns
+        - recommendedColumns
         - s3BucketPolicyDocument
       description: >-
-        Recommended AWS Billing and Cost Management Data Exports (CUR 2.0) configuration. Discovery validates `supportedFormats` and `requiredColumns`; the other fields are recommended values.
+        Recommended AWS Billing and Cost Management Data Exports (CUR 2.0) configuration. Discovery validates `supportedFormats` and `requiredColumns`; the other fields, `recommendedColumns` among them, are recommended values.
       properties:
         table:
           type: string
@@ -4291,6 +4424,22 @@ components:
           examples:
             - - line_item_usage_account_id
               - line_item_product_code
+              - identity_line_item_id
+              - tags
+        recommendedColumns:
+          type: array
+          description: >-
+            CUR 2.0 column names to select in the export query on `table`, sorted by name. Includes every column in `requiredColumns`, plus the resource IDs, amortized Reserved Instance and Savings Plans costs and on-demand pricing Cloud Analytics needs. The list assumes the recommended `tableConfigurations`: `line_item_resource_id`, the `capacity_reservation_*` columns and `line_item_iam_principal` exist only when `INCLUDE_RESOURCES`, `INCLUDE_CAPACITY_RESERVATION_DATA` and `INCLUDE_IAM_PRINCIPAL_DATA` are `"TRUE"`. Column order doesn't matter to DoiT, and updating the query of an export billing is already active with when this list changes is safe: DoiT reads each column beyond `requiredColumns` only when the export has it.
+          items:
+            type: string
+          examples:
+            - - bill_bill_type
+              - identity_line_item_id
+              - line_item_product_code
+              - line_item_resource_id
+              - line_item_usage_account_id
+              - pricing_public_on_demand_cost
+              - savings_plan_savings_plan_effective_cost
               - tags
         s3BucketPolicyDocument:
           type: string
@@ -4407,6 +4556,7 @@ components:
       required:
         - state
         - items
+        - invalidItems
       description: The exports the last discovery found in the account's bucket; absent before the first discovery.
       properties:
         state:
@@ -4419,6 +4569,12 @@ components:
             - valid
         items:
           type: array
+          items:
+            $ref: "#/components/schemas/AwsBillingExport"
+        invalidItems:
+          type: array
+          description: >-
+            Exports in the bucket that failed validation in a discovery that also found valid ones, each with its `validationErrors`. An export is in `items` or `invalidItems`, never both. A discovery that finds no valid export records its validation failures in `errors` instead. Empty once billing is active.
           items:
             $ref: "#/components/schemas/AwsBillingExport"
     AwsBillingIamPolicyDocument:
@@ -4747,7 +4903,7 @@ components:
               - >-
                 Configure s3Bucket with SSE-S3 (AES256) encryption (not a customer-managed KMS key) and apply export.dataExport.s3BucketPolicyDocument, merging its Statement into any existing bucket policy so existing statements are not overwritten.
               - >-
-                Create a Data Export (2.0) writing to s3Bucket matching export.dataExport (selecting all requiredColumns), then create the account with exportName and readyToActivate set to true.
+                Create a Data Export (2.0) writing to s3Bucket matching export.dataExport (selecting recommendedColumns, which include every column in requiredColumns), then create the account with exportName and readyToActivate set to true.
     AwsBillingStack:
       type: object
       additionalProperties: false

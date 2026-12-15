@@ -32,9 +32,10 @@ resource "aws_iam_role_policy_attachment" "doit_billing" {
   policy_arn = each.value.arn
 }
 
-# The columns the Data Export must select, at least.
-output "required_columns" {
-  value = data.doit_billing_v2_aws_requirements.this.export.data_export.required_columns
+# The columns to select in the Data Export query. They include
+# export.data_export.required_columns, the minimum DoiT needs to find the export.
+output "recommended_columns" {
+  value = data.doit_billing_v2_aws_requirements.this.export.data_export.recommended_columns
 }
 
 output "prerequisites" {
