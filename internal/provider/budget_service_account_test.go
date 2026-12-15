@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
-	"time"
-	"uuid"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 
@@ -19,12 +17,12 @@ import (
 )
 
 // TestAccBudget_ServiceAccountUpdate updates a budget through a second
-// provider configured with a service account token. A service account has no
+// provider ("doitsa") configured with a service account token. A service account has no
 // email, so it is never the budget owner, and the API used to reject every
 // update that sent the stored collaborators back (CMP-58193, #608).
 //
 // The budget is created and destroyed by the default provider (TEST_USER, the
-// owner): budget delete is owner-only. The aliased provider block appears only
+// owner): budget delete is owner-only. The doitsa provider block appears only
 // once the token is in state, because the provider rejects an unknown api_token.
 func TestAccBudget_ServiceAccountUpdate(t *testing.T) {
 	if testUser2() == "" {
@@ -37,14 +35,7 @@ func TestAccBudget_ServiceAccountUpdate(t *testing.T) {
 	// the token and the service account, which the budget's provider depends
 	// on. Delete what is left as the owner.
 	var budgetID, serviceAccountID string
-	t.Cleanup(func() {
-		if budgetID == "" && serviceAccountID == "" {
-			return
-		}
-		// t.Context() is canceled before cleanup functions run.
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(t.Context()), 2*time.Minute)
-		defer cancel()
-		client := getAPIClient(t)
+	cleanupLeftovers(t, func(ctx context.Context, client *models.ClientWithResponses) {
 		if budgetID != "" {
 			deleteLeftoverBudget(ctx, t, client, budgetID)
 		}
@@ -82,7 +73,7 @@ func TestAccBudget_ServiceAccountUpdate(t *testing.T) {
 				VersionConstraint: "~> 0.13",
 			},
 		},
-		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		ProtoV6ProviderFactories: testAccServiceAccountProviderFactories,
 		PreCheck:                 testAccPreCheckFunc(t),
 		TerraformVersionChecks:   testAccTFVersionChecks,
 		Steps: []resource.TestStep{
@@ -118,6 +109,7 @@ func TestAccBudget_ServiceAccountUpdate(t *testing.T) {
 				},
 				ConfigStateChecks: append(collaboratorChecks(2),
 					statecheck.ExpectKnownValue("doit_budget.this", tfjsonpath.New("recipients"), knownvalue.ListSizeExact(2)),
+					testAccServiceAccountIdentityCheck(),
 				),
 			},
 			// Step 3: drift check, refreshed through the service account token.
@@ -138,7 +130,7 @@ func TestAccBudget_ServiceAccountUpdate(t *testing.T) {
 						plancheck.ExpectResourceAction("doit_budget.this", plancheck.ResourceActionUpdate),
 					},
 				},
-				ConfigStateChecks: collaboratorChecks(1),
+				ConfigStateChecks: append(collaboratorChecks(1), testAccServiceAccountIdentityCheck()),
 			},
 			// Step 5: drift check.
 			{
@@ -185,60 +177,15 @@ func deleteLeftoverBudget(ctx context.Context, t *testing.T, client *models.Clie
 	}
 }
 
-// deleteLeftoverServiceAccount deletes a service account a failed test left
-// behind, which also revokes its tokens. The delete needs the current ETag.
-func deleteLeftoverServiceAccount(ctx context.Context, t *testing.T, client *models.ClientWithResponses, id string) {
-	t.Helper()
-	got, err := client.GetServiceAccountWithResponse(ctx, id)
-	if err != nil {
-		t.Logf("checking for leftover service account %s: %v", id, err)
-		return
-	}
-	if got.StatusCode() != http.StatusOK || got.JSON200 == nil {
-		return // destroyed, or not readable: nothing to delete
-	}
-	params := &models.DeleteServiceAccountParams{IdempotencyKey: uuid.NewV4().String()}
-	if got.JSON200.Etag.IsSpecified() && !got.JSON200.Etag.IsNull() {
-		params.IfMatch = got.JSON200.Etag.MustGet()
-	}
-	deleted, err := client.DeleteServiceAccountWithResponse(ctx, id, params)
-	switch {
-	case err != nil:
-		t.Logf("deleting leftover service account %s: %v", id, err)
-	case deleted.StatusCode() != http.StatusNoContent && deleted.StatusCode() != http.StatusOK:
-		t.Logf("deleting leftover service account %s: status %d: %s", id, deleted.StatusCode(), deleted.Body)
-	default:
-		t.Logf("deleted leftover service account %s", id)
-	}
-}
-
 // testAccBudgetServiceAccountConfig renders a service account with budget
 // permissions, a token for it and a budget shared domain-wide as editor. With
 // viaServiceAccount, a provider configured with the token manages the budget.
 func testAccBudgetServiceAccountConfig(n int, viaServiceAccount bool, collaborators, recipients string) string {
-	providerBlock, providerArg := "", ""
-	if viaServiceAccount {
-		providerBlock = `
-provider "doit" {
-  alias     = "sa"
-  api_token = doit_service_account_token.this.access_token
-}
-`
-		providerArg = "provider = doit.sa"
-	}
+	saConfig, providerArg := testAccServiceAccountProviderConfig(
+		fmt.Sprintf("test-budget-sa-%d", n), `["cloudAnalyticsUser", "budgetsManager"]`, viaServiceAccount)
 	return fmt.Sprintf(`
 %[1]s
 %[2]s
-
-resource "doit_service_account" "this" {
-  name        = "test-budget-sa-%[3]d"
-  permissions = ["cloudAnalyticsUser", "budgetsManager"]
-}
-
-resource "doit_service_account_token" "this" {
-  service_account_id = doit_service_account.this.id
-  name               = "test-budget-sa-%[3]d"
-}
 
 resource "doit_budget" "this" {
   %[4]s
@@ -260,5 +207,5 @@ resource "doit_budget" "this" {
     }
   ]
 }
-`, budgetStartPeriod(), providerBlock, n, providerArg, collaborators, recipients, testAttribution())
+`, budgetStartPeriod(), saConfig, n, providerArg, collaborators, recipients, testAttribution())
 }
