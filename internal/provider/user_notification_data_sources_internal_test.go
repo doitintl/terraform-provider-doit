@@ -69,14 +69,19 @@ const userNotificationFullJSON = `{
 	"id": "notif-1", "name": "Anomaly alerts",
 	"createTime": "2026-10-01T08:00:00Z", "updateTime": "2026-10-02T09:30:00Z", "etag": "etag-1",
 	"destinations": [{"type": "email", "address": "jane.doe@example.com"}],
-	"settings": {"costAnomalies": {
-		"minSeverity": "critical",
-		"minExcessCost": {"amount": "100.00", "currency": "USD"},
-		"allocations": {"mode": "include", "ids": ["alloc-b", "alloc-a"]},
-		"repeat": {"everyHours": 24, "whenCostGrows": {
-			"match": "or", "percentIncrease": 10, "withinHours": 6,
-			"minIncrease": {"amount": "150.00", "currency": "USD"}}}
-	}}
+	"settings": {
+		"creditUtilization": {}, "newInvoices": {},
+		"dailyDigest": {"allocationIds": ["alloc-b", "alloc-a"]},
+		"billingTransferAgreementRevoked": {},
+		"costAnomalies": {
+			"minSeverity": "critical",
+			"minExcessCost": {"amount": "100.00", "currency": "USD"},
+			"allocations": {"mode": "include", "ids": ["alloc-b", "alloc-a"]},
+			"repeat": {"everyHours": 24, "whenCostGrows": {
+				"match": "or", "percentIncrease": 10, "withinHours": 6,
+				"minIncrease": {"amount": "150.00", "currency": "USD"}}}
+		}
+	}
 }`
 
 // userNotificationMinimalJSON omits repeat, destinations and the optional timestamps.
@@ -198,7 +203,16 @@ func TestUserNotificationDataSourceRead(t *testing.T) {
 		t.Fatalf("destinations = %d, want 1", n)
 	}
 
-	ca := data.Settings.CostAnomalies
+	settings := data.Settings
+	if settings.CreditUtilization.IsNull() || settings.CreditUtilization.IsUnknown() || !settings.CloudIncidents.IsNull() {
+		t.Errorf("expected subscribed credit_utilization and absent cloud_incidents, got %s", settings)
+	}
+	if !settings.NewInvoices.BillingProfileIds.Equal(testStrings(t)) ||
+		!settings.DailyDigest.AllocationIds.Equal(testStrings(t, "alloc-b", "alloc-a")) ||
+		settings.BillingTransferAgreementRevoked.IsNull() || settings.BillingTransferAgreementRevoked.IsUnknown() {
+		t.Errorf("unexpected notification settings: %s", settings)
+	}
+	ca := settings.CostAnomalies
 	if ca.MinSeverity.ValueString() != "critical" ||
 		ca.MinExcessCost.Amount.ValueString() != "100.00" || ca.MinExcessCost.Currency.ValueString() != "USD" ||
 		ca.Allocations.Mode.ValueString() != "include" {

@@ -99,7 +99,13 @@ func (d *customMetricDataSource) Read(ctx context.Context, req datasource.ReadRe
 		return
 	}
 
-	resp.Diagnostics.Append(mapCustomMetricToDataSource(ctx, apiResp.JSON200, &data)...)
+	tv, diags := customMetricTerraformValue(ctx, apiResp.JSON200, customMetricAttrTypes(ctx))
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	targetTypes := schemaAttrTypes(datasource_custom_metric.CustomMetricDataSourceSchema(ctx).Attributes)
+	resp.Diagnostics.Append(convertGeneratedModel(ctx, tv, targetTypes, &data.CustomMetricModel)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}

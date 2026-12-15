@@ -3,7 +3,6 @@ package provider
 import (
 	"testing"
 
-	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_customer_notifications"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_customer_notification"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -13,7 +12,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
@@ -130,92 +128,6 @@ func TestMapCustomerNotificationToModel_SettingsTypes(t *testing.T) {
 	if !state.Settings.Equal(want) {
 		t.Errorf("settings =\n%s\nwant\n%s", state.Settings, want)
 	}
-}
-
-// assertNotificationDataSourceSettings checks every attribute of a data
-// source settings value: the types in want hold exactly the given attributes,
-// every other type is null.
-func assertNotificationDataSourceSettings(t *testing.T, settings basetypes.ObjectValuable, want map[string]map[string]attr.Value) {
-	t.Helper()
-	object, diags := settings.ToObjectValue(t.Context())
-	if diags.HasError() {
-		t.Fatalf("settings: %v", diags)
-	}
-	for name, got := range object.Attributes() {
-		wantAttrs, subscribed := want[name]
-		if !subscribed {
-			if !got.IsNull() {
-				t.Errorf("settings.%s = %s, want null", name, got)
-			}
-			continue
-		}
-		gotObject, ok := got.(basetypes.ObjectValuable)
-		if !ok {
-			t.Fatalf("settings.%s is %T, not an object", name, got)
-		}
-		gotValue, diags := gotObject.ToObjectValue(t.Context())
-		if diags.HasError() {
-			t.Fatalf("settings.%s: %v", name, diags)
-		}
-		if gotValue.IsNull() || gotValue.IsUnknown() {
-			t.Errorf("settings.%s = %s, want subscribed", name, gotValue)
-			continue
-		}
-		gotAttrs := gotValue.Attributes()
-		if len(gotAttrs) != len(wantAttrs) {
-			t.Errorf("settings.%s has %d attributes, want %d", name, len(gotAttrs), len(wantAttrs))
-		}
-		for key, wantValue := range wantAttrs {
-			if !gotAttrs[key].Equal(wantValue) {
-				t.Errorf("settings.%s.%s = %s, want %s", name, key, gotAttrs[key], wantValue)
-			}
-		}
-	}
-	for name := range want {
-		if _, ok := object.Attributes()[name]; !ok {
-			t.Errorf("settings.%s is missing", name)
-		}
-	}
-}
-
-func TestMapCustomerNotificationToDataSources_SettingsTypes(t *testing.T) {
-	want := map[string]map[string]attr.Value{
-		"credit_utilization":      {},
-		"expert_insights":         {},
-		"new_invoices":            {"billing_profile_ids": testStrings(t)},
-		"aws_billing_data_import": {"billing_profile_ids": testStrings(t, "ent_2", "ent_1")},
-		"daily_digest":            {"allocation_ids": testStrings(t, "alloc-b", "alloc-a")},
-		"insights": {
-			"pillars":    testStrings(t, "security", "cost"),
-			"severities": testStrings(t),
-			"providers":  testStrings(t),
-		},
-	}
-
-	t.Run("singular", func(t *testing.T) {
-		var data customerNotificationDataSourceModel
-		if diags := mapCustomerNotificationToDataSource(t.Context(), testCustomerNotificationMultiTypeResponse(), &data); diags.HasError() {
-			t.Fatalf("unexpected diagnostics: %v", diags)
-		}
-		assertNotificationDataSourceSettings(t, data.Settings, want)
-	})
-
-	t.Run("plural", func(t *testing.T) {
-		var data customerNotificationsDataSourceModel
-		items := []models.CustomerNotification{*testCustomerNotificationMultiTypeResponse()}
-		if diags := mapCustomerNotificationsToDataSource(t.Context(), items, &data); diags.HasError() {
-			t.Fatalf("unexpected diagnostics: %v", diags)
-		}
-		elements := data.Items.Elements()
-		if len(elements) != 1 {
-			t.Fatalf("items has %d elements, want 1", len(elements))
-		}
-		item, ok := elements[0].(datasource_customer_notifications.ItemsValue)
-		if !ok {
-			t.Fatalf("item is %T", elements[0])
-		}
-		assertNotificationDataSourceSettings(t, item.Settings, want)
-	})
 }
 
 func TestCustomerNotificationToCreateRequest_SettingsTypes(t *testing.T) {

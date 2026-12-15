@@ -54,12 +54,64 @@ var _ datasource.DataSourceWithConfigure = (*myDataSource)(nil)
 
 ### Mapping Convention
 
-Data sources that share an entity with a resource (e.g. `alert`, `report`) should reuse the
-`mapXxxToModel` helper from the companion `<name>.go` file. Data sources with their own unique
-mapping (e.g. list data sources) should place helpers in the `_data_source.go` file or in a
-companion file when the mapping is non-trivial.
+When a resource and a singular data source or list item have the same Terraform
+type, reuse the resource's `mapXxxToModel` through `generated_value_convert.go`.
+The generated packages have distinct Go types. Converting through a Terraform
+value rebuilds nested objects and collections in the destination package.
+See `custom_metric.go` and the singular and plural custom metric data sources.
 
-Simple data sources that only do a few scalar assignments may keep mapping logic inline in Read.
+1. In the resource companion file, add `xxxAttrTypes(ctx)` using
+   `schemaAttrTypes` on the generated resource schema. Add `xxxTerraformValue`
+   with the callback signature of `convertGeneratedList`. Call `mapXxxToModel`
+   on a fresh resource model so prior state cannot affect the API values.
+   Pass only the embedded generated model to `generatedModelTerraformValue`.
+   This keeps the resource's timeouts out of the conversion.
+2. In `Read`, keep request handling, response validation, filtering and pagination
+   in the data source. Append diagnostics at each step and return on errors
+   before writing state.
+3. Register the family in `TestDataSourceSchemasMatchResource` in
+   `generated_value_convert_internal_test.go`. Compare the generated resource
+   attributes with the singular schema and, where available, the list item type.
+
+For a singular response, convert into the embedded model so the data source
+retains its configured timeouts.
+
+```go
+tv, diags := customMetricTerraformValue(ctx, apiResp.JSON200, customMetricAttrTypes(ctx))
+resp.Diagnostics.Append(diags...)
+if resp.Diagnostics.HasError() {
+    return
+}
+targetTypes := schemaAttrTypes(datasource_custom_metric.CustomMetricDataSourceSchema(ctx).Attributes)
+resp.Diagnostics.Append(convertGeneratedModel(ctx, tv, targetTypes, &data.CustomMetricModel)...)
+if resp.Diagnostics.HasError() {
+    return
+}
+```
+
+For a list, build the source attribute types once per read. The converter
+preserves item order and returns a known empty list for zero items.
+
+```go
+items, diags := convertGeneratedList(ctx, res.items, datasource_custom_metrics.ItemsValue{}.Type(ctx),
+    customMetricAttrTypes(ctx), customMetricTerraformValue)
+resp.Diagnostics.Append(diags...)
+if resp.Diagnostics.HasError() {
+    return
+}
+data.Items = items
+```
+
+Handle intentional differences explicitly. For example, `user_notification`
+seeds the singular model's `user_id` from the request path. The plural data
+source keeps it on the outer model and removes it from each item's values
+and a copy of the attribute types. Never mutate the shared source types.
+Record each omission in the parity test's `withoutSingular` or `withoutItems`
+and cover the behavior in a read test.
+
+For a distinct API representation, such as a list of summaries, keep dedicated
+mapping in `_data_source.go` or a companion file. Simple scalar assignments
+can stay inline in `Read`.
 
 ### Input schemas derived from a resource
 
@@ -320,7 +372,8 @@ output "page2_token" {
 
 ### Mapping API Types to Generated Values
 
-Use `NewXxxValue()` constructors with `map[string]attr.Value{}`:
+When [resource mapping reuse](#mapping-convention) does not apply, use
+`NewXxxValue()` constructors with `map[string]attr.Value{}`.
 
 ```go
 budgetVal, diags := datasource_budgets.NewBudgetsValue(

@@ -5,8 +5,24 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_billing_v2_aws_accounts"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_billing_v2_azure_subscriptions"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_billing_v2_gcp_account"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_aws_accounts"
 	awsds "github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_aws_requirements"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_azure_management_groups"
 	ds "github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_azure_requirements"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_gcp_connections"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_custom_metric"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_custom_metrics"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_customer_notification"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_customer_notifications"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_customer_subscription"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_customer_subscriptions"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_user_notification"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_user_notifications"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_billing_v2_aws_account"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_billing_v2_gcp_account"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	dsschema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -228,5 +244,104 @@ func TestConvertGeneratedList(t *testing.T) {
 	failed, diags := convertGeneratedList(ctx, []apiRole{{"Reader", "r1"}}, itemType, sourceTypes, failing)
 	if !diags.HasError() || !failed.IsNull() {
 		t.Fatalf("got %s, %v; want a null list and the mapping error", failed, diags)
+	}
+}
+
+// TestDataSourceSchemasMatchResource pins the Terraform types that
+// convertGeneratedModel and convertGeneratedList rely on. Each exclusion
+// corresponds to an attribute the mapper explicitly leaves out.
+func TestDataSourceSchemasMatchResource(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+
+	tests := map[string]struct {
+		resource        map[string]attr.Type
+		singular        map[string]attr.Type
+		items           attr.Type // nil for a family without a list
+		withoutSingular []string
+		withoutItems    []string
+	}{
+		"cloudconnect_v2_aws_account": {
+			resource: cloudconnectV2AwsAccountAttrTypes(ctx),
+			singular: cloudconnectV2AwsAccountDataSourceObjectType(ctx).AttrTypes,
+			items:    datasource_cloudconnect_v2_aws_accounts.ItemsValue{}.Type(ctx),
+		},
+		"cloudconnect_v2_azure_management_group": {
+			resource: cloudconnectV2AzureManagementGroupAttrTypes(ctx),
+			singular: cloudconnectV2AzureManagementGroupDataSourceObjectType(ctx).AttrTypes,
+			items:    datasource_cloudconnect_v2_azure_management_groups.ItemsValue{}.Type(ctx),
+		},
+		"cloudconnect_v2_gcp_connection": {
+			resource: cloudconnectV2GcpConnectionAttrTypes(ctx),
+			singular: cloudconnectV2GcpConnectionDataSourceObjectType(ctx).AttrTypes,
+			items:    datasource_cloudconnect_v2_gcp_connections.ItemsValue{}.Type(ctx),
+		},
+		// activation is only in the response of a create (see
+		// billingV2AwsAccountTerraformValue).
+		"billing_v2_aws_account": {
+			resource:        schemaAttrTypes(resource_billing_v2_aws_account.BillingV2AwsAccountResourceSchema(ctx).Attributes),
+			withoutSingular: []string{"activation"},
+			withoutItems:    []string{"activation"},
+			singular:        billingV2AwsAccountDataSourceObjectType(ctx).AttrTypes,
+			items:           datasource_billing_v2_aws_accounts.ItemsValue{}.Type(ctx),
+		},
+		"billing_v2_azure_subscription": {
+			resource: billingV2AzureSubscriptionAttrTypes(ctx),
+			singular: billingV2AzureSubscriptionDataSourceObjectType(ctx).AttrTypes,
+			items:    datasource_billing_v2_azure_subscriptions.ItemsValue{}.Type(ctx),
+		},
+		// The data source converts the resource's model by a Go type
+		// conversion, which holds while both have the same attributes.
+		"billing_v2_gcp_account": {
+			resource: schemaAttrTypes(resource_billing_v2_gcp_account.BillingV2GcpAccountResourceSchema(ctx).Attributes),
+			singular: schemaAttrTypes(datasource_billing_v2_gcp_account.BillingV2GcpAccountDataSourceSchema(ctx).Attributes),
+		},
+		"customer_notification": {
+			resource: customerNotificationAttrTypes(ctx),
+			singular: schemaAttrTypes(datasource_customer_notification.CustomerNotificationDataSourceSchema(ctx).Attributes),
+			items:    datasource_customer_notifications.ItemsValue{}.Type(ctx),
+		},
+		"user_notification": {
+			resource: userNotificationAttrTypes(ctx),
+			singular: schemaAttrTypes(datasource_user_notification.UserNotificationDataSourceSchema(ctx).Attributes),
+			items:    datasource_user_notifications.ItemsValue{}.Type(ctx),
+			// user_id belongs to the list request and the singular model only.
+			withoutItems: []string{"user_id"},
+		},
+		"customer_subscription": {
+			resource: customerSubscriptionAttrTypes(ctx),
+			singular: schemaAttrTypes(datasource_customer_subscription.CustomerSubscriptionDataSourceSchema(ctx).Attributes),
+			items:    datasource_customer_subscriptions.ItemsValue{}.Type(ctx),
+		},
+		"custom_metric": {
+			resource: customMetricAttrTypes(ctx),
+			singular: schemaAttrTypes(datasource_custom_metric.CustomMetricDataSourceSchema(ctx).Attributes),
+			items:    datasource_custom_metrics.ItemsValue{}.Type(ctx),
+		},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			check := func(label string, got attr.Type, without []string) {
+				t.Helper()
+				want := tftypes.Object{AttributeTypes: map[string]tftypes.Type{}}
+				for name, a := range tt.resource {
+					want.AttributeTypes[name] = a.TerraformType(ctx)
+				}
+				for _, name := range without {
+					if _, ok := want.AttributeTypes[name]; !ok {
+						t.Fatalf("%s excludes %q but the resource has no such attribute", label, name)
+					}
+					delete(want.AttributeTypes, name)
+				}
+				if typ := got.TerraformType(ctx); !typ.Equal(want) {
+					t.Errorf("%s has type\n%s\nthe resource has\n%s", label, typ, want)
+				}
+			}
+			check("singular", types.ObjectType{AttrTypes: tt.singular}, tt.withoutSingular)
+			if tt.items != nil {
+				check("list items", tt.items, tt.withoutItems)
+			}
+		})
 	}
 }

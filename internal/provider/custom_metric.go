@@ -11,6 +11,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 type customMetricResourceModel struct {
@@ -48,6 +49,22 @@ func (r *customMetricResource) populateState(ctx context.Context, state *customM
 	}
 
 	return mapCustomMetricToModel(ctx, getResp.JSON200, state)
+}
+
+func customMetricAttrTypes(ctx context.Context) map[string]attr.Type {
+	return schemaAttrTypes(resource_custom_metric.CustomMetricResourceSchema(ctx).Attributes)
+}
+
+// customMetricTerraformValue maps a read for either data source without prior resource state.
+func customMetricTerraformValue(ctx context.Context, apiResp *models.CustomMetric, attrTypes map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
+	var model customMetricResourceModel
+	diags := mapCustomMetricToModel(ctx, apiResp, &model)
+	if diags.HasError() {
+		return tftypes.Value{}, diags
+	}
+	tv, d := generatedModelTerraformValue(ctx, model.CustomMetricModel, attrTypes)
+	diags.Append(d...)
+	return tv, diags
 }
 
 // mapCustomMetricToModel maps the API response to the Terraform model. The API

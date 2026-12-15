@@ -3,7 +3,6 @@ package provider
 import (
 	"testing"
 
-	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_user_notification"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_user_notification"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -123,40 +122,6 @@ func TestMapUserNotificationToModel_SettingsTypes(t *testing.T) {
 
 	if !state.Settings.Equal(want) {
 		t.Errorf("settings =\n%s\nwant\n%s", state.Settings, want)
-	}
-}
-
-func TestMapUserNotificationToDataSource_SettingsTypes(t *testing.T) {
-	var data userNotificationDataSourceModel
-	if diags := mapUserNotificationToDataSource(t.Context(), testMultiTypeResponse(), &data); diags.HasError() {
-		t.Fatalf("unexpected diagnostics: %v", diags)
-	}
-
-	if !data.Settings.CostAnomalies.IsNull() {
-		t.Errorf("cost_anomalies = %s, want null", data.Settings.CostAnomalies)
-	}
-	if data.Settings.CreditUtilization.IsNull() || data.Settings.CreditUtilization.IsUnknown() {
-		t.Errorf("credit_utilization = %s, want {}", data.Settings.CreditUtilization)
-	}
-	if !data.Settings.CloudIncidents.IsNull() {
-		t.Errorf("cloud_incidents = %s, want null", data.Settings.CloudIncidents)
-	}
-	wantRevoked := datasource_user_notification.NewBillingTransferAgreementRevokedValueMust(map[string]attr.Type{}, map[string]attr.Value{})
-	if !data.Settings.BillingTransferAgreementRevoked.Equal(wantRevoked) {
-		t.Errorf("billing_transfer_agreement_revoked = %s, want {}", data.Settings.BillingTransferAgreementRevoked)
-	}
-	if !data.Settings.BillingTransferCurExportMissing.IsNull() {
-		t.Errorf("billing_transfer_cur_export_missing = %s, want null", data.Settings.BillingTransferCurExportMissing)
-	}
-	wantDigest := datasource_user_notification.NewDailyDigestValueMust(
-		datasource_user_notification.DailyDigestValue{}.AttributeTypes(t.Context()),
-		map[string]attr.Value{"allocation_ids": testStrings(t, "alloc-b", "alloc-a")},
-	)
-	if !data.Settings.DailyDigest.Equal(wantDigest) {
-		t.Errorf("daily_digest = %s, want %s", data.Settings.DailyDigest, wantDigest)
-	}
-	if !data.Settings.NewInvoices.BillingProfileIds.Equal(testStrings(t)) {
-		t.Errorf("new_invoices.billing_profile_ids = %s, want []", data.Settings.NewInvoices.BillingProfileIds)
 	}
 }
 

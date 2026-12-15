@@ -94,7 +94,13 @@ func (d *customerSubscriptionDataSource) Read(ctx context.Context, req datasourc
 		return
 	}
 
-	resp.Diagnostics.Append(mapCustomerSubscriptionToDataSource(ctx, apiResp.JSON200, &data)...)
+	tv, diags := customerSubscriptionTerraformValue(ctx, apiResp.JSON200, customerSubscriptionAttrTypes(ctx))
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	targetTypes := schemaAttrTypes(datasource_customer_subscription.CustomerSubscriptionDataSourceSchema(ctx).Attributes)
+	resp.Diagnostics.Append(convertGeneratedModel(ctx, tv, targetTypes, &data.CustomerSubscriptionModel)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}

@@ -3,13 +3,17 @@ package provider
 import (
 	"context"
 	"fmt"
+	"maps"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_user_notifications"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 var _ datasource.DataSource = (*userNotificationsDataSource)(nil)
@@ -96,9 +100,42 @@ func (d *userNotificationsDataSource) Read(ctx context.Context, req datasource.R
 		return
 	}
 
-	resp.Diagnostics.Append(mapUserNotificationsToDataSource(ctx, apiResp.JSON200.Items, &data)...)
+	items, diags := convertGeneratedList(ctx, apiResp.JSON200.Items, datasource_user_notifications.ItemsValue{}.Type(ctx),
+		userNotificationAttrTypes(ctx), userNotificationItemTerraformValue)
+	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	data.Items = items
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+}
+
+// userNotificationItemTerraformValue omits user_id because it belongs to
+// the outer list model. The source attribute types are shared by all items.
+func userNotificationItemTerraformValue(ctx context.Context, apiResp *models.UserNotification, attrTypes map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
+	var model userNotificationResourceModel
+	diags := mapUserNotificationToModel(ctx, apiResp, &model)
+	if diags.HasError() {
+		return tftypes.Value{}, diags
+	}
+	obj, d := types.ObjectValueFrom(ctx, attrTypes, model.UserNotificationModel)
+	diags.Append(d...)
+	if diags.HasError() {
+		return tftypes.Value{}, diags
+	}
+
+	attrs := obj.Attributes()
+	delete(attrs, "user_id")
+	itemTypes := maps.Clone(attrTypes)
+	delete(itemTypes, "user_id")
+	item, d := types.ObjectValue(itemTypes, attrs)
+	diags.Append(d...)
+	if diags.HasError() {
+		return tftypes.Value{}, diags
+	}
+	tv, err := item.ToTerraformValue(ctx)
+	if err != nil {
+		diags.AddError("Error Converting Value", fmt.Sprintf("Could not convert the user notification to a Terraform value: %v", err))
+	}
+	return tv, diags
 }

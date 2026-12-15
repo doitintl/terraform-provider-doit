@@ -70,14 +70,20 @@ const customerNotificationFullJSON = `{
 		"slackChannels": ["C0123ABCD"],
 		"teamsChannels": ["19:abc@thread.tacv2"]
 	},
-	"settings": {"costAnomalies": {
-		"minSeverity": "critical",
-		"minExcessCost": {"amount": "100.00", "currency": "USD"},
-		"allocations": {"mode": "include", "ids": ["alloc-b", "alloc-a"]},
-		"repeat": {"everyHours": 24, "whenCostGrows": {
-			"match": "or", "percentIncrease": 10, "withinHours": 6,
-			"minIncrease": {"amount": "150.00", "currency": "USD"}}}
-	}}
+	"settings": {
+		"creditUtilization": {}, "newInvoices": {},
+		"dailyDigest": {"allocationIds": ["alloc-b", "alloc-a"]},
+		"awsBillingDataImport": {"billingProfileIds": ["ent_2", "ent_1"]}, "expertInsights": {},
+		"insights": {"pillars": ["security", "cost"]},
+		"costAnomalies": {
+			"minSeverity": "critical",
+			"minExcessCost": {"amount": "100.00", "currency": "USD"},
+			"allocations": {"mode": "include", "ids": ["alloc-b", "alloc-a"]},
+			"repeat": {"everyHours": 24, "whenCostGrows": {
+				"match": "or", "percentIncrease": 10, "withinHours": 6,
+				"minIncrease": {"amount": "150.00", "currency": "USD"}}}
+		}
+	}
 }`
 
 // customerNotificationMinimalJSON omits repeat, the unused destination
@@ -219,7 +225,16 @@ func TestCustomerNotificationDataSourceRead(t *testing.T) {
 		t.Fatalf("teams_channels = %v", got)
 	}
 
-	ca := data.Settings.CostAnomalies
+	settings := data.Settings
+	if settings.CreditUtilization.IsNull() || settings.CreditUtilization.IsUnknown() || !settings.CloudIncidents.IsNull() {
+		t.Errorf("expected subscribed credit_utilization and absent cloud_incidents, got %s", settings)
+	}
+	if !settings.NewInvoices.BillingProfileIds.Equal(testStrings(t)) ||
+		!settings.DailyDigest.AllocationIds.Equal(testStrings(t, "alloc-b", "alloc-a")) ||
+		!settings.AwsBillingDataImport.BillingProfileIds.Equal(testStrings(t, "ent_2", "ent_1")) {
+		t.Errorf("unexpected notification settings: %s", settings)
+	}
+	ca := settings.CostAnomalies
 	if ca.MinSeverity.ValueString() != "critical" ||
 		ca.MinExcessCost.Amount.ValueString() != "100.00" || ca.MinExcessCost.Currency.ValueString() != "USD" ||
 		ca.Allocations.Mode.ValueString() != "include" {
@@ -359,6 +374,21 @@ func TestCustomerNotificationsDataSourceRead(t *testing.T) {
 		t.Fatalf("items must keep the API order: %+v", items)
 	}
 	// The first item carries the full configuration, the second only the required members.
+	if settings := items[0].Settings; settings.ExpertInsights.IsNull() || settings.ExpertInsights.IsUnknown() ||
+		!settings.NewInvoices.BillingProfileIds.Equal(testStrings(t)) || !items[1].Settings.ExpertInsights.IsNull() {
+		t.Errorf("unexpected settings for subscribed and unsubscribed notification types: %s, %s", settings, items[1].Settings)
+	}
+	// Omitted filters on a subscription are empty lists. An absent subscription is null.
+	insights := items[0].Settings.Insights
+	if want := testStrings(t, "security", "cost"); !insights.Pillars.Equal(want) {
+		t.Errorf("insights.pillars = %s, want %s", insights.Pillars, want)
+	}
+	if !insights.Severities.Equal(testStrings(t)) || !insights.Providers.Equal(testStrings(t)) {
+		t.Errorf("insights.severities = %s, insights.providers = %s, want two empty lists", insights.Severities, insights.Providers)
+	}
+	if !items[1].Settings.Insights.IsNull() {
+		t.Errorf("unsubscribed insights = %s, want null", items[1].Settings.Insights)
+	}
 	repeat := items[0].Settings.CostAnomalies.Repeat
 	if repeat.EveryHours.ValueInt64() != 24 || repeat.WhenCostGrows.MinIncrease.Amount.ValueString() != "150.00" {
 		t.Fatalf("first item lost nested settings: %+v", repeat)

@@ -93,9 +93,12 @@ func (d *customerNotificationsDataSource) Read(ctx context.Context, req datasour
 		return
 	}
 
-	resp.Diagnostics.Append(mapCustomerNotificationsToDataSource(ctx, apiResp.JSON200.Items, &data)...)
+	items, diags := convertGeneratedList(ctx, apiResp.JSON200.Items, datasource_customer_notifications.ItemsValue{}.Type(ctx),
+		customerNotificationAttrTypes(ctx), customerNotificationTerraformValue)
+	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	data.Items = items
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
