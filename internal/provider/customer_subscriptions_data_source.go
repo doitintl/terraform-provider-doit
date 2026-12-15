@@ -104,9 +104,12 @@ func (d *customerSubscriptionsDataSource) Read(ctx context.Context, req datasour
 	data.PageToken = res.pageToken
 	data.MaxResults = res.maxResults
 
-	resp.Diagnostics.Append(mapCustomerSubscriptionsToDataSource(ctx, res.items, &data)...)
+	items, diags := convertGeneratedList(ctx, res.items, datasource_customer_subscriptions.ItemsValue{}.Type(ctx),
+		customerSubscriptionAttrTypes(ctx), customerSubscriptionTerraformValue)
+	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	data.Items = items
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }

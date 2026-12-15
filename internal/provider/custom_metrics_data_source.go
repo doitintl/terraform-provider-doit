@@ -115,9 +115,12 @@ func (d *customMetricsDataSource) Read(ctx context.Context, req datasource.ReadR
 	data.PageToken = res.pageToken
 	data.MaxResults = res.maxResults
 
-	resp.Diagnostics.Append(mapCustomMetricsToDataSource(ctx, res.items, &data)...)
+	items, diags := convertGeneratedList(ctx, res.items, datasource_custom_metrics.ItemsValue{}.Type(ctx),
+		customMetricAttrTypes(ctx), customMetricTerraformValue)
+	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	data.Items = items
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }

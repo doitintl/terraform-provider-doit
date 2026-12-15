@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 type userNotificationResourceModel struct {
@@ -49,6 +50,23 @@ func (r *userNotificationResource) populateState(ctx context.Context, state *use
 	}
 
 	return mapUserNotificationToModel(ctx, getResp.JSON200, state)
+}
+
+func userNotificationAttrTypes(ctx context.Context) map[string]attr.Type {
+	return schemaAttrTypes(resource_user_notification.UserNotificationResourceSchema(ctx).Attributes)
+}
+
+// user_id comes from the request path, so seed it before mapping the response.
+func userNotificationTerraformValue(ctx context.Context, apiResp *models.UserNotification, attrTypes map[string]attr.Type, userID types.String) (tftypes.Value, diag.Diagnostics) {
+	var model userNotificationResourceModel
+	model.UserId = userID
+	diags := mapUserNotificationToModel(ctx, apiResp, &model)
+	if diags.HasError() {
+		return tftypes.Value{}, diags
+	}
+	tv, d := generatedModelTerraformValue(ctx, model.UserNotificationModel, attrTypes)
+	diags.Append(d...)
+	return tv, diags
 }
 
 // mapUserNotificationToModel maps the API response to the Terraform model.

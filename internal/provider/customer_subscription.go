@@ -11,6 +11,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
@@ -67,6 +68,22 @@ func (r *customerSubscriptionResource) populateState(ctx context.Context, state 
 	}
 
 	return mapCustomerSubscriptionToModel(ctx, getResp.JSON200, state)
+}
+
+func customerSubscriptionAttrTypes(ctx context.Context) map[string]attr.Type {
+	return schemaAttrTypes(resource_customer_subscription.CustomerSubscriptionResourceSchema(ctx).Attributes)
+}
+
+// customerSubscriptionTerraformValue maps a read for either data source without prior resource state.
+func customerSubscriptionTerraformValue(ctx context.Context, apiResp *models.CustomerSubscription, attrTypes map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
+	var model customerSubscriptionResourceModel
+	diags := mapCustomerSubscriptionToModel(ctx, apiResp, &model)
+	if diags.HasError() {
+		return tftypes.Value{}, diags
+	}
+	tv, d := generatedModelTerraformValue(ctx, model.CustomerSubscriptionModel, attrTypes)
+	diags.Append(d...)
+	return tv, diags
 }
 
 // mapCustomerSubscriptionToModel maps the API response to the Terraform model.

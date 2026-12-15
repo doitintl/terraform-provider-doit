@@ -103,7 +103,13 @@ func (d *customerNotificationDataSource) Read(ctx context.Context, req datasourc
 		return
 	}
 
-	resp.Diagnostics.Append(mapCustomerNotificationToDataSource(ctx, apiResp.JSON200, &data)...)
+	tv, diags := customerNotificationTerraformValue(ctx, apiResp.JSON200, customerNotificationAttrTypes(ctx))
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	targetTypes := schemaAttrTypes(datasource_customer_notification.CustomerNotificationDataSourceSchema(ctx).Attributes)
+	resp.Diagnostics.Append(convertGeneratedModel(ctx, tv, targetTypes, &data.CustomerNotificationModel)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}

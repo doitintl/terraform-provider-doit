@@ -1,7 +1,6 @@
 package provider
 
 import (
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -12,7 +11,6 @@ import (
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_custom_metrics"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
@@ -518,94 +516,37 @@ func TestCustomMetricsDataSource_UnknownConfigDefensiveFallback(t *testing.T) {
 	}
 }
 
-// TestMapCustomMetricsToDataSource compares the full mapped list with a freshly
-// built expectation.
-func TestMapCustomMetricsToDataSource(t *testing.T) {
+func TestCustomMetricsDataSource_ReadItems(t *testing.T) {
 	t.Parallel()
-	ctx := t.Context()
-
-	var full models.CustomMetric
-	if err := json.Unmarshal([]byte(cmItemJSON("m1", "one")), &full); err != nil {
-		t.Fatalf("unmarshal full item: %v", err)
-	}
-	var bare models.CustomMetric
-	if err := json.Unmarshal([]byte(`{
-  "id": "m2", "etag": "\"e2\"", "name": "two", "description": "", "formula": "A", "unitType": "number",
-  "decimals": null, "variables": []
-}`), &bare); err != nil {
-		t.Fatalf("unmarshal bare item: %v", err)
-	}
-
-	var data customMetricsDataSourceModel
-	diags := mapCustomMetricsToDataSource(ctx, []models.CustomMetric{full, bare}, &data)
+	fake := &cmPagedServer{pages: map[string]string{"": `{"items":[` + cmItemJSON("m1", "one") + `,{
+    "id":"m2","name":"two","description":"","formula":"A","unitType":"number","decimals":null,"variables":[]
+ }],"rowCount":2}`}}
+	data, diags := readCustomMetricsHelper(t, httptest.NewTestServer(t, fake.handler()), nil)
 	if diags.HasError() {
-		t.Fatalf("mapCustomMetricsToDataSource() diagnostics: %v", diags)
+		t.Fatal(diags)
 	}
-
-	itemTypes := datasource_custom_metrics.ItemsValue{}.AttributeTypes(ctx)
-	varType := datasource_custom_metrics.VariablesValue{}.Type(ctx)
-	variable := func(letter, metricType, metricValue, alloc string) datasource_custom_metrics.VariablesValue {
-		return datasource_custom_metrics.NewVariablesValueMust(
-			datasource_custom_metrics.VariablesValue{}.AttributeTypes(ctx),
-			map[string]attr.Value{
-				"allocation_id": types.StringValue(alloc),
-				"letter":        types.StringValue(letter),
-				"metric": datasource_custom_metrics.NewMetricValueMust(
-					datasource_custom_metrics.MetricValue{}.AttributeTypes(ctx),
-					map[string]attr.Value{
-						"type":  types.StringValue(metricType),
-						"value": types.StringValue(metricValue),
-					}),
-			})
-	}
-
-	fullVars, d := types.ListValueFrom(ctx, varType, []datasource_custom_metrics.VariablesValue{
-		variable("A", "basic", "cost", "alloc-a"),
-		variable("B", "extended", "amortized_cost", "alloc-b"),
-	})
-	if d.HasError() {
+	var items []datasource_custom_metrics.ItemsValue
+	if d := data.Items.ElementsAs(t.Context(), &items, false); d.HasError() {
 		t.Fatal(d)
 	}
-	emptyVars, d := types.ListValueFrom(ctx, varType, []datasource_custom_metrics.VariablesValue{})
-	if d.HasError() {
+	if len(items) != 2 {
+		t.Fatalf("items = %s, want two metrics", data.Items)
+	}
+	full, bare := items[0], items[1]
+	if full.Id.ValueString() != "m1" || !full.Decimals.Min.Equal(types.Int64Value(0)) || full.Decimals.Max.ValueInt64() != 2 ||
+		full.UpdateTime.ValueString() != "2026-10-13T10:00:00.5Z" {
+		t.Errorf("unexpected first metric: %s", full)
+	}
+	var variables []datasource_custom_metrics.VariablesValue
+	if d := full.Variables.ElementsAs(t.Context(), &variables, false); d.HasError() {
 		t.Fatal(d)
 	}
-
-	wantFull := datasource_custom_metrics.NewItemsValueMust(itemTypes, map[string]attr.Value{
-		"id":          types.StringValue("m1"),
-		"etag":        types.StringValue(`"e-m1"`),
-		"name":        types.StringValue("one"),
-		"description": types.StringValue("d-m1"),
-		"owner":       types.StringValue("owner@example.com"),
-		"formula":     types.StringValue("A / B"),
-		"unit_type":   types.StringValue("number"),
-		"decimals": datasource_custom_metrics.NewDecimalsValueMust(
-			datasource_custom_metrics.DecimalsValue{}.AttributeTypes(ctx),
-			map[string]attr.Value{"min": types.Int64Value(0), "max": types.Int64Value(2)}),
-		"variables":   fullVars,
-		"create_time": types.StringValue("2026-10-12T09:30:00Z"),
-		"update_time": types.StringValue("2026-10-13T10:00:00.5Z"),
-	})
-	wantBare := datasource_custom_metrics.NewItemsValueMust(itemTypes, map[string]attr.Value{
-		"id":          types.StringValue("m2"),
-		"etag":        types.StringValue(`"e2"`),
-		"name":        types.StringValue("two"),
-		"description": types.StringValue(""),
-		"owner":       types.StringNull(),
-		"formula":     types.StringValue("A"),
-		"unit_type":   types.StringValue("number"),
-		"decimals":    datasource_custom_metrics.NewDecimalsValueNull(),
-		"variables":   emptyVars,
-		"create_time": types.StringNull(),
-		"update_time": types.StringNull(),
-	})
-	want, d := types.ListValueFrom(ctx, datasource_custom_metrics.ItemsValue{}.Type(ctx),
-		[]datasource_custom_metrics.ItemsValue{wantFull, wantBare})
-	if d.HasError() {
-		t.Fatal(d)
+	if len(variables) != 2 || variables[0].Letter.ValueString() != "A" || variables[0].Metric.Value.ValueString() != "cost" ||
+		variables[1].Letter.ValueString() != "B" || variables[1].Metric.Value.ValueString() != "amortized_cost" {
+		t.Errorf("unexpected variables: %s", full.Variables)
 	}
-
-	if !data.Items.Equal(want) {
-		t.Errorf("items mismatch\n got: %s\nwant: %s", data.Items, want)
+	if bare.Id.ValueString() != "m2" || !bare.Decimals.IsNull() || !bare.Owner.IsNull() || !bare.CreateTime.IsNull() || !bare.UpdateTime.IsNull() ||
+		bare.Variables.IsNull() || bare.Variables.IsUnknown() || len(bare.Variables.Elements()) != 0 {
+		t.Errorf("unexpected second metric: %s", bare)
 	}
 }

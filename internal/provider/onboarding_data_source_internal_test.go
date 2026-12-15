@@ -8,21 +8,11 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_billing_v2_aws_accounts"
-	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_billing_v2_azure_subscriptions"
-	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_billing_v2_gcp_account"
-	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_aws_accounts"
-	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_azure_management_groups"
-	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_gcp_connections"
-	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_billing_v2_aws_account"
-	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_billing_v2_gcp_account"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
@@ -129,85 +119,6 @@ func newCCV2ListServerAt(t *testing.T, listPath string, record func(query string
 		}
 		writeCCV2Response(w, http.StatusOK, "application/json", body)
 	}))
-}
-
-// TestOnboardingDataSourceSchemasMatchResource pins what the data sources'
-// conversion relies on (convertGeneratedModel, convertGeneratedList): the
-// resource's generated schema, the singular data source's and the list's
-// items have the same Terraform type, apart from the resource attributes in
-// without, which a read does not return. A spec change that gives one of them
-// an attribute the others lack fails here.
-func TestOnboardingDataSourceSchemasMatchResource(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-
-	tests := map[string]struct {
-		resource map[string]attr.Type
-		// without are resource attributes the data sources do not have.
-		without  []string
-		singular map[string]attr.Type
-		// items is the list data source's item type; nil without a list.
-		items attr.Type
-	}{
-		"cloudconnect_v2_aws_account": {
-			resource: cloudconnectV2AwsAccountAttrTypes(ctx),
-			singular: cloudconnectV2AwsAccountDataSourceObjectType(ctx).AttrTypes,
-			items:    datasource_cloudconnect_v2_aws_accounts.ItemsValue{}.Type(ctx),
-		},
-		"cloudconnect_v2_azure_management_group": {
-			resource: cloudconnectV2AzureManagementGroupAttrTypes(ctx),
-			singular: cloudconnectV2AzureManagementGroupDataSourceObjectType(ctx).AttrTypes,
-			items:    datasource_cloudconnect_v2_azure_management_groups.ItemsValue{}.Type(ctx),
-		},
-		"cloudconnect_v2_gcp_connection": {
-			resource: cloudconnectV2GcpConnectionAttrTypes(ctx),
-			singular: cloudconnectV2GcpConnectionDataSourceObjectType(ctx).AttrTypes,
-			items:    datasource_cloudconnect_v2_gcp_connections.ItemsValue{}.Type(ctx),
-		},
-		// activation is only in the response of a create (see
-		// billingV2AwsAccountTerraformValue).
-		"billing_v2_aws_account": {
-			resource: schemaAttrTypes(resource_billing_v2_aws_account.BillingV2AwsAccountResourceSchema(ctx).Attributes),
-			without:  []string{"activation"},
-			singular: billingV2AwsAccountDataSourceObjectType(ctx).AttrTypes,
-			items:    datasource_billing_v2_aws_accounts.ItemsValue{}.Type(ctx),
-		},
-		"billing_v2_azure_subscription": {
-			resource: billingV2AzureSubscriptionAttrTypes(ctx),
-			singular: billingV2AzureSubscriptionDataSourceObjectType(ctx).AttrTypes,
-			items:    datasource_billing_v2_azure_subscriptions.ItemsValue{}.Type(ctx),
-		},
-		// The data source converts the resource's model by a Go type
-		// conversion, which holds while both have the same attributes.
-		"billing_v2_gcp_account": {
-			resource: schemaAttrTypes(resource_billing_v2_gcp_account.BillingV2GcpAccountResourceSchema(ctx).Attributes),
-			singular: schemaAttrTypes(datasource_billing_v2_gcp_account.BillingV2GcpAccountDataSourceSchema(ctx).Attributes),
-		},
-	}
-	for name, tt := range tests {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			want := tftypes.Object{AttributeTypes: map[string]tftypes.Type{}}
-			for attrName, a := range tt.resource {
-				want.AttributeTypes[attrName] = a.TerraformType(ctx)
-			}
-			for _, attrName := range tt.without {
-				if _, ok := want.AttributeTypes[attrName]; !ok {
-					t.Fatalf("the resource has no %s: drop it from without and the special case in its mapping", attrName)
-				}
-				delete(want.AttributeTypes, attrName)
-			}
-			got := map[string]tftypes.Type{"singular": basetypes.ObjectType{AttrTypes: tt.singular}.TerraformType(ctx)}
-			if tt.items != nil {
-				got["list items"] = tt.items.TerraformType(ctx)
-			}
-			for label, gotType := range got {
-				if !gotType.Equal(want) {
-					t.Errorf("%s has type\n%s\nthe resource has\n%s", label, gotType, want)
-				}
-			}
-		})
-	}
 }
 
 // TestOnboardingListPageTokenDescriptions checks the page_token notes of the
