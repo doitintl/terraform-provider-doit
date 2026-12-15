@@ -48,6 +48,60 @@ func TestReportDataSource_APIDefaults(t *testing.T) {
 	}
 }
 
+// A fresh data source read must keep the API metrics even though resource
+// refresh can suppress them when the prior configuration had an empty list.
+func TestReportDataSource_MetricsAndLimits(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	cost := models.ExternalMetric{Type: "basic", Value: "cost"}
+	custom := models.ExternalMetric{Type: "custom", Value: "metric-1"}
+	api := &models.ExternalReport{
+		Id: new("report-1"),
+		Config: &models.ExternalConfig{
+			Metrics: &[]models.ExternalMetric{cost, custom},
+			MetricFilter: valueToNullable(models.ExternalConfigMetricFilter{
+				Metric: cost, Operator: "gt", Values: []float64{1.25},
+			}),
+			LimitByChange: valueToNullable(models.ExternalLimitByChange{
+				Metric: custom, ChangeType: "percentage", Operator: "lt", Values: []float64{5},
+			}),
+			Group: &[]models.Group{{
+				Id: new("team"), Type: new(models.DimensionsTypes("label")),
+				Limit: &models.Limit{Metric: cost, Value: new(int64(3)), Sort: new(models.LimitSortDesc)},
+			}},
+			Count:              valueToNullable(models.ExternalConfigCount{Id: "env", Type: "label"}),
+			SecondaryTimeRange: &models.TimeSettingsSecondary{Amount: new(int64(2)), Unit: new(models.TimeSettingsSecondaryUnitMonth)},
+		},
+	}
+	var data reportDataSourceModel
+	readDataSourceFixture(t, NewReportDataSource(), "report-1", api, &data)
+	cfg := data.Config
+	var metrics []datasource_report.MetricsValue
+	requireNoDiags(t, "metrics", cfg.Metrics.ElementsAs(ctx, &metrics, false))
+	if len(metrics) != 2 || metrics[0].Value.ValueString() != "cost" || metrics[1].MetricsType.ValueString() != "custom" || metrics[1].Value.ValueString() != "metric-1" {
+		t.Errorf("metrics = %s", cfg.Metrics)
+	}
+	if f := cfg.MetricFilter; f.Metric.Value.ValueString() != "cost" || f.Operand.ValueString() != "single_value" ||
+		len(f.Values.Elements()) != 1 || !f.Values.Elements()[0].Equal(types.Float64Value(1.25)) {
+		t.Errorf("metric_filter = %s", f)
+	}
+	if l := cfg.LimitByChange; l.Metric.Value.ValueString() != "metric-1" || l.ChangeType.ValueString() != "percentage" ||
+		len(l.Values.Elements()) != 1 || !l.Values.Elements()[0].Equal(types.Float64Value(5)) {
+		t.Errorf("limit_by_change = %s", l)
+	}
+	var groups []datasource_report.GroupValue
+	requireNoDiags(t, "group", cfg.Group.ElementsAs(ctx, &groups, false))
+	if len(groups) != 1 || groups[0].Limit.Metric.Value.ValueString() != "cost" || groups[0].Limit.Value.ValueInt64() != 3 || groups[0].Limit.Sort.ValueString() != "desc" {
+		t.Errorf("group = %s", cfg.Group)
+	}
+	if cfg.Count.Id.ValueString() != "env" || cfg.Count.CountType.ValueString() != "label" {
+		t.Errorf("count = %s", cfg.Count)
+	}
+	if cfg.SecondaryTimeRange.Amount.ValueInt64() != 2 || cfg.SecondaryTimeRange.Unit.ValueString() != "month" {
+		t.Errorf("secondary_time_range = %s", cfg.SecondaryTimeRange)
+	}
+}
+
 func TestReportDataSource_ForecastSettings(t *testing.T) {
 	t.Parallel()
 	api := &models.ExternalReport{

@@ -38,6 +38,7 @@ func TestAllocationDataSource_ChildDetails(t *testing.T) {
 		wantError string
 	}{
 		{"fill missing fields", http.StatusOK, child, ""},
+		{"missing child", http.StatusNotFound, `{"error":"not found"}`, "status: 404"},
 		{"server error", http.StatusInternalServerError, `{"message":"boom"}`, "500"},
 		{"malformed extraction", http.StatusOK, `{"rule":{"formula":"A","components":[],"valueExtraction":{"sources":"invalid-not-an-array"}}}`, "cannot unmarshal"},
 	} {
