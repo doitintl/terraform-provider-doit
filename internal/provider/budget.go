@@ -392,7 +392,9 @@ func (plan *budgetResourceModel) toCreateRequest(ctx context.Context) (req model
 // The plan is always sent in full: PATCH only changes supplied fields, and every
 // Required attribute is known in the plan. Unknown Optional+Computed values are
 // left out, which keeps them unchanged: amount is unknown on a seasonal budget
-// whose configuration omits it, and the API rejects any amount there.
+// whose configuration omits it, and the API rejects any amount there. Update
+// then drops the unchanged parts the API authorizes per caller
+// (omitUnchangedBudgetUpdateParts).
 func (plan *budgetResourceModel) toUpdateRequest(ctx context.Context) (req models.BudgetUpdateRequest, diags diag.Diagnostics) {
 	parts, d := plan.toRequestParts(ctx, true)
 	diags.Append(d...)
@@ -442,6 +444,55 @@ func (plan *budgetResourceModel) toUpdateRequest(ctx context.Context) (req model
 	req.UsePrevSpend = plan.UsePrevSpend.ValueBoolPointer()
 
 	return req, diags
+}
+
+// omitUnchangedBudgetUpdateParts leaves collaborators and public out of an
+// update request when the plan holds the stored value. The API authorizes these
+// two parts per caller: only the owner can change the owner, and only the
+// owner, an editor collaborator or a Cloud Analytics admin can change public.
+// Leaving an unchanged part out keeps the stored value and keeps a caller that
+// may not change it (a service account is never the owner) from being judged on
+// it. Both request fields are omitempty pointers, so nil drops them.
+//
+// Collaborators compare in order, as the API does: the first entry for an email
+// decides its role. A reordered list is a change and is sent.
+func omitUnchangedBudgetUpdateParts(req *models.BudgetUpdateRequest, plan, state *budgetResourceModel) {
+	if plan.Collaborators.Equal(state.Collaborators) {
+		req.Collaborators = nil
+	}
+	if plan.Public.Equal(state.Public) {
+		req.Public = nil
+	}
+}
+
+// recipientsInPriorOrder returns the prior recipients when they have the same
+// members as the API's, counting duplicates, and the API's otherwise. The API
+// compares recipients as a set and writes nothing for a reordered list
+// (omni#75520), so it keeps returning the stored order; mapping that order
+// would plan the reordered configuration again on every run. A real change
+// and an import (no prior) take the API order.
+func recipientsInPriorOrder(prior types.List, api []string) []string {
+	if prior.IsNull() || prior.IsUnknown() || len(prior.Elements()) != len(api) {
+		return api
+	}
+	counts := make(map[string]int, len(api))
+	for _, email := range api {
+		counts[email]++
+	}
+	ordered := make([]string, 0, len(api))
+	for _, elem := range prior.Elements() {
+		s, ok := elem.(types.String)
+		if !ok || s.IsNull() || s.IsUnknown() {
+			return api
+		}
+		email := s.ValueString()
+		if counts[email] == 0 {
+			return api
+		}
+		counts[email]--
+		ordered = append(ordered, email)
+	}
+	return ordered
 }
 
 // populateState fetches the budget from the API and populates the state.
@@ -592,7 +643,7 @@ func mapBudgetToModel(ctx context.Context, resp *models.BudgetAPI, state *budget
 
 	// Convert recipients list
 	if resp.Recipients != nil {
-		recipientsList, listDiags := types.ListValueFrom(ctx, types.StringType, *resp.Recipients)
+		recipientsList, listDiags := types.ListValueFrom(ctx, types.StringType, recipientsInPriorOrder(state.Recipients, *resp.Recipients))
 		diags.Append(listDiags...)
 		state.Recipients = recipientsList
 	} else {

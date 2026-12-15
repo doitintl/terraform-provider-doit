@@ -9,6 +9,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
+	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
@@ -36,6 +37,16 @@ func (d *budgetDataSource) Metadata(_ context.Context, req datasource.MetadataRe
 
 func (d *budgetDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	s := datasource_budget.BudgetDataSourceSchema(ctx)
+
+	// public: the generated description says that legacy budgets can return an
+	// empty string, but Read maps it to null (not shared domain-wide).
+	if attr, ok := s.Attributes["public"].(schema.StringAttribute); ok {
+		desc := "Access for everyone in the customer's domain: `editor` or `viewer`, or null when the budget is not shared domain-wide. " +
+			"Budgets saved before the API validated this value can return `owner`."
+		attr.Description = desc
+		attr.MarkdownDescription = desc
+		s.Attributes["public"] = attr
+	}
 
 	s.Attributes["timeouts"] = timeouts.Attributes(ctx)
 

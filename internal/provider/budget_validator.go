@@ -368,24 +368,26 @@ func (v budgetCollaboratorsRoleValidator) ValidateResource(ctx context.Context, 
 }
 
 // budgetCollaboratorsOwnerValidator validates that a configured collaborators
-// list contains exactly one owner.
+// list is not empty and has an owner.
 //
-// This is a provider rule, not an API one: the API accepts several owners. What
-// it does not do is take the list as given. When the request has no owner (an
-// empty list, or only editors/viewers) it appends the creator as an owner, so
-// the stored list differs from the configured one and Terraform would report an
-// inconsistent result or a permanent diff. A list with no owner is therefore
-// rejected here, and omitting the attribute is the way to get the default owner.
-// Exactly one is required (rather than at least one) to keep the configured
-// list and the stored list unambiguous.
+// The API does not take a list without an owner as given. When the request has
+// no owner (an empty list, or only editors/viewers) it appends the creator or
+// the current owner, so the stored list differs from the configured one and
+// Terraform would report an inconsistent result or a permanent diff. A list
+// with no owner is therefore rejected here, and omitting the attribute is the
+// way to get the default owner.
+//
+// A list with more than one owner is checked in ModifyPlan
+// (validateBudgetCollaboratorOwners), because a legacy budget can store one and
+// the API accepts it unchanged; that needs the stored list.
 type budgetCollaboratorsOwnerValidator struct{}
 
 func (v budgetCollaboratorsOwnerValidator) Description(_ context.Context) string {
-	return "Validates that collaborators list contains exactly one owner"
+	return "Validates that a configured collaborators list has an owner"
 }
 
 func (v budgetCollaboratorsOwnerValidator) MarkdownDescription(_ context.Context) string {
-	return "Validates that `collaborators` list contains exactly one owner"
+	return "Validates that a configured `collaborators` list has an owner"
 }
 
 func (v budgetCollaboratorsOwnerValidator) ValidateResource(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
@@ -418,37 +420,7 @@ func (v budgetCollaboratorsOwnerValidator) ValidateResource(ctx context.Context,
 		return
 	}
 
-	// Count owners in the collaborators list
-	ownerCount := 0
-	unknownCount := 0
-	for _, elem := range collaborators.Elements() {
-		// Use the generated CollaboratorsValue type
-		collabVal, ok := elem.(resource_budget.CollaboratorsValue)
-		if !ok {
-			continue
-		}
-
-		if collabVal.IsUnknown() {
-			unknownCount++
-			continue
-		}
-		if collabVal.IsNull() {
-			continue
-		}
-
-		if collabVal.Role.IsUnknown() {
-			unknownCount++
-			continue
-		}
-		if collabVal.Role.IsNull() {
-			continue
-		}
-
-		if collabVal.Role.ValueString() == "owner" {
-			ownerCount++
-		}
-	}
-
+	ownerCount, unknownCount := countBudgetCollaboratorOwners(collaborators)
 	if ownerCount == 0 && unknownCount == 0 {
 		resp.Diagnostics.AddAttributeError(
 			path.Root("collaborators"),
@@ -457,14 +429,158 @@ func (v budgetCollaboratorsOwnerValidator) ValidateResource(ctx context.Context,
 				"Found 0 owners. Add a collaborator with role = \"owner\", or omit the collaborators attribute "+
 				"to let the API make the creator the owner.",
 		)
-	} else if ownerCount > 1 {
-		resp.Diagnostics.AddAttributeError(
-			path.Root("collaborators"),
-			"Exactly One Owner Required",
-			fmt.Sprintf("The 'collaborators' list must contain exactly one collaborator with role 'owner'. "+
-				"Found %d owners. Only one owner is allowed.", ownerCount),
-		)
 	}
+}
+
+// countBudgetCollaboratorOwners counts the entries with role owner, and the
+// entries whose role is not known yet.
+func countBudgetCollaboratorOwners(collaborators types.List) (owners, unknown int) {
+	if collaborators.IsNull() || collaborators.IsUnknown() {
+		return 0, 0
+	}
+	for _, elem := range collaborators.Elements() {
+		collabVal, ok := elem.(resource_budget.CollaboratorsValue)
+		if !ok {
+			continue
+		}
+		if collabVal.IsUnknown() || collabVal.Role.IsUnknown() {
+			unknown++
+			continue
+		}
+		if collabVal.IsNull() || collabVal.Role.IsNull() {
+			continue
+		}
+		if collabVal.Role.ValueString() == "owner" {
+			owners++
+		}
+	}
+	return owners, unknown
+}
+
+// validateBudgetCollaboratorOwners rejects a planned collaborators list with
+// more than one owner. The API returns 400 for one (omni#75520), except for an
+// exact echo of the stored list: budgets saved before that check can store two
+// owners, and Read writes them into state and generated configuration. Such a
+// list is accepted on update while it equals the stored list, in order, as the
+// API compares it; Update does not send it then (omitUnchangedBudgetUpdateParts).
+//
+// The plan decides: an omitted list plans the stored one when nothing else
+// changes and unknown otherwise, and is not sent either way. A list with
+// unknown values (a reference not resolved yet) is deferred while it can still
+// resolve to the stored list; the apply-time plan is checked again.
+func validateBudgetCollaboratorOwners(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse, isCreate bool) {
+	var planned types.List
+	diags := req.Plan.GetAttribute(ctx, path.Root("collaborators"), &planned)
+	resp.Diagnostics.Append(diags...)
+	if diags.HasError() {
+		return
+	}
+	if planned.IsNull() || planned.IsUnknown() {
+		return
+	}
+	ownerCount, _ := countBudgetCollaboratorOwners(planned)
+	if ownerCount <= 1 {
+		return
+	}
+
+	if !isCreate {
+		var stored types.List
+		diags = req.State.GetAttribute(ctx, path.Root("collaborators"), &stored)
+		resp.Diagnostics.Append(diags...)
+		if diags.HasError() {
+			return
+		}
+		if budgetCollaboratorsMayEqual(planned, stored) {
+			return
+		}
+	}
+
+	resp.Diagnostics.AddAttributeError(
+		path.Root("collaborators"),
+		"Exactly One Owner Required",
+		fmt.Sprintf("The 'collaborators' list must contain exactly one collaborator with role 'owner'. "+
+			"Found %d owners. Only one owner is allowed. A budget saved with more than one owner keeps "+
+			"its list only while it is unchanged.", ownerCount),
+	)
+}
+
+// budgetCollaboratorsMayEqual reports whether planned equals stored, or can
+// still equal it once its unknown values are known: same length, and at each
+// position every known value matches the stored one.
+func budgetCollaboratorsMayEqual(planned, stored types.List) bool {
+	if planned.IsNull() || planned.IsUnknown() || stored.IsNull() || stored.IsUnknown() {
+		return planned.Equal(stored)
+	}
+	plannedElems, storedElems := planned.Elements(), stored.Elements()
+	if len(plannedElems) != len(storedElems) {
+		return false
+	}
+	for i, elem := range plannedElems {
+		p, okP := elem.(resource_budget.CollaboratorsValue)
+		s, okS := storedElems[i].(resource_budget.CollaboratorsValue)
+		if !okP || !okS {
+			if !elem.Equal(storedElems[i]) {
+				return false
+			}
+			continue
+		}
+		if p.IsUnknown() {
+			continue
+		}
+		if p.IsNull() || s.IsNull() || s.IsUnknown() {
+			if !p.Equal(s) {
+				return false
+			}
+			continue
+		}
+		if !p.Email.IsUnknown() && !p.Email.Equal(s.Email) {
+			return false
+		}
+		if !p.Role.IsUnknown() && !p.Role.Equal(s.Role) {
+			return false
+		}
+	}
+	return true
+}
+
+// validateBudgetLegacyPublic rejects public = "owner" on create and as a
+// change. The API accepts only editor and viewer (omni#75520), except for an
+// exact echo of the stored value: budgets saved before that check can store
+// owner, and Read writes it into state and generated configuration, so the
+// schema accepts it (Schema).
+//
+// The plan decides: an omitted public plans the stored value when nothing else
+// changes and unknown otherwise, and lifecycle.ignore_changes plans the stored
+// value; none of these is a change.
+func validateBudgetLegacyPublic(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse, isCreate bool) {
+	var planned types.String
+	diags := req.Plan.GetAttribute(ctx, path.Root("public"), &planned)
+	resp.Diagnostics.Append(diags...)
+	if diags.HasError() {
+		return
+	}
+	if planned.IsNull() || planned.IsUnknown() || planned.ValueString() != "owner" {
+		return
+	}
+
+	if !isCreate {
+		var stored types.String
+		diags = req.State.GetAttribute(ctx, path.Root("public"), &stored)
+		resp.Diagnostics.Append(diags...)
+		if diags.HasError() {
+			return
+		}
+		if stored.Equal(planned) {
+			return
+		}
+	}
+
+	resp.Diagnostics.AddAttributeError(
+		path.Root("public"),
+		"Invalid Budget Public Access",
+		"public = \"owner\" is a legacy value: the DoiT API accepts only \"editor\" or \"viewer\". "+
+			"A budget saved with \"owner\" keeps it only while it is unchanged.",
+	)
 }
 
 // budgetScopeNAValidator warns when legacy NullFallback sentinel values such as

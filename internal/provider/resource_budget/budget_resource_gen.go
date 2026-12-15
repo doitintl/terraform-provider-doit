@@ -201,11 +201,10 @@ func BudgetResourceSchema(ctx context.Context) schema.Schema {
 			"public": schema.StringAttribute{
 				Optional:            true,
 				Computed:            true,
-				Description:         "Public sharing access level for the budget.\nPossible values: `owner`, `editor`, `viewer`",
-				MarkdownDescription: "Public sharing access level for the budget.\nPossible values: `owner`, `editor`, `viewer`",
+				Description:         "Access for everyone in the customer's domain. `editor` lets them edit the budget, `viewer` lets them view it. Omit for a budget that only collaborators can access.\nPossible values: `editor`, `viewer`",
+				MarkdownDescription: "Access for everyone in the customer's domain. `editor` lets them edit the budget, `viewer` lets them view it. Omit for a budget that only collaborators can access.\nPossible values: `editor`, `viewer`",
 				Validators: []validator.String{
 					stringvalidator.OneOf(
-						"owner",
 						"editor",
 						"viewer",
 					),

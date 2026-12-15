@@ -697,6 +697,7 @@ func (e AwsOnboardingStatusEntryStatus) Valid() bool {
 // Defines values for BudgetAPIPublic.
 const (
 	BudgetAPIPublicEditor BudgetAPIPublic = "editor"
+	BudgetAPIPublicEmpty  BudgetAPIPublic = ""
 	BudgetAPIPublicOwner  BudgetAPIPublic = "owner"
 	BudgetAPIPublicViewer BudgetAPIPublic = "viewer"
 )
@@ -705,6 +706,8 @@ const (
 func (e BudgetAPIPublic) Valid() bool {
 	switch e {
 	case BudgetAPIPublicEditor:
+		return true
+	case BudgetAPIPublicEmpty:
 		return true
 	case BudgetAPIPublicOwner:
 		return true
@@ -736,7 +739,6 @@ func (e BudgetCreateRequestMetric) Valid() bool {
 // Defines values for BudgetCreateRequestPublic.
 const (
 	BudgetCreateRequestPublicEditor BudgetCreateRequestPublic = "editor"
-	BudgetCreateRequestPublicOwner  BudgetCreateRequestPublic = "owner"
 	BudgetCreateRequestPublicViewer BudgetCreateRequestPublic = "viewer"
 )
 
@@ -744,8 +746,6 @@ const (
 func (e BudgetCreateRequestPublic) Valid() bool {
 	switch e {
 	case BudgetCreateRequestPublicEditor:
-		return true
-	case BudgetCreateRequestPublicOwner:
 		return true
 	case BudgetCreateRequestPublicViewer:
 		return true
@@ -841,7 +841,6 @@ func (e BudgetUpdateRequestMetric) Valid() bool {
 // Defines values for BudgetUpdateRequestPublic.
 const (
 	BudgetUpdateRequestPublicEditor BudgetUpdateRequestPublic = "editor"
-	BudgetUpdateRequestPublicOwner  BudgetUpdateRequestPublic = "owner"
 	BudgetUpdateRequestPublicViewer BudgetUpdateRequestPublic = "viewer"
 )
 
@@ -849,8 +848,6 @@ const (
 func (e BudgetUpdateRequestPublic) Valid() bool {
 	switch e {
 	case BudgetUpdateRequestPublicEditor:
-		return true
-	case BudgetUpdateRequestPublicOwner:
 		return true
 	case BudgetUpdateRequestPublicViewer:
 		return true
@@ -7627,7 +7624,7 @@ type BudgetAPI struct {
 	// Name Budget Name
 	Name string `json:"name"`
 
-	// Public Public sharing access level for the budget.
+	// Public Public sharing access level for the budget. Budgets saved before this value was validated can return `owner` or an empty string. Both are accepted unchanged on update. Send `editor` or `viewer` to replace them.
 	Public *BudgetAPIPublic `json:"public,omitempty"`
 
 	// Recipients List of emails to notify when reaching alert threshold.
@@ -7661,7 +7658,7 @@ type BudgetAPI struct {
 	UsePrevSpend *bool `json:"usePrevSpend,omitempty"`
 }
 
-// BudgetAPIPublic Public sharing access level for the budget.
+// BudgetAPIPublic Public sharing access level for the budget. Budgets saved before this value was validated can return `owner` or an empty string. Both are accepted unchanged on update. Send `editor` or `viewer` to replace them.
 type BudgetAPIPublic string
 
 // BudgetCreateRequest Request body for creating a budget.
@@ -7700,7 +7697,9 @@ type BudgetCreateRequest struct {
 	Metric *BudgetCreateRequestMetric `json:"metric,omitempty"`
 
 	// Name Budget Name.
-	Name   string                     `json:"name"`
+	Name string `json:"name"`
+
+	// Public Access for everyone in the customer's domain. `editor` lets them edit the budget, `viewer` lets them view it. Omit for a budget that only collaborators can access.
 	Public *BudgetCreateRequestPublic `json:"public,omitempty"`
 
 	// Recipients List of emails to notify when reaching alert threshold.
@@ -7734,7 +7733,7 @@ type BudgetCreateRequest struct {
 // BudgetCreateRequestMetric Budget metric
 type BudgetCreateRequestMetric string
 
-// BudgetCreateRequestPublic defines model for BudgetCreateRequest.Public.
+// BudgetCreateRequestPublic Access for everyone in the customer's domain. `editor` lets them edit the budget, `viewer` lets them view it. Omit for a budget that only collaborators can access.
 type BudgetCreateRequestPublic string
 
 // BudgetCreateUpdateAlert Threshold settings for budget alerts.
@@ -7846,7 +7845,7 @@ type BudgetUpdateRequest struct {
 	// Amount Budget period amount. Must be omitted when the budget has `seasonalAmounts`. Required when removing `seasonalAmounts`, unless `usePrevSpend` is true, and when turning `usePrevSpend` off, unless `seasonalAmounts` is set. Must be omitted when the budget has `usePrevSpend` after the update.
 	Amount *float64 `json:"amount,omitempty"`
 
-	// Collaborators List of permitted users to view/edit the report.
+	// Collaborators List of permitted users to view/edit the budget. Replaces the stored list. A list sent back exactly as stored, in the same order, is always accepted. The order matters when an email appears twice, because the first entry decides its role. Entries sent back unchanged (same email and role) are kept as stored; new or changed entries must be users of the customer with Cloud Analytics access. Callers who are not the owner may send the owner's entry back unchanged with role `owner`, or leave it out; the owner is kept either way. A budget has exactly one owner, so a list with more than one `owner` entry returns `400`. Only the owner can change the owner. A caller who is not the owner gets `403` for an `owner` entry naming anyone other than the current owner, or for any other role on the owner's entry.
 	Collaborators *[]Collaborator `json:"collaborators,omitempty"`
 
 	// Currency Currency code for monetary values.
@@ -7871,7 +7870,9 @@ type BudgetUpdateRequest struct {
 	Metric *BudgetUpdateRequestMetric `json:"metric,omitempty"`
 
 	// Name Budget Name.
-	Name   *string                    `json:"name,omitempty"`
+	Name *string `json:"name,omitempty"`
+
+	// Public Access for everyone in the customer's domain. `editor` lets them edit the budget and `viewer` lets them view it. Any other value returns `400`. Only the owner, an editor collaborator or a service account with Cloud Analytics Admin can change it. Other callers get `403` when the value differs from the stored one; sending the stored value is accepted.
 	Public *BudgetUpdateRequestPublic `json:"public,omitempty"`
 
 	// Recipients List of emails to notify when reaching alert threshold.
@@ -7905,7 +7906,7 @@ type BudgetUpdateRequest struct {
 // BudgetUpdateRequestMetric Budget metric
 type BudgetUpdateRequestMetric string
 
-// BudgetUpdateRequestPublic defines model for BudgetUpdateRequest.Public.
+// BudgetUpdateRequestPublic Access for everyone in the customer's domain. `editor` lets them edit the budget and `viewer` lets them view it. Any other value returns `400`. Only the owner, an editor collaborator or a service account with Cloud Analytics Admin can change it. Other callers get `403` when the value differs from the stored one; sending the stored value is accepted.
 type BudgetUpdateRequestPublic string
 
 // CloudAnalyticsAlertConfigDataSource Data source used to query data for the alert. Affects which dimensions and metrics are available.

@@ -291,7 +291,7 @@ Possible values: `USD`, `ILS`, `EUR`, `AUD`, `CAD`, `GBP`, `DKK`, `NOK`, `SEK`, 
 - `alerts` (Attributes List) List of up to three thresholds defined as a percentage of the amount. (see [below for nested schema](#nestedatt--alerts))
 - `allow_growth` (Boolean) Apply `growthPerPeriod` to the amount each period. If omitted, it is true when `growthPerPeriod` is above 0. Must be true when `growthPerPeriod` is not 0. Cannot be true together with `seasonalAmounts`. Not allowed for fixed budgets.
 - `amount` (Number) Budget period amount. Required unless `usePrevSpend` is true or `seasonalAmounts` is set. Must be omitted when `usePrevSpend` is true or `seasonalAmounts` is set. The provider rejects `amount` together with `use_prev_spend = true` at plan time. An `amount` that `lifecycle { ignore_changes }` keeps is not checked there; the API rejects it at apply.
-- `collaborators` (Attributes List) List of permitted users to view/edit the report. (see [below for nested schema](#nestedatt--collaborators))
+- `collaborators` (Attributes List) List of users who can view or edit the budget. A configured list needs exactly one `owner` entry; omit the attribute to make the creator the owner. Only the budget owner can change the owner: anyone else, including a service account (which is never the owner), gets `403` for naming another owner or giving the owner's entry another role. An unchanged list is not sent on update. A budget saved with more than one owner keeps its list only while it is unchanged. (see [below for nested schema](#nestedatt--collaborators))
 - `data_source` (String) Data source used to evaluate the budget.
 When omitted on create, the API resolves the data source to `billing-datahub` if the customer has DataHub metrics configured, otherwise `billing`.
 On update, omission preserves the saved data source.
@@ -302,8 +302,8 @@ required: true(if budget type is fixed)
 - `growth_per_period` (Number) Growth percentage per period, applied when `allowGrowth` is true. Must not be negative. If `allowGrowth` is omitted, a value above 0 sets it to true. A value other than 0 with `allowGrowth` false is rejected. Must be 0 for fixed budgets.
 - `metric` (String) Budget metric
 Possible values: `cost`, `amortized_cost`
-- `public` (String) Public sharing access level for the budget.
-Possible values: `owner`, `editor`, `viewer`
+- `public` (String) Access for everyone in the customer's domain. `editor` lets them edit the budget, `viewer` lets them view it. Omit for a budget that only collaborators can access. After creation, removing `public` from this resource keeps the stored value: a budget update has no value that removes domain access (`doit_sharing` can remove it). Only the budget owner, an editor collaborator or a service account with Cloud Analytics Admin can change it; the API refuses a change by anyone else with `403`. Budgets saved before the API validated this value can hold `owner`, which is accepted only unchanged.
+Possible values: `editor`, `viewer`
 - `recipients` (List of String) List of emails to notify when reaching alert threshold.
 - `recipients_slack_channels` (Attributes List) List of Slack channels to notify when reaching alert threshold. (see [below for nested schema](#nestedatt--recipients_slack_channels))
 - `rollover` (Attributes) Carries unspent budget from previous periods into the current one. Cannot be enabled for fixed budgets, or together with `seasonalAmounts` or `usePrevSpend`. Removing the block disables rollover. (see [below for nested schema](#nestedatt--rollover))

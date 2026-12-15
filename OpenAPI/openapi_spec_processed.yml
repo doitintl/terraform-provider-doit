@@ -10596,12 +10596,13 @@ components:
           type: string
           description: Budget Name
         public:
-          description: Public sharing access level for the budget.
+          description: Public sharing access level for the budget. Budgets saved before this value was validated can return `owner` or an empty string. Both are accepted unchanged on update. Send `editor` or `viewer` to replace them.
           type: string
           enum:
-            - owner
             - editor
             - viewer
+            - owner
+            - ""
         recipients:
           type: array
           description: List of emails to notify when reaching alert threshold.
@@ -10702,8 +10703,8 @@ components:
           minLength: 1
         public:
           type: string
+          description: Access for everyone in the customer's domain. `editor` lets them edit the budget, `viewer` lets them view it. Omit for a budget that only collaborators can access.
           enum:
-            - owner
             - editor
             - viewer
         recipients:
@@ -10906,7 +10907,7 @@ components:
             format: double
         collaborators:
           type: array
-          description: List of permitted users to view/edit the report.
+          description: List of permitted users to view/edit the budget. Replaces the stored list. A list sent back exactly as stored, in the same order, is always accepted. The order matters when an email appears twice, because the first entry decides its role. Entries sent back unchanged (same email and role) are kept as stored; new or changed entries must be users of the customer with Cloud Analytics access. Callers who are not the owner may send the owner's entry back unchanged with role `owner`, or leave it out; the owner is kept either way. A budget has exactly one owner, so a list with more than one `owner` entry returns `400`. Only the owner can change the owner. A caller who is not the owner gets `403` for an `owner` entry naming anyone other than the current owner, or for any other role on the owner's entry.
           items:
             $ref: "#/components/schemas/Collaborator"
         currency:
@@ -10946,8 +10947,8 @@ components:
           minLength: 1
         public:
           type: string
+          description: Access for everyone in the customer's domain. `editor` lets them edit the budget and `viewer` lets them view it. Any other value returns `400`. Only the owner, an editor collaborator or a service account with Cloud Analytics Admin can change it. Other callers get `403` when the value differs from the stored one; sending the stored value is accepted.
           enum:
-            - owner
             - editor
             - viewer
         recipients:

@@ -1758,7 +1758,7 @@
 						"name": "public",
 						"string": {
 							"computed_optional_required": "computed_optional",
-							"description": "Public sharing access level for the budget.",
+							"description": "Access for everyone in the customer's domain. `editor` lets them edit the budget, `viewer` lets them view it. Omit for a budget that only collaborators can access.",
 							"validators": [
 								{
 									"custom": {
@@ -1767,7 +1767,7 @@
 												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 											}
 										],
-										"schema_definition": "stringvalidator.OneOf(\n\"owner\",\n\"editor\",\n\"viewer\",\n)"
+										"schema_definition": "stringvalidator.OneOf(\n\"editor\",\n\"viewer\",\n)"
 									}
 								}
 							]
