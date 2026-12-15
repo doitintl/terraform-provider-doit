@@ -82,6 +82,15 @@ const testBillingAwsActivationFailed = `{"type": "https://developer.doit.com/err
   "code": "onboarding.billing_activation_failed", "retryable": false,
   "details": [{"field": "exportName", "issue": "export_not_found", "step": "activation"}]}`
 
+// testBillingAwsActivationFailedInvalidExport is the 422 of a create whose
+// export is in the bucket but fails validation next to a valid one: detail
+// gives its validation errors (doiteng/omni#75639, billing_aws_ready_test.go).
+const testBillingAwsActivationFailedInvalidExport = `{"type": "https://developer.doit.com/errors/onboarding.billing_activation_failed",
+  "title": "Billing wasn't activated; the reason is in details", "status": 422,
+  "detail": "export minimal-export (version 2.0) failed validation: Missing required columns in export query statement: identity_line_item_id; the account's valid exports: doitintl-export (version 2.0)",
+  "code": "onboarding.billing_activation_failed", "retryable": false,
+  "details": [{"field": "exportName", "issue": "export_not_found", "step": "activation"}]}`
+
 const testBillingAwsBusy = `{"title": "busy", "status": 409, "code": "onboarding.billing_account_busy", "retryable": false,
   "details": [{"issue": "operation_in_progress"}]}`
 
@@ -677,48 +686,65 @@ func TestBillingV2AwsAccountCreate(t *testing.T) {
 // A failed activation saves no state, so the next apply creates again, with a
 // new Idempotency-Key (the API replays the 422 for the same key).
 func TestBillingV2AwsAccountCreate_ActivationFailedSavesNoState(t *testing.T) {
-	ctx := t.Context()
-	rec := &testCCV2Server{}
-	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		rec.record(r)
-		if len(rec.all()) == 1 {
-			writeCCV2Response(w, http.StatusUnprocessableEntity, "application/problem+json", testBillingAwsActivationFailed)
-			return
-		}
-		writeCCV2Response(w, http.StatusCreated, "application/json", testBillingAwsActiveJSON(`"b1.a"`, true))
-	}))
-	r := newTestBillingAwsResource(t, server)
+	for _, tt := range []struct {
+		name string
+		body string
+		want []string // in the diagnostic's detail, next to the hint
+	}{
+		{"export not discovered", testBillingAwsActivationFailed,
+			[]string{"isn't among the account's discovered exports: doitintl-export (version 2.0)"}},
+		// The validation errors of the named export reach the user unchanged.
+		{"export failed validation next to a valid one", testBillingAwsActivationFailedInvalidExport,
+			[]string{"export minimal-export (version 2.0) failed validation: Missing required columns in export query statement: identity_line_item_id"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := t.Context()
+			rec := &testCCV2Server{}
+			server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				rec.record(r)
+				if len(rec.all()) == 1 {
+					writeCCV2Response(w, http.StatusUnprocessableEntity, "application/problem+json", tt.body)
+					return
+				}
+				writeCCV2Response(w, http.StatusCreated, "application/json", testBillingAwsActiveJSON(`"b1.a"`, true))
+			}))
+			r := newTestBillingAwsResource(t, server)
 
-	resp := &resource.CreateResponse{State: testBillingAwsEmptyState(t)}
-	r.Create(ctx, resource.CreateRequest{Plan: testBillingAwsPlan(t, testBillingAwsCreatePlan(ctx))}, resp)
-	if got := summaries(resp.Diagnostics); len(got) != 1 || got[0] != "Error: Error Creating AWS Billing Account" {
-		t.Fatalf("diagnostics = %v", got)
-	}
-	detail := resp.Diagnostics[0].Detail()
-	for _, want := range []string{"onboarding.billing_activation_failed", "exportName: export_not_found (step activation)", "nothing was saved in Terraform state"} {
-		if !strings.Contains(detail, want) {
-			t.Errorf("detail does not contain %q:\n%s", want, detail)
-		}
-	}
-	if strings.Contains(detail, "propagate") {
-		t.Errorf("detail has the IAM propagation hint for export_not_found:\n%s", detail)
-	}
-	if !resp.State.Raw.IsNull() {
-		t.Error("a failed create saved state")
-	}
+			resp := &resource.CreateResponse{State: testBillingAwsEmptyState(t)}
+			r.Create(ctx, resource.CreateRequest{Plan: testBillingAwsPlan(t, testBillingAwsCreatePlan(ctx))}, resp)
+			if got := summaries(resp.Diagnostics); len(got) != 1 || got[0] != "Error: Error Creating AWS Billing Account" {
+				t.Fatalf("diagnostics = %v", got)
+			}
+			detail := resp.Diagnostics[0].Detail()
+			for _, want := range append([]string{
+				"onboarding.billing_activation_failed", "exportName: export_not_found (step activation)",
+				"nothing was saved in Terraform state", "exports.invalid_items", "recommended_columns",
+			}, tt.want...) {
+				if !strings.Contains(detail, want) {
+					t.Errorf("detail does not contain %q:\n%s", want, detail)
+				}
+			}
+			if strings.Contains(detail, "propagate") {
+				t.Errorf("detail has the IAM propagation hint for export_not_found:\n%s", detail)
+			}
+			if !resp.State.Raw.IsNull() {
+				t.Error("a failed create saved state")
+			}
 
-	// The next apply.
-	resp = &resource.CreateResponse{State: testBillingAwsEmptyState(t)}
-	r.Create(ctx, resource.CreateRequest{Plan: testBillingAwsPlan(t, testBillingAwsCreatePlan(ctx))}, resp)
-	if len(resp.Diagnostics) != 0 {
-		t.Fatalf("diagnostics: %v", resp.Diagnostics)
-	}
-	requests := rec.all()
-	if len(requests) != 2 {
-		t.Fatalf("requests = %d, want 2", len(requests))
-	}
-	if k0, k1 := requests[0].header.Get("Idempotency-Key"), requests[1].header.Get("Idempotency-Key"); k0 == "" || k0 == k1 {
-		t.Errorf("keys = %q, %q; want a new key for the repeated create", k0, k1)
+			// The next apply.
+			resp = &resource.CreateResponse{State: testBillingAwsEmptyState(t)}
+			r.Create(ctx, resource.CreateRequest{Plan: testBillingAwsPlan(t, testBillingAwsCreatePlan(ctx))}, resp)
+			if len(resp.Diagnostics) != 0 {
+				t.Fatalf("diagnostics: %v", resp.Diagnostics)
+			}
+			requests := rec.all()
+			if len(requests) != 2 {
+				t.Fatalf("requests = %d, want 2", len(requests))
+			}
+			if k0, k1 := requests[0].header.Get("Idempotency-Key"), requests[1].header.Get("Idempotency-Key"); k0 == "" || k0 == k1 {
+				t.Errorf("keys = %q, %q; want a new key for the repeated create", k0, k1)
+			}
+		})
 	}
 }
 
@@ -736,13 +762,13 @@ func TestBillingV2AwsCreateHint(t *testing.T) {
 		// next to valid ones; the requirements differ between a Data Export
 		// and a legacy report.
 		{"export not found, Data Export", exportNotFound, new("2.0"),
-			[]string{"nothing was saved", "fails validation", "validation errors", "exports.invalid_items", "doit_billing_v2_aws_account",
-				"Data Export", "required_columns", "recommended_columns", "supported_formats"},
+			[]string{"nothing was saved", "export_name, export_version and s3bucket", "validation failure", "exports.invalid_items",
+				"doit_billing_v2_aws_account", "falls back to legacy", "Data Export", "required_columns", "recommended_columns", "supported_formats"},
 			[]string{"propagate", "HOURLY"}},
 		{"export not found, version left to the API", exportNotFound, nil,
 			[]string{"Data Export", "required_columns", "recommended_columns"}, []string{"HOURLY"}},
 		{"export not found, legacy CUR", exportNotFound, new("1.0"),
-			[]string{"nothing was saved", "fails validation", "exports.invalid_items", "Cost and Usage Report", "HOURLY", "RESOURCES"},
+			[]string{"nothing was saved", "validation failure", "exports.invalid_items", "Cost and Usage Report", "HOURLY", "RESOURCES"},
 			[]string{"required_columns", "recommended_columns", "supported_formats", "propagate"}},
 		{"role not assumable", problem(422, `{"code":"onboarding.billing_activation_failed","details":[{"issue":"role_not_assumable","step":"export_discovery"}]}`), nil,
 			[]string{"nothing was saved", "propagate"}, []string{"required_columns"}},

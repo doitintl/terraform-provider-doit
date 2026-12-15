@@ -179,9 +179,10 @@ func mapBillingV2AwsStack(ctx context.Context, apiStack *modelsv2.AwsBillingStac
 // of exports, which names the API fields, in the resource and the data
 // sources.
 var billingV2AwsExportsDescriptions = map[string]string{
-	"invalid_items": "Exports in the bucket that failed validation in a discovery that also found valid ones, each with its " +
-		"`validation_errors`. An export is in `items` or `invalid_items`, never both. A discovery that finds no valid export " +
-		"records its validation failures in `errors` instead. Empty once billing is active.",
+	"invalid_items": "Exports in the bucket that failed validation in a discovery that also found valid exports of the same version, " +
+		"each with its `validation_errors`. An export is in `items` or `invalid_items`, never both. Empty once billing is active. " +
+		"Discovery looks for Data Exports (CUR 2.0) first and falls back to legacy Cost and Usage Reports when no Data Export is valid: " +
+		"the Data Exports that failed are then not listed. A discovery that finds no valid export at all records the validation failures in `errors`.",
 }
 
 // mapBillingV2AwsExports maps exports, which is absent before the first
@@ -193,17 +194,25 @@ func mapBillingV2AwsExports(ctx context.Context, apiExports *modelsv2.AwsBilling
 		return resource_billing_v2_aws_account.NewExportsValueNull(), diags
 	}
 
-	itemList, d := mapBillingV2AwsExportList(ctx, apiExports.Items,
-		resource_billing_v2_aws_account.ItemsType{AttrTypes: resource_billing_v2_aws_account.ItemsValue{}.AttributeTypes(ctx)},
-		func(attrs map[string]attr.Value) (attr.Value, diag.Diagnostics) {
-			return resource_billing_v2_aws_account.NewItemsValue(resource_billing_v2_aws_account.ItemsValue{}.AttributeTypes(ctx), attrs)
-		})
+	itemList, d := buildObjectList(
+		resource_billing_v2_aws_account.ItemsValue{}.Type(ctx),
+		resource_billing_v2_aws_account.ItemsValue{}.AttributeTypes(ctx),
+		len(apiExports.Items),
+		func(i int) (map[string]attr.Value, diag.Diagnostics) {
+			return billingV2AwsExportAttributes(ctx, apiExports.Items[i])
+		},
+		resource_billing_v2_aws_account.NewItemsValue,
+	)
 	diags.Append(d...)
-	invalidItemList, d := mapBillingV2AwsExportList(ctx, apiExports.InvalidItems,
-		resource_billing_v2_aws_account.InvalidItemsType{AttrTypes: resource_billing_v2_aws_account.InvalidItemsValue{}.AttributeTypes(ctx)},
-		func(attrs map[string]attr.Value) (attr.Value, diag.Diagnostics) {
-			return resource_billing_v2_aws_account.NewInvalidItemsValue(resource_billing_v2_aws_account.InvalidItemsValue{}.AttributeTypes(ctx), attrs)
-		})
+	invalidItemList, d := buildObjectList(
+		resource_billing_v2_aws_account.InvalidItemsValue{}.Type(ctx),
+		resource_billing_v2_aws_account.InvalidItemsValue{}.AttributeTypes(ctx),
+		len(apiExports.InvalidItems),
+		func(i int) (map[string]attr.Value, diag.Diagnostics) {
+			return billingV2AwsExportAttributes(ctx, apiExports.InvalidItems[i])
+		},
+		resource_billing_v2_aws_account.NewInvalidItemsValue,
+	)
 	diags.Append(d...)
 	if diags.HasError() {
 		return resource_billing_v2_aws_account.NewExportsValueNull(), diags
@@ -221,43 +230,10 @@ func mapBillingV2AwsExports(ctx context.Context, apiExports *modelsv2.AwsBilling
 	return v, diags
 }
 
-// mapBillingV2AwsExportList maps a list of exports to a list of elemType,
-// whose values newValue builds from an export's attributes. items and
-// invalid_items have the same attributes but different generated types.
-func mapBillingV2AwsExportList(
-	ctx context.Context,
-	exports []modelsv2.AwsBillingExport,
-	elemType attr.Type,
-	newValue func(map[string]attr.Value) (attr.Value, diag.Diagnostics),
-) (types.List, diag.Diagnostics) {
-	var diags diag.Diagnostics
-	values := make([]attr.Value, 0, len(exports))
-	for _, e := range exports {
-		attrs, d := billingV2AwsExportAttributes(ctx, e)
-		diags.Append(d...)
-		if d.HasError() {
-			return types.ListNull(elemType), diags
-		}
-		v, d := newValue(attrs)
-		diags.Append(d...)
-		if d.HasError() {
-			return types.ListNull(elemType), diags
-		}
-		values = append(values, v)
-	}
-	list, d := types.ListValue(elemType, values)
-	diags.Append(d...)
-	return list, diags
-}
-
 // billingV2AwsExportAttributes returns the attributes of one export; absent
 // validation errors are an empty list.
 func billingV2AwsExportAttributes(ctx context.Context, e modelsv2.AwsBillingExport) (map[string]attr.Value, diag.Diagnostics) {
-	validationErrors := e.ValidationErrors
-	if validationErrors == nil {
-		validationErrors = []string{}
-	}
-	errList, diags := types.ListValueFrom(ctx, types.StringType, validationErrors)
+	errList, diags := mapStringList(ctx, &e.ValidationErrors)
 	return map[string]attr.Value{
 		"bucket":            types.StringValue(e.Bucket),
 		"format":            types.StringPointerValue(e.Format),
@@ -381,18 +357,23 @@ func billingV2AwsCreateHint(err error, accountID string, exportVersion *string) 
 				"DoiT retries a role it cannot assume once, after 30 seconds."
 		}
 		// export_not_found: the named export is not among the valid exports
-		// discovery found. Since doiteng/omni#75639, an export that is in the
-		// bucket but fails validation while other exports there are valid
-		// is kept in exports.invalidItems, and the problem's detail gives its
-		// validation errors (apiErrorDetail prints it above the hint). When
-		// no export in the bucket is valid, discovery fails with general at
-		// export_refresh instead. The requirements are those of
-		// validateSingleExport (CUR 2.0) and validateSingleCUR (legacy CUR
-		// 1.0) in server/shared/billingonboarding/aws/aws_api.go.
+		// discovery stored. Since doiteng/omni#75639, discovery stores the
+		// exports that fail validation next to valid ones of the same
+		// version (exports.invalidItems), and the problem's detail then
+		// gives the validation errors of the named one (apiErrorDetail
+		// prints it above the hint). It does not when no Data Export is
+		// valid: discoverCUR falls back to CUR 1.0 and stores only those
+		// reports, so a failing Data Export next to a valid legacy report
+		// gets the generic message. When nothing in the bucket is valid,
+		// discovery fails with general at export_refresh instead. The
+		// requirements are those of validateSingleExport (CUR 2.0) and
+		// validateSingleCUR (legacy CUR 1.0) in
+		// server/shared/billingonboarding/aws/aws_api.go.
 		if issues["export_not_found"] {
-			hint += " DoiT reports the export as not found when it is not in s3bucket, and when it is there but fails validation " +
-				"while other exports there are valid: the error above then gives its validation errors, and exports.invalid_items " +
-				"of the data source doit_billing_v2_aws_account lists it. "
+			hint += " Check export_name, export_version and s3bucket. If discovery recorded a validation failure for the export, " +
+				"the error above gives it, and exports.invalid_items of the data source doit_billing_v2_aws_account lists it. " +
+				"Discovery looks for Data Exports (CUR 2.0) first and falls back to legacy Cost and Usage Reports when no Data Export " +
+				"in s3bucket is valid; the failures of the Data Exports are then not recorded. "
 			if exportVersion != nil && *exportVersion == billingV2AwsExportVersionLegacy {
 				hint += "The Cost and Usage Report must write to s3bucket with time_unit HOURLY, format and compression " +
 					"textORcsv with GZIP or Parquet with Parquet, and RESOURCES in additional_schema_elements."

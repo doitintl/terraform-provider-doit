@@ -89,7 +89,7 @@ Read-Only:
 
 Read-Only:
 
-- `invalid_items` (Attributes List) Exports in the bucket that failed validation in a discovery that also found valid ones, each with its `validation_errors`. An export is in `items` or `invalid_items`, never both. A discovery that finds no valid export records its validation failures in `errors` instead. Empty once billing is active. (see [below for nested schema](#nestedatt--exports--invalid_items))
+- `invalid_items` (Attributes List) Exports in the bucket that failed validation in a discovery that also found valid exports of the same version, each with its `validation_errors`. An export is in `items` or `invalid_items`, never both. Empty once billing is active. Discovery looks for Data Exports (CUR 2.0) first and falls back to legacy Cost and Usage Reports when no Data Export is valid: the Data Exports that failed are then not listed. A discovery that finds no valid export at all records the validation failures in `errors`. (see [below for nested schema](#nestedatt--exports--invalid_items))
 - `items` (Attributes List) (see [below for nested schema](#nestedatt--exports--items))
 - `state` (String)
 
