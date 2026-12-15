@@ -340,11 +340,7 @@ func (r *budgetResource) Create(ctx context.Context, req resource.CreateRequest,
 		return
 	}
 
-	// Plan-first state pattern: keep all user-configured values from the plan
-	// exactly as-is, and only overlay Computed-only fields from the API response.
-	// This prevents "Provider produced inconsistent result" errors caused by the
-	// API normalizing user-provided values (stripping sentinels, renaming types).
-	// Read and ImportState still use mapBudgetToModel for the full API response.
+	// Preserve known planned values when the API normalizes the response.
 	resp.Diagnostics.Append(overlayBudgetComputedFields(ctx, budgetResp.JSON201, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -437,7 +433,6 @@ func (r *budgetResource) Update(ctx context.Context, req resource.UpdateRequest,
 		return
 	}
 
-	// Map response directly to state
 	if updateResp.JSON200 == nil {
 		resp.Diagnostics.AddError(
 			"Error Updating Budget",
@@ -446,7 +441,7 @@ func (r *budgetResource) Update(ctx context.Context, req resource.UpdateRequest,
 		return
 	}
 
-	// Plan-first state pattern: preserve user's plan values, overlay computed fields only.
+	// Preserve known planned values when the API normalizes the response.
 	plan.Id = state.Id
 	resp.Diagnostics.Append(overlayBudgetComputedFields(ctx, updateResp.JSON200, &plan)...)
 	if resp.Diagnostics.HasError() {

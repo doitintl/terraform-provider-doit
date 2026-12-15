@@ -19,9 +19,8 @@ import (
 // mapBudgetToModel — the same mapping function used by Read/ImportState. This
 // guarantees consistency between Create/Update and Read paths.
 //
-// Phase 2 (Overlay): Walk the plan field-by-field. Known (user-configured)
-// values are preserved as-is. Unknown (user-omitted) values are replaced with
-// the resolved counterpart. Computed-only fields always come from resolved.
+// Phase 2 (Overlay): Preserve known configuration, fill unknown values from
+// the resolved copy and take stable computed fields from the API.
 //
 // This prevents "Provider produced inconsistent result" errors caused by the API
 // normalizing user-provided values (e.g. stripping [Service N/A] sentinels,
@@ -43,7 +42,7 @@ func overlayBudgetComputedFields(ctx context.Context, apiResp *models.BudgetAPI,
 
 	// Phase 2: Overlay known plan values on top of resolved state.
 
-	// ── Computed-only fields: always from resolved ──
+	// ── Computed-only fields ──
 	plan.Id = resolved.Id
 	plan.CreateTime = resolved.CreateTime
 	// update_time, current_period_amount and the utilizations change over
@@ -552,10 +551,17 @@ func budgetTerraformValue(ctx context.Context, apiResp *models.BudgetAPI, attrTy
 	return tv, diags
 }
 
+// mapBudgetToModel refreshes the full resource state on Read, including after
+// import. Create and Update must use overlayBudgetComputedFields, which calls
+// this mapper on a copy of the plan. Writing that copy directly to state would
+// let API normalization overwrite known planned values.
 func mapBudgetToModel(ctx context.Context, resp *models.BudgetAPI, state *budgetResourceModel) diag.Diagnostics {
 	return mapBudgetToModelFor(ctx, resp, state, resourceMapping)
 }
 
+// mapBudgetToModelFor uses target to distinguish resource defaults from API
+// values. For example, an omitted metric becomes "cost" on a resource and
+// stays null on a data source, even when both start with an empty model.
 func mapBudgetToModelFor(ctx context.Context, resp *models.BudgetAPI, state *budgetResourceModel, target mappingTarget) (diags diag.Diagnostics) {
 	if resp == nil {
 		diags.AddError(
