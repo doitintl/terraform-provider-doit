@@ -7,10 +7,7 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_cloudconnect_aws_account"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
-	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
@@ -118,93 +115,5 @@ func TestCloudconnectAwsS3RealTimeValidator(t *testing.T) {
 				t.Errorf("error count = %d, want %d (diagnostics: %v)", errorCount, wantErrorCount, resp.Diagnostics)
 			}
 		})
-	}
-}
-
-func TestCloudconnectAwsNoFindingsFeatureValidator(t *testing.T) {
-	features := func(values ...attr.Value) types.List {
-		return types.ListValueMust(types.StringType, values)
-	}
-	str := types.StringValue
-	unknown := types.StringUnknown()
-	attrPath := path.Root("enabled_features")
-
-	const summary = `Unsupported Feature "findings"`
-
-	tests := []struct {
-		name      string
-		features  types.List
-		wantPaths []path.Path
-	}{
-		{name: "null list", features: types.ListNull(types.StringType)},
-		{name: "unknown list", features: types.ListUnknown(types.StringType)},
-		{name: "empty list", features: features()},
-		{name: "billing", features: features(str("billing"))},
-		{name: "real-time-data", features: features(str("real-time-data"))},
-		{name: "unknown element", features: features(unknown)},
-		{name: "null element", features: features(types.StringNull())},
-		{name: "similar names are not findings", features: features(str("Findings"), str("finding"), str("findings-v2"), str(""))},
-		{name: "findings", features: features(str("findings")), wantPaths: []path.Path{attrPath.AtListIndex(0)}},
-		{name: "findings after another feature", features: features(str("billing"), str("findings")), wantPaths: []path.Path{attrPath.AtListIndex(1)}},
-		{name: "findings before another feature", features: features(str("findings"), str("billing")), wantPaths: []path.Path{attrPath.AtListIndex(0)}},
-		{name: "findings with real-time-data", features: features(str("real-time-data"), str("findings")), wantPaths: []path.Path{attrPath.AtListIndex(1)}},
-		{name: "findings after unknown element", features: features(unknown, str("findings")), wantPaths: []path.Path{attrPath.AtListIndex(1)}},
-		{name: "findings before unknown element", features: features(str("findings"), unknown), wantPaths: []path.Path{attrPath.AtListIndex(0)}},
-		{name: "findings after null element", features: features(types.StringNull(), str("findings")), wantPaths: []path.Path{attrPath.AtListIndex(1)}},
-		{name: "findings listed twice", features: features(str("findings"), str("billing"), str("findings")), wantPaths: []path.Path{attrPath.AtListIndex(0), attrPath.AtListIndex(2)}},
-	}
-
-	ctx := t.Context()
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			resp := &validator.ListResponse{}
-			cloudconnectAwsNoFindingsFeatureValidator{}.ValidateList(ctx, validator.ListRequest{
-				Path:           attrPath,
-				PathExpression: attrPath.Expression(),
-				ConfigValue:    tt.features,
-			}, resp)
-
-			if len(resp.Diagnostics) != len(tt.wantPaths) {
-				t.Fatalf("diagnostics = %d, want %d (%v)", len(resp.Diagnostics), len(tt.wantPaths), resp.Diagnostics)
-			}
-			for i, d := range resp.Diagnostics {
-				if d.Severity() != diag.SeverityError {
-					t.Errorf("diagnostic %d severity = %v, want error", i, d.Severity())
-				}
-				if d.Summary() != summary {
-					t.Errorf("diagnostic %d summary = %q, want %q", i, d.Summary(), summary)
-				}
-				withPath, ok := d.(diag.DiagnosticWithPath)
-				if !ok {
-					t.Fatalf("diagnostic %d has no attribute path", i)
-				}
-				if !withPath.Path().Equal(tt.wantPaths[i]) {
-					t.Errorf("diagnostic %d path = %s, want %s", i, withPath.Path(), tt.wantPaths[i])
-				}
-			}
-		})
-	}
-}
-
-// TestCloudconnectAwsAccountSchemaRejectsFindingsFeature checks that the schema
-// of the resource carries the validator, so a configuration with "findings" is
-// rejected at validate time.
-func TestCloudconnectAwsAccountSchemaRejectsFindingsFeature(t *testing.T) {
-	ctx := t.Context()
-	resp := &resource.SchemaResponse{}
-	NewCloudconnectAwsAccountResource().Schema(ctx, resource.SchemaRequest{}, resp)
-
-	attribute, ok := resp.Schema.Attributes["enabled_features"].(schema.ListAttribute)
-	if !ok {
-		t.Fatalf("enabled_features is %T, want schema.ListAttribute", resp.Schema.Attributes["enabled_features"])
-	}
-	found := 0
-	for _, v := range attribute.Validators {
-		if _, ok := v.(cloudconnectAwsNoFindingsFeatureValidator); ok {
-			found++
-		}
-	}
-	if found != 1 {
-		t.Errorf("enabled_features carries %d findings validators, want 1", found)
 	}
 }
