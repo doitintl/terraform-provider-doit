@@ -20310,6 +20310,19 @@ type ClientInterface interface {
 	// Updates the permissions associated with the specified Cloud Analytics resource.
 	// Supports Allocations, Alerts, Budgets, and Reports.
 	//
+	// A service account token is subject to these rules:
+	//
+	// - The service account needs edit access to the resource: it is shared publicly as editor,
+	//   or the service account has the Cloud Analytics Admin permission.
+	// - A service account cannot change the owner, even with Cloud Analytics Admin.
+	// - Changing public access requires the Cloud Analytics Admin permission. Sending the stored
+	//   value back is accepted. For every resource except allocations, leaving `public` out
+	//   counts as `null` and removes public access.
+	// - Unless the service account has Cloud Analytics Admin, the user who created it must
+	//   also be the resource's owner or an editor.
+	//
+	// A request that breaks one of these rules, or whose creator no longer exists, returns 403.
+	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PUT /sharing/v1/{resourceType}/{resourceId} (the `UpdateResourcePermission` operationId).
@@ -20319,6 +20332,19 @@ type ClientInterface interface {
 	//
 	// Updates the permissions associated with the specified Cloud Analytics resource.
 	// Supports Allocations, Alerts, Budgets, and Reports.
+	//
+	// A service account token is subject to these rules:
+	//
+	// - The service account needs edit access to the resource: it is shared publicly as editor,
+	//   or the service account has the Cloud Analytics Admin permission.
+	// - A service account cannot change the owner, even with Cloud Analytics Admin.
+	// - Changing public access requires the Cloud Analytics Admin permission. Sending the stored
+	//   value back is accepted. For every resource except allocations, leaving `public` out
+	//   counts as `null` and removes public access.
+	// - Unless the service account has Cloud Analytics Admin, the user who created it must
+	//   also be the resource's owner or an editor.
+	//
+	// A request that breaks one of these rules, or whose creator no longer exists, returns 403.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -24698,6 +24724,19 @@ func (c *Client) GetResourcePermission(ctx context.Context, resourceType GetReso
 // Updates the permissions associated with the specified Cloud Analytics resource.
 // Supports Allocations, Alerts, Budgets, and Reports.
 //
+// A service account token is subject to these rules:
+//
+//   - The service account needs edit access to the resource: it is shared publicly as editor,
+//     or the service account has the Cloud Analytics Admin permission.
+//   - A service account cannot change the owner, even with Cloud Analytics Admin.
+//   - Changing public access requires the Cloud Analytics Admin permission. Sending the stored
+//     value back is accepted. For every resource except allocations, leaving `public` out
+//     counts as `null` and removes public access.
+//   - Unless the service account has Cloud Analytics Admin, the user who created it must
+//     also be the resource's owner or an editor.
+//
+// A request that breaks one of these rules, or whose creator no longer exists, returns 403.
+//
 // Takes any type of body and a specified content type.
 //
 // Corresponds with PUT /sharing/v1/{resourceType}/{resourceId} (the `UpdateResourcePermission` operationId).
@@ -24717,6 +24756,19 @@ func (c *Client) UpdateResourcePermissionWithBody(ctx context.Context, resourceT
 //
 // Updates the permissions associated with the specified Cloud Analytics resource.
 // Supports Allocations, Alerts, Budgets, and Reports.
+//
+// A service account token is subject to these rules:
+//
+//   - The service account needs edit access to the resource: it is shared publicly as editor,
+//     or the service account has the Cloud Analytics Admin permission.
+//   - A service account cannot change the owner, even with Cloud Analytics Admin.
+//   - Changing public access requires the Cloud Analytics Admin permission. Sending the stored
+//     value back is accepted. For every resource except allocations, leaving `public` out
+//     counts as `null` and removes public access.
+//   - Unless the service account has Cloud Analytics Admin, the user who created it must
+//     also be the resource's owner or an editor.
+//
+// A request that breaks one of these rules, or whose creator no longer exists, returns 403.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -37168,6 +37220,19 @@ type ClientWithResponsesInterface interface {
 	// Updates the permissions associated with the specified Cloud Analytics resource.
 	// Supports Allocations, Alerts, Budgets, and Reports.
 	//
+	// A service account token is subject to these rules:
+	//
+	// - The service account needs edit access to the resource: it is shared publicly as editor,
+	//   or the service account has the Cloud Analytics Admin permission.
+	// - A service account cannot change the owner, even with Cloud Analytics Admin.
+	// - Changing public access requires the Cloud Analytics Admin permission. Sending the stored
+	//   value back is accepted. For every resource except allocations, leaving `public` out
+	//   counts as `null` and removes public access.
+	// - Unless the service account has Cloud Analytics Admin, the user who created it must
+	//   also be the resource's owner or an editor.
+	//
+	// A request that breaks one of these rules, or whose creator no longer exists, returns 403.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /sharing/v1/{resourceType}/{resourceId} (the `UpdateResourcePermission` operationId).
@@ -37177,6 +37242,19 @@ type ClientWithResponsesInterface interface {
 	//
 	// Updates the permissions associated with the specified Cloud Analytics resource.
 	// Supports Allocations, Alerts, Budgets, and Reports.
+	//
+	// A service account token is subject to these rules:
+	//
+	// - The service account needs edit access to the resource: it is shared publicly as editor,
+	//   or the service account has the Cloud Analytics Admin permission.
+	// - A service account cannot change the owner, even with Cloud Analytics Admin.
+	// - Changing public access requires the Cloud Analytics Admin permission. Sending the stored
+	//   value back is accepted. For every resource except allocations, leaving `public` out
+	//   counts as `null` and removes public access.
+	// - Unless the service account has Cloud Analytics Admin, the user who created it must
+	//   also be the resource's owner or an editor.
+	//
+	// A request that breaks one of these rules, or whose creator no longer exists, returns 403.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -56148,6 +56226,19 @@ func (c *ClientWithResponses) GetResourcePermissionWithResponse(ctx context.Cont
 // Updates the permissions associated with the specified Cloud Analytics resource.
 // Supports Allocations, Alerts, Budgets, and Reports.
 //
+// A service account token is subject to these rules:
+//
+//   - The service account needs edit access to the resource: it is shared publicly as editor,
+//     or the service account has the Cloud Analytics Admin permission.
+//   - A service account cannot change the owner, even with Cloud Analytics Admin.
+//   - Changing public access requires the Cloud Analytics Admin permission. Sending the stored
+//     value back is accepted. For every resource except allocations, leaving `public` out
+//     counts as `null` and removes public access.
+//   - Unless the service account has Cloud Analytics Admin, the user who created it must
+//     also be the resource's owner or an editor.
+//
+// A request that breaks one of these rules, or whose creator no longer exists, returns 403.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PUT /sharing/v1/{resourceType}/{resourceId} (the `UpdateResourcePermission` operationId).
@@ -56163,6 +56254,19 @@ func (c *ClientWithResponses) UpdateResourcePermissionWithBodyWithResponse(ctx c
 //
 // Updates the permissions associated with the specified Cloud Analytics resource.
 // Supports Allocations, Alerts, Budgets, and Reports.
+//
+// A service account token is subject to these rules:
+//
+//   - The service account needs edit access to the resource: it is shared publicly as editor,
+//     or the service account has the Cloud Analytics Admin permission.
+//   - A service account cannot change the owner, even with Cloud Analytics Admin.
+//   - Changing public access requires the Cloud Analytics Admin permission. Sending the stored
+//     value back is accepted. For every resource except allocations, leaving `public` out
+//     counts as `null` and removes public access.
+//   - Unless the service account has Cloud Analytics Admin, the user who created it must
+//     also be the resource's owner or an editor.
+//
+// A request that breaks one of these rules, or whose creator no longer exists, returns 403.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

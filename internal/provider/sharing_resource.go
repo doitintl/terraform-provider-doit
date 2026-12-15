@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"strings"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
@@ -57,6 +58,25 @@ func (r *sharingResource) Metadata(_ context.Context, req resource.MetadataReque
 
 func (r *sharingResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	s := resource_sharing.SharingResourceSchema(ctx)
+
+	s.Description = "Manage permissions associated with specified Cloud Analytics resources. " +
+		"Destroying the resource resets the sharing to the owner alone and removes public access " +
+		"(allocations keep viewer access). With a service account token, the service account needs edit access " +
+		"(public access as editor, or the Cloud Analytics Admin permission), it cannot change the owner, and changing " +
+		"public access, which destroying does, needs Cloud Analytics Admin."
+	s.MarkdownDescription = "Manage permissions associated with specified Cloud Analytics resources.\n\n" +
+		"Destroying the resource resets the sharing to the owner alone and removes public access " +
+		"(allocations keep `viewer` access).\n\n" +
+		"-> **Service account tokens.** The service account needs the permission that edits the resource type " +
+		"(reports and alerts: `cloudAnalyticsUser`; budgets: `budgetsManager`; allocations: `allocationsAdmin`; " +
+		"`cloudAnalyticsAdmin` covers every type), and edit access to the resource itself: `public = \"editor\"`, " +
+		"or the Cloud Analytics Admin permission (`cloudAnalyticsAdmin`). Without Cloud Analytics Admin, the user who " +
+		"created the service account must also be the resource's owner or an editor. A service account can add, change " +
+		"and remove editors and viewers. It can never change the owner, and changing `public` needs Cloud Analytics " +
+		"Admin. For every resource type except allocations, omitting `public` removes public access, which is a change. " +
+		"Destroying changes `public` too, so a service account without Cloud Analytics Admin cannot destroy this " +
+		"resource. Destroy it with a user token, or stop managing the sharing without resetting it with a " +
+		"`removed` block and `lifecycle { destroy = false }`."
 
 	// resource_type: RequiresReplace
 	if attr, ok := s.Attributes["resource_type"].(schema.StringAttribute); ok {
@@ -385,7 +405,7 @@ func (r *sharingResource) Delete(ctx context.Context, req resource.DeleteRequest
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Error Deleting Resource Sharing",
-			"Could not reset resource permissions: "+err.Error(),
+			"Could not reset resource permissions: "+err.Error()+sharingResetForbiddenHint(err, resType),
 		)
 		return
 	}
@@ -397,6 +417,29 @@ func (r *sharingResource) Delete(ctx context.Context, req resource.DeleteRequest
 			fmt.Sprintf("Could not reset resource permissions, status: %d, body: %s", putResp.StatusCode(), string(putResp.Body)),
 		)
 	}
+}
+
+// sharingResetForbiddenHint explains a 403 from the reset in Delete. The reset
+// changes public access, so a service account without Cloud Analytics Admin is
+// refused (omni#75521, CMP-58194). Probed on the CI tenant 2026-12-15: a
+// cloudAnalyticsUser service account resetting a report shared as editor, and
+// an allocationsAdmin service account resetting an allocation to viewer, both
+// got 403 "changing public access with a service account requires the Cloud
+// Analytics Admin permission"; a cloudAnalyticsAdmin service account got 200.
+// Every other error gets no hint.
+func sharingResetForbiddenHint(err error, resType string) string {
+	apiErr, ok := asAPIError(err)
+	if !ok || apiErr.StatusCode != http.StatusForbidden {
+		return ""
+	}
+	reset := "removes public access"
+	if resType == sharingAllocationsResourceType {
+		reset = `sets public access to "viewer"`
+	}
+	return "\n\nDestroying doit_sharing resets the permissions to the owner alone and " + reset + ". " +
+		"A service account token can change public access only with the Cloud Analytics Admin permission " +
+		"(cloudAnalyticsAdmin). Destroy with a user token or such a service account, or stop managing the sharing " +
+		"without resetting it with a removed block and lifecycle { destroy = false }."
 }
 
 func (r *sharingResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {

@@ -3310,6 +3310,19 @@ paths:
       description: |-
         Updates the permissions associated with the specified Cloud Analytics resource.
         Supports Allocations, Alerts, Budgets, and Reports.
+
+        A service account token is subject to these rules:
+
+        - The service account needs edit access to the resource: it is shared publicly as editor,
+          or the service account has the Cloud Analytics Admin permission.
+        - A service account cannot change the owner, even with Cloud Analytics Admin.
+        - Changing public access requires the Cloud Analytics Admin permission. Sending the stored
+          value back is accepted. For every resource except allocations, leaving `public` out
+          counts as `null` and removes public access.
+        - Unless the service account has Cloud Analytics Admin, the user who created it must
+          also be the resource's owner or an editor.
+
+        A request that breaks one of these rules, or whose creator no longer exists, returns 403.
       operationId: updateResourcePermission
       parameters:
         - $ref: "#/components/parameters/resourceType"
