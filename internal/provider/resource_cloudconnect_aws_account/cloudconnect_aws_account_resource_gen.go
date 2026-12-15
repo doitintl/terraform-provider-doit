@@ -26,8 +26,8 @@ func CloudconnectAwsAccountResourceSchema(ctx context.Context) schema.Schema {
 			"enabled_features": schema.ListAttribute{
 				ElementType:         types.StringType,
 				Required:            true,
-				Description:         "Declares which supported AWS features the caller intends to enable. Values must match feature names configured in awsFeaturePermissions on app/cloud-connect. The value is persisted and returned in account responses. When \"real-time-data\" is included, s3Bucket and s3BucketRegion are required; when it is not included, s3Bucket and s3BucketRegion are not allowed.",
-				MarkdownDescription: "Declares which supported AWS features the caller intends to enable. Values must match feature names configured in awsFeaturePermissions on app/cloud-connect. The value is persisted and returned in account responses. When \"real-time-data\" is included, s3Bucket and s3BucketRegion are required; when it is not included, s3Bucket and s3BucketRegion are not allowed.",
+				Description:         "Declares which supported AWS features the caller intends to enable. Values must match feature names configured in awsFeaturePermissions on app/cloud-connect. This endpoint rejects \"findings\" with 403, and also rejects any write to an account whose features are managed by the new AWS connect experience. The value is persisted and returned in account responses. When \"real-time-data\" is included, s3Bucket and s3BucketRegion are required; when it is not included, s3Bucket and s3BucketRegion are not allowed.",
+				MarkdownDescription: "Declares which supported AWS features the caller intends to enable. Values must match feature names configured in awsFeaturePermissions on app/cloud-connect. This endpoint rejects \"findings\" with 403, and also rejects any write to an account whose features are managed by the new AWS connect experience. The value is persisted and returned in account responses. When \"real-time-data\" is included, s3Bucket and s3BucketRegion are required; when it is not included, s3Bucket and s3BucketRegion are not allowed.",
 			},
 			"role_arn": schema.StringAttribute{
 				Required:            true,
