@@ -541,9 +541,21 @@ func TestCustomMetricsDataSource_ReadItems(t *testing.T) {
 	if d := full.Variables.ElementsAs(t.Context(), &variables, false); d.HasError() {
 		t.Fatal(d)
 	}
-	if len(variables) != 2 || variables[0].Letter.ValueString() != "A" || variables[0].Metric.Value.ValueString() != "cost" ||
-		variables[1].Letter.ValueString() != "B" || variables[1].Metric.Value.ValueString() != "amortized_cost" {
-		t.Errorf("unexpected variables: %s", full.Variables)
+	wantVariables := []struct {
+		letter, allocationID, metricType, value string
+	}{
+		{"A", "alloc-a", "basic", "cost"},
+		{"B", "alloc-b", "extended", "amortized_cost"},
+	}
+	if len(variables) != len(wantVariables) {
+		t.Fatalf("got %d variables, want %d", len(variables), len(wantVariables))
+	}
+	for i, want := range wantVariables {
+		got := variables[i]
+		if got.Letter.ValueString() != want.letter || got.AllocationId.ValueString() != want.allocationID ||
+			got.Metric.MetricType.ValueString() != want.metricType || got.Metric.Value.ValueString() != want.value {
+			t.Errorf("variables[%d] = {%s %s %s %s}, want %+v", i, got.Letter, got.AllocationId, got.Metric.MetricType, got.Metric.Value, want)
+		}
 	}
 	if bare.Id.ValueString() != "m2" || !bare.Decimals.IsNull() || !bare.Owner.IsNull() || !bare.CreateTime.IsNull() || !bare.UpdateTime.IsNull() ||
 		bare.Variables.IsNull() || bare.Variables.IsUnknown() || len(bare.Variables.Elements()) != 0 {

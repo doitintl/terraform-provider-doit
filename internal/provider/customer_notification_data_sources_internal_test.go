@@ -74,6 +74,7 @@ const customerNotificationFullJSON = `{
 		"creditUtilization": {}, "newInvoices": {},
 		"dailyDigest": {"allocationIds": ["alloc-b", "alloc-a"]},
 		"awsBillingDataImport": {"billingProfileIds": ["ent_2", "ent_1"]}, "expertInsights": {},
+		"insights": {"pillars": ["security", "cost"]},
 		"costAnomalies": {
 			"minSeverity": "critical",
 			"minExcessCost": {"amount": "100.00", "currency": "USD"},
@@ -376,6 +377,17 @@ func TestCustomerNotificationsDataSourceRead(t *testing.T) {
 	if settings := items[0].Settings; settings.ExpertInsights.IsNull() || settings.ExpertInsights.IsUnknown() ||
 		!settings.NewInvoices.BillingProfileIds.Equal(testStrings(t)) || !items[1].Settings.ExpertInsights.IsNull() {
 		t.Errorf("unexpected settings for subscribed and unsubscribed notification types: %s, %s", settings, items[1].Settings)
+	}
+	// Omitted filters on a subscription are empty lists. An absent subscription is null.
+	insights := items[0].Settings.Insights
+	if want := testStrings(t, "security", "cost"); !insights.Pillars.Equal(want) {
+		t.Errorf("insights.pillars = %s, want %s", insights.Pillars, want)
+	}
+	if !insights.Severities.Equal(testStrings(t)) || !insights.Providers.Equal(testStrings(t)) {
+		t.Errorf("insights.severities = %s, insights.providers = %s, want two empty lists", insights.Severities, insights.Providers)
+	}
+	if !items[1].Settings.Insights.IsNull() {
+		t.Errorf("unsubscribed insights = %s, want null", items[1].Settings.Insights)
 	}
 	repeat := items[0].Settings.CostAnomalies.Repeat
 	if repeat.EveryHours.ValueInt64() != 24 || repeat.WhenCostGrows.MinIncrease.Amount.ValueString() != "150.00" {
