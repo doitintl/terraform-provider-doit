@@ -33,28 +33,32 @@ head -5 go.mod
 1. Search the web for the latest Go stable release version.
 2. If a new version is available, update:
    - `go.mod` — the `go` directive (line 3).
+   - `tools/linters/go.mod` — the `go` directive of the custom linters module, a **separate Go module** that is easy to miss. Find every module with `find . -name go.mod -not -path './.git/*'` and set the same version in each.
    - `README.md` — the Go requirement (line mentioning `Go >= X.XX`).
    - `flake.nix` — **only for major Go releases** (e.g., 1.26 → 1.27), NOT for patch releases (e.g., 1.26.0 → 1.26.1). Patch releases are picked up automatically by nix via the existing `go_1_XX` package. For major releases, update the `go` package reference (e.g., `go_1_26` → `go_1_27`) and find a new nixpkgs commit that includes the new Go package on [NixOS/nixpkgs](https://github.com/NixOS/nixpkgs).
-3. After changing Go version, run:
+3. After changing Go version, run `go mod tidy` in every module:
    ```bash
    go mod tidy
+   (cd tools/linters && go mod tidy)
    ```
 
 ---
 
 ## Step 2: Update Go Dependencies
 
-Update all direct and indirect Go dependencies:
+Update all direct and indirect Go dependencies, in the root module **and** the custom linters module:
 
 ```bash
 go get -u ./...
 go mod tidy
+(cd tools/linters && go get -u ./... && go mod tidy)
 ```
 
-Verify the build compiles successfully:
+Verify the build compiles successfully, and run the analyzer tests (CI runs them in `golangci-lint.yml`; the module has no acceptance tests, `env -u` only guards against a shell that exports `TF_ACC`):
 
 ```bash
 go build ./...
+(cd tools/linters && go build ./... && env -u TF_ACC -u TF_ACC_SWEEP go test ./...)
 ```
 
 ### Review Release Notes for Breaking Changes
@@ -149,14 +153,15 @@ Check for newer versions of pre-commit hook repos in `.pre-commit-config.yaml`:
 
 | Hook repo                     | Check                                                                               |
 | ----------------------------- | ----------------------------------------------------------------------------------- |
-| `golangci/golangci-lint`      | [Releases](https://github.com/golangci/golangci-lint/releases) — update `rev:`      |
 | `pre-commit/pre-commit-hooks` | [Releases](https://github.com/pre-commit/pre-commit-hooks/releases) — update `rev:` |
 
-**Important:** If `golangci-lint` is updated, also update:
+The golangci-lint hook is a `local` hook that runs the custom binary (`make lint-build`), so it has no `rev:`. Check the [latest golangci-lint release](https://github.com/golangci/golangci-lint/releases) separately. If it is newer, update:
 
-- `.pre-commit-config.yaml` — the `rev:` field
+- `.custom-gcl.yml` — the `version:` the custom binary (`custom-gcl`) is built from
 - `.github/workflows/golangci-lint.yml` — the `version:` field in the golangci-lint-action step
-- `flake.nix` — the comment referencing the version (and nixpkgs pin if needed)
+- `flake.nix` — the comment referencing the version, and the nixpkgs pin if a newer nixpkgs carries the new version (then `nix --extra-experimental-features 'nix-command flakes' flake lock` to update `flake.lock`)
+
+`golangci-lint custom` needs a local golangci-lint of at least that version. Run `make lint` and `make lint-tools` afterwards.
 
 ---
 
@@ -189,6 +194,15 @@ Check and update:
 - [ ] Nix flake tool versions match `flake.nix` (Go, Terraform, golangci-lint versions)
 - [ ] The `# Requirements` section matches current tool versions
 - [ ] The environment variables tables match `.envrc.example`
+- [ ] The **Available Resources** tables list every resource and data source the provider registers. Compare them with `docs/`:
+  ```bash
+  ls docs/resources | sed 's/\.md$//;s/^/doit_/' | sort > /tmp/res.txt
+  awk '/^### Resources/,/^### Data Sources/' README.md | grep -oE '`doit_[a-z0-9_]+`' | tr -d '`' | sort -u | comm -3 /tmp/res.txt -
+  ls docs/data-sources | sed 's/\.md$//;s/^/doit_/' | sort > /tmp/ds.txt
+  awk '/^### Data Sources/,/^## Documentation/' README.md | grep -oE '`doit_[a-z0-9_]+`' | tr -d '`' | sort -u | comm -3 /tmp/ds.txt -
+  ```
+  Both commands must print nothing. New onboarding (v2) objects go in the **Onboarding** group.
+- [ ] The **Documentation** list links every guide in `docs/guides/` that users need
 
 ### .envrc.example
 
@@ -273,8 +287,9 @@ Run the full verification suite:
 # Build
 go build ./...
 
-# Lint
-golangci-lint run
+# Lint (custom golangci-lint binary with the project's linters, then the linters' own code)
+make lint
+make lint-tools
 
 # Generate and check for drift
 make generate
