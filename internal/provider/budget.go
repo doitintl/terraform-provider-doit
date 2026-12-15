@@ -392,7 +392,9 @@ func (plan *budgetResourceModel) toCreateRequest(ctx context.Context) (req model
 // The plan is always sent in full: PATCH only changes supplied fields, and every
 // Required attribute is known in the plan. Unknown Optional+Computed values are
 // left out, which keeps them unchanged: amount is unknown on a seasonal budget
-// whose configuration omits it, and the API rejects any amount there.
+// whose configuration omits it, and the API rejects any amount there. Update
+// then drops the unchanged parts the API authorizes per caller
+// (omitUnchangedBudgetUpdateParts).
 func (plan *budgetResourceModel) toUpdateRequest(ctx context.Context) (req models.BudgetUpdateRequest, diags diag.Diagnostics) {
 	parts, d := plan.toRequestParts(ctx, true)
 	diags.Append(d...)
@@ -442,6 +444,25 @@ func (plan *budgetResourceModel) toUpdateRequest(ctx context.Context) (req model
 	req.UsePrevSpend = plan.UsePrevSpend.ValueBoolPointer()
 
 	return req, diags
+}
+
+// omitUnchangedBudgetUpdateParts leaves collaborators and public out of an
+// update request when the plan holds the stored value. The API authorizes these
+// two parts per caller: only the owner can change the owner, and only the
+// owner, an editor collaborator or a Cloud Analytics admin can change public.
+// Leaving an unchanged part out keeps the stored value and keeps a caller that
+// may not change it (a service account is never the owner) from being judged on
+// it. Both request fields are omitempty pointers, so nil drops them.
+//
+// Collaborators compare in order, as the API does: the first entry for an email
+// decides its role. A reordered list is a change and is sent.
+func omitUnchangedBudgetUpdateParts(req *models.BudgetUpdateRequest, plan, state *budgetResourceModel) {
+	if plan.Collaborators.Equal(state.Collaborators) {
+		req.Collaborators = nil
+	}
+	if plan.Public.Equal(state.Public) {
+		req.Public = nil
+	}
 }
 
 // populateState fetches the budget from the API and populates the state.

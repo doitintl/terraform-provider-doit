@@ -3,17 +3,20 @@ package provider
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_budget"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework-validators/float64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -107,7 +110,7 @@ func (r *budgetResource) Schema(ctx context.Context, _ resource.SchemaRequest, r
 		"time_interval", // omitting on update retains the prior value
 		"amount",        // absent for use_prev_spend and seasonal budgets
 		"allow_growth",  // API infers it from growth_per_period on create; PATCH keeps the stored value
-		"public",        // API defaults to false
+		"public",        // the API has no value that removes domain access; omitted keeps the stored value
 		"data_source",   // API resolves default (billing-datahub with DataHub metrics, else billing)
 		"end_period",    // API rejects clearing (endPeriod=0/null)
 		"recipients",    // API auto-assigns creator's email on create
@@ -138,6 +141,19 @@ func (r *budgetResource) Schema(ctx context.Context, _ resource.SchemaRequest, r
 		attr.Description += note
 		attr.MarkdownDescription += note
 		s.Attributes["amount"] = attr
+	}
+
+	// public: budgets saved before the API validated this value can hold
+	// "owner", which Read writes into state and generated configuration. The API
+	// accepts it only unchanged (omni#75520), so the schema accepts it too and
+	// validateBudgetLegacyPublic rejects it on create and as a change.
+	if attr, ok := s.Attributes["public"].(schema.StringAttribute); ok {
+		attr.Validators = []validator.String{stringvalidator.OneOf("editor", "viewer", "owner")}
+		note := " After creation, removing `public` keeps the stored value: the API has no value that removes domain access. " +
+			"Budgets saved before the API validated this value can hold `owner`, which is accepted only unchanged."
+		attr.Description = insertBeforePossibleValues(attr.Description, note)
+		attr.MarkdownDescription = insertBeforePossibleValues(attr.MarkdownDescription, note)
+		s.Attributes["public"] = attr
 	}
 
 	// Category A: omitting seasonal_amounts removes them. The API then needs
@@ -220,6 +236,8 @@ func (r *budgetResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 	// Checks that need the stored budget or the create/update distinction,
 	// which the config validators do not have.
 	validateBudgetSeasonalGrowth(ctx, req, resp, isCreate)
+	validateBudgetLegacyPublic(ctx, req, resp, isCreate)
+	validateBudgetCollaboratorOwners(ctx, req, resp, isCreate)
 	if !isCreate {
 		validateBudgetPlanAgainstStoredInterval(ctx, req, resp)
 		validateBudgetSeasonalRemoval(ctx, req, resp)
@@ -374,20 +392,20 @@ func (r *budgetResource) Update(ctx context.Context, req resource.UpdateRequest,
 	ctx, cancel := context.WithTimeout(ctx, updateTimeout)
 	defer cancel()
 
-	// Convert model to API budget type
-	budget, diags := plan.toUpdateRequest(ctx)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	// Get the ID from the state
 	var state budgetResourceModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 	budgetID := state.Id.ValueString()
+
+	// Convert model to API budget type
+	budget, diags := plan.toUpdateRequest(ctx)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	omitUnchangedBudgetUpdateParts(&budget, &plan, &state)
 
 	// Update budget via API
 	updateResp, err := r.client.UpdateBudgetWithResponse(ctx, budgetID, budget)
@@ -462,4 +480,15 @@ func (r *budgetResource) Delete(ctx context.Context, req resource.DeleteRequest,
 		)
 		return
 	}
+}
+
+// insertBeforePossibleValues adds note to a generated description before its
+// trailing "Possible values" line, or at the end when it has none.
+func insertBeforePossibleValues(description, note string) string {
+	const marker = "\nPossible values"
+	before, after, found := strings.Cut(description, marker)
+	if !found {
+		return description + note
+	}
+	return before + note + marker + after
 }

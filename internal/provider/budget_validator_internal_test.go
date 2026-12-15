@@ -335,8 +335,10 @@ func TestBudgetCollaboratorsOwnerValidator(t *testing.T) {
 		{name: "null element with no owner fails", collaborators: list(nullElement), wantError: true},
 		{name: "null role with no owner fails", collaborators: list(nullRole), wantError: true},
 		{name: "empty list fails", collaborators: list(), wantError: true},
-		{name: "two known owners plus unknown role fail", collaborators: list(owner, owner, unknownRole), wantError: true},
-		{name: "two known owners plus unknown element fail", collaborators: list(unknownElement, owner, owner), wantError: true},
+		// More than one owner is checked in ModifyPlan, against the stored list
+		// (TestBudgetModifyPlanCollaboratorOwners).
+		{name: "two known owners pass here", collaborators: list(owner, owner)},
+		{name: "two known owners plus unknown role pass here", collaborators: list(owner, owner, unknownRole)},
 		{name: "exactly one known owner passes", collaborators: list(owner)},
 	}
 

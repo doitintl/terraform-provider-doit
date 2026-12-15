@@ -129,8 +129,8 @@ func BudgetDataSourceSchema(ctx context.Context) schema.Schema {
 			},
 			"public": schema.StringAttribute{
 				Computed:            true,
-				Description:         "Public sharing access level for the budget.",
-				MarkdownDescription: "Public sharing access level for the budget.",
+				Description:         "Public sharing access level for the budget. Budgets saved before this value was validated can return `owner` or an empty string. Both are accepted unchanged on update. Send `editor` or `viewer` to replace them.",
+				MarkdownDescription: "Public sharing access level for the budget. Budgets saved before this value was validated can return `owner` or an empty string. Both are accepted unchanged on update. Send `editor` or `viewer` to replace them.",
 			},
 			"recipients": schema.ListAttribute{
 				ElementType:         types.StringType,

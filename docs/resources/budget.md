@@ -302,8 +302,8 @@ required: true(if budget type is fixed)
 - `growth_per_period` (Number) Growth percentage per period, applied when `allowGrowth` is true. Must not be negative. If `allowGrowth` is omitted, a value above 0 sets it to true. A value other than 0 with `allowGrowth` false is rejected. Must be 0 for fixed budgets.
 - `metric` (String) Budget metric
 Possible values: `cost`, `amortized_cost`
-- `public` (String) Public sharing access level for the budget.
-Possible values: `owner`, `editor`, `viewer`
+- `public` (String) Access for everyone in the customer's domain. `editor` lets them edit the budget, `viewer` lets them view it. Omit for a budget that only collaborators can access. After creation, removing `public` keeps the stored value: the API has no value that removes domain access. Budgets saved before the API validated this value can hold `owner`, which is accepted only unchanged.
+Possible values: `editor`, `viewer`
 - `recipients` (List of String) List of emails to notify when reaching alert threshold.
 - `recipients_slack_channels` (Attributes List) List of Slack channels to notify when reaching alert threshold. (see [below for nested schema](#nestedatt--recipients_slack_channels))
 - `rollover` (Attributes) Carries unspent budget from previous periods into the current one. Cannot be enabled for fixed budgets, or together with `seasonalAmounts` or `usePrevSpend`. Removing the block disables rollover. (see [below for nested schema](#nestedatt--rollover))

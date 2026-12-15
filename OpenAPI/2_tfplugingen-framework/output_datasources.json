@@ -4935,7 +4935,7 @@
 						"name": "public",
 						"string": {
 							"computed_optional_required": "computed",
-							"description": "Public sharing access level for the budget."
+							"description": "Public sharing access level for the budget. Budgets saved before this value was validated can return `owner` or an empty string. Both are accepted unchanged on update. Send `editor` or `viewer` to replace them."
 						}
 					},
 					{
