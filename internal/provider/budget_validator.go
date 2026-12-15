@@ -465,7 +465,9 @@ func countBudgetCollaboratorOwners(collaborators types.List) (owners, unknown in
 // API compares it; Update does not send it then (omitUnchangedBudgetUpdateParts).
 //
 // The plan decides: an omitted list plans the stored one when nothing else
-// changes and unknown otherwise, and is not sent either way.
+// changes and unknown otherwise, and is not sent either way. A list with
+// unknown values (a reference not resolved yet) is deferred while it can still
+// resolve to the stored list; the apply-time plan is checked again.
 func validateBudgetCollaboratorOwners(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse, isCreate bool) {
 	var planned types.List
 	diags := req.Plan.GetAttribute(ctx, path.Root("collaborators"), &planned)
@@ -488,7 +490,7 @@ func validateBudgetCollaboratorOwners(ctx context.Context, req resource.ModifyPl
 		if diags.HasError() {
 			return
 		}
-		if planned.Equal(stored) {
+		if budgetCollaboratorsMayEqual(planned, stored) {
 			return
 		}
 	}
@@ -500,6 +502,45 @@ func validateBudgetCollaboratorOwners(ctx context.Context, req resource.ModifyPl
 			"Found %d owners. Only one owner is allowed. A budget saved with more than one owner keeps "+
 			"its list only while it is unchanged.", ownerCount),
 	)
+}
+
+// budgetCollaboratorsMayEqual reports whether planned equals stored, or can
+// still equal it once its unknown values are known: same length, and at each
+// position every known value matches the stored one.
+func budgetCollaboratorsMayEqual(planned, stored types.List) bool {
+	if planned.IsNull() || planned.IsUnknown() || stored.IsNull() || stored.IsUnknown() {
+		return planned.Equal(stored)
+	}
+	plannedElems, storedElems := planned.Elements(), stored.Elements()
+	if len(plannedElems) != len(storedElems) {
+		return false
+	}
+	for i, elem := range plannedElems {
+		p, okP := elem.(resource_budget.CollaboratorsValue)
+		s, okS := storedElems[i].(resource_budget.CollaboratorsValue)
+		if !okP || !okS {
+			if !elem.Equal(storedElems[i]) {
+				return false
+			}
+			continue
+		}
+		if p.IsUnknown() {
+			continue
+		}
+		if p.IsNull() || s.IsNull() || s.IsUnknown() {
+			if !p.Equal(s) {
+				return false
+			}
+			continue
+		}
+		if !p.Email.IsUnknown() && !p.Email.Equal(s.Email) {
+			return false
+		}
+		if !p.Role.IsUnknown() && !p.Role.Equal(s.Role) {
+			return false
+		}
+	}
+	return true
 }
 
 // validateBudgetLegacyPublic rejects public = "owner" on create and as a

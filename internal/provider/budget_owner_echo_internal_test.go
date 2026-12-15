@@ -175,6 +175,7 @@ func TestBudgetModifyPlanCollaboratorOwners(t *testing.T) {
 	editor2 := collab("b@example.com", types.StringValue("editor"))
 	viewer3 := collab("c@example.com", types.StringValue("viewer"))
 	unknownRole := collab("c@example.com", types.StringUnknown())
+	unknownEmailOwner := budgetCollaboratorValue(ctx, types.StringUnknown(), types.StringValue("owner"))
 	list := func(values ...attr.Value) types.List { return types.ListValueMust(elementType, values) }
 	collabs := func(l types.List) map[string]attr.Value { return map[string]attr.Value{"collaborators": l} }
 
@@ -199,6 +200,10 @@ func TestBudgetModifyPlanCollaboratorOwners(t *testing.T) {
 		{"stored two owners reordered", false, nil, collabs(list(owner2, owner1)), collabs(list(owner1, owner2)), []wantBudgetDiag{errTooManyOwners}},
 		{"stored two owners plus a viewer", false, nil, collabs(list(owner1, owner2, viewer3)), collabs(list(owner1, owner2)), []wantBudgetDiag{errTooManyOwners}},
 		{"stored two owners plus an unknown role", false, nil, collabs(list(owner1, owner2, unknownRole)), collabs(list(owner1, owner2)), []wantBudgetDiag{errTooManyOwners}},
+		{"stored two owners, second email unknown", false, nil, collabs(list(owner1, unknownEmailOwner)), collabs(list(owner1, owner2)), nil},
+		{"stored two owners and a viewer, viewer element unknown", false, nil, collabs(list(owner1, owner2, resource_budget.NewCollaboratorsValueUnknown())), collabs(list(owner1, owner2, viewer3)), nil},
+		{"stored two owners, unknown email in a changed list", false, nil, collabs(list(owner2, unknownEmailOwner)), collabs(list(owner1, owner2)), []wantBudgetDiag{errTooManyOwners}},
+		{"stored two owners, unknown email and a third entry", false, nil, collabs(list(owner1, unknownEmailOwner, viewer3)), collabs(list(owner1, owner2)), []wantBudgetDiag{errTooManyOwners}},
 		{"stored two owners reduced to one", false, nil, collabs(list(owner1, editor2)), collabs(list(owner1, owner2)), nil},
 		{"stored one owner, second owner added", false, nil, collabs(list(owner1, owner2)), collabs(list(owner1, editor2)), []wantBudgetDiag{errTooManyOwners}},
 	}
