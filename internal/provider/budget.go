@@ -465,6 +465,36 @@ func omitUnchangedBudgetUpdateParts(req *models.BudgetUpdateRequest, plan, state
 	}
 }
 
+// recipientsInPriorOrder returns the prior recipients when they have the same
+// members as the API's, counting duplicates, and the API's otherwise. The API
+// compares recipients as a set and writes nothing for a reordered list
+// (omni#75520), so it keeps returning the stored order; mapping that order
+// would plan the reordered configuration again on every run. A real change
+// and an import (no prior) take the API order.
+func recipientsInPriorOrder(prior types.List, api []string) []string {
+	if prior.IsNull() || prior.IsUnknown() || len(prior.Elements()) != len(api) {
+		return api
+	}
+	counts := make(map[string]int, len(api))
+	for _, email := range api {
+		counts[email]++
+	}
+	ordered := make([]string, 0, len(api))
+	for _, elem := range prior.Elements() {
+		s, ok := elem.(types.String)
+		if !ok || s.IsNull() || s.IsUnknown() {
+			return api
+		}
+		email := s.ValueString()
+		if counts[email] == 0 {
+			return api
+		}
+		counts[email]--
+		ordered = append(ordered, email)
+	}
+	return ordered
+}
+
 // populateState fetches the budget from the API and populates the state.
 func (r *budgetResource) populateState(ctx context.Context, state *budgetResourceModel) (diags diag.Diagnostics) {
 	// Get refreshed budget value from API
@@ -613,7 +643,7 @@ func mapBudgetToModel(ctx context.Context, resp *models.BudgetAPI, state *budget
 
 	// Convert recipients list
 	if resp.Recipients != nil {
-		recipientsList, listDiags := types.ListValueFrom(ctx, types.StringType, *resp.Recipients)
+		recipientsList, listDiags := types.ListValueFrom(ctx, types.StringType, recipientsInPriorOrder(state.Recipients, *resp.Recipients))
 		diags.Append(listDiags...)
 		state.Recipients = recipientsList
 	} else {

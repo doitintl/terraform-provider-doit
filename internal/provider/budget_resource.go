@@ -149,11 +149,23 @@ func (r *budgetResource) Schema(ctx context.Context, _ resource.SchemaRequest, r
 	// validateBudgetLegacyPublic rejects it on create and as a change.
 	if attr, ok := s.Attributes["public"].(schema.StringAttribute); ok {
 		attr.Validators = []validator.String{stringvalidator.OneOf("editor", "viewer", "owner")}
-		note := " After creation, removing `public` keeps the stored value: the API has no value that removes domain access. " +
+		note := " After creation, removing `public` from this resource keeps the stored value: a budget update has no value that removes domain access (`doit_sharing` can remove it). " +
+			"Only the budget owner, an editor collaborator or a service account with Cloud Analytics Admin can change it; the API refuses a change by anyone else with `403`. " +
 			"Budgets saved before the API validated this value can hold `owner`, which is accepted only unchanged."
 		attr.Description = insertBeforePossibleValues(attr.Description, note)
 		attr.MarkdownDescription = insertBeforePossibleValues(attr.MarkdownDescription, note)
 		s.Attributes["public"] = attr
+	}
+
+	// collaborators: the generated description comes from the create request,
+	// which calls the budget a report and leaves out who may change the owner.
+	if attr, ok := s.Attributes["collaborators"].(schema.ListNestedAttribute); ok { //nolint:clearableattr // Category B container; its leaves are acknowledged above
+		desc := "List of users who can view or edit the budget. A configured list needs exactly one `owner` entry; omit the attribute to make the creator the owner. " +
+			"Only the budget owner can change the owner: anyone else, including a service account (which is never the owner), gets `403` for naming another owner or giving the owner's entry another role. " +
+			"An unchanged list is not sent on update. A budget saved with more than one owner keeps its list only while it is unchanged."
+		attr.Description = desc
+		attr.MarkdownDescription = desc
+		s.Attributes["collaborators"] = attr
 	}
 
 	// Category A: omitting seasonal_amounts removes them. The API then needs
