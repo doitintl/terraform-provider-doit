@@ -107,6 +107,12 @@ func (r *cloudconnectAwsAccountResource) Schema(ctx context.Context, _ resource.
 		Delete: true,
 	})
 
+	// enabled_features: the v1 endpoints reject "findings" with 403.
+	if attr, ok := s.Attributes["enabled_features"].(schema.ListAttribute); ok {
+		attr.Validators = append(attr.Validators, cloudconnectAwsNoFindingsFeatureValidator{})
+		s.Attributes["enabled_features"] = attr
+	}
+
 	rejectNullCollectionElements(s.Attributes)
 	resp.Schema = s
 }

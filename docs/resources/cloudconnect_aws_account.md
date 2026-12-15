@@ -36,7 +36,7 @@ resource "doit_cloudconnect_aws_account" "with_realtime" {
 ### Required
 
 - `account_id` (String) The AWS account ID.
-- `enabled_features` (List of String) Declares which supported AWS features the caller intends to enable. Values must match feature names configured in awsFeaturePermissions on app/cloud-connect. The value is persisted and returned in account responses. When "real-time-data" is included, s3Bucket and s3BucketRegion are required; when it is not included, s3Bucket and s3BucketRegion are not allowed.
+- `enabled_features` (List of String) Declares which supported AWS features the caller intends to enable. Values must match feature names configured in awsFeaturePermissions on app/cloud-connect. This endpoint rejects "findings" with 403, and also rejects any write to an account whose features are managed by the new AWS connect experience. The value is persisted and returned in account responses. When "real-time-data" is included, s3Bucket and s3BucketRegion are required; when it is not included, s3Bucket and s3BucketRegion are not allowed.
 - `role_arn` (String) The ARN of the IAM role created for DoiT access.
 
 ### Optional
