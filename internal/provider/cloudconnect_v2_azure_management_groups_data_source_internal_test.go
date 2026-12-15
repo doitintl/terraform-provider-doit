@@ -29,7 +29,7 @@ func TestCloudconnectV2AzureManagementGroupsDataSourceRead(t *testing.T) {
 	}, `{"items": [`+testCCV2AzureFullJSON+`, `+testCCV2AzureLegacyJSON+`], "rowCount": 2}`)
 
 	filter := "tenantId:22222222-2222-4222-8222-222222222222|featureIds:advisor,composer"
-	state, diags := readTestCCV2DataSource(t, NewCloudconnectV2AzureManagementGroupsDataSource(), server,
+	state, diags := readTestDataSource(t, NewCloudconnectV2AzureManagementGroupsDataSource(), server,
 		map[string]tftypes.Value{"filter": tftypes.NewValue(tftypes.String, filter)})
 	if diags.HasError() {
 		t.Fatalf("read: %v", diags)
@@ -88,7 +88,7 @@ func TestCloudconnectV2AzureManagementGroupsDataSourceReadEmpty(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	server := newCCV2ListServerAt(t, testCCV2AzurePath, nil, `{"items": [], "rowCount": 0}`)
-	state, diags := readTestCCV2DataSource(t, NewCloudconnectV2AzureManagementGroupsDataSource(), server, nil)
+	state, diags := readTestDataSource(t, NewCloudconnectV2AzureManagementGroupsDataSource(), server, nil)
 	if diags.HasError() {
 		t.Fatalf("read: %v", diags)
 	}
@@ -124,7 +124,7 @@ func TestCloudconnectV2AzureManagementGroupsDataSourceReadErrors(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			server, _ := testCCV2JSONServer(t, http.StatusBadRequest, "application/problem+json", testCCV2Problem(http.StatusBadRequest, tt.code, false))
-			_, diags := readTestCCV2DataSource(t, NewCloudconnectV2AzureManagementGroupsDataSource(), server,
+			_, diags := readTestDataSource(t, NewCloudconnectV2AzureManagementGroupsDataSource(), server,
 				map[string]tftypes.Value{"filter": tftypes.NewValue(tftypes.String, "bogus:x")})
 			errs := diags.Errors()
 			if len(errs) != 1 {

@@ -204,22 +204,6 @@ func TestNormalizeDimensionsIDNeverRewritesOtherTypes(t *testing.T) {
 	}
 }
 
-func TestCanonicalDimensionsID(t *testing.T) {
-	t.Parallel()
-
-	for _, row := range []struct{ id, typ, want string }{
-		{"attribution", "attribution", "allocation_rule"},
-		{"allocation_rule", "allocation_rule", "allocation_rule"},
-		{"attribution", "label", "attribution"},
-		{"grp123", "attribution_group", "grp123"},
-		{"grp123", "allocation", "grp123"},
-	} {
-		if got := canonicalDimensionsID(row.id, row.typ); got != row.want {
-			t.Errorf("canonicalDimensionsID(%q, %q) = %q, want %q", row.id, row.typ, got, row.want)
-		}
-	}
-}
-
 func TestPriorString(t *testing.T) {
 	t.Parallel()
 

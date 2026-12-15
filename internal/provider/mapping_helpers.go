@@ -10,6 +10,34 @@ import (
 	"github.com/oapi-codegen/nullable"
 )
 
+// A fresh model can mean either a resource import or a data source read.
+// Only the former applies resource defaults to omitted API fields.
+type mappingTarget int
+
+const (
+	resourceMapping mappingTarget = iota
+	dataSourceMapping
+)
+
+// filterBool keeps configured flags that the API does not reliably echo.
+// Data sources have no prior values and expose an omitted flag as null.
+func (target mappingTarget) filterBool(api *bool, prior []*bool, i int) types.Bool {
+	if target == dataSourceMapping {
+		return types.BoolPointerValue(api)
+	}
+	if i < len(prior) && prior[i] != nil {
+		return types.BoolValue(*prior[i])
+	}
+	return types.BoolValue(api != nil && *api)
+}
+
+func (target mappingTarget) folderID(id *string) types.String {
+	if target == resourceMapping && id == nil {
+		return types.StringValue("root")
+	}
+	return types.StringPointerValue(id)
+}
+
 // mapStringList maps a *[]string to a Terraform list of strings.
 func mapStringList(ctx context.Context, tags *[]string) (types.List, diag.Diagnostics) {
 	if tags == nil || len(*tags) == 0 {

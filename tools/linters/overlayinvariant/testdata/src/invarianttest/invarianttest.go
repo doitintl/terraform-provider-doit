@@ -26,10 +26,11 @@ type myModel struct{}
 
 type myResource struct{}
 
-func overlayComputedFields(m *myModel)         {}
-func mapResourceToModel(m *myModel)            {}
-func (r *myResource) populateState(m *myModel) {}
-func mapBudgetToModel(m *myModel)              {}
+func overlayComputedFields(m *myModel)              {}
+func mapResourceToModel(m *myModel)                 {}
+func (r *myResource) populateState(m *myModel)      {}
+func mapBudgetToModel(m *myModel)                   {}
+func mapBudgetToModelFor(m *myModel, target string) {}
 
 // Schema method for myResource — references the generated schema.
 func (r *myResource) Schema(ctx context.Context, req schemaRequest, resp *schemaResponse) {
@@ -81,6 +82,14 @@ func (r *anotherResource) Create(ctx context.Context, req createRequest, resp *c
 	var plan myModel
 	mapBudgetToModel(&plan)    // want "Create must not call mapBudgetToModel directly"
 	resp.State.Set(ctx, &plan) // sets state — overlay is required
+}
+
+// A direct call to the shared mapper is invalid even when an overlay is present.
+func (r *anotherResource) Update(ctx context.Context, req updateRequest, resp *updateResponse) {
+	var plan myModel
+	mapBudgetToModelFor(&plan, "resource") // want "Update must not call mapBudgetToModelFor directly"
+	overlayComputedFields(&plan)
+	resp.State.Set(ctx, &plan)
 }
 
 // --- GOOD: Create calls overlay ---

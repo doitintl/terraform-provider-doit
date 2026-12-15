@@ -5,9 +5,14 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_alert"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_alerts"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_allocation"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_billing_v2_aws_accounts"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_billing_v2_azure_subscriptions"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_billing_v2_gcp_account"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_budget"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_budgets"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_aws_accounts"
 	awsds "github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_aws_requirements"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_azure_management_groups"
@@ -19,6 +24,7 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_customer_notifications"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_customer_subscription"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_customer_subscriptions"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_report"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_user_notification"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_user_notifications"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_billing_v2_aws_account"
@@ -248,8 +254,8 @@ func TestConvertGeneratedList(t *testing.T) {
 }
 
 // TestDataSourceSchemasMatchResource pins the Terraform types that
-// convertGeneratedModel and convertGeneratedList rely on. Each exclusion
-// corresponds to an attribute the mapper explicitly leaves out.
+// convertGeneratedModel and convertGeneratedList rely on. The test accounts for fields
+// that an adapter explicitly adds or removes.
 func TestDataSourceSchemasMatchResource(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -257,7 +263,8 @@ func TestDataSourceSchemasMatchResource(t *testing.T) {
 	tests := map[string]struct {
 		resource        map[string]attr.Type
 		singular        map[string]attr.Type
-		items           attr.Type // nil for a family without a list
+		items           attr.Type // nil when the list is absent or returns summaries
+		extraItems      map[string]attr.Type
 		withoutSingular []string
 		withoutItems    []string
 	}{
@@ -318,11 +325,29 @@ func TestDataSourceSchemasMatchResource(t *testing.T) {
 			singular: schemaAttrTypes(datasource_custom_metric.CustomMetricDataSourceSchema(ctx).Attributes),
 			items:    datasource_custom_metrics.ItemsValue{}.Type(ctx),
 		},
+		"alert": {
+			resource:   alertAttrTypes(ctx),
+			singular:   schemaAttrTypes(datasource_alert.AlertDataSourceSchema(ctx).Attributes),
+			items:      datasource_alerts.AlertsValue{}.Type(ctx),
+			extraItems: map[string]attr.Type{"owner": types.StringType},
+		},
+		"allocation": {
+			resource: allocationAttrTypes(ctx),
+			singular: schemaAttrTypes(datasource_allocation.AllocationDataSourceSchema(ctx).Attributes),
+		},
+		"budget": {
+			resource: budgetAttrTypes(ctx),
+			singular: schemaAttrTypes(datasource_budget.BudgetDataSourceSchema(ctx).Attributes),
+		},
+		"report": {
+			resource: reportAttrTypes(ctx),
+			singular: schemaAttrTypes(datasource_report.ReportDataSourceSchema(ctx).Attributes),
+		},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			check := func(label string, got attr.Type, without []string) {
+			check := func(label string, got attr.Type, without []string, extra map[string]attr.Type) {
 				t.Helper()
 				want := tftypes.Object{AttributeTypes: map[string]tftypes.Type{}}
 				for name, a := range tt.resource {
@@ -334,14 +359,31 @@ func TestDataSourceSchemasMatchResource(t *testing.T) {
 					}
 					delete(want.AttributeTypes, name)
 				}
+				for name, a := range extra {
+					if _, exists := tt.resource[name]; exists {
+						t.Fatalf("%s adds %q but the resource already has it", label, name)
+					}
+					want.AttributeTypes[name] = a.TerraformType(ctx)
+				}
 				if typ := got.TerraformType(ctx); !typ.Equal(want) {
-					t.Errorf("%s has type\n%s\nthe resource has\n%s", label, typ, want)
+					t.Errorf("%s has type\n%s\nwant\n%s", label, typ, want)
 				}
 			}
-			check("singular", types.ObjectType{AttrTypes: tt.singular}, tt.withoutSingular)
+			check("singular", types.ObjectType{AttrTypes: tt.singular}, tt.withoutSingular, nil)
 			if tt.items != nil {
-				check("list items", tt.items, tt.withoutItems)
+				check("list items", tt.items, tt.withoutItems, tt.extraItems)
 			}
 		})
+	}
+}
+
+// Budget summaries reuse only the scopes of the full budget.
+func TestBudgetListScopesMatchResource(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	want := budgetAttrTypes(ctx)["scopes"].TerraformType(ctx)
+	got := datasource_budgets.BudgetsValue{}.AttributeTypes(ctx)["scopes"].TerraformType(ctx)
+	if !got.Equal(want) {
+		t.Errorf("list scopes have type %s, want %s", got, want)
 	}
 }

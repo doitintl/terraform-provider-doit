@@ -31,7 +31,7 @@ func TestCloudconnectV2GcpConnectionsDataSourceRead(t *testing.T) {
 	// The value escapes are the user's: the provider sends the filter as
 	// written, and the API decodes them.
 	filter := "scopeKind:gcp_dataset|projectId:example.com%3Amy-project|datasetId:sales%7C2026|featureIds:core,bigquery-finops"
-	state, diags := readTestCCV2DataSource(t, NewCloudconnectV2GcpConnectionsDataSource(), server,
+	state, diags := readTestDataSource(t, NewCloudconnectV2GcpConnectionsDataSource(), server,
 		map[string]tftypes.Value{"filter": tftypes.NewValue(tftypes.String, filter)})
 	if diags.HasError() {
 		t.Fatalf("read: %v", diags)
@@ -92,7 +92,7 @@ func TestCloudconnectV2GcpConnectionsDataSourceReadEmpty(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	server := newCCV2ListServerAt(t, testCCV2GcpConnectionsPath, nil, `{"items": [], "rowCount": 0}`)
-	state, diags := readTestCCV2DataSource(t, NewCloudconnectV2GcpConnectionsDataSource(), server, nil)
+	state, diags := readTestDataSource(t, NewCloudconnectV2GcpConnectionsDataSource(), server, nil)
 	if diags.HasError() {
 		t.Fatalf("read: %v", diags)
 	}
@@ -140,7 +140,7 @@ func TestCloudconnectV2GcpConnectionsDataSourceReadErrors(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			server, _ := testCCV2JSONServer(t, http.StatusBadRequest, "application/problem+json", tt.body)
-			_, diags := readTestCCV2DataSource(t, NewCloudconnectV2GcpConnectionsDataSource(), server,
+			_, diags := readTestDataSource(t, NewCloudconnectV2GcpConnectionsDataSource(), server,
 				map[string]tftypes.Value{"filter": tftypes.NewValue(tftypes.String, "projectId:x")})
 			errs := diags.Errors()
 			if len(errs) != 1 {

@@ -24,7 +24,7 @@ func singleRuleVE(t *testing.T) resource_allocation.ValueExtractionValue {
 		Sources: []models.AllocationValueExtractionSource{
 			{Type: models.AllocationValueExtractionSourceType("label"), Key: "team"},
 		},
-	}))
+	}), resourceMapping)
 	if diags.HasError() {
 		t.Fatalf("toValueExtractionValue: %v", diags)
 	}

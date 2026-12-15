@@ -5,10 +5,10 @@ import (
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_alerts"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
-	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
-func TestAlertsDataSource_MapAlertsSlackChannels_SlackNormalization(t *testing.T) {
+func TestAlertsDataSource_Read(t *testing.T) {
 	ctx := t.Context()
 
 	emptyWs := ""
@@ -25,14 +25,44 @@ func TestAlertsDataSource_MapAlertsSlackChannels_SlackNormalization(t *testing.T
 		},
 	}
 
-	var diags diag.Diagnostics
-	channelsList := mapAlertsSlackChannels(ctx, apiChannels, &diags)
-	if diags.HasError() {
-		t.Fatalf("mapAlertsSlackChannels failed: %v", diags)
+	var data alertsDataSourceModel
+	alerts := []models.AlertListItem{
+		{
+			Id: new("a"), Name: "first", Owner: new("owner@example.com"),
+			CreateTime: new(int64(100)), UpdateTime: new(int64(200)), LastAlerted: valueToNullable(int64(150)),
+			Recipients: &[]string{"ops@example.com"}, RecipientsSlackChannels: apiChannels,
+			Config: &models.AlertConfig{
+				Metric: models.MetricConfig{Type: "basic", Value: "cost"},
+				Scopes: &[]models.ExternalScopeFilter{{Id: "key", Type: "label", Values: &[]string{"foo"}}},
+			},
+		},
+		{Id: new("b"), Name: "second"},
 	}
-
+	readDataSourceFixture(t, NewAlertsDataSource(), "", map[string]any{"alerts": alerts}, &data)
+	var items []datasource_alerts.AlertsValue
+	requireNoDiags(t, "alerts", data.Alerts.ElementsAs(ctx, &items, false))
+	if len(items) != 2 {
+		t.Fatalf("got %d alerts, want two", len(items))
+	}
+	if items[0].Id.ValueString() != "a" || items[0].Owner.ValueString() != "owner@example.com" || items[0].Config.Metric.Value.ValueString() != "cost" ||
+		items[1].Id.ValueString() != "b" || !items[1].Owner.IsNull() || !items[1].Config.IsNull() {
+		t.Errorf("unexpected alerts: %s", data.Alerts)
+	}
+	if items[0].Name.ValueString() != "first" || items[0].CreateTime.ValueInt64() != 100 ||
+		items[0].UpdateTime.ValueInt64() != 200 || items[0].LastAlerted.ValueInt64() != 150 ||
+		!items[0].Recipients.Equal(testStrings(t, "ops@example.com")) || !items[1].LastAlerted.IsNull() {
+		t.Errorf("alert list metadata or recipients lost: %s", data.Alerts)
+	}
+	var scopes []datasource_alerts.ScopesValue
+	requireNoDiags(t, "scopes", items[0].Config.Scopes.ElementsAs(ctx, &scopes, false))
+	if len(scopes) != 1 || !scopes[0].IncludeNull.IsNull() || !scopes[0].CaseInsensitive.IsNull() || !scopes[0].Values.Equal(testStrings(t, "foo")) {
+		t.Errorf("unexpected scopes: %s", items[0].Config.Scopes)
+	}
+	if !items[1].Recipients.Equal(testStrings(t)) || !items[1].RecipientsSlackChannels.Equal(types.ListValueMust(datasource_alerts.RecipientsSlackChannelsValue{}.Type(ctx), nil)) {
+		t.Errorf("missing recipients should be empty lists: %s", data.Alerts)
+	}
 	var channels []datasource_alerts.RecipientsSlackChannelsValue
-	diags = channelsList.ElementsAs(ctx, &channels, false)
+	diags := items[0].RecipientsSlackChannels.ElementsAs(ctx, &channels, false)
 	if diags.HasError() {
 		t.Fatalf("ElementsAs failed: %v", diags)
 	}

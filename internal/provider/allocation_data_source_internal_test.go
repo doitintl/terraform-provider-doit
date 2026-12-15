@@ -3,6 +3,8 @@ package provider
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_allocation"
@@ -10,82 +12,93 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_allocation"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/oapi-codegen/nullable"
 )
 
-func TestAllocationDataSource_MapAllocationToModel_ChildAllocationErrorReturnsDiags(t *testing.T) {
-	ctx := t.Context()
-
-	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusInternalServerError)
-	}))
-
-	client := newTestAPIClient(t, server)
-	ds := &allocationDataSource{client: client}
-
-	ruleID := "child-rule-1"
-	ruleName := "child-rule-name"
-	allocType := models.AllocationAllocationTypeGroup
-	alloc := &models.Allocation{
-		Id:             new("group-1"),
-		Name:           new("group-name"),
-		AllocationType: &allocType,
-		Rules: &[]nullable.Nullable[models.GroupAllocationRule]{
-			valueToNullable(models.GroupAllocationRule{
-				Id:   &ruleID,
-				Name: &ruleName,
-				// Formula is nil, so it attempts to fetch child allocation
-			}),
-		},
-	}
-
-	var data allocationDataSourceModel
-	diags := ds.mapAllocationToModel(ctx, alloc, &data)
-
-	if !diags.HasError() {
-		t.Fatalf("expected error diagnostic when child allocation fetch fails with 500, got none")
+func TestAllocationDataSource_ChildDetails(t *testing.T) {
+	t.Parallel()
+	const group = `{"id":"group","allocationType":"group","rules":[
+        {"id":"child","name":"from group"},
+        {"id":"complete","formula":"","components":[],"validityPeriods":null,"valueExtraction":null}
+    ]}`
+	const child = `{
+        "name":"from child","description":"child only",
+        "rule":{
+            "formula":"A",
+            "components":[{"type":"attribution","key":"k","values":["v"]}],
+            "validityPeriods":[{"startDate":"2026-01-01"}],
+            "valueExtraction":{"sources":[{"key":"k","type":"label"}]}
+        }
+    }`
+	for _, tt := range []struct {
+		name      string
+		status    int
+		body      string
+		wantError string
+	}{
+		{"fill missing fields", http.StatusOK, child, ""},
+		{"missing child", http.StatusNotFound, `{"error":"not found"}`, "status: 404"},
+		{"server error", http.StatusInternalServerError, `{"message":"boom"}`, "500"},
+		{"malformed extraction", http.StatusOK, `{"rule":{"formula":"A","components":[],"valueExtraction":{"sources":"invalid-not-an-array"}}}`, "cannot unmarshal"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var calls atomic.Int32
+			server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				switch r.URL.Path {
+				case "/analytics/v1/allocations/group":
+					writeJSON(w, http.StatusOK, group)
+				case "/analytics/v1/allocations/child":
+					calls.Add(1)
+					writeJSON(w, tt.status, tt.body)
+				default:
+					t.Errorf("unexpected request: %s", r.URL.Path)
+					w.WriteHeader(http.StatusNotFound)
+				}
+			}))
+			ctx := t.Context()
+			state, diags := readTestDataSource(t, NewAllocationDataSource(), server, map[string]tftypes.Value{"id": tftypes.NewValue(tftypes.String, "group")})
+			if calls.Load() != 1 {
+				t.Fatalf("child GETs = %d, want 1", calls.Load())
+			}
+			if tt.wantError != "" {
+				if !diags.HasError() || diags.Errors()[0].Summary() != "Error Reading Allocation Rule Details" || !strings.Contains(diags.Errors()[0].Detail(), tt.wantError) || !state.Raw.IsNull() {
+					t.Fatalf("want child error containing %q with no state, got %v, %s", tt.wantError, diags, state.Raw)
+				}
+				return
+			}
+			requireNoDiags(t, "read", diags)
+			var data allocationDataSourceModel
+			requireNoDiags(t, "state", state.Get(ctx, &data))
+			var rules []datasource_allocation.RulesValue
+			requireNoDiags(t, "rules", data.Rules.ElementsAs(ctx, &rules, false))
+			if len(rules) != 2 || rules[0].Action.ValueString() != "select" || rules[0].Formula.ValueString() != "A" || rules[0].Name.ValueString() != "from group" ||
+				!rules[0].Description.IsNull() || !rules[1].Formula.Equal(types.StringValue("")) || !rules[1].ValueExtraction.IsNull() {
+				t.Fatalf("unexpected rules: %s", data.Rules)
+			}
+			var periods []datasource_allocation.ValidityPeriodsValue
+			requireNoDiags(t, "periods", rules[0].ValidityPeriods.ElementsAs(ctx, &periods, false))
+			if len(periods) != 1 || periods[0].StartDate.ValueString() != "2026-01-01" {
+				t.Errorf("periods = %s", rules[0].ValidityPeriods)
+			}
+			var sources []datasource_allocation.SourcesValue
+			requireNoDiags(t, "sources", rules[0].ValueExtraction.Sources.ElementsAs(ctx, &sources, false))
+			if len(sources) != 1 || sources[0].Key.ValueString() != "k" || !sources[0].Providers.Equal(testStrings(t)) {
+				t.Errorf("sources = %s", rules[0].ValueExtraction.Sources)
+			}
+			var components []datasource_allocation.ComponentsValue
+			requireNoDiags(t, "components", rules[0].Components.ElementsAs(ctx, &components, false))
+			if len(components) != 1 || components[0].ComponentsType.ValueString() != "attribution" || !components[0].IncludeNull.IsNull() ||
+				!components[0].CaseInsensitive.IsNull() || !components[0].Inverse.IsNull() || !components[0].Values.Equal(testStrings(t, "v")) {
+				t.Errorf("components = %s", rules[0].Components)
+			}
+		})
 	}
 }
 
-func TestAllocationDataSource_MapAllocationToModel_ChildAllocationMalformedValueExtraction_ReturnsDiags(t *testing.T) {
+func TestAllocationDataSource_SingleRuleEmptyLists(t *testing.T) {
 	ctx := t.Context()
-
-	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(`{"id":"child-rule-1","name":"child-rule-name","rule":{"formula":"A","components":[],"valueExtraction":{"sources":"invalid-not-an-array"}}}`))
-	}))
-
-	client := newTestAPIClient(t, server)
-	ds := &allocationDataSource{client: client}
-
-	ruleID := "child-rule-1"
-	ruleName := "child-rule-name"
-	allocType := models.AllocationAllocationTypeGroup
-	alloc := &models.Allocation{
-		Id:             new("group-1"),
-		Name:           new("group-name"),
-		AllocationType: &allocType,
-		Rules: &[]nullable.Nullable[models.GroupAllocationRule]{
-			valueToNullable(models.GroupAllocationRule{
-				Id:   &ruleID,
-				Name: &ruleName,
-				// Formula is nil, so it attempts to fetch child allocation
-			}),
-		},
-	}
-
-	var data allocationDataSourceModel
-	diags := ds.mapAllocationToModel(ctx, alloc, &data)
-
-	if !diags.HasError() {
-		t.Fatalf("expected error diagnostic when child allocation valueExtraction is malformed, got none")
-	}
-}
-
-func TestAllocationDataSource_MapValueExtraction_NilProvidersReturnsEmptyList(t *testing.T) {
-	ctx := t.Context()
-	ds := &allocationDataSource{}
 
 	ve := models.AllocationValueExtraction{
 		Sources: []models.AllocationValueExtractionSource{
@@ -97,13 +110,21 @@ func TestAllocationDataSource_MapValueExtraction_NilProvidersReturnsEmptyList(t 
 		},
 	}
 
-	veVal, diags := ds.mapValueExtraction(ctx, valueToNullable(ve))
-	if diags.HasError() {
-		t.Fatalf("unexpected error diagnostics: %v", diags)
+	var data allocationDataSourceModel
+	readDataSourceFixture(t, NewAllocationDataSource(), "single", &models.Allocation{
+		Id: new("single"), Rule: valueToNullable(models.AllocationRule{Formula: "A", ValueExtraction: valueToNullable(ve)}),
+	}, &data)
+	if !data.FolderId.IsNull() {
+		t.Errorf("folder_id = %s, want null", data.FolderId)
+	}
+	for name, list := range map[string]types.List{"rules": data.Rules, "splits": data.Splits, "components": data.Rule.Components, "periods": data.Rule.ValidityPeriods} {
+		if list.IsNull() || list.IsUnknown() || len(list.Elements()) != 0 {
+			t.Errorf("%s = %s, want []", name, list)
+		}
 	}
 
 	var sources []datasource_allocation.SourcesValue
-	diags = veVal.Sources.ElementsAs(ctx, &sources, false)
+	diags := data.Rule.ValueExtraction.Sources.ElementsAs(ctx, &sources, false)
 	if diags.HasError() {
 		t.Fatalf("failed to unpack sources: %v", diags)
 	}
@@ -118,9 +139,8 @@ func TestAllocationDataSource_MapValueExtraction_NilProvidersReturnsEmptyList(t 
 	}
 }
 
-func TestAllocationDataSource_MapSplitsToList(t *testing.T) {
+func TestAllocationDataSource_Splits(t *testing.T) {
 	ctx := t.Context()
-	ds := &allocationDataSource{}
 	apiSplits := splitTestAPISplits()
 	empty := []models.AllocationSplit{}
 
@@ -142,11 +162,9 @@ func TestAllocationDataSource_MapSplitsToList(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, diags := ds.mapSplitsToList(ctx, tt.splits)
-			if diags.HasError() {
-				t.Fatalf("mapSplitsToList: %v", diags)
-			}
-			gotTF, err := got.ToTerraformValue(ctx)
+			var data allocationDataSourceModel
+			readDataSourceFixture(t, NewAllocationDataSource(), "group", &models.Allocation{Id: new("group"), Splits: tt.splits}, &data)
+			gotTF, err := data.Splits.ToTerraformValue(ctx)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -158,5 +176,26 @@ func TestAllocationDataSource_MapSplitsToList(t *testing.T) {
 				t.Errorf("splits = %s, want %s", gotTF, wantTF)
 			}
 		})
+	}
+}
+
+func TestAllocationDataSource_ExplicitComponentFlags(t *testing.T) {
+	t.Parallel()
+	api := &models.Allocation{
+		Id: new("single"), FolderId: new("folder"),
+		Rule: valueToNullable(models.AllocationRule{
+			Formula: "A",
+			Components: []models.AllocationComponent{{
+				Key: "team", Type: "label", CaseInsensitive: new(false), IncludeNull: new(true), Inverse: new(false),
+			}},
+		}),
+	}
+	var data allocationDataSourceModel
+	readDataSourceFixture(t, NewAllocationDataSource(), "single", api, &data)
+	var components []datasource_allocation.ComponentsValue
+	requireNoDiags(t, "components", data.Rule.Components.ElementsAs(t.Context(), &components, false))
+	if data.FolderId.ValueString() != "folder" || len(components) != 1 || !components[0].CaseInsensitive.Equal(types.BoolValue(false)) ||
+		!components[0].IncludeNull.Equal(types.BoolValue(true)) || !components[0].Inverse.Equal(types.BoolValue(false)) {
+		t.Errorf("unexpected folder or component flags: %s, %s", data.FolderId, data.Rule.Components)
 	}
 }

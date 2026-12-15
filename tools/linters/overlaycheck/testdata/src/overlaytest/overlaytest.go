@@ -7,7 +7,7 @@ import (
 )
 
 // Stub mapping functions for test.
-func mapGoodToModel(apiResp *ApiResponse, m *GoodModel)                         {}
+func mapGoodToModelFor(apiResp *ApiResponse, m *GoodModel, target string)       {}
 func mapBadMissingToModel(apiResp *ApiResponse, m *BadMissingModel)             {}
 func mapBadUnconditionalToModel(apiResp *ApiResponse, m *BadUnconditionalModel) {}
 func mapBadRequiredToModel(apiResp *ApiResponse, m *BadRequiredModel)           {}
@@ -18,7 +18,7 @@ func mapRequiredNestedToModel(apiResp *ApiResponse, m *RequiredNestedModel)     
 
 func overlayGoodComputedFields(apiResp *ApiResponse, plan *GoodModel) {
 	resolved := *plan
-	mapGoodToModel(apiResp, &resolved)
+	mapGoodToModelFor(apiResp, &resolved, "resource")
 
 	// Computed-only: unconditional assignment. ✓
 	plan.Id = resolved.Id

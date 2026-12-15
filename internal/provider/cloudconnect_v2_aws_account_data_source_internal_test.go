@@ -103,7 +103,7 @@ func TestCloudconnectV2AwsAccountDataSourceRead(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			server, _ := testCCV2JSONServer(t, http.StatusOK, "application/json", tt.body)
-			state, diags := readTestCCV2DataSource(t, NewCloudconnectV2AwsAccountDataSource(), server,
+			state, diags := readTestDataSource(t, NewCloudconnectV2AwsAccountDataSource(), server,
 				map[string]tftypes.Value{"id": tftypes.NewValue(tftypes.String, tt.id)})
 			if diags.HasError() {
 				t.Fatalf("read: %v", diags)
@@ -140,7 +140,7 @@ func TestCloudconnectV2AwsAccountDataSourceReadNestedLists(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	server, _ := testCCV2JSONServer(t, http.StatusOK, "application/json", testCCV2FullAccountJSON)
-	state, diags := readTestCCV2DataSource(t, NewCloudconnectV2AwsAccountDataSource(), server,
+	state, diags := readTestDataSource(t, NewCloudconnectV2AwsAccountDataSource(), server,
 		map[string]tftypes.Value{"id": tftypes.NewValue(tftypes.String, "amazon-web-services-AROAFULL")})
 	if diags.HasError() {
 		t.Fatalf("read: %v", diags)
@@ -231,7 +231,7 @@ func TestCloudconnectV2AwsAccountDataSourceReadErrors(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			server, _ := testCCV2JSONServer(t, tt.status, "application/problem+json", tt.body)
-			_, diags := readTestCCV2DataSource(t, NewCloudconnectV2AwsAccountDataSource(), server,
+			_, diags := readTestDataSource(t, NewCloudconnectV2AwsAccountDataSource(), server,
 				map[string]tftypes.Value{"id": tftypes.NewValue(tftypes.String, "missing-id")})
 			errs := diags.Errors()
 			if len(errs) != 1 {
@@ -279,7 +279,7 @@ func TestCloudconnectV2AwsAccountDataSourceUnknownConfig(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			server, requests := testCCV2JSONServer(t, http.StatusOK, "application/json", testCCV2FullAccountJSON)
-			state, diags := readTestCCV2DataSource(t, NewCloudconnectV2AwsAccountDataSource(), server, tt.config)
+			state, diags := readTestDataSource(t, NewCloudconnectV2AwsAccountDataSource(), server, tt.config)
 			if diags.HasError() {
 				t.Fatalf("read: %v", diags)
 			}

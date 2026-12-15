@@ -7,7 +7,7 @@ import (
 )
 
 // The API omits config.timeRange.unit for a custom range, whose bounds come
-// from customTimeRange instead. Both mappers must render an omitted mode or
+// from customTimeRange instead. Both reads must render an omitted mode or
 // unit as null rather than dereferencing it.
 func TestMapReportToModel_TimeRangeNilModeAndUnit(t *testing.T) {
 	ctx := t.Context()
@@ -71,12 +71,9 @@ func TestMapReportToModel_TimeRangeNilModeAndUnit(t *testing.T) {
 				t.Errorf("resource mode = %q, want %q", tr.Mode.ValueString(), tt.wantMode)
 			}
 
-			// Data source mapper — same response, separate code path.
-			ds := &reportDataSource{}
-			dsState := &reportDataSourceModel{}
-			if diags := ds.populateState(ctx, dsState, resp); diags.HasError() {
-				t.Fatalf("populateState returned errors: %v", diags)
-			}
+			// Check the same response through the data source.
+			var dsState reportDataSourceModel
+			readDataSourceFixture(t, NewReportDataSource(), "report-1", resp, &dsState)
 
 			dsTR := dsState.Config.TimeRange
 

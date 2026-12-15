@@ -876,8 +876,7 @@ func nestedHasOverlayFields(attrs map[string]*schemaparser.AttrInfo) bool {
 //   - var resolved ModelType (zero value)
 //   - resolved := ModelType{...} (struct literal)
 //
-// The mapping function can be any of: mapXxxToModel, populateState, mapResourceToModel,
-// or any function matching map*ToModel / map*ToResourceModel.
+// The mapping function can be populateState, map*ToModel, map*ToModelFor or map*ToResourceModel.
 func validate2PhasePattern(pass *analysis.Pass, fn *ast.FuncDecl, planParam string) {
 	hasResolvedVar := false
 	hasMappingCall := false
@@ -943,13 +942,8 @@ func validate2PhasePattern(pass *analysis.Pass, fn *ast.FuncDecl, planParam stri
 
 // isMappingFunc checks if a function name matches a mapping function pattern.
 func isMappingFunc(name string) bool {
-	if name == "mapResourceToModel" || name == "populateState" {
-		return true
-	}
-	if strings.HasPrefix(name, "map") && (strings.HasSuffix(name, "ToModel") || strings.HasSuffix(name, "ToResourceModel")) {
-		return true
-	}
-	return false
+	return name == "populateState" || strings.HasPrefix(name, "map") &&
+		(strings.HasSuffix(name, "ToModel") || strings.HasSuffix(name, "ToModelFor") || strings.HasSuffix(name, "ToResourceModel"))
 }
 
 // toSnakeCase converts PascalCase/camelCase to snake_case.

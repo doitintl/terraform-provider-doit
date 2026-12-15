@@ -22,7 +22,7 @@ func TestToAllocationRuleComponentsListValue_EmptySlice(t *testing.T) {
 	ctx := t.Context()
 
 	// This must not panic
-	result, diags := toAllocationRuleComponentsListValue(ctx, []models.AllocationComponent{}, nil)
+	result, diags := toAllocationRuleComponentsListValue(ctx, []models.AllocationComponent{}, nil, resourceMapping)
 
 	if diags.HasError() {
 		t.Fatalf("unexpected diagnostics: %v", diags)
@@ -819,7 +819,7 @@ func TestToValueExtractionValue(t *testing.T) {
 	ctx := t.Context()
 
 	// Case 1: Null input returns null ValueExtractionValue
-	res, diags := toValueExtractionValue(ctx, nullable.Nullable[models.AllocationValueExtraction]{})
+	res, diags := toValueExtractionValue(ctx, nullable.Nullable[models.AllocationValueExtraction]{}, resourceMapping)
 	if diags.HasError() {
 		t.Fatalf("unexpected diagnostics: %v", diags)
 	}
@@ -839,7 +839,7 @@ func TestToValueExtractionValue(t *testing.T) {
 			},
 		},
 	})
-	res, diags = toValueExtractionValue(ctx, modelInput)
+	res, diags = toValueExtractionValue(ctx, modelInput, resourceMapping)
 	if diags.HasError() {
 		t.Fatalf("unexpected diagnostics: %v", diags)
 	}
@@ -1144,7 +1144,7 @@ func TestAllocationComponents_ReorderKeepsSentinelsWithKeys(t *testing.T) {
 		{Key: "country", Mode: "is", Type: "fixed", IncludeNull: new(true), Values: []string{}},
 		{Key: "service_description", Mode: "is", Type: "fixed", IncludeNull: new(true), Values: []string{}},
 	}
-	got, diags := toAllocationRuleComponentsListValue(ctx, components, prior)
+	got, diags := toAllocationRuleComponentsListValue(ctx, components, prior, resourceMapping)
 	if diags.HasError() {
 		t.Fatal(diags)
 	}
@@ -1167,7 +1167,7 @@ func TestAllocationComponents_SuccessfulReadShowsClearedValues(t *testing.T) {
 	ctx := t.Context()
 	prior := []resource_allocation.ComponentsValue{modifyPlanTestComponent(t, "country", []string{"JP"})}
 	components := []models.AllocationComponent{{Key: "country", Mode: "is", Type: "fixed", Values: []string{}}}
-	got, diags := toAllocationRuleComponentsListValue(ctx, components, prior)
+	got, diags := toAllocationRuleComponentsListValue(ctx, components, prior, resourceMapping)
 	if diags.HasError() {
 		t.Fatal(diags)
 	}
@@ -1291,7 +1291,7 @@ func TestAllocationComponents_DuplicateIdentityMatching(t *testing.T) {
 					Values: spec.values, IncludeNull: includeNull, Inverse: inverse, CaseInsensitive: caseInsensitive,
 				}
 			}
-			got, diags := toAllocationRuleComponentsListValue(ctx, response, prior)
+			got, diags := toAllocationRuleComponentsListValue(ctx, response, prior, resourceMapping)
 			if diags.HasError() {
 				t.Fatal(diags)
 			}
