@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
@@ -241,6 +242,89 @@ func TestSharingResourceDelete_ResetsPublic(t *testing.T) {
 				t.Errorf("reset body has public = %v, want it omitted", got)
 			case tt.wantPublic != nil && got != *tt.wantPublic:
 				t.Errorf("reset body public = %v, want %q", got, *tt.wantPublic)
+			}
+		})
+	}
+}
+
+// TestSharingResourceDelete_ResetRefused verifies the error of a refused reset,
+// through the provider's retry client, which returns a 4xx as an error. A 403
+// (a service account without Cloud Analytics Admin changing public access) gets
+// a hint naming the reset for the resource type; any other status gets none.
+func TestSharingResourceDelete_ResetRefused(t *testing.T) {
+	const forbiddenBody = `{"error":"changing public access with a service account requires the Cloud Analytics Admin permission"}`
+	const badRequestBody = `{"error":"invalid email: OWNER@EXAMPLE.COM"}`
+	const hintStart = "Destroying doit_sharing resets the permissions to the owner alone and "
+	const hintEnd = ". A service account token can change public access only with the Cloud Analytics Admin permission " +
+		"(cloudAnalyticsAdmin). Destroy with a user token or such a service account, or stop managing the sharing " +
+		"without resetting it with a removed block and lifecycle { destroy = false }."
+
+	tests := []struct {
+		name         string
+		resourceType string
+		status       int
+		body         string
+		wantHint     string // "" = no hint
+	}{
+		{name: "reports 403", resourceType: "reports", status: http.StatusForbidden, body: forbiddenBody, wantHint: hintStart + "removes public access" + hintEnd},
+		{name: "budgets 403", resourceType: "budgets", status: http.StatusForbidden, body: forbiddenBody, wantHint: hintStart + "removes public access" + hintEnd},
+		{name: "alerts 403", resourceType: "alerts", status: http.StatusForbidden, body: forbiddenBody, wantHint: hintStart + "removes public access" + hintEnd},
+		{name: "allocations 403", resourceType: "allocations", status: http.StatusForbidden, body: forbiddenBody, wantHint: hintStart + `sets public access to "viewer"` + hintEnd},
+		{name: "reports 400", resourceType: "reports", status: http.StatusBadRequest, body: badRequestBody},
+		{name: "allocations 400", resourceType: "allocations", status: http.StatusBadRequest, body: badRequestBody},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := t.Context()
+
+			server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				switch r.Method {
+				case http.MethodGet:
+					_, _ = w.Write([]byte(`{"permissions":[{"user":"owner@example.com","role":"owner"}],"public":"editor"}`))
+				case http.MethodPut:
+					w.WriteHeader(tt.status)
+					_, _ = w.Write([]byte(tt.body))
+				default:
+					w.WriteHeader(http.StatusMethodNotAllowed)
+				}
+			}))
+			httpClient := server.Client()
+			client, err := newClientWithHTTPClient(server.URL, "test-token", "", "test", "dev", httpClient)
+			if err != nil {
+				t.Fatalf("newClientWithHTTPClient() error = %v", err)
+			}
+			r := &sharingResource{client: client}
+
+			schemaResp := resource.SchemaResponse{}
+			r.Schema(ctx, resource.SchemaRequest{}, &schemaResp)
+
+			rt := tt.resourceType
+			_, raw := sharingTestRaw(ctx, t, &rt, nil)
+			var obj map[string]tftypes.Value
+			if err := raw.As(&obj); err != nil {
+				t.Fatalf("raw.As() error = %v", err)
+			}
+			obj["resource_id"] = tftypes.NewValue(tftypes.String, "resource-id")
+			state := tfsdk.State{Schema: schemaResp.Schema, Raw: tftypes.NewValue(raw.Type(), obj)}
+
+			resp := &resource.DeleteResponse{}
+			r.Delete(ctx, resource.DeleteRequest{State: state}, resp)
+
+			if got := resp.Diagnostics.ErrorsCount(); got != 1 || len(resp.Diagnostics) != 1 {
+				t.Fatalf("Delete() diagnostics = %v, want exactly one error", resp.Diagnostics)
+			}
+			detail := resp.Diagnostics[0].Detail()
+			if !strings.Contains(detail, tt.body) {
+				t.Errorf("detail = %q, want it to contain the API body %q", detail, tt.body)
+			}
+			if tt.wantHint != "" {
+				if !strings.HasSuffix(detail, "\n\n"+tt.wantHint) {
+					t.Errorf("detail = %q, want it to end with the hint %q", detail, tt.wantHint)
+				}
+			} else if strings.Contains(detail, "Destroying doit_sharing") {
+				t.Errorf("detail = %q, want no hint", detail)
 			}
 		})
 	}

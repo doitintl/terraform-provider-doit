@@ -4,11 +4,17 @@ page_title: "doit_sharing Resource - terraform-provider-doit"
 subcategory: ""
 description: |-
   Manage permissions associated with specified Cloud Analytics resources.
+  Destroying the resource resets the sharing to the owner alone and removes public access (allocations keep viewer access).
+  -> Service account tokens. The service account needs the permission that edits the resource type (reports and alerts: cloudAnalyticsUser; budgets: budgetsManager; allocations: allocationsAdmin; cloudAnalyticsAdmin covers every type), and edit access to the resource itself: public = "editor", or the Cloud Analytics Admin permission (cloudAnalyticsAdmin). Without Cloud Analytics Admin, the user who created the service account must also be the resource's owner or an editor. A service account can add, change and remove editors and viewers. It can never change the owner, and changing public needs Cloud Analytics Admin. For every resource type except allocations, omitting public removes public access, which is a change. Destroying changes public too, so a service account without Cloud Analytics Admin cannot destroy this resource. Destroy it with a user token, or stop managing the sharing without resetting it with a removed block and lifecycle { destroy = false }.
 ---
 
 # doit_sharing (Resource)
 
 Manage permissions associated with specified Cloud Analytics resources.
+
+Destroying the resource resets the sharing to the owner alone and removes public access (allocations keep `viewer` access).
+
+-> **Service account tokens.** The service account needs the permission that edits the resource type (reports and alerts: `cloudAnalyticsUser`; budgets: `budgetsManager`; allocations: `allocationsAdmin`; `cloudAnalyticsAdmin` covers every type), and edit access to the resource itself: `public = "editor"`, or the Cloud Analytics Admin permission (`cloudAnalyticsAdmin`). Without Cloud Analytics Admin, the user who created the service account must also be the resource's owner or an editor. A service account can add, change and remove editors and viewers. It can never change the owner, and changing `public` needs Cloud Analytics Admin. For every resource type except allocations, omitting `public` removes public access, which is a change. Destroying changes `public` too, so a service account without Cloud Analytics Admin cannot destroy this resource. Destroy it with a user token, or stop managing the sharing without resetting it with a `removed` block and `lifecycle { destroy = false }`.
 
 ## Example Usage
 
@@ -18,6 +24,12 @@ data "doit_current_user" "me" {}
 
 # Define permissions once and reuse across sharing resources.
 # Each sharing resource requires exactly one "owner".
+#
+# With a service account token, keep the owner and `public` as they are: a
+# service account cannot change the owner, and changing `public` (omitting it
+# removes public access, except for allocations) needs Cloud Analytics Admin.
+# Destroying resets public access, so destroy with a user token, or stop
+# managing the sharing with a `removed` block and `lifecycle { destroy = false }`.
 locals {
   permissions = [
     { user = data.doit_current_user.me.email, role = "owner" },

@@ -3,6 +3,12 @@ data "doit_current_user" "me" {}
 
 # Define permissions once and reuse across sharing resources.
 # Each sharing resource requires exactly one "owner".
+#
+# With a service account token, keep the owner and `public` as they are: a
+# service account cannot change the owner, and changing `public` (omitting it
+# removes public access, except for allocations) needs Cloud Analytics Admin.
+# Destroying resets public access, so destroy with a user token, or stop
+# managing the sharing with a `removed` block and `lifecycle { destroy = false }`.
 locals {
   permissions = [
     { user = data.doit_current_user.me.email, role = "owner" },
