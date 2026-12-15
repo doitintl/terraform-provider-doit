@@ -242,11 +242,9 @@ func isMappingFunc(name string) bool {
 	if mappingFuncNames[name] {
 		return true
 	}
-	// Also match mapXxxToModel pattern.
-	if strings.HasPrefix(name, "map") && strings.HasSuffix(name, "ToModel") {
-		return true
-	}
-	return false
+	// Include the shared mapper behind a resource's mapXxxToModel wrapper.
+	return strings.HasPrefix(name, "map") &&
+		(strings.HasSuffix(name, "ToModel") || strings.HasSuffix(name, "ToModelFor"))
 }
 
 // isOverlayFunc checks if a function name matches an overlay function pattern.
