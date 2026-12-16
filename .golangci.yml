@@ -258,7 +258,7 @@ linters:
         description: "Validates overlay functions handle all schema fields correctly per their classification."
       delete404:
         type: "module"
-        description: "Ensures Delete methods treat HTTP 404 as success."
+        description: "Ensures direct and shared DELETE handlers treat HTTP 404 as success."
       timeoutcheck:
         type: "module"
         description: "Ensures CRUD methods use context.WithTimeout."
