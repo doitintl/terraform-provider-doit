@@ -119,7 +119,8 @@ func (ds *anomalyDataSource) Read(ctx context.Context, req datasource.ReadReques
 	api := anomalyResp.JSON200
 	// The GET response omits the ID. Retain the requested one.
 	resp.Diagnostics.Append(mapAnomalyToModel(ctx, new(anomalyFromDetail(api, id)), &data.AnomalyModel)...)
-	data.CustomerFeedback = mapAnomalyCustomerFeedback(ctx, api.CustomerFeedback, &resp.Diagnostics)
+	data.CustomerFeedback, diags = mapAnomalyCustomerFeedback(ctx, api.CustomerFeedback)
+	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
 	}

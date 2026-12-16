@@ -159,22 +159,19 @@ func mapAnomalyResourceData(ctx context.Context, resources *models.AnomalyResour
 	}, datasource_anomaly.NewResourceDataValue)
 }
 
-func mapAnomalyCustomerFeedback(ctx context.Context, cf models.AnomalyCustomerFeedback, diagnostics *diag.Diagnostics) datasource_anomaly.CustomerFeedbackValue {
-	var resolutionNoteVal datasource_anomaly.ResolutionNoteValue
+func mapAnomalyCustomerFeedback(ctx context.Context, cf models.AnomalyCustomerFeedback) (datasource_anomaly.CustomerFeedbackValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+	resolutionNoteVal := datasource_anomaly.NewResolutionNoteValueNull()
 	if cf.ResolutionNote != nil {
-		var diags diag.Diagnostics
 		resolutionNoteVal, diags = datasource_anomaly.NewResolutionNoteValue(
 			datasource_anomaly.ResolutionNoteValue{}.AttributeTypes(ctx),
 			map[string]attr.Value{
 				"reason": types.StringValue(string(cf.ResolutionNote.Reason)),
 			},
 		)
-		diagnostics.Append(diags...)
-	} else {
-		resolutionNoteVal = datasource_anomaly.NewResolutionNoteValueNull()
 	}
 
-	cfVal, diags := datasource_anomaly.NewCustomerFeedbackValue(
+	cfVal, d := datasource_anomaly.NewCustomerFeedbackValue(
 		datasource_anomaly.CustomerFeedbackValue{}.AttributeTypes(ctx),
 		map[string]attr.Value{
 			"resolution":      mapEnumPointerValue(cf.Resolution),
@@ -184,6 +181,6 @@ func mapAnomalyCustomerFeedback(ctx context.Context, cf models.AnomalyCustomerFe
 			"updated_by":      types.StringPointerValue(cf.UpdatedBy),
 		},
 	)
-	diagnostics.Append(diags...)
-	return cfVal
+	diags.Append(d...)
+	return cfVal, diags
 }

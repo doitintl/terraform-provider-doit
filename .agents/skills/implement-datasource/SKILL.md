@@ -146,8 +146,8 @@ API's nullable ID.
 
 For a summary, map the common fields once, fill detail fields only on GET,
 and project the list item with `generatedModelTerraformValueWithout`.
-Initialize any omitted list fields on the source model with their typed nulls
-before conversion. See `ps4c_gcp_billing_account.go`. For a nested match,
+Initialize omitted collection fields (list, set, or map) on the source model
+with typed nulls before conversion. See `ps4c_gcp_billing_account.go`. For a nested match,
 share the attribute builder with both generated constructors, as in
 `ps4c_gcp_recommendation.go`.
 
