@@ -449,10 +449,7 @@ func (r *cloudconnectV2GcpConnectionResource) Delete(ctx context.Context, req re
 		currentEtag: r.currentEtag,
 		deleteWith:  deleteWith,
 		summary:     "Error Deleting GCP Cloud Connect Connection",
-		detail:      "Could not disconnect GCP Cloud Connect connection",
-		errorDetail: func(err error) string {
-			return apiErrorDetail("Could not disconnect GCP Cloud Connect connection "+id, err)
-		},
+		detail:      "Could not disconnect GCP Cloud Connect connection " + id,
 	})...)
 }
 

@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -761,6 +762,21 @@ func TestCloudconnectV2GcpConnectionUpdate_RetriesABusyConnectionWithTheSameEtag
 			t.Errorf("If-Match = %v, want %v", ifMatch, want)
 		}
 	})
+}
+
+func TestCloudconnectV2GcpConnectionDelete_Canceled(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	state := gcpConnectionTestState(t, `"1.current"`)
+	resp := &resource.DeleteResponse{State: state}
+	r := &cloudconnectV2GcpConnectionResource{}
+	r.Delete(ctx, resource.DeleteRequest{State: state}, resp)
+
+	errs := resp.Diagnostics.Errors()
+	const want = "Could not disconnect GCP Cloud Connect connection google-cloud-100000000000000000001: context canceled"
+	if len(errs) != 1 || errs[0].Detail() != want {
+		t.Fatalf("errors = %v, want one error with detail %q", errs, want)
+	}
 }
 
 func TestCloudconnectV2GcpConnectionDelete_RetriesABusyConnection(t *testing.T) {

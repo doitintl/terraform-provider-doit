@@ -21,7 +21,14 @@ type etagDelete struct {
 	deleteWith  func(ifMatch string) (etagDeleteResponse, error)
 	summary     string
 	detail      string
-	errorDetail func(error) string // optional override for API errors
+	errorDetail func(error) string // optional override for DELETE errors and cancellation
+}
+
+func (op etagDelete) formatError(err error) string {
+	if op.errorDetail != nil {
+		return op.errorDetail(err)
+	}
+	return apiErrorDetail(op.detail, err)
 }
 
 // deleteWithETagRetry retries a stale If-Match once. Pass an empty etag to
@@ -31,7 +38,7 @@ func deleteWithETagRetry(ctx context.Context, id, etag string, op etagDelete) di
 	var diags diag.Diagnostics
 	for attempt := 0; ; attempt++ {
 		if err := ctx.Err(); err != nil {
-			diags.AddError(op.summary, apiErrorDetail(op.detail, err))
+			diags.AddError(op.summary, op.formatError(err))
 			return diags
 		}
 		if etag == "" || attempt > 0 {
@@ -40,16 +47,16 @@ func deleteWithETagRetry(ctx context.Context, id, etag string, op etagDelete) di
 			if d.HasError() || !found {
 				return diags
 			}
+			if current == "" {
+				diags.AddError(op.summary, op.detail+": received an empty ETag")
+				return diags
+			}
 			etag = current
 		}
 
 		resp, err := op.deleteWith(etag)
 		if err != nil {
-			if op.errorDetail != nil {
-				diags.AddError(op.summary, op.errorDetail(err))
-			} else {
-				diags.AddError(op.summary, apiErrorDetail(op.detail, err))
-			}
+			diags.AddError(op.summary, op.formatError(err))
 			return diags
 		}
 		if resp.status == http.StatusPreconditionFailed && attempt == 0 {

@@ -14,17 +14,19 @@ func TestDeleteWithETagRetry(t *testing.T) {
 	for _, tt := range []struct {
 		name      string
 		initial   string
-		fetch     []string // empty means gone, "error" means GET failed
+		fetch     []string // "gone" means 404, "error" means GET failed
 		status    []int    // zero means the DELETE call failed
 		wantCalls string
 		wantError string
 	}{
 		{"stored", "old", nil, []int{200}, "DELETE:old", ""},
 		{"missing", "", []string{"fresh"}, []int{204}, "GET DELETE:fresh", ""},
-		{"already gone", "", []string{""}, nil, "GET", ""},
+		{"already gone", "", []string{"gone"}, nil, "GET", ""},
+		{"empty ETag", "", []string{""}, nil, "GET", "empty ETag"},
 		{"gone on delete", "old", nil, []int{404}, "DELETE:old", ""},
 		{"stale", "old", []string{"new"}, []int{412, 204}, "DELETE:old GET DELETE:new", ""},
-		{"gone on refresh", "old", []string{""}, []int{412}, "DELETE:old GET", ""},
+		{"gone on refresh", "old", []string{"gone"}, []int{412}, "DELETE:old GET", ""},
+		{"empty ETag on refresh", "old", []string{""}, []int{412}, "DELETE:old GET", "empty ETag"},
 		{"gone on retry", "old", []string{"new"}, []int{412, 404}, "DELETE:old GET DELETE:new", ""},
 		{"stale twice", "", []string{"one", "two"}, []int{412, 412}, "GET DELETE:one GET DELETE:two", "status: 412, body: refused"},
 		{"unexpected status", "old", nil, []int{425}, "DELETE:old", "status: 425, body: refused"},
@@ -50,7 +52,10 @@ func TestDeleteWithETagRetry(t *testing.T) {
 					if tag == "error" {
 						return "", false, diag.Diagnostics{diag.NewErrorDiagnostic("Lookup", "lookup failed")}
 					}
-					return tag, tag != "", nil
+					if tag == "gone" {
+						return "", false, nil
+					}
+					return tag, true, nil
 				},
 				deleteWith: func(tag string) (etagDeleteResponse, error) {
 					calls = append(calls, "DELETE:"+tag)
@@ -79,22 +84,34 @@ func TestDeleteWithETagRetry(t *testing.T) {
 
 func TestDeleteWithETagRetryCanceled(t *testing.T) {
 	t.Parallel()
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	d := deleteWithETagRetry(ctx, "id", "old", etagDelete{
-		summary: "Error Deleting Connection",
-		detail:  "Could not delete connection",
-		currentEtag: func(context.Context, string) (string, bool, diag.Diagnostics) {
-			t.Fatal("refetched after cancellation")
-			return "", false, nil
-		},
-		deleteWith: func(string) (etagDeleteResponse, error) {
-			cancel()
-			return etagDeleteResponse{status: 412}, nil
-		},
-	})
-	if d.ErrorsCount() != 1 || !strings.Contains(d.Errors()[0].Detail(), context.Canceled.Error()) {
-		t.Errorf("expected cancellation, got %v", d)
+	for _, tt := range []struct {
+		name   string
+		format func(error) string
+		want   string
+	}{
+		{"default", nil, "Could not delete connection: context canceled"},
+		{"custom", func(err error) string { return "Connection abc: " + err.Error() }, "Connection abc: context canceled"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			d := deleteWithETagRetry(ctx, "id", "old", etagDelete{
+				summary:     "Error Deleting Connection",
+				detail:      "Could not delete connection",
+				errorDetail: tt.format,
+				currentEtag: func(context.Context, string) (string, bool, diag.Diagnostics) {
+					t.Fatal("refetched after cancellation")
+					return "", false, nil
+				},
+				deleteWith: func(string) (etagDeleteResponse, error) {
+					cancel()
+					return etagDeleteResponse{status: 412}, nil
+				},
+			})
+			if d.ErrorsCount() != 1 || d.Errors()[0].Detail() != tt.want {
+				t.Errorf("diagnostics = %v, want %q", d, tt.want)
+			}
+		})
 	}
 }
 

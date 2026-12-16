@@ -444,7 +444,7 @@ func (r *cloudconnectV2AwsAccountResource) currentEtag(ctx context.Context, id s
 				id, getResp.StatusCode(), string(getResp.Body)))
 		return "", false, diags
 	}
-	if getResp.JSON200 == nil || getResp.JSON200.Etag == nil {
+	if getResp.JSON200 == nil || getResp.JSON200.Etag == nil || *getResp.JSON200.Etag == "" {
 		diags.AddError("Error Deleting Cloud Connect AWS Account",
 			"Received no ETag for AWS account connection "+id)
 		return "", false, diags
