@@ -306,12 +306,7 @@ func mapStatsImport(
 	}
 
 	// Map synced_at timestamp.
-	var syncedAt types.String
-	if importState.SyncedAt != nil {
-		syncedAt = types.StringValue(importState.SyncedAt.Format(time.RFC3339Nano))
-	} else {
-		syncedAt = types.StringNull()
-	}
+	syncedAt := apiTimePointer(importState.SyncedAt)
 
 	return datasource_cloud_diagrams_stats.NewImportValue(
 		datasource_cloud_diagrams_stats.ImportValue{}.AttributeTypes(ctx),

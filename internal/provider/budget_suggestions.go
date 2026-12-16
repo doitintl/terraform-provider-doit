@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"time"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_budget_suggestions"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
@@ -52,10 +51,7 @@ func budgetSuggestionItemAttrs(ctx context.Context, item models.BudgetSuggestion
 	scopeChips, d := mapBudgetSuggestionScopeChips(ctx, item.ScopeChips)
 	diags.Append(d...)
 
-	generatedTime := types.StringNull()
-	if item.GeneratedTime != nil {
-		generatedTime = types.StringValue(item.GeneratedTime.UTC().Format(time.RFC3339Nano))
-	}
+	generatedTime := timePointerToString(item.GeneratedTime)
 
 	confidence := types.StringNull()
 	if item.Confidence != nil {
@@ -108,7 +104,7 @@ func mapBudgetSuggestionScopeChips(ctx context.Context, chips *[]models.BudgetSu
 
 	vals := make([]attr.Value, 0, len(*chips))
 	for _, chip := range *chips {
-		values, d := types.ListValueFrom(ctx, types.StringType, sliceFromPointer(chip.Values))
+		values, d := mapStringList(ctx, chip.Values)
 		diags.Append(d...)
 
 		chipVal, d := datasource_budget_suggestions.NewScopeChipsValue(

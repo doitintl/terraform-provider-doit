@@ -48,12 +48,7 @@ func (r *labelResource) populateState(ctx context.Context, state *labelResourceM
 
 // mapLabelToModel maps the API response to the Terraform model.
 func mapLabelToModel(resp *models.LabelListItem, state *labelResourceModel) {
-	mapLabelToModelFor(resp, state, func(t *time.Time) types.String {
-		if t == nil {
-			return types.StringNull()
-		}
-		return types.StringValue(t.Format(time.RFC3339Nano))
-	})
+	mapLabelToModelFor(resp, state, apiTimePointer)
 }
 
 func mapLabelToModelFor(resp *models.LabelListItem, state *labelResourceModel, formatTime func(*time.Time) types.String) {

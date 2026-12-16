@@ -343,53 +343,25 @@ func (r *billingV2AzureSubscriptionResource) Delete(ctx context.Context, req res
 	defer cancel()
 
 	id := state.Id.ValueString()
-	etag := state.Etag.ValueString()
-	if etag == "" {
-		current, found, diags := r.currentEtag(ctx, id)
-		resp.Diagnostics.Append(diags...)
-		if resp.Diagnostics.HasError() || !found {
-			return
-		}
-		etag = current
-	}
-
 	// Deleting removes DoiT's connection only. Each request gets a new
 	// Idempotency-Key.
-	deleteWith := func(ifMatch string) (*modelsv2.DeleteAzureBillingSubscriptionResp, error) {
-		return r.client.DeleteAzureBillingSubscriptionWithResponse(ctx, id, &modelsv2.DeleteAzureBillingSubscriptionParams{
+	deleteWith := func(ifMatch string) (etagDeleteResponse, error) {
+		deleteResp, err := r.client.DeleteAzureBillingSubscriptionWithResponse(ctx, id, &modelsv2.DeleteAzureBillingSubscriptionParams{
 			IfMatch:        ifMatch,
 			IdempotencyKey: newIdempotencyKey(),
 		})
-	}
-	deleteResp, err := deleteWith(etag)
-	if err != nil {
-		resp.Diagnostics.AddError("Error Deleting Azure Billing Subscription",
-			apiErrorDetail("Could not disconnect the Azure billing connection of subscription "+id, err))
-		return
-	}
-
-	// A stale ETag (the connection changed since the last refresh): the
-	// resource is being destroyed either way, so retry once with the current
-	// one.
-	if deleteResp.StatusCode() == 412 {
-		current, found, diags := r.currentEtag(ctx, id)
-		resp.Diagnostics.Append(diags...)
-		if resp.Diagnostics.HasError() || !found {
-			return
-		}
-		deleteResp, err = deleteWith(current)
 		if err != nil {
-			resp.Diagnostics.AddError("Error Deleting Azure Billing Subscription",
-				apiErrorDetail("Could not disconnect the Azure billing connection of subscription "+id, err))
-			return
+			return etagDeleteResponse{}, err
 		}
+		return etagDeleteResponse{status: deleteResp.StatusCode(), body: deleteResp.Body}, nil
 	}
 
-	if deleteResp.StatusCode() != 200 && deleteResp.StatusCode() != 204 && deleteResp.StatusCode() != 404 {
-		resp.Diagnostics.AddError("Error Deleting Azure Billing Subscription",
-			fmt.Sprintf("Could not disconnect the Azure billing connection of subscription %s, status: %d, body: %s",
-				id, deleteResp.StatusCode(), string(deleteResp.Body)))
-	}
+	resp.Diagnostics.Append(deleteWithETagRetry(ctx, id, state.Etag.ValueString(), etagDelete{
+		currentEtag: r.currentEtag,
+		deleteWith:  deleteWith,
+		summary:     "Error Deleting Azure Billing Subscription",
+		detail:      "Could not disconnect the Azure billing connection of subscription " + id,
+	})...)
 }
 
 // currentEtag fetches the connection's current ETag. found is false when the

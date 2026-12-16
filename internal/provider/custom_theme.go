@@ -4,7 +4,6 @@ package provider
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_custom_theme"
@@ -54,17 +53,8 @@ func mapCustomThemeToModel(ctx context.Context, resp *models.CustomTheme, state 
 	state.Name = types.StringValue(resp.Name)
 	state.PrimaryColor = types.StringValue(resp.PrimaryColor)
 
-	if resp.CreateTime != nil {
-		state.CreateTime = types.StringValue(resp.CreateTime.Format(time.RFC3339Nano))
-	} else {
-		state.CreateTime = types.StringNull()
-	}
-
-	if resp.UpdateTime != nil {
-		state.UpdateTime = types.StringValue(resp.UpdateTime.Format(time.RFC3339Nano))
-	} else {
-		state.UpdateTime = types.StringNull()
-	}
+	state.CreateTime = apiTimePointer(resp.CreateTime)
+	state.UpdateTime = apiTimePointer(resp.UpdateTime)
 
 	// Map colors nested object
 	colorsVal, colorsDiags := colorsToModel(ctx, resp.Colors)
@@ -142,20 +132,9 @@ func (plan *customThemeResourceModel) toUpdateRequest(ctx context.Context) (mode
 func colorsToModel(ctx context.Context, tc models.ThemeColors) (resource_custom_theme.ColorsValue, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
-	// Convert []HexColor → []attr.Value
-	lightVals := make([]attr.Value, len(tc.Light))
-	for i, c := range tc.Light {
-		lightVals[i] = types.StringValue(c)
-	}
-
-	darkVals := make([]attr.Value, len(tc.Dark))
-	for i, c := range tc.Dark {
-		darkVals[i] = types.StringValue(c)
-	}
-
-	lightList, lightDiags := types.ListValue(types.StringType, lightVals)
+	lightList, lightDiags := mapStringSlice(ctx, tc.Light)
 	diags.Append(lightDiags...)
-	darkList, darkDiags := types.ListValue(types.StringType, darkVals)
+	darkList, darkDiags := mapStringSlice(ctx, tc.Dark)
 	diags.Append(darkDiags...)
 
 	if diags.HasError() {

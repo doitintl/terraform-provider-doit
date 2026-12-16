@@ -255,11 +255,7 @@ func mapCloudconnectV2AwsFeatureVerification(ctx context.Context, apiVerificatio
 	checks := make([]attr.Value, 0)
 	if apiVerification.Checks != nil {
 		for _, c := range *apiVerification.Checks {
-			missing := []string{}
-			if c.MissingPermissions != nil {
-				missing = *c.MissingPermissions
-			}
-			missingList, d := types.ListValueFrom(ctx, types.StringType, missing)
+			missingList, d := mapStringList(ctx, c.MissingPermissions)
 			diags.Append(d...)
 			if d.HasError() {
 				return resource_cloudconnect_v2_aws_account.NewFeatureVerificationValueNull(), diags

@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"fmt"
-	"time"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloud_diagrams_node_activities"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
@@ -172,7 +171,7 @@ func mapNodeActivitiesToState(
 				"activity":    types.StringValue(string(a.Activity)),
 				"metadata":    mapFreeformJSON(a.Metadata),
 				"statussheet": types.StringValue(a.Statussheet),
-				"timestamp":   types.StringValue(a.Timestamp.Format(time.RFC3339Nano)),
+				"timestamp":   apiTimestamp(a.Timestamp),
 				"user":        types.StringValue(a.User),
 			},
 		)

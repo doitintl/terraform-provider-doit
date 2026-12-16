@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"time"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_composer_recipe_results"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
@@ -150,12 +149,7 @@ func mapComposerRecipeResultsItemsList(ctx context.Context, items []models.Compo
 
 	vals := make([]datasource_composer_recipe_results.ItemsValue, 0, len(items))
 	for _, item := range items {
-		var resolvedTime types.String
-		if item.ResolvedTime != nil {
-			resolvedTime = types.StringValue(item.ResolvedTime.UTC().Format(time.RFC3339Nano))
-		} else {
-			resolvedTime = types.StringNull()
-		}
+		resolvedTime := timePointerToString(item.ResolvedTime)
 
 		var tagsMap types.Map
 		if tags := nullableToPointer(item.Tags); tags != nil {
@@ -177,7 +171,7 @@ func mapComposerRecipeResultsItemsList(ctx context.Context, items []models.Compo
 				"cost_estimation_potential_increased_commitments_required": float64DecimalPointer(item.CostEstimationPotentialIncreasedCommitmentsRequired),
 				"cost_estimation_potential_increased_costs":                float64DecimalPointer(item.CostEstimationPotentialIncreasedCosts),
 				"cost_estimation_potential_savings":                        float64DecimalPointer(item.CostEstimationPotentialSavings),
-				"detection_time":                                           types.StringValue(item.DetectionTime.UTC().Format(time.RFC3339Nano)),
+				"detection_time":                                           apiTimestamp(item.DetectionTime.UTC()),
 				"first_flow_id":                                            types.StringPointerValue(item.FirstFlowId),
 				"id":                                                       types.Int64Value(item.Id),
 				"is_active":                                                types.BoolValue(item.IsActive),

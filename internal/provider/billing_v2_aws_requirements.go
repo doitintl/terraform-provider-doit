@@ -42,7 +42,7 @@ func mapBillingV2AwsRequirementsToModel(ctx context.Context, apiResp *modelsv2.A
 	diags.Append(d...)
 	data.Export, d = mapBillingV2AwsRequirementsExport(ctx, apiResp.Export)
 	diags.Append(d...)
-	data.Prerequisites, d = mapStringList(ctx, &apiResp.Prerequisites)
+	data.Prerequisites, d = mapStringSlice(ctx, apiResp.Prerequisites)
 	diags.Append(d...)
 
 	return diags
@@ -103,9 +103,9 @@ func mapBillingV2AwsRequirementsDataExport(ctx context.Context, e *modelsv2.AwsB
 			})
 		})
 	diags.Append(d...)
-	columns, d := mapStringList(ctx, &e.RequiredColumns)
+	columns, d := mapStringSlice(ctx, e.RequiredColumns)
 	diags.Append(d...)
-	recommendedColumns, d := mapStringList(ctx, &e.RecommendedColumns)
+	recommendedColumns, d := mapStringSlice(ctx, e.RecommendedColumns)
 	diags.Append(d...)
 	tableConfigurations, d := mapCloudconnectV2RequirementsStringMap(ctx, &e.TableConfigurations)
 	diags.Append(d...)

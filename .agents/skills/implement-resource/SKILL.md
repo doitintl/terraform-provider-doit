@@ -101,47 +101,41 @@ make docs
 
 ### Timestamp Preservation
 
-When the user provides a timestamp like `2024-01-15T00:00:00-05:00` but the API returns UTC (`2024-01-15T05:00:00Z`), check semantic equality before overwriting:
+Use the helpers in `time_helpers.go` when the API can return a configured timestamp with a different offset or fractional precision. They keep the prior string when it represents the same instant, including trailing fractional zeros. A missing API timestamp maps to null.
 
 ```go
-existingTime, err := time.Parse(time.RFC3339, state.Timestamp.ValueString())
-if err == nil && existingTime.Equal(resp.Timestamp) {
-    // Keep existing string to avoid diffs
-} else {
-    state.Timestamp = types.StringValue(resp.Timestamp.UTC().Format(time.RFC3339Nano))
-}
+state.Timestamp = preserveRFC3339Timestamp(state.Timestamp, resp.Timestamp.UTC())
+state.Start = preserveRFC3339TimestampPointer(state.Start, resp.Start)
+state.End = preserveRFC3339TimestampNullable(state.End, resp.End)
 ```
 
-Format with `time.RFC3339Nano`, not `time.RFC3339`: the latter drops fractional seconds, so a timestamp the API returns as `…00.123Z` reads back as `…00Z` and drifts (`annotation.go` is the reference). `RFC3339Nano` trims trailing zeros but keeps every non-zero digit.
+The fallback uses `time.RFC3339Nano` and keeps the supplied offset. The pointer and nullable helpers keep the API offset too. If an optional field needs a UTC fallback, convert a nullable value with `nullableToPointer` first. Return `types.StringNull()` for a nil pointer. Otherwise call `preserveRFC3339Timestamp(prior, t.UTC())`.
+
+For computed timestamps, use `apiTimestamp`, `apiTimePointer` or `apiTimeNullable` to retain the API offset. Use `timePointerToString` or `nullableTimeToString` for UTC. Preserve field-specific rules such as report forecast UTC dates and whole-second token timestamps.
 
 ### List Attribute Mapping
 
-Terraform distinguishes `[]` (empty list) from `null` (no value). For user-configurable list attributes, **always return an empty list** when the API returns nil:
+Terraform distinguishes an empty list from null. For fields that expose an omitted API array as `[]`, use the string-list helpers in `mapping_helpers.go`. Both preserve order, duplicates and empty strings.
 
 ```go
-if resp.Rules != nil && len(*resp.Rules) > 0 {
-    // Map the list
-} else {
-    // Return empty list — never types.ListNull() for user-configurable attrs
-    state.Rules, d = types.ListValueFrom(ctx, elemType, []MyValueType{})
-    diags.Append(d...)
-}
+var d diag.Diagnostics
+state.Labels, d = mapStringList(ctx, resp.Labels) // *[]string
+diags.Append(d...)
+state.Permissions, d = mapStringSlice(ctx, resp.Permissions) // []string
+diags.Append(d...)
 ```
 
-> **Linter:** `listnullread` — flags `types.ListNull()` in Read paths for user-configurable lists.
+Keep field-specific transformations such as sentinel restoration before conversion. Where absence has a distinct meaning, handle it explicitly, as in allocation extraction providers. [Clearable lists](#clearable-list-attributes) normally read back as `[]`.
 
-> **Exception — Clearable lists (Category A):** Lists with the `useNullForUnknownListWhenConfigNull()` modifier use a **state-aware Read path** that preserves null when the prior state was null. See [Clearable List Attributes](#clearable-list-attributes) below.
+> **Linter:** `listnullread` flags `types.ListNull()` in Read paths for user-configurable lists.
 
 ### Type-Safe Empty Lists
 
-Use the specific generated type instead of `[]attr.Value{}` for type safety:
+For object lists, use the generated element type.
 
 ```go
-// GOOD — type-safe
 emptyScopes, d := types.ListValueFrom(ctx, scopeType, []resource_report.ScopesValue{})
-
-// OK but less safe — for primitive types
-emptyStrings, d := types.ListValueFrom(ctx, types.StringType, []attr.Value{})
+diags.Append(d...)
 ```
 
 ### API Default Echo Preservation
@@ -238,34 +232,24 @@ The overlay resolves Unknown to the API response (which `mapXxxToModel` maps to 
 
 **Read — standard empty-list mapping**
 
-The standard Read path that maps nil API responses to `[]` works correctly:
-
-```go
-// In mapXxxToModel:
-if resp.Labels != nil && len(*resp.Labels) > 0 {
-    state.Labels, d = types.ListValueFrom(ctx, types.StringType, labels)
-} else {
-    state.Labels, d = types.ListValueFrom(ctx, types.StringType, []string{})
-}
-```
-
-No state-aware `IsNull()` checks are needed — `[]` from Read matches `[]` from the modifier.
+Use `mapStringList(ctx, resp.Labels)` as in [List Attribute Mapping](#list-attribute-mapping). A missing array maps to the empty list proposed by the modifier.
 
 **Update request — send empty list to clear**
 
-The API treats an omitted field as "no change", so clearing must send an explicit empty list:
+`stringListPointer` omits null or unknown attributes and sends an explicit empty array for a known empty list. Use it for optional request arrays. When the endpoint also treats a null plan value as a request to clear, handle that case explicitly.
 
 ```go
-// In toUpdateRequest:
-if plan.Labels.IsNull() || (plan.Labels.IsKnown() && len(plan.Labels.Elements()) == 0) {
-    emptyLabels := []string{}
-    req.Labels = &emptyLabels
-} else if !plan.Labels.IsUnknown() {
-    var labels []string
-    diags.Append(plan.Labels.ElementsAs(ctx, &labels, false)...)
-    req.Labels = &labels
+// In toUpdateRequest for a clearable *[]string field
+if plan.Permissions.IsNull() {
+    req.Permissions = &[]string{}
+} else {
+    var d diag.Diagnostics
+    req.Permissions, d = stringListPointer(ctx, plan.Permissions)
+    diags.Append(d...)
 }
 ```
+
+For nullable request arrays, wrap the result with `pointerToNullable`. Keep required arrays and fields with custom element conversions on their own request paths.
 
 | Scenario                   | Modifier proposes | Overlay produces    | Read produces | Stable? |
 | -------------------------- | ----------------- | ------------------- | ------------- | ------- |

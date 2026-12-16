@@ -390,16 +390,6 @@ func (r *cloudconnectV2AwsAccountResource) Delete(ctx context.Context, req resou
 	defer cancel()
 
 	id := state.Id.ValueString()
-	etag := state.Etag.ValueString()
-	if etag == "" {
-		current, found, diags := r.currentEtag(ctx, id)
-		resp.Diagnostics.Append(diags...)
-		if resp.Diagnostics.HasError() || !found {
-			return
-		}
-		etag = current
-	}
-
 	// Deleting removes DoiT's connection and the registrations DoiT made for
 	// its features (such as S3 bucket notifications). The IAM role stays.
 	//
@@ -411,7 +401,7 @@ func (r *cloudconnectV2AwsAccountResource) Delete(ctx context.Context, req resou
 	// need a new ETag, and a cleanup that cannot succeed (a removed IAM role)
 	// would hold the delete until its timeout. The next destroy retries it
 	// through the 412 path below.
-	deleteWith := func(ifMatch string) (*modelsv2.DeleteAwsCloudConnectAccountResp, error) {
+	deleteWith := func(ifMatch string) (etagDeleteResponse, error) {
 		var deleteResp *modelsv2.DeleteAwsCloudConnectAccountResp
 		err := retryOnProblemCodes(ctx, []string{problemCodeConnectionBusy}, func(idempotencyKey string) error {
 			var err error
@@ -422,37 +412,18 @@ func (r *cloudconnectV2AwsAccountResource) Delete(ctx context.Context, req resou
 			})
 			return err
 		})
-		return deleteResp, err
-	}
-	deleteResp, err := deleteWith(etag)
-	if err != nil {
-		resp.Diagnostics.AddError("Error Deleting Cloud Connect AWS Account",
-			apiErrorDetail("Could not delete AWS account connection "+id, err))
-		return
-	}
-
-	// A stale ETag (the connection changed since the last refresh): the
-	// resource is being destroyed either way, so retry once with the current
-	// one (deleteWith uses a new key: the request changed).
-	if deleteResp.StatusCode() == 412 {
-		current, found, diags := r.currentEtag(ctx, id)
-		resp.Diagnostics.Append(diags...)
-		if resp.Diagnostics.HasError() || !found {
-			return
-		}
-		deleteResp, err = deleteWith(current)
 		if err != nil {
-			resp.Diagnostics.AddError("Error Deleting Cloud Connect AWS Account",
-				apiErrorDetail("Could not delete AWS account connection "+id, err))
-			return
+			return etagDeleteResponse{}, err
 		}
+		return etagDeleteResponse{status: deleteResp.StatusCode(), body: deleteResp.Body}, nil
 	}
 
-	if deleteResp.StatusCode() != 200 && deleteResp.StatusCode() != 204 && deleteResp.StatusCode() != 404 {
-		resp.Diagnostics.AddError("Error Deleting Cloud Connect AWS Account",
-			fmt.Sprintf("Could not delete AWS account connection %s, status: %d, body: %s",
-				id, deleteResp.StatusCode(), string(deleteResp.Body)))
-	}
+	resp.Diagnostics.Append(deleteWithETagRetry(ctx, id, state.Etag.ValueString(), etagDelete{
+		currentEtag: r.currentEtag,
+		deleteWith:  deleteWith,
+		summary:     "Error Deleting Cloud Connect AWS Account",
+		detail:      "Could not delete AWS account connection " + id,
+	})...)
 }
 
 // currentEtag fetches the connection's current ETag. found is false when the
@@ -473,7 +444,7 @@ func (r *cloudconnectV2AwsAccountResource) currentEtag(ctx context.Context, id s
 				id, getResp.StatusCode(), string(getResp.Body)))
 		return "", false, diags
 	}
-	if getResp.JSON200 == nil || getResp.JSON200.Etag == nil {
+	if getResp.JSON200 == nil || getResp.JSON200.Etag == nil || *getResp.JSON200.Etag == "" {
 		diags.AddError("Error Deleting Cloud Connect AWS Account",
 			"Received no ETag for AWS account connection "+id)
 		return "", false, diags

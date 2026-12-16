@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"time"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_ps4c_gcp_billing_account"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_ps4c_gcp_billing_accounts"
@@ -50,10 +49,7 @@ func mapGcpAccountOnboardingStatus(ctx context.Context, status *[]models.GcpOnbo
 
 	return buildObjectList(elemType, attrTypes, len(entries),
 		func(i int) (map[string]attr.Value, diag.Diagnostics) {
-			startedAt := types.StringNull()
-			if t := nullableToPointer(entries[i].OnboardingStartedAt); t != nil {
-				startedAt = types.StringValue(t.UTC().Format(time.RFC3339Nano))
-			}
+			startedAt := nullableTimeToString(entries[i].OnboardingStartedAt)
 
 			return map[string]attr.Value{
 				"onboarding_started_at": startedAt,

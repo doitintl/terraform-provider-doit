@@ -118,7 +118,7 @@ func mapBillingV2AzureSubscriptionToModel(apiResp *modelsv2.AzureBillingSubscrip
 	state.FocusDirectory = types.StringPointerValue(nullableToPointer(apiResp.FocusDirectory))
 	state.AmortizedCostEnabled = types.BoolPointerValue(apiResp.AmortizedCostEnabled)
 	state.IsBillingIngested = types.BoolPointerValue(apiResp.IsBillingIngested)
-	state.CreateTime = timePointerToString(nullableToPointer(apiResp.CreateTime))
+	state.CreateTime = nullableTimeToString(apiResp.CreateTime)
 }
 
 // billingV2AzureSubscriptionTerraformValue maps a connection with the

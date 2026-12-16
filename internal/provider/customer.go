@@ -116,7 +116,7 @@ func mapCustomerToModel(ctx context.Context, customer *models.Customer, state *c
 				emails = append(emails, string(email))
 			}
 		}
-		emailsVal, d := mapStringList(ctx, &emails)
+		emailsVal, d := mapStringSlice(ctx, emails)
 		diags.Append(d...)
 
 		contactVal, d := resource_customer.NewContactValue(resource_customer.ContactValue{}.AttributeTypes(ctx), map[string]attr.Value{
@@ -215,12 +215,9 @@ func (plan *customerResourceModel) toUpdateRequest(ctx context.Context, config *
 
 		// allowed_invite_domains: Category A — send planned list (including empty slice when cleared)
 		if !plan.Settings.AllowedInviteDomains.IsNull() && !plan.Settings.AllowedInviteDomains.IsUnknown() {
-			var domains []string
-			diags.Append(plan.Settings.AllowedInviteDomains.ElementsAs(ctx, &domains, false)...)
-			if domains == nil {
-				domains = []string{}
-			}
-			settings.AllowedInviteDomains = &domains
+			domains, d := stringListPointer(ctx, plan.Settings.AllowedInviteDomains)
+			diags.Append(d...)
+			settings.AllowedInviteDomains = domains
 			hasSettings = true
 		} else if config == nil || config.Settings.IsNull() || config.Settings.AllowedInviteDomains.IsNull() {
 			domains := []string{}

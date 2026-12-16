@@ -4,7 +4,6 @@ package provider
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_service_account"
@@ -62,28 +61,10 @@ func mapServiceAccountToModel(ctx context.Context, resp *models.ServiceAccount, 
 	state.CreatedByUserId = types.StringPointerValue(nullableToPointer(resp.CreatedByUserId))
 	state.Etag = types.StringPointerValue(nullableToPointer(resp.Etag))
 
-	if t := nullableToPointer(resp.CreateTime); t != nil {
-		state.CreateTime = types.StringValue(t.Format(time.RFC3339Nano))
-	} else {
-		state.CreateTime = types.StringNull()
-	}
+	state.CreateTime = apiTimeNullable(resp.CreateTime)
+	state.UpdateTime = apiTimeNullable(resp.UpdateTime)
 
-	if t := nullableToPointer(resp.UpdateTime); t != nil {
-		state.UpdateTime = types.StringValue(t.Format(time.RFC3339Nano))
-	} else {
-		state.UpdateTime = types.StringNull()
-	}
-
-	if len(resp.Permissions) > 0 {
-		listVal, listDiags := types.ListValueFrom(ctx, types.StringType, resp.Permissions)
-		diags.Append(listDiags...)
-		state.Permissions = listVal
-	} else {
-		listVal, listDiags := types.ListValueFrom(ctx, types.StringType, []string{})
-		diags.Append(listDiags...)
-		state.Permissions = listVal
-	}
-
+	state.Permissions, diags = mapStringSlice(ctx, resp.Permissions)
 	return diags
 }
 
@@ -146,15 +127,7 @@ func (plan *serviceAccountResourceModel) toCreateRequest(ctx context.Context) (m
 		req.Description = new(plan.Description.ValueString())
 	}
 
-	if !plan.Permissions.IsUnknown() && !plan.Permissions.IsNull() {
-		var perms []string
-		diags.Append(plan.Permissions.ElementsAs(ctx, &perms, false)...)
-		if diags.HasError() {
-			return req, diags
-		}
-		req.Permissions = &perms
-	}
-
+	req.Permissions, diags = stringListPointer(ctx, plan.Permissions)
 	return req, diags
 }
 
@@ -178,19 +151,13 @@ func (plan *serviceAccountResourceModel) toUpdateRequest(ctx context.Context) (m
 
 	// permissions: Category A clearable list.
 	// Upstream API: "permissions replaces the whole list, and [] removes every permission."
-	if !plan.Permissions.IsUnknown() {
-		if plan.Permissions.IsNull() || len(plan.Permissions.Elements()) == 0 {
-			req.Permissions = valueToNullable([]string{})
-		} else {
-			var perms []string
-			diags.Append(plan.Permissions.ElementsAs(ctx, &perms, false)...)
-			if diags.HasError() {
-				return req, diags
-			}
-			req.Permissions = valueToNullable(perms)
-		}
+	if plan.Permissions.IsNull() {
+		req.Permissions = valueToNullable([]string{})
+	} else {
+		perms, d := stringListPointer(ctx, plan.Permissions)
+		diags.Append(d...)
+		req.Permissions = pointerToNullable(perms)
 	}
-
 	return req, diags
 }
 

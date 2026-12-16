@@ -59,16 +59,7 @@ func mapRoleToModel(ctx context.Context, resp *models.Role, state *roleResourceM
 	state.Customer = types.StringValue(resp.Customer)
 	state.ChildTenantEligible = types.BoolValue(resp.ChildTenantEligible)
 
-	if len(resp.Permissions) > 0 {
-		listVal, listDiags := types.ListValueFrom(ctx, types.StringType, resp.Permissions)
-		diags.Append(listDiags...)
-		state.Permissions = listVal
-	} else {
-		listVal, listDiags := types.ListValueFrom(ctx, types.StringType, []string{})
-		diags.Append(listDiags...)
-		state.Permissions = listVal
-	}
-
+	state.Permissions, diags = mapStringSlice(ctx, resp.Permissions)
 	return diags
 }
 
@@ -121,15 +112,7 @@ func (plan *roleResourceModel) toCreateRequest(ctx context.Context) (models.Crea
 		req.Description = new(plan.Description.ValueString())
 	}
 
-	if !plan.Permissions.IsUnknown() && !plan.Permissions.IsNull() {
-		var perms []string
-		diags.Append(plan.Permissions.ElementsAs(ctx, &perms, false)...)
-		if diags.HasError() {
-			return req, diags
-		}
-		req.Permissions = &perms
-	}
-
+	req.Permissions, diags = stringListPointer(ctx, plan.Permissions)
 	return req, diags
 }
 
@@ -150,17 +133,11 @@ func (plan *roleResourceModel) toUpdateRequest(ctx context.Context) (models.Upda
 
 	// permissions: Category A clearable list.
 	// Upstream API: "An empty array clears all permissions; omission leaves them unchanged."
-	if !plan.Permissions.IsUnknown() {
-		perms := []string{}
-		if !plan.Permissions.IsNull() {
-			diags.Append(plan.Permissions.ElementsAs(ctx, &perms, false)...)
-			if diags.HasError() {
-				return req, diags
-			}
-		}
-		req.Permissions = &perms
+	if plan.Permissions.IsNull() {
+		req.Permissions = &[]string{}
+	} else {
+		req.Permissions, diags = stringListPointer(ctx, plan.Permissions)
 	}
-
 	return req, diags
 }
 

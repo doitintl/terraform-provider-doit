@@ -3,7 +3,6 @@ package provider
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_custom_metric"
@@ -85,14 +84,8 @@ func mapCustomMetricToModel(ctx context.Context, resp *models.CustomMetric, stat
 		state.Owner = types.StringValue(string(*resp.Owner))
 	}
 
-	state.CreateTime = types.StringNull()
-	if resp.CreateTime != nil {
-		state.CreateTime = types.StringValue(resp.CreateTime.Format(time.RFC3339Nano))
-	}
-	state.UpdateTime = types.StringNull()
-	if resp.UpdateTime != nil {
-		state.UpdateTime = types.StringValue(resp.UpdateTime.Format(time.RFC3339Nano))
-	}
+	state.CreateTime = apiTimePointer(resp.CreateTime)
+	state.UpdateTime = apiTimePointer(resp.UpdateTime)
 
 	decimals, d := buildCustomMetricDecimals(ctx, nullableToPointer(resp.Decimals))
 	diags.Append(d...)

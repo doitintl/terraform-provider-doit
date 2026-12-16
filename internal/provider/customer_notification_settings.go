@@ -216,7 +216,7 @@ func toCustomerNotificationPatchSettings(ctx context.Context, s resource_custome
 }
 
 func patchCustomerNotificationBillingProfiles(ctx context.Context, ids types.List) (models.PatchBillingProfileNotificationSettings, diag.Diagnostics) {
-	list, diags := notificationListPointer(ctx, ids)
+	list, diags := stringListPointer(ctx, ids)
 	return models.PatchBillingProfileNotificationSettings{BillingProfileIds: list}, diags
 }
 
@@ -228,11 +228,11 @@ func patchCustomerNotificationDigest(ctx context.Context, ids types.List) (model
 
 func patchCustomerNotificationInsights(ctx context.Context, v resource_customer_notification.InsightsValue) (models.PatchInsightsNotificationSettings, diag.Diagnostics) {
 	var diags diag.Diagnostics
-	pillars, d := notificationListPointer(ctx, v.Pillars)
+	pillars, d := stringListPointer(ctx, v.Pillars)
 	diags.Append(d...)
-	severities, d := notificationListPointer(ctx, v.Severities)
+	severities, d := stringListPointer(ctx, v.Severities)
 	diags.Append(d...)
-	providers, d := notificationListPointer(ctx, v.Providers)
+	providers, d := stringListPointer(ctx, v.Providers)
 	diags.Append(d...)
 	return models.PatchInsightsNotificationSettings{Pillars: pillars, Severities: severities, Providers: providers}, diags
 }

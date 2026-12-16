@@ -268,3 +268,25 @@ func TestReportModelWithStoredDataSource(t *testing.T) {
 		})
 	}
 }
+
+func TestReportUpdateDescriptionWithLabels(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name   string
+		labels types.List
+		want   string
+	}{
+		{"omitted", types.ListUnknown(types.StringType), `{"description":"two"}`},
+		{"cleared", testStrings(t), `{"description":"two","labels":[]}`},
+		{"assigned", testStrings(t, "label"), `{"description":"two","labels":["label"]}`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var plan reportResourceModel
+			plan.Description = types.StringValue("two")
+			plan.Labels = tt.labels
+			req, d := plan.toUpdateRequest(t.Context())
+			requireNoDiags(t, "update", d)
+			assertJSONEqual(t, req, tt.want)
+		})
+	}
+}

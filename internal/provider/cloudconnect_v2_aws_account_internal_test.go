@@ -5,8 +5,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
-	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -757,70 +758,132 @@ func TestCloudconnectV2AwsAccountUpdate(t *testing.T) {
 	}
 }
 
+// A busy refusal retries the same revision. Only a 412 changes If-Match.
+// Both paths must issue a fresh key for each new request.
+func TestCloudconnectV2AwsAccountDelete_BusyAndStale(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		rec := &testCCV2Server{}
+		server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			rec.record(r)
+			switch len(rec.all()) {
+			case 1, 4:
+				problemResponse(http.StatusConflict, problemCodeConnectionBusy, true)(w)
+			case 2:
+				problemResponse(http.StatusPreconditionFailed, "precondition_failed", false)(w)
+			case 3:
+				jsonResponse(http.StatusOK, testCCV2AccountJSON(`"2.new"`, `["core"]`, "null", "[]"))(w)
+			case 5:
+				w.WriteHeader(http.StatusNoContent)
+			default:
+				w.WriteHeader(http.StatusBadRequest)
+			}
+		}))
+		r := newTestCCV2Resource(t, server)
+		resp := &resource.DeleteResponse{}
+		start := time.Now()
+		r.Delete(t.Context(), resource.DeleteRequest{State: testCCV2State(t, testCCV2StoredModel(t, `"1.old"`))}, resp)
+		requireNoDiags(t, "delete", resp.Diagnostics)
+		if elapsed := time.Since(start); elapsed != 2*problemRetryInterval {
+			t.Errorf("elapsed = %v, want %v", elapsed, 2*problemRetryInterval)
+		}
+		var calls, keys []string
+		for _, req := range rec.all() {
+			calls = append(calls, req.method+req.header.Get("If-Match"))
+			if req.method == http.MethodDelete {
+				keys = append(keys, req.header.Get("Idempotency-Key"))
+			}
+		}
+		if want := []string{`DELETE"1.old"`, `DELETE"1.old"`, "GET", `DELETE"2.new"`, `DELETE"2.new"`}; !slices.Equal(calls, want) {
+			t.Errorf("calls = %v, want %v", calls, want)
+		}
+		assertDistinctKeys(t, keys, 4)
+	})
+}
+
 func TestCloudconnectV2AwsAccountDelete(t *testing.T) {
+	const stored = `"1.a"`
+	const fresh = `"5.a"`
+	const oldDelete = "DELETE " + stored
+	const newDelete = "DELETE " + fresh
+	const summary = "Error: Error Deleting Cloud Connect AWS Account"
+	account := testCCV2AccountJSON(fresh, `["core"]`, "null", "[]")
 	tests := []struct {
-		name string
-		// statuses answers the DELETE requests in order.
-		statuses    []int
-		wantDeletes int
-		wantIfMatch []string
-		wantSummary []string
+		name      string
+		initial   string // empty means null in state
+		getBody   string // empty means 404
+		deletes   []int
+		wantCalls []string
+		wantError string
 	}{
-		{"deleted", []int{http.StatusNoContent}, 1, []string{`"1.a"`}, nil},
-		{"already gone", []int{http.StatusNotFound}, 1, []string{`"1.a"`}, nil},
-		{"stale etag, retried once with the current one", []int{http.StatusPreconditionFailed, http.StatusNoContent}, 2,
-			[]string{`"1.a"`, `"5.a"`}, nil},
-		{"refused", []int{http.StatusForbidden}, 1, []string{`"1.a"`}, []string{"Error: Error Deleting Cloud Connect AWS Account"}},
+		{"deleted", stored, "", []int{204}, []string{oldDelete}, ""},
+		{"already gone", stored, "", []int{404}, []string{oldDelete}, ""},
+		{"no stored ETag", "", account, []int{204}, []string{"GET", newDelete}, ""},
+		{"gone before delete", "", "", nil, []string{"GET"}, ""},
+		{"missing ETag", "", `{}`, nil, []string{"GET"}, "Received no ETag"},
+		{"empty ETag", "", `{"etag":""}`, nil, []string{"GET"}, "Received no ETag"},
+		{"stale then gone", stored, "", []int{412}, []string{oldDelete, "GET"}, ""},
+		{"stale then empty ETag", stored, `{"etag":""}`, []int{412}, []string{oldDelete, "GET"}, "Received no ETag"},
+		{"stale then deleted", stored, account, []int{412, 204}, []string{oldDelete, "GET", newDelete}, ""},
+		{"stale twice", stored, account, []int{412, 412}, []string{oldDelete, "GET", newDelete}, "status: 412"},
+		{"refused", stored, "", []int{403}, []string{oldDelete}, "403"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ctx := t.Context()
 			rec := &testCCV2Server{}
-			var deletes int
-			var mu sync.Mutex
+			var deletes atomic.Int32
 			server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				req := rec.record(r)
 				if req.method == http.MethodGet {
-					writeCCV2Response(w, http.StatusOK, "application/json", testCCV2AccountJSON(`"5.a"`, `["core"]`, "null", "[]"))
+					if tt.getBody == "" {
+						problemResponse(http.StatusNotFound, "not_found", false)(w)
+					} else {
+						jsonResponse(http.StatusOK, tt.getBody)(w)
+					}
 					return
 				}
-				mu.Lock()
-				status := tt.statuses[deletes]
-				deletes++
-				mu.Unlock()
+				n := int(deletes.Add(1))
+				if req.method != http.MethodDelete || n > len(tt.deletes) {
+					t.Errorf("unexpected %s request", req.method)
+					w.WriteHeader(http.StatusBadRequest)
+					return
+				}
+				status := tt.deletes[n-1]
 				if status == http.StatusNoContent {
 					w.WriteHeader(status)
 					return
 				}
-				writeCCV2Response(w, status, "application/problem+json", `{"title": "x", "status": 400, "code": "x", "retryable": false}`)
+				problemResponse(status, "refused", false)(w)
 			}))
 			r := newTestCCV2Resource(t, server)
-
-			resp := &resource.DeleteResponse{}
-			r.Delete(ctx, resource.DeleteRequest{State: testCCV2State(t, testCCV2StoredModel(t, `"1.a"`))}, resp)
-
-			if got := summaries(resp.Diagnostics); strings.Join(got, "|") != strings.Join(tt.wantSummary, "|") {
-				t.Fatalf("diagnostics = %v, want %v", got, tt.wantSummary)
+			model := testCCV2StoredModel(t, tt.initial)
+			if tt.initial == "" {
+				model.Etag = types.StringNull()
 			}
-			var ifMatch []string
-			keys := map[string]bool{}
+			resp := &resource.DeleteResponse{}
+			r.Delete(t.Context(), resource.DeleteRequest{State: testCCV2State(t, model)}, resp)
+
+			if tt.wantError == "" {
+				requireNoDiags(t, "delete", resp.Diagnostics)
+			} else if got := summaries(resp.Diagnostics); !slices.Equal(got, []string{summary}) ||
+				!strings.Contains(resp.Diagnostics[0].Detail(), tt.wantError) {
+				t.Errorf("diagnostics = %v, want %q containing %q", resp.Diagnostics, summary, tt.wantError)
+			}
+			var calls, keys []string
 			for _, req := range rec.all() {
-				if req.method != http.MethodDelete {
+				if req.method == http.MethodGet {
+					calls = append(calls, "GET")
 					continue
 				}
-				ifMatch = append(ifMatch, req.header.Get("If-Match"))
+				calls = append(calls, req.method+" "+req.header.Get("If-Match"))
 				if req.query != "cleanupScope=doit_only" {
 					t.Errorf("query = %q, want cleanupScope=doit_only", req.query)
 				}
-				key := req.header.Get("Idempotency-Key")
-				if key == "" || keys[key] {
-					t.Errorf("Idempotency-Key %q is empty or reused", key)
-				}
-				keys[key] = true
+				keys = append(keys, req.header.Get("Idempotency-Key"))
 			}
-			if strings.Join(ifMatch, ",") != strings.Join(tt.wantIfMatch, ",") {
-				t.Errorf("If-Match = %v, want %v", ifMatch, tt.wantIfMatch)
+			if !slices.Equal(calls, tt.wantCalls) {
+				t.Errorf("calls = %v, want %v", calls, tt.wantCalls)
 			}
+			assertDistinctKeys(t, keys, len(tt.deletes))
 		})
 	}
 }

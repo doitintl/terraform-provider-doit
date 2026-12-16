@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"math/big"
 	"strings"
-	"time"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloud_diagrams_schemes"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
@@ -173,21 +172,12 @@ func (d *cloudDiagramsSchemesDataSource) Read(ctx context.Context, req datasourc
 
 	// Build request body.
 	body := models.CloudDiagramsGetRequest{}
-	if !data.SchemeIds.IsNull() {
-		var ids []string
-		resp.Diagnostics.Append(data.SchemeIds.ElementsAs(ctx, &ids, false)...)
-		if resp.Diagnostics.HasError() {
-			return
-		}
-		body.Scheme = &ids
-	}
-	if !data.LayerIds.IsNull() {
-		var ids []string
-		resp.Diagnostics.Append(data.LayerIds.ElementsAs(ctx, &ids, false)...)
-		if resp.Diagnostics.HasError() {
-			return
-		}
-		body.Statussheet = &ids
+	body.Scheme, diags = stringListPointer(ctx, data.SchemeIds)
+	resp.Diagnostics.Append(diags...)
+	body.Statussheet, diags = stringListPointer(ctx, data.LayerIds)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
 	}
 
 	// Make API call.
@@ -418,12 +408,7 @@ func mapStatussheetEntry(
 	importVal := datasource_cloud_diagrams_schemes.NewImportValueNull()
 	if ssData.Statussheet.Import != nil {
 		imp := ssData.Statussheet.Import
-		var syncedAt basetypes.StringValue
-		if imp.SyncedAt != nil {
-			syncedAt = types.StringValue(imp.SyncedAt.Format(time.RFC3339Nano))
-		} else {
-			syncedAt = types.StringNull()
-		}
+		syncedAt := apiTimePointer(imp.SyncedAt)
 
 		var importDiags diag.Diagnostics
 		importVal, importDiags = datasource_cloud_diagrams_schemes.NewImportValue(
@@ -449,7 +434,7 @@ func mapStatussheetEntry(
 			"_id":           types.StringValue(ssData.Statussheet.UnderscoreId),
 			"import":        importVal,
 			"links_version": types.Int64PointerValue(intPtrToInt64Ptr(ssData.Statussheet.LinksVersion)),
-			"updated_at":    types.StringValue(ssData.Statussheet.UpdatedAt.Format(time.RFC3339Nano)),
+			"updated_at":    apiTimestamp(ssData.Statussheet.UpdatedAt),
 		},
 	)
 	diags.Append(metaDiags...)
@@ -550,14 +535,6 @@ func mapIssuesList(ctx context.Context, issues *[]models.CloudDiagramIssue) (bas
 	return list, diags
 }
 
-// mapTagsList maps a string slice pointer to a Terraform list value.
-func mapTagsList(ctx context.Context, tags *[]string) (basetypes.ListValue, diag.Diagnostics) {
-	if tags == nil || len(*tags) == 0 {
-		return types.ListValueFrom(ctx, types.StringType, []string{})
-	}
-	return types.ListValueFrom(ctx, types.StringType, *tags)
-}
-
 // mapSchemesPropsValue serializes the free-form props map as a JSON string.
 // Props is additionalProperties: true, generated as a StringAttribute with jsontypes.NormalizedType.
 func mapSchemesPropsValue(props *map[string]any) jsontypes.Normalized {
@@ -582,7 +559,7 @@ func mapNodeMap(ctx context.Context, nodes *map[string]models.CloudDiagramNode) 
 			return basetypes.MapValue{}, diags
 		}
 
-		tags, tagsDiags := mapTagsList(ctx, n.Tags)
+		tags, tagsDiags := mapStringList(ctx, n.Tags)
 		diags.Append(tagsDiags...)
 		if diags.HasError() {
 			return basetypes.MapValue{}, diags
@@ -655,7 +632,7 @@ func mapElementMap(ctx context.Context, elements *map[string]models.CloudDiagram
 			return basetypes.MapValue{}, diags
 		}
 
-		tags, tagsDiags := mapTagsList(ctx, e.Tags)
+		tags, tagsDiags := mapStringList(ctx, e.Tags)
 		diags.Append(tagsDiags...)
 		if diags.HasError() {
 			return basetypes.MapValue{}, diags
@@ -714,7 +691,7 @@ func mapGroupMap(ctx context.Context, groups *map[string]models.CloudDiagramGrou
 			return basetypes.MapValue{}, diags
 		}
 
-		tags, tagsDiags := mapTagsList(ctx, g.Tags)
+		tags, tagsDiags := mapStringList(ctx, g.Tags)
 		diags.Append(tagsDiags...)
 		if diags.HasError() {
 			return basetypes.MapValue{}, diags
@@ -798,7 +775,7 @@ func mapLinkMap(ctx context.Context, links *map[string]models.CloudDiagramLink) 
 			return basetypes.MapValue{}, diags
 		}
 
-		tags, tagsDiags := mapTagsList(ctx, l.Tags)
+		tags, tagsDiags := mapStringList(ctx, l.Tags)
 		diags.Append(tagsDiags...)
 		if diags.HasError() {
 			return basetypes.MapValue{}, diags
@@ -880,7 +857,7 @@ func mapAttachmentMap(ctx context.Context, attachments *map[string]models.CloudD
 			return basetypes.MapValue{}, diags
 		}
 
-		tags, tagsDiags := mapTagsList(ctx, a.Tags)
+		tags, tagsDiags := mapStringList(ctx, a.Tags)
 		diags.Append(tagsDiags...)
 		if diags.HasError() {
 			return basetypes.MapValue{}, diags

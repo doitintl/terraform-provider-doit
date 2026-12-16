@@ -142,7 +142,7 @@ func mapCloudconnectV2AwsRequirementsToModel(ctx context.Context, apiResp *model
 	diags.Append(d...)
 	data.Policies, d = mapCloudconnectV2RequirementsList(ctx, ds.PoliciesValue{}.Type(ctx), apiResp.Policies, mapCloudconnectV2RequirementsPolicy)
 	diags.Append(d...)
-	data.ManagedPolicyArns, d = mapStringList(ctx, &apiResp.ManagedPolicyArns)
+	data.ManagedPolicyArns, d = mapStringSlice(ctx, apiResp.ManagedPolicyArns)
 	diags.Append(d...)
 	data.AuxiliaryRoles, d = mapCloudconnectV2RequirementsList(ctx, ds.AuxiliaryRolesValue{}.Type(ctx), apiResp.AuxiliaryRoles, mapCloudconnectV2RequirementsAuxiliaryRole)
 	diags.Append(d...)
@@ -172,7 +172,7 @@ func cloudconnectV2RequirementsPolicyAttributes(p modelsv2.AwsIamPolicyDocument)
 
 func mapCloudconnectV2RequirementsAuxiliaryRole(ctx context.Context, r modelsv2.AwsIamAuxiliaryRole) (ds.AuxiliaryRolesValue, diag.Diagnostics) {
 	var diags diag.Diagnostics
-	managedPolicyArns, d := mapStringList(ctx, &r.ManagedPolicyArns)
+	managedPolicyArns, d := mapStringSlice(ctx, r.ManagedPolicyArns)
 	diags.Append(d...)
 	inlinePolicies, d := mapCloudconnectV2RequirementsList(ctx, ds.InlinePoliciesValue{}.Type(ctx), r.InlinePolicies, mapCloudconnectV2RequirementsInlinePolicy)
 	diags.Append(d...)
@@ -197,9 +197,9 @@ func mapCloudconnectV2RequirementsAuxiliaryRole(ctx context.Context, r modelsv2.
 
 func mapCloudconnectV2RequirementsOidcProvider(ctx context.Context, p modelsv2.AwsIamOidcProvider) (ds.OidcProvidersValue, diag.Diagnostics) {
 	var diags diag.Diagnostics
-	clientIDs, d := mapStringList(ctx, &p.ClientIdList)
+	clientIDs, d := mapStringSlice(ctx, p.ClientIdList)
 	diags.Append(d...)
-	thumbprints, d := mapStringList(ctx, &p.ThumbprintList)
+	thumbprints, d := mapStringSlice(ctx, p.ThumbprintList)
 	diags.Append(d...)
 	tags, d := mapCloudconnectV2RequirementsStringMap(ctx, p.Tags)
 	diags.Append(d...)

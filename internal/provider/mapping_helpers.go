@@ -39,12 +39,28 @@ func (target mappingTarget) folderID(id *string) types.String {
 	return types.StringPointerValue(id)
 }
 
-// mapStringList maps a *[]string to a Terraform list of strings.
-func mapStringList(ctx context.Context, tags *[]string) (types.List, diag.Diagnostics) {
-	if tags == nil || len(*tags) == 0 {
-		return types.ListValueFrom(ctx, types.StringType, []string{})
+// mapStringSlice returns a known, iterable string list even when the API
+// omitted the array. Callers that distinguish null must handle it first.
+func mapStringSlice(ctx context.Context, values []string) (types.List, diag.Diagnostics) {
+	return types.ListValueFrom(ctx, types.StringType, nonNilStrings(values))
+}
+
+func mapStringList(ctx context.Context, values *[]string) (types.List, diag.Diagnostics) {
+	return mapStringSlice(ctx, sliceFromPointer(values))
+}
+
+// stringListPointer omits a null or unknown request field. A known empty list
+// sends an explicit array. Unknown or null elements are conversion errors.
+func stringListPointer(ctx context.Context, list types.List) (*[]string, diag.Diagnostics) {
+	if list.IsNull() || list.IsUnknown() {
+		return nil, nil
 	}
-	return types.ListValueFrom(ctx, types.StringType, *tags)
+	values := []string{}
+	diags := list.ElementsAs(ctx, &values, false)
+	if diags.HasError() {
+		return nil, diags
+	}
+	return &values, diags
 }
 
 func sliceFromPointer[T any](p *[]T) []T {
@@ -54,8 +70,7 @@ func sliceFromPointer[T any](p *[]T) []T {
 	return *p
 }
 
-// nonNilStrings returns v, or an empty slice for nil: the API always sends
-// all three destination arrays, and Terraform needs [] rather than null.
+// nonNilStrings keeps an empty array distinct from null in state and requests.
 func nonNilStrings(v []string) []string {
 	if v == nil {
 		return []string{}

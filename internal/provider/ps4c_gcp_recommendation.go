@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"time"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_ps4c_gcp_recommendation"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_ps4c_gcp_recommendations"
@@ -78,10 +77,7 @@ func mapEligibleUsageToModel(ctx context.Context, usage []models.EligibleSpendDa
 
 	vals := make([]attr.Value, 0, len(usage))
 	for _, point := range usage {
-		usageTime := types.StringNull()
-		if t := nullableToPointer(point.UsageTime); t != nil {
-			usageTime = types.StringValue(t.UTC().Format(time.RFC3339Nano))
-		}
+		usageTime := nullableTimeToString(point.UsageTime)
 
 		attrs := map[string]attr.Value{
 			"max_usage":    float64DecimalPointer(point.MaxUsage),

@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"time"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_billing_explainer"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
@@ -18,7 +17,7 @@ func mapBillingExplainerToModel(ctx context.Context, apiResp *models.BillingExpl
 
 	data.CustomerId = types.StringValue(apiResp.CustomerId)
 	data.InvoiceMonth = types.StringValue(apiResp.InvoiceMonth)
-	data.UpdateTime = types.StringValue(apiResp.UpdateTime.UTC().Format(time.RFC3339Nano))
+	data.UpdateTime = apiTimestamp(apiResp.UpdateTime.UTC())
 
 	doitCredits, d := datasource_billing_explainer.NewDoitCreditsValue(
 		datasource_billing_explainer.DoitCreditsValue{}.AttributeTypes(ctx),

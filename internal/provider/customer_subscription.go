@@ -125,9 +125,9 @@ func buildCustomerSubscriptionRecipients(ctx context.Context, recipients models.
 		emails[i] = preserveCustomerNotificationEmail(priorEmails, i, string(email))
 	}
 
-	emailList, d := types.ListValueFrom(ctx, types.StringType, emails)
+	emailList, d := mapStringSlice(ctx, emails)
 	diags.Append(d...)
-	slackList, d := types.ListValueFrom(ctx, types.StringType, nonNilStrings(recipients.SlackChannels))
+	slackList, d := mapStringSlice(ctx, recipients.SlackChannels)
 	diags.Append(d...)
 
 	v, d := resource_customer_subscription.NewRecipientsValue(
@@ -208,7 +208,7 @@ func buildCustomerSubscriptionEntry(ctx context.Context, entry models.CustomerSu
 			values = append(values, string(a))
 		}
 	}
-	attachments, d := types.ListValueFrom(ctx, types.StringType, values)
+	attachments, d := mapStringSlice(ctx, values)
 	diags.Append(d...)
 
 	// pdf_settings is only returned for report subscriptions.
@@ -261,10 +261,7 @@ func buildCustomerSubscriptionSchedule(ctx context.Context, schedule *models.Cus
 		return resource_customer_subscription.NewScheduleValueNull(), nil
 	}
 
-	nextAt := types.StringNull()
-	if schedule.NextAt != nil {
-		nextAt = types.StringValue(schedule.NextAt.UTC().Format(time.RFC3339Nano))
-	}
+	nextAt := timePointerToString(schedule.NextAt)
 
 	customPeriodUnit := types.StringNull()
 	if schedule.CustomPeriodUnit != nil {
@@ -278,25 +275,11 @@ func buildCustomerSubscriptionSchedule(ctx context.Context, schedule *models.Cus
 			"custom_period_unit":   customPeriodUnit,
 			"frequency":            types.StringValue(string(schedule.Frequency)),
 			"next_at":              nextAt,
-			"start_date":           preserveCustomerSubscriptionTimestamp(prior.StartDate, schedule.StartDate),
-			"time":                 preserveCustomerSubscriptionTimestamp(prior.Time, schedule.Time),
+			"start_date":           preserveRFC3339Timestamp(prior.StartDate, schedule.StartDate.UTC()),
+			"time":                 preserveRFC3339Timestamp(prior.Time, schedule.Time.UTC()),
 			"time_zone":            types.StringValue(schedule.TimeZone),
 		},
 	)
-}
-
-// preserveCustomerSubscriptionTimestamp returns the prior value when it is the
-// same instant as the API's: the API drops the offset of a configured
-// timestamp and returns it in UTC. The API keeps fractional seconds, so the
-// fallback keeps them too.
-func preserveCustomerSubscriptionTimestamp(prior types.String, apiValue time.Time) types.String {
-	if !prior.IsNull() && !prior.IsUnknown() {
-		priorTime, err := time.Parse(time.RFC3339Nano, prior.ValueString())
-		if err == nil && priorTime.Equal(apiValue) {
-			return prior
-		}
-	}
-	return types.StringValue(apiValue.UTC().Format(time.RFC3339Nano))
 }
 
 // overlayCustomerSubscriptionComputedFields applies the plan-first overlay for Create/Update.

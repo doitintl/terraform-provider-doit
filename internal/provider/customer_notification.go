@@ -103,11 +103,11 @@ func buildCustomerNotificationDestinations(ctx context.Context, destinations mod
 		emails[i] = preserveCustomerNotificationEmail(priorEmails, i, string(email))
 	}
 
-	emailList, d := types.ListValueFrom(ctx, types.StringType, emails)
+	emailList, d := mapStringSlice(ctx, emails)
 	diags.Append(d...)
-	slackList, d := types.ListValueFrom(ctx, types.StringType, nonNilStrings(destinations.SlackChannels))
+	slackList, d := mapStringSlice(ctx, destinations.SlackChannels)
 	diags.Append(d...)
-	teamsList, d := types.ListValueFrom(ctx, types.StringType, nonNilStrings(destinations.TeamsChannels))
+	teamsList, d := mapStringSlice(ctx, destinations.TeamsChannels)
 	diags.Append(d...)
 
 	v, d := resource_customer_notification.NewDestinationsValue(
@@ -157,11 +157,7 @@ func buildCustomerNotificationCostAnomalies(ctx context.Context, ca *models.Cost
 		return resource_customer_notification.NewCostAnomaliesValueNull(), diags
 	}
 
-	ids := []string{}
-	if ca.Allocations.Ids != nil {
-		ids = ca.Allocations.Ids
-	}
-	idList, d := types.ListValueFrom(ctx, types.StringType, ids)
+	idList, d := mapStringSlice(ctx, ca.Allocations.Ids)
 	diags.Append(d...)
 	allocations, d := resource_customer_notification.NewAllocationsValue(
 		resource_customer_notification.AllocationsValue{}.AttributeTypes(ctx),

@@ -49,7 +49,7 @@ func mapBillingV2AzureRequirementsToModel(ctx context.Context, apiResp *modelsv2
 	data.ExportSettings, d = mapBillingV2AzureRequirementsExportSettings(ctx, apiResp.ExportSettings)
 	diags.Append(d...)
 
-	data.Prerequisites, d = mapStringList(ctx, &apiResp.Prerequisites)
+	data.Prerequisites, d = mapStringSlice(ctx, apiResp.Prerequisites)
 	diags.Append(d...)
 
 	return diags
@@ -80,7 +80,7 @@ func mapBillingV2AzureRequirementsLighthouse(ctx context.Context, l modelsv2.Azu
 
 func mapBillingV2AzureRequirementsExportSettings(ctx context.Context, e modelsv2.AzureBillingExportSettings) (ds.ExportSettingsValue, diag.Diagnostics) {
 	var diags diag.Diagnostics
-	optionalTypes, d := mapStringList(ctx, &e.OptionalExportTypes)
+	optionalTypes, d := mapStringSlice(ctx, e.OptionalExportTypes)
 	diags.Append(d...)
 	if diags.HasError() {
 		return ds.NewExportSettingsValueNull(), diags

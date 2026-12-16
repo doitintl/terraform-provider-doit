@@ -89,7 +89,7 @@ func mapAnomalyToModel(ctx context.Context, anomaly *models.AnomalyItem, data *d
 	data.EndTime = intPointerToInt64(nullableToPointer(anomaly.EndTime))
 	data.Status = mapEnumPointerValue(nullableToPointer(anomaly.Status))
 	data.DeactivationReason = mapEnumPointerValue(nullableToPointer(anomaly.DeactivationReason))
-	linked, diags := mapStringList(ctx, &anomaly.LinkedAnomalies)
+	linked, diags := mapStringSlice(ctx, anomaly.LinkedAnomalies)
 	data.LinkedAnomalies = linked
 
 	resources, d := mapAnomalyResourceData(ctx, anomaly.ResourceData)
@@ -129,7 +129,7 @@ func anomalyNotificationAttrs(events []models.NotificationEvent) func(int) (map[
 	return func(i int) (map[string]attr.Value, diag.Diagnostics) {
 		return map[string]attr.Value{
 			"channel":   types.StringValue(string(events[i].Channel)),
-			"timestamp": timePointerToString(&events[i].Timestamp),
+			"timestamp": apiTimestamp(events[i].Timestamp.UTC()),
 		}, nil
 	}
 }
