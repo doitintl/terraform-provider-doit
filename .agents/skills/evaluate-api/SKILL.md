@@ -16,7 +16,11 @@ For a legacy endpoint whose contract will not change (frozen v1 content), the AP
 ### Sources of truth
 
 - The DoiT API Design Standards, as vendored in `doiteng/api-ruleset` under `standards/`. §13 "Designing for Terraform Providers" is the chapter that matters, and §7.5 covers identifiers. Cite the section in findings so the API team can look it up.
-- The `doit-lint` ruleset in `doiteng/api-ruleset`: `doit-ids-item-path-param-id` and the `doit-terraform-*` rules check most of the mechanical items below on the 3.1 source spec. Run them first (see Step 1). Do not repeat a lint finding as your own; reference it.
+- The ruleset in `doiteng/api-ruleset`, a [vacuum](https://github.com/daveshanley/vacuum) ruleset pinned by `RULESET_VERSION` in the `GNUmakefile`. Run it first with `make lint-spec` (see Step 1), on the 3.1 source spec. Do not repeat a lint finding as your own; reference its rule id. The rules that decide whether the provider can use a contract:
+  - `doit-path-item-param-id` (the item path parameter is `{id}`, parents are never `{id}`), `doit-path-param-id-name` (`{id}` or `{<x>Id}`) and the other `doit-id-*` rules (identifier types and shape);
+  - the `doit-terraform-*` rules: `doit-terraform-no-reserved-names`, `doit-terraform-no-reserved-names-nested`, `doit-terraform-no-schema-union`, `doit-terraform-typed-properties`, `doit-terraform-allof-placement`, `doit-terraform-allof-no-sibling-properties`, `doit-terraform-no-freeform-objects`, `doit-terraform-array-items`, `doit-terraform-get-404`, `doit-terraform-delete-204-404`, `doit-terraform-etag-header`, `doit-terraform-if-match-required`, `doit-terraform-write-returns-resource`, `doit-terraform-server-fields-readonly`, `doit-terraform-request-no-readonly`, `doit-terraform-round-trip-fields`, `doit-terraform-read-enum-writable`.
+
+  They check the mechanical items below, but not what only a probe shows (normalization, defaults, pagination behaviour). The release also ships the standards text, in `.cache/api-ruleset/v<version>/standards/` after the first `make lint-spec`, so cite the standards of the pinned version.
 - The generator itself (`github.com/doitintl/terraform-plugin-codegen-openapi`, pinned in `go.mod`). When the standards and the generator disagree, the generator decides what works. Report the disagreement, too.
 
 ## Critical Rules
@@ -111,14 +115,15 @@ Extension keys (`x-terraform-*`, `x-doit-*`) and examples are not read by any st
 
 For such a PR:
 
-1. Run the ruleset against the source spec (the rules need no bundling):
+1. Run the ruleset against the source spec (the rules need no bundling). Lint the api-specs release or PR asset (`<svc>-v<n>.yaml`; the `-full` variant when the endpoint is still `x-internal`):
 
    ```bash
-   # in a doiteng/api-ruleset checkout, from its root
-   go build -o doit-lint ./cmd/doit-lint
-   ./doit-lint -r ruleset.yaml <api-specs>/services/external/<svc>/v<n>/<svc>.openapi.yaml \
-     | jq '.[] | select(.code | test("doit-terraform-|doit-ids-")) | {code, line: .range.start.line, message}'
+   make lint-spec SPEC=<spec>                          # doit-terraform-*, doit-path-*, doit-id-* findings
+   make lint-spec SPEC=<spec> ALL=1                    # every finding
+   make lint-spec SPEC=<spec> RULESET=ruleset-v1.yaml  # a legacy v1 spec (no Terraform rules)
    ```
+
+   The target downloads the pinned ruleset release into `.cache/` (it needs `gh` access to the private `doiteng/api-ruleset`) and runs vacuum through `go run`, so the first run compiles vacuum, about a minute. It prints the ruleset and vacuum versions it used. Name the ruleset version in the evaluation.
 
 2. Evaluate the rest by reading the spec against the steps below.
 3. Run the pipeline on the PR's spec asset, as above. It does not need to wait for the 3.0.1 projection to reach omni.
@@ -213,7 +218,7 @@ A path and a query parameter with the same original name fail generation in both
 
 | Finding | Verdict |
 |---------|---------|
-| Item path parameter is not `{id}` (`/notifications/{notificationId}`) while the response has `id` | **BLOCKER** — the resource gets a stray Optional+Computed `notification_id` that the response never fills, and the data source takes `notification_id` as input instead of `id`. Upstream renames it to `{id}` (standards §7.5, `doit-ids-item-path-param-id`). |
+| Item path parameter is not `{id}` (`/notifications/{notificationId}`) while the response has `id` | **BLOCKER** — the resource gets a stray Optional+Computed `notification_id` that the response never fills, and the data source takes `notification_id` as input instead of `id`. Upstream renames it to `{id}` (standards §7.5, `doit-path-item-param-id`; `doit-path-param-id-name` covers the `{id}` / `<x>Id` naming). |
 | A parent is named `{id}` (`/users/{id}/notifications/{notificationId}`) | **BLOCKER** — the parent and the child collapse into one `id` attribute: Required from the path, overwritten with the child ID on read, and the apply fails. Parents are `{<parent>Id}`; only the item is `{id}`. |
 | Item key is a pair, e.g. `/subscriptions/{type}/{id}`: the item is `{id}`, with a sibling `{type}` or natural-key parameter next to it | Not a generator problem. Both become attributes (Required on a data source), and `{type}` merges with a response `type` of the same name. Ask whether `id` is unique without `type`. If it is not, the resource cannot be fetched by `id` alone (standards §13.3), import needs a composite `type/id` ID in hand-written `ImportState`, and the standards' path grammar (§5.1) expects a resource segment between two parameters. |
 | Query parameter on the read operation (`fields`, `view`, `region`, `dryRun`, …) | Not a finding by itself. Whether a value sits in the query or the body is a wire detail; the read parameter becomes an ordinary attribute (Optional+Computed, Required on a data source if `required: true`). The question is what it does: a filter or input that the read result depends on (`region`) is a fine data-source input; a response-shaping parameter (`fields`, `view`) is dead weight, because the attribute never reflects what the user set. For dead weight, add `ignores: [<name>]` under that entry's `schema:` key in `OpenAPI/1_tfplugingen-openapi/resources.yml` or `datasources.yml`. Do not ask the API team to remove it. |

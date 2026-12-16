@@ -99,6 +99,27 @@ make generate-v2
 make docs
 ```
 
+### Bump the api-ruleset pin
+
+`GNUmakefile` pins the [`doiteng/api-ruleset`](https://github.com/doiteng/api-ruleset) release that `make lint-spec` and the `evaluate-api` skill use (`RULESET_VERSION`). The repo has no Renovate or Dependabot, and a private GitHub release cannot be tracked without a token, so the bump happens here. It needs `gh` access to that repository.
+
+1. Find the latest release and bump `RULESET_VERSION` in `GNUmakefile`:
+   ```bash
+   gh release list -R doiteng/api-ruleset --limit 3
+   ```
+2. Read the release notes of every release between the old and the new version for renamed or removed rule ids (a rename is a breaking change under api-ruleset's SemVer policy, but the project is still on 0.x). Report what you find to the user:
+   ```bash
+   gh release view v<VERSION> -R doiteng/api-ruleset --json body --jq .body
+   ```
+3. Check that the skills still cite rules that exist, and fix every reference it flags (usually in `evaluate-api`):
+   ```bash
+   make check-ruleset-refs
+   ```
+4. Smoke-test the new ruleset and the vacuum version it pins on the committed v2 spec (the first run compiles vacuum):
+   ```bash
+   make lint-spec SPEC=OpenAPI/openapi_spec_v2.yml
+   ```
+
 ### Update the test runner (`gotestsum`)
 
 The acceptance-test suite runs through [`gotestsum`](https://github.com/gotestyourself/gotestsum), which is **pinned by version in two places that must stay in sync**:
