@@ -43,6 +43,9 @@ website/vendor
 .envrc.onboarding
 custom-gcl
 
+# api-ruleset releases downloaded by `make lint-spec`
+/.cache/
+
 # Compiled provider binary (build artifact)
 /terraform-provider-doit
 

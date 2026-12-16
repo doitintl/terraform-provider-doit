@@ -241,4 +241,20 @@ sync-spec-v2:
 	gh release download "$$TAG" --repo doiteng/api-specs -p external-api-v2.yaml -O OpenAPI/openapi_spec_v2.yml --clobber && \
 	echo "Synced OpenAPI/openapi_spec_v2.yml from doiteng/api-specs release $$TAG"
 
-.PHONY: fmt lint lint-build lint-tools test testacc testacc-run testacc-affected testacc-onboarding build install generate generate-v2 docs validate-docs validate-examples apply-pr sync-spec sync-spec-v2
+# Lint an OpenAPI spec with the pinned doiteng/api-ruleset (a vacuum ruleset):
+#   make lint-spec SPEC=<path> [RULESET=ruleset-v1.yaml] [ALL=1]
+# Prints the doit-terraform-*, doit-path-* and doit-id-* findings; ALL=1 prints
+# every finding. Downloads the release into .cache/ (needs gh access to the
+# private doiteng/api-ruleset) and runs vacuum through `go run`, at the version
+# the ruleset pins. Bump RULESET_VERSION in the release (prepare-release skill).
+RULESET_VERSION ?= 0.15.0
+RULESET ?= ruleset.yaml
+lint-spec:
+	@RULESET_VERSION="$(RULESET_VERSION)" RULESET="$(RULESET)" ALL="$(ALL)" ./scripts/lint_spec.sh "$(SPEC)"
+
+# Fail when a skill cites a doit-... rule id that the pinned ruleset does not have.
+# Local only: api-ruleset is private, and CI tokens cannot read it.
+check-ruleset-refs:
+	@RULESET_VERSION="$(RULESET_VERSION)" ./scripts/check_ruleset_refs.sh
+
+.PHONY: fmt lint lint-build lint-tools test testacc testacc-run testacc-affected testacc-onboarding build install generate generate-v2 docs validate-docs validate-examples apply-pr sync-spec sync-spec-v2 lint-spec check-ruleset-refs
