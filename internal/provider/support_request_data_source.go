@@ -7,9 +7,7 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_support_request"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
-	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -105,49 +103,25 @@ func (ds *supportRequestDataSource) Read(ctx context.Context, req datasource.Rea
 	}
 
 	ticket := ticketResp.JSON200
-
-	// Map API response to state model
-	state.Id = types.Int64PointerValue(ticket.Id)
-	state.CreateTime = types.Int64PointerValue(ticket.CreateTime)
+	resp.Diagnostics.Append(mapSupportRequestSummary(ctx, &models.TicketListItem{
+		CreateTime: ticket.CreateTime,
+		Id:         ticket.Id,
+		IsPublic:   ticket.IsPublic,
+		Platform:   (*models.TicketListItemPlatform)(ticket.Platform),
+		Product:    ticket.Product,
+		Requester:  ticket.Requester,
+		Severity:   (*string)(ticket.Severity),
+		Status:     ticket.Status,
+		Subject:    ticket.Subject,
+		Tags:       ticket.Tags,
+		UpdateTime: ticket.UpdateTime,
+		UrlUI:      ticket.UrlUI,
+	}, &state.SupportRequestModel)...)
 	state.Description = types.StringPointerValue(ticket.Description)
-	state.IsPublic = types.BoolPointerValue(ticket.IsPublic)
-	state.Product = types.StringPointerValue(ticket.Product)
-	state.Requester = types.StringPointerValue(ticket.Requester)
-	state.Status = types.StringPointerValue(ticket.Status)
-	state.Subject = types.StringPointerValue(ticket.Subject)
-	state.UpdateTime = types.Int64PointerValue(ticket.UpdateTime)
-	state.UrlUi = types.StringPointerValue(ticket.UrlUI)
 	state.PlatformInfo = types.StringPointerValue(ticket.PlatformInfo)
 
-	// Handle enum types — convert to string
-	if ticket.Platform != nil {
-		state.Platform = types.StringValue(string(*ticket.Platform))
-	} else {
-		state.Platform = types.StringNull()
-	}
-
-	if ticket.Severity != nil {
-		state.Severity = types.StringValue(string(*ticket.Severity))
-	} else {
-		state.Severity = types.StringNull()
-	}
-
-	if ticket.Tags != nil {
-		tagVals := make([]attr.Value, len(*ticket.Tags))
-		for i, t := range *ticket.Tags {
-			tagVals[i] = types.StringValue(t)
-		}
-		var d diag.Diagnostics
-		state.Tags, d = types.ListValue(types.StringType, tagVals)
-		resp.Diagnostics.Append(d...)
-	} else {
-		var d diag.Diagnostics
-		state.Tags, d = types.ListValue(types.StringType, []attr.Value{})
-		resp.Diagnostics.Append(d...)
-	}
 	if resp.Diagnostics.HasError() {
 		return
 	}
-
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }

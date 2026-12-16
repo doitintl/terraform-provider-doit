@@ -98,28 +98,18 @@ func (ds *cloudIncidentDataSource) Read(ctx context.Context, req datasource.Read
 	}
 
 	incident := incidentResp.JSON200
-
-	// Map fields from the anonymous struct response
-	state.Id = types.StringPointerValue(incident.Id)
-	state.CreateTime = types.Int64PointerValue(incident.CreateTime)
+	mapCloudIncidentSummary(&models.CloudIncidentListItem{
+		CreateTime: incident.CreateTime,
+		Id:         incident.Id,
+		Platform:   (*models.CloudIncidentListItemPlatform)(incident.Platform),
+		Product:    incident.Product,
+		Status:     (*models.CloudIncidentListItemStatus)(incident.Status),
+		Title:      incident.Title,
+	}, &state.CloudIncidentModel)
 	state.Description = types.StringPointerValue(incident.Description)
-	state.Product = types.StringPointerValue(incident.Product)
 	state.Summary = types.StringPointerValue(incident.Summary)
 	state.Symptoms = types.StringPointerValue(incident.Symptoms)
-	state.Title = types.StringPointerValue(incident.Title)
 	state.Workaround = types.StringPointerValue(incident.Workaround)
-
-	if incident.Platform != nil {
-		state.Platform = types.StringValue(string(*incident.Platform))
-	} else {
-		state.Platform = types.StringNull()
-	}
-
-	if incident.Status != nil {
-		state.Status = types.StringValue(string(*incident.Status))
-	} else {
-		state.Status = types.StringNull()
-	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }

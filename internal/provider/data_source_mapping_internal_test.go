@@ -41,8 +41,12 @@ func (f mappingFixture) check(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !state.Raw.Equal(want) {
-		t.Errorf("state differs from expected mapping: %s\nwant %s", state.Raw, want)
+	diffs, err := state.Raw.Diff(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, diff := range diffs {
+		t.Errorf("state differs from expected mapping: %s", diff)
 	}
 	if n := len(server.calls()); n != 1 {
 		t.Errorf("got %d requests, want 1", n)
@@ -171,5 +175,132 @@ func TestLabelResourceTimestamp(t *testing.T) {
 	mapLabelToModel(&models.LabelListItem{CreateTime: &created}, &state)
 	if got := state.CreateTime.ValueString(); got != "2026-07-05T12:15:01.123456789+02:00" {
 		t.Errorf("resource create_time lost precision or offset: %q", got)
+	}
+}
+
+func TestPairedDataSourceMapping(t *testing.T) {
+	t.Parallel()
+	for name, fixture := range map[string]mappingFixture{
+		"Commitment": {NewCommitmentDataSource, `{"id":"a"}`,
+			`{"id":"b","cloudProvider":"aws","startDate":"2026-07-05T12:15:01.123+02:00","periods":[{"cashAttainment":0.1}]}`,
+			`{"id":"a","cloud_provider":"aws","start_date":"2026-07-05T10:15:01.123Z","periods":[{"cash_attainment":0.1}]}`},
+		"Commitments": {NewCommitmentsDataSource, `{}`,
+			`{"commitments":[{"id":"b","cloudProvider":"aws","startDate":"2026-07-05T12:15:01.123+02:00","periods":[{"cashAttainment":0.1}]},{}]}`,
+			`{"commitments":[{"id":"b","cloud_provider":"aws","start_date":"2026-07-05T10:15:01.123Z","periods":[{"cash_attainment":0.1}]},{"periods":[]}],"row_count":2}`},
+		"Anomaly": {NewAnomalyDataSource, `{"id":"a"}`,
+			`{
+				"acknowledged":false,"actualCost":0.3,"allocations":[{"id":"1","name":"n"}],
+				"notifications":[{"channel":"email","timestamp":"2026-07-05T12:15:01.123+02:00"}],
+				"resourceData":[{"labels":[{"key":"k","value":"v"}]}],"top3SKUs":[{"name":"abc"}],
+				"linkedAnomalies":["b"],"status":"open","customerFeedback":{"reviewStatus":"new"}
+			}`,
+			`{
+				"id":"a","acknowledged":false,"actual_cost":0.3,"allocations":[{"id":"1","name":"n"}],"attribution":"",
+				"billing_account":"","cost_of_anomaly":0,"initial_notifications":[],"linked_anomalies":["b"],
+				"monitor_level":"","notifications":[{"channel":"email","timestamp":"2026-07-05T10:15:01.123Z"}],
+				"platform":"","resource_data":[{"labels":[{"key":"k","value":"v"}]}],"scope":"","service_name":"",
+				"severity_level":"","start_time":0,"status":"open","time_frame":"","top3skus":[{"name":"abc"}],
+				"customer_feedback":{"review_status":"new"}
+			}`},
+		"Anomalies": {NewAnomaliesDataSource, `{}`,
+			`{
+				"anomalies":[{
+					"acknowledged":false,"actualCost":0.3,"allocations":[{"id":"1","name":"n"}],
+					"notifications":[{"channel":"email","timestamp":"2026-07-05T12:15:01.123+02:00"}],
+					"resourceData":[{"labels":[{"key":"k","value":"v"}]}],"top3SKUs":[{"name":"abc"}],
+					"linkedAnomalies":["b"],"status":"open"
+				}],
+				"totalCount":4,"truncated":true
+			}`,
+			`{
+				"anomalies":[{
+					"acknowledged":false,"actual_cost":0.3,"allocations":[{"id":"1","name":"n"}],"attribution":"",
+					"billing_account":"","cost_of_anomaly":0,"initial_notifications":[],"linked_anomalies":["b"],
+					"monitor_level":"","notifications":[{"channel":"email","timestamp":"2026-07-05T10:15:01.123Z"}],
+					"platform":"","resource_data":[{"labels":[{"key":"k","value":"v"}]}],"scope":"","service_name":"",
+					"severity_level":"","start_time":0,"status":"open","time_frame":"","top3skus":[{"name":"abc"}]
+				}],
+				"anomaly_summary":{"count_by_severity":{"critical":0,"information":0,"warning":0},"total_cost_of_anomaly":0},
+				"row_count":1,"total_count":4,"total_count_exact":false,"truncated":false
+			}`},
+		"Ps4cAwsOrganization": {NewPs4cAwsOrganizationDataSource, `{"management_account_id":"a"}`,
+			`{"managementAccountId":"a","onboardingStatus":{"compute":{"status":"pending"}}}`,
+			`{"management_account_id":"a","onboarding_status":{"compute":{"status":"pending"}}}`},
+		"Ps4cAwsOrganizations": {NewPs4cAwsOrganizationsDataSource, `{}`,
+			`{"items":[{"managementAccountId":"a","onboardingStatus":{"compute":{"status":"pending"}}}]}`,
+			`{"items":[{"management_account_id":"a","onboarding_status":{"compute":{"status":"pending"}}}],"row_count":1}`},
+		"Ps4cGcpBillingAccount": {NewPs4cGcpBillingAccountDataSource, `{"billing_account_id":"a"}`,
+			`{"billingAccountId":"a","cudExportHealthy":false}`,
+			`{"billing_account_id":"a","cud_export_healthy":false,"onboarding_status":[],"stats30d":[],"savings_totals":[],"daily_coverage":[],"monthly_stats":[]}`},
+		"Ps4cGcpBillingAccounts": {NewPs4cGcpBillingAccountsDataSource, `{}`,
+			`{"items":[{"billingAccountId":"a","cudExportHealthy":false}]}`,
+			`{"items":[{"billing_account_id":"a","cud_export_healthy":false,"onboarding_status":[],"stats30d":[],"savings_totals":[]}],"row_count":1}`},
+		"Ps4cCommitmentPolicy": {NewPs4cCommitmentPolicyDataSource, `{"policy_id":"a"}`,
+			`{"id":"a","name":"policy","targetCoverage":0.3}`,
+			`{
+				"id":"a","name":"policy","target_coverage":0.3,"lookback_days":0,"ladder_step_percent":0,
+				"bootstrap_percent":0,"is_built_in":false,"policy_id":"a","assignments":[]
+			}`},
+		"Ps4cCommitmentPolicies": {NewPs4cCommitmentPoliciesDataSource, `{}`,
+			`{"items":[{"id":"a","name":"policy","targetCoverage":0.3}],"rowCount":1}`,
+			`{"items":[{"id":"a","name":"policy","target_coverage":0.3,"lookback_days":0,"ladder_step_percent":0,"bootstrap_percent":0,"is_built_in":false}],"row_count":1}`},
+		"Ps4cGcpRecommendation": {NewPs4cGcpRecommendationDataSource, `{"billing_account_id":"a","gcp_service":"compute"}`,
+			`{"recommendation":{"service":"compute","currentCommitment":0.1}}`,
+			`{
+				"billing_account_id":"a","gcp_service":"compute","region":"global","granularity":"day",
+				"eligible_usage":[],"recommendation":{"service":"compute","current_commitment":0.1}
+			}`},
+		"Ps4cGcpRecommendations": {NewPs4cGcpRecommendationsDataSource, `{"billing_account_id":"a","gcp_service":"compute"}`,
+			`{"items":[{"service":"compute","currentCommitment":0.1}]}`,
+			`{"billing_account_id":"a","gcp_service":"compute","items":[{"service":"compute","current_commitment":0.1}],"row_count":1}`},
+		"Invoice": {NewInvoiceDataSource, `{"id":"a"}`,
+			`{"id":"a","balanceAmount":0.3,"status":"paid","lineItems":[{"price":0.1}]}`,
+			`{"id":"a","balance_amount":0.3,"status":"paid","line_items":[{"price":0.1}]}`},
+		"Invoices": {NewInvoicesDataSource, `{}`,
+			`{"invoices":[{"id":"a","balanceAmount":0.3,"status":"paid"}]}`,
+			`{"invoices":[{"id":"a","balance_amount":0.3,"status":"paid"}],"row_count":1}`},
+		"SupportRequest": {NewSupportRequestDataSource, `{"ticket_id":1}`,
+			`{"id":2,"platform":"aws","severity":"high","description":"desc","tags":["z","a"]}`,
+			`{"ticket_id":1,"id":2,"platform":"aws","severity":"high","description":"desc","tags":["z","a"]}`},
+		"SupportRequests": {NewSupportRequestsDataSource, `{}`,
+			`{"tickets":[{"id":2,"platform":"aws","severity":"high"}]}`,
+			`{"tickets":[{"id":2,"platform":"aws","severity":"high","tags":[]}],"row_count":1}`},
+		"CloudIncident": {NewCloudIncidentDataSource, `{"id":"a"}`,
+			`{"id":"a","platform":"aws","title":"down","status":"open","summary":"s"}`,
+			`{"id":"a","platform":"aws","title":"down","status":"open","summary":"s"}`},
+		"CloudIncidents": {NewCloudIncidentsDataSource, `{}`,
+			`{"incidents":[{"id":"a","platform":"aws","title":"down","status":"open"}],"pageToken":"next"}`,
+			`{"incidents":[{"id":"a","platform":"aws","title":"down","status":"open"}],"page_token":"next","row_count":1}`},
+		"Widget": {NewWidgetDataSource, `{"widget_id":"q"}`,
+			`{
+				"id":"a","alias":"w","type":"metric","kind":"cost","generateTime":"2026-07-05T12:15:01.123+02:00",
+				"result":{
+					"monetaryMetric":{
+						"value":{"amount":"1.2","currency":"EUR"},
+						"period":{"startTime":"2026-07-05T12:15:01.123+02:00","endTime":"2026-07-05T12:15:01.123+02:00"}
+					}
+				}
+			}`,
+			`{
+				"id":"a","alias":"w","type":"metric","kind":"cost","widget_id":"q",
+				"generate_time":"2026-07-05T10:15:01.123Z",
+				"result":{
+					"monetary_metric":{
+						"value":{"amount":"1.2","currency":"EUR"},
+						"period":{"start_time":"2026-07-05T10:15:01.123Z","end_time":"2026-07-05T10:15:01.123Z"}
+					}
+				}
+			}`},
+		"Widgets": {NewWidgetsDataSource, `{}`,
+			`{"items":[{"id":"a","alias":"w","type":"metric","kind":"cost"}],"rowCount":1}`,
+			`{"items":[{"id":"a","alias":"w","type":"metric","kind":"cost","name":"","description":""}],"row_count":1}`},
+		"CloudDiagramsSnapshot": {NewCloudDiagramsSnapshotDataSource, `{"id":"a","snapshot_id":"s"}`,
+			`{"_id":"s","createdAt":"2026-07-05T12:15:01.123+02:00","prevState":"p"}`,
+			`{"id":"a","snapshot_id":"s","created_at":"2026-07-05T10:15:01.123Z","prev_state":"p"}`},
+		"CloudDiagramsSnapshots": {NewCloudDiagramsSnapshotsDataSource, `{"id":"a"}`,
+			`[{"_id":"s","createdAt":"2026-07-05T12:15:01.123+02:00","prevState":"p"}]`,
+			`{"id":"a","cloud_diagrams_snapshots":[{"created_at":"2026-07-05T10:15:01.123Z","prev_state":"p","_id":"s"}]}`},
+	} {
+		t.Run(name, fixture.check)
 	}
 }

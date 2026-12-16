@@ -11,6 +11,8 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_allocation"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_annotation"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_annotations"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_anomalies"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_anomaly"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_asset"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_assets"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_billing_v2_aws_accounts"
@@ -18,6 +20,9 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_billing_v2_gcp_account"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_budget"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_budgets"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloud_diagrams_snapshots"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloud_incident"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloud_incidents"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_aws_account"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_supported_features"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_aws_accounts"
@@ -25,6 +30,8 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_azure_management_groups"
 	ds "github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_azure_requirements"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_gcp_connections"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_commitment"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_commitments"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_custom_metric"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_custom_metrics"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_custom_theme"
@@ -38,9 +45,19 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_datahub_datasets"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_folder"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_folders"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_invoice"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_invoices"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_label"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_label_assignments"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_labels"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_ps4c_aws_organization"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_ps4c_aws_organizations"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_ps4c_commitment_policies"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_ps4c_commitment_policy"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_ps4c_gcp_billing_account"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_ps4c_gcp_billing_accounts"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_ps4c_gcp_recommendation"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_ps4c_gcp_recommendations"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_report"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_role"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_roles"
@@ -49,9 +66,13 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_service_account_tokens"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_service_accounts"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_sharing"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_support_request"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_support_requests"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_user_notification"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_user_notifications"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_users"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_widget"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_widgets"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_active_theme"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_billing_v2_aws_account"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_billing_v2_gcp_account"
@@ -408,6 +429,61 @@ func TestDataSourceSchemasMatchResource(t *testing.T) {
 		"cloudconnect_supported_features": {
 			source: resource_cloudconnect_aws_account.SupportedFeaturesValue{}.AttributeTypes(ctx),
 			items:  datasource_cloudconnect_supported_features.SupportedFeaturesValue{}.Type(ctx),
+		},
+		"anomaly": {
+			source:       schemaAttrTypes(datasource_anomaly.AnomalyDataSourceSchema(ctx).Attributes),
+			items:        datasource_anomalies.AnomaliesValue{}.Type(ctx),
+			withoutItems: []string{"customer_feedback"},
+		},
+		"commitment": {
+			source: schemaAttrTypes(datasource_commitment.CommitmentDataSourceSchema(ctx).Attributes),
+			items:  datasource_commitments.CommitmentsValue{}.Type(ctx),
+		},
+		"ps4c_aws_organization": {
+			source:       schemaAttrTypes(datasource_ps4c_aws_organization.Ps4cAwsOrganizationDataSourceSchema(ctx).Attributes),
+			items:        datasource_ps4c_aws_organizations.ItemsValue{}.Type(ctx),
+			withoutItems: []string{"daily_coverage", "discount_view", "monthly_stats"},
+		},
+		"ps4c_gcp_billing_account": {
+			source:       schemaAttrTypes(datasource_ps4c_gcp_billing_account.Ps4cGcpBillingAccountDataSourceSchema(ctx).Attributes),
+			items:        datasource_ps4c_gcp_billing_accounts.ItemsValue{}.Type(ctx),
+			withoutItems: []string{"daily_coverage", "monthly_stats"},
+		},
+		"ps4c_commitment_policy": {
+			source:       schemaAttrTypes(datasource_ps4c_commitment_policy.Ps4cCommitmentPolicyDataSourceSchema(ctx).Attributes),
+			items:        datasource_ps4c_commitment_policies.ItemsValue{}.Type(ctx),
+			withoutItems: []string{"assignments", "created_time", "policy_id", "updated_time"},
+		},
+		"ps4c_gcp_recommendation": {
+			source: datasource_ps4c_gcp_recommendation.RecommendationValue{}.AttributeTypes(ctx),
+			items:  datasource_ps4c_gcp_recommendations.ItemsValue{}.Type(ctx),
+		},
+		"invoice": {
+			source:       schemaAttrTypes(datasource_invoice.InvoiceDataSourceSchema(ctx).Attributes),
+			items:        datasource_invoices.InvoicesValue{}.Type(ctx),
+			withoutItems: []string{"line_items"},
+		},
+		"support_request": {
+			source:       schemaAttrTypes(datasource_support_request.SupportRequestDataSourceSchema(ctx).Attributes),
+			items:        datasource_support_requests.TicketsValue{}.Type(ctx),
+			withoutItems: []string{"description", "platform_info", "ticket_id"},
+		},
+		"cloud_incident": {
+			source:       schemaAttrTypes(datasource_cloud_incident.CloudIncidentDataSourceSchema(ctx).Attributes),
+			items:        datasource_cloud_incidents.IncidentsValue{}.Type(ctx),
+			withoutItems: []string{"description", "summary", "symptoms", "workaround"},
+		},
+		"widget": {
+			source:       schemaAttrTypes(datasource_widget.WidgetDataSourceSchema(ctx).Attributes),
+			items:        datasource_widgets.ItemsValue{}.Type(ctx),
+			withoutItems: []string{"generate_time", "result", "widget_id"},
+			extraItems:   map[string]attr.Type{"description": types.StringType, "name": types.StringType},
+		},
+		"cloud_diagrams_snapshot": {
+			source:       schemaAttrTypes(listDataSourceSchema(ctx, t, NewCloudDiagramsSnapshotDataSource()).Attributes),
+			items:        datasource_cloud_diagrams_snapshots.CloudDiagramsSnapshotsValue{}.Type(ctx),
+			withoutItems: []string{"id", "snapshot_id", "timeouts"},
+			extraItems:   map[string]attr.Type{"_id": types.StringType},
 		},
 		"customer_notification": {
 			source:   customerNotificationAttrTypes(ctx),

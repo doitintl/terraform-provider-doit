@@ -3,11 +3,10 @@ package provider
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_anomalies"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_anomaly"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
-
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
@@ -152,7 +151,6 @@ func (d *anomaliesDataSource) Read(ctx context.Context, req datasource.ReadReque
 		// In auto mode, by definition all matching pages are fetched.
 		truncated = false
 	}
-	allAnomalies := res.items
 	data.RowCount = res.rowCount
 	data.PageToken = res.pageToken
 	data.MaxResults = res.maxResults
@@ -162,257 +160,16 @@ func (d *anomaliesDataSource) Read(ctx context.Context, req datasource.ReadReque
 
 	data.AnomalySummary = mapAnomalySummary(ctx, finalSummary, &resp.Diagnostics)
 
-	// Map anomalies list
-	if len(allAnomalies) > 0 {
-		anomalyVals := make([]datasource_anomalies.AnomaliesValue, 0, len(allAnomalies))
-		for _, anomaly := range allAnomalies {
-			// Handle EndTime nullable.Nullable[int] -> Int64
-			var endTimeVal types.Int64
-			if endTime := nullableToPointer(anomaly.EndTime); endTime != nil {
-				endTimeVal = types.Int64Value(int64(*endTime))
-			} else {
-				endTimeVal = types.Int64Null()
-			}
-
-			// Handle Status enum
-			var statusVal types.String
-			if status := nullableToPointer(anomaly.Status); status != nil {
-				statusVal = types.StringValue(string(*status))
-			} else {
-				statusVal = types.StringNull()
-			}
-
-			// Handle DeactivationReason nullable enum
-			var deactivationReasonVal types.String
-			if deactivationReason := nullableToPointer(anomaly.DeactivationReason); deactivationReason != nil {
-				deactivationReasonVal = types.StringValue(string(*deactivationReason))
-			} else {
-				deactivationReasonVal = types.StringNull()
-			}
-
-			// Map AcknowledgedAt (nullable.Nullable[time.Time])
-			var acknowledgedAtVal types.String
-			if acknowledgedAt := nullableToPointer(anomaly.AcknowledgedAt); acknowledgedAt != nil {
-				acknowledgedAtVal = types.StringValue(acknowledgedAt.UTC().Format(time.RFC3339Nano))
-			} else {
-				acknowledgedAtVal = types.StringNull()
-			}
-
-			// Map ResourceData nested list
-			resourceDataList := mapAnomalyResourceData(ctx, anomaly.ResourceData, &resp.Diagnostics)
-
-			// Map Top3SKUs nested list
-			top3skusList := mapAnomalyTop3SKUs(ctx, anomaly.Top3SKUs, &resp.Diagnostics)
-
-			// Map Notifications nested list
-			notificationsList := mapAnomalyNotifications(ctx, anomaly.Notifications, &resp.Diagnostics)
-
-			// Map InitialNotifications nested list
-			initialNotificationsList := mapAnomalyInitialNotifications(ctx, anomaly.InitialNotifications, &resp.Diagnostics)
-
-			// Map LinkedAnomalies list
-			var linkedAnomaliesList types.List
-			if len(anomaly.LinkedAnomalies) > 0 {
-				var d diag.Diagnostics
-				linkedAnomaliesList, d = types.ListValueFrom(ctx, types.StringType, anomaly.LinkedAnomalies)
-				resp.Diagnostics.Append(d...)
-			} else {
-				var d diag.Diagnostics
-				linkedAnomaliesList, d = types.ListValueFrom(ctx, types.StringType, []string{})
-				resp.Diagnostics.Append(d...)
-			}
-
-			// Map allocations nested list
-			allocationsList := mapAnomalyAllocations(ctx, anomaly.Allocations, &resp.Diagnostics)
-
-			anomalyVal, diags := datasource_anomalies.NewAnomaliesValue(
-				datasource_anomalies.AnomaliesValue{}.AttributeTypes(ctx),
-				map[string]attr.Value{
-					"id":                    types.StringPointerValue(anomaly.Id),
-					"acknowledged":          types.BoolPointerValue(anomaly.Acknowledged),
-					"acknowledged_at":       acknowledgedAtVal,
-					"acknowledged_by":       types.StringPointerValue(nullableToPointer(anomaly.AcknowledgedBy)),
-					"actual_cost":           float64DecimalPointer(nullableToPointer(anomaly.ActualCost)),
-					"allocations":           allocationsList,
-					"attribution":           types.StringValue(anomaly.Attribution),
-					"billing_account":       types.StringValue(anomaly.BillingAccount),
-					"cost_of_anomaly":       float64Decimal(anomaly.CostOfAnomaly),
-					"deactivation_reason":   deactivationReasonVal,
-					"end_time":              endTimeVal,
-					"entity_label":          types.StringPointerValue(anomaly.EntityLabel),
-					"entity_name":           types.StringPointerValue(anomaly.EntityName),
-					"expected_max_cost":     float64DecimalPointer(nullableToPointer(anomaly.ExpectedMaxCost)),
-					"initial_notifications": initialNotificationsList,
-					"linked_anomalies":      linkedAnomaliesList,
-					"monitor_level":         types.StringValue(string(anomaly.MonitorLevel)),
-					"notifications":         notificationsList,
-					"platform":              types.StringValue(anomaly.Platform),
-					"provider_display_name": types.StringPointerValue(anomaly.ProviderDisplayName),
-					"scope":                 types.StringValue(anomaly.Scope),
-					"service_name":          types.StringValue(anomaly.ServiceName),
-					"severity_level":        types.StringValue(anomaly.SeverityLevel),
-					"start_time":            types.Int64Value(anomaly.StartTime),
-					"status":                statusVal,
-					"time_frame":            types.StringValue(anomaly.TimeFrame),
-					"resource_data":         resourceDataList,
-					"top3skus":              top3skusList,
-				},
-			)
-			resp.Diagnostics.Append(diags...)
-			anomalyVals = append(anomalyVals, anomalyVal)
-		}
-
-		anomalyList, diags := types.ListValueFrom(ctx, datasource_anomalies.AnomaliesValue{}.Type(ctx), anomalyVals)
-		resp.Diagnostics.Append(diags...)
-		data.Anomalies = anomalyList
-	} else {
-		emptyList, diags := types.ListValueFrom(ctx, datasource_anomalies.AnomaliesValue{}.Type(ctx), []datasource_anomalies.AnomaliesValue{})
-		resp.Diagnostics.Append(diags...)
-		data.Anomalies = emptyList
+	values, diags := convertGeneratedList(ctx, res.items, datasource_anomalies.AnomaliesValue{}.Type(ctx),
+		schemaAttrTypes(datasource_anomaly.AnomalyDataSourceSchema(ctx).Attributes), anomalyItemTerraformValue)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
 	}
-
+	data.Anomalies = values
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
-// mapAnomalyResourceData maps API AnomalyResourceArray to Terraform list.
-func mapAnomalyResourceData(ctx context.Context, resourceData *models.AnomalyResourceArray, diagnostics *diag.Diagnostics) types.List {
-	if resourceData == nil || len(*resourceData) == 0 {
-		emptyRD, d := types.ListValueFrom(ctx, datasource_anomalies.ResourceDataValue{}.Type(ctx), []datasource_anomalies.ResourceDataValue{})
-		diagnostics.Append(d...)
-		return emptyRD
-	}
-
-	vals := make([]datasource_anomalies.ResourceDataValue, 0, len(*resourceData))
-	for _, rd := range *resourceData {
-		// Map labels nested list for this resource
-		labelsList := mapAnomalyResourceLabels(ctx, rd.Labels, diagnostics)
-
-		rdVal, diags := datasource_anomalies.NewResourceDataValue(
-			datasource_anomalies.ResourceDataValue{}.AttributeTypes(ctx),
-			map[string]attr.Value{
-				"cost":            float64DecimalPointer(rd.Cost),
-				"labels":          labelsList,
-				"operation":       types.StringPointerValue(rd.Operation),
-				"resource_id":     types.StringPointerValue(rd.ResourceId),
-				"sku_description": types.StringPointerValue(rd.SkuDescription),
-			},
-		)
-		diagnostics.Append(diags...)
-		vals = append(vals, rdVal)
-	}
-
-	list, diags := types.ListValueFrom(ctx, datasource_anomalies.ResourceDataValue{}.Type(ctx), vals)
-	diagnostics.Append(diags...)
-	return list
-}
-
-// mapAnomalyResourceLabels maps API AnomalyResourceLabel slice to Terraform list.
-func mapAnomalyResourceLabels(ctx context.Context, labels *[]models.AnomalyResourceLabel, diagnostics *diag.Diagnostics) types.List {
-	if labels == nil || len(*labels) == 0 {
-		emptyLabels, d := types.ListValueFrom(ctx, datasource_anomalies.LabelsValue{}.Type(ctx), []datasource_anomalies.LabelsValue{})
-		diagnostics.Append(d...)
-		return emptyLabels
-	}
-
-	vals := make([]datasource_anomalies.LabelsValue, 0, len(*labels))
-	for _, l := range *labels {
-		labelVal, diags := datasource_anomalies.NewLabelsValue(
-			datasource_anomalies.LabelsValue{}.AttributeTypes(ctx),
-			map[string]attr.Value{
-				"cost":  float64DecimalPointer(l.Cost),
-				"key":   types.StringPointerValue(l.Key),
-				"value": types.StringPointerValue(l.Value),
-			},
-		)
-		diagnostics.Append(diags...)
-		vals = append(vals, labelVal)
-	}
-
-	list, diags := types.ListValueFrom(ctx, datasource_anomalies.LabelsValue{}.Type(ctx), vals)
-	diagnostics.Append(diags...)
-	return list
-}
-
-// mapAnomalyTop3SKUs maps API AnomalySKUArray to Terraform list.
-func mapAnomalyTop3SKUs(ctx context.Context, skus models.AnomalySKUArray, diagnostics *diag.Diagnostics) types.List {
-	if len(skus) == 0 {
-		emptySkus, d := types.ListValueFrom(ctx, datasource_anomalies.Top3skusValue{}.Type(ctx), []datasource_anomalies.Top3skusValue{})
-		diagnostics.Append(d...)
-		return emptySkus
-	}
-
-	vals := make([]datasource_anomalies.Top3skusValue, 0, len(skus))
-	for _, sku := range skus {
-		skuVal, diags := datasource_anomalies.NewTop3skusValue(
-			datasource_anomalies.Top3skusValue{}.AttributeTypes(ctx),
-			map[string]attr.Value{
-				"cost": float64DecimalPointer(sku.Cost),
-				"name": types.StringPointerValue(sku.Name),
-			},
-		)
-		diagnostics.Append(diags...)
-		vals = append(vals, skuVal)
-	}
-
-	list, diags := types.ListValueFrom(ctx, datasource_anomalies.Top3skusValue{}.Type(ctx), vals)
-	diagnostics.Append(diags...)
-	return list
-}
-
-// mapAnomalyNotifications maps API NotificationEvent slice to Terraform list.
-func mapAnomalyNotifications(ctx context.Context, notifications []models.NotificationEvent, diagnostics *diag.Diagnostics) types.List {
-	if len(notifications) == 0 {
-		emptyNotifications, d := types.ListValueFrom(ctx, datasource_anomalies.NotificationsValue{}.Type(ctx), []datasource_anomalies.NotificationsValue{})
-		diagnostics.Append(d...)
-		return emptyNotifications
-	}
-
-	vals := make([]datasource_anomalies.NotificationsValue, 0, len(notifications))
-	for _, n := range notifications {
-		notificationVal, diags := datasource_anomalies.NewNotificationsValue(
-			datasource_anomalies.NotificationsValue{}.AttributeTypes(ctx),
-			map[string]attr.Value{
-				"channel":   types.StringValue(string(n.Channel)),
-				"timestamp": types.StringValue(n.Timestamp.UTC().Format(time.RFC3339Nano)),
-			},
-		)
-		diagnostics.Append(diags...)
-		vals = append(vals, notificationVal)
-	}
-
-	list, diags := types.ListValueFrom(ctx, datasource_anomalies.NotificationsValue{}.Type(ctx), vals)
-	diagnostics.Append(diags...)
-	return list
-}
-
-// mapAnomalyInitialNotifications maps API NotificationEvent slice to Terraform list.
-func mapAnomalyInitialNotifications(ctx context.Context, initialNotifications []models.NotificationEvent, diagnostics *diag.Diagnostics) types.List {
-	elemType := datasource_anomalies.InitialNotificationsValue{}.Type(ctx)
-	if len(initialNotifications) == 0 {
-		emptyInitialNotifications, d := types.ListValueFrom(ctx, elemType, []datasource_anomalies.InitialNotificationsValue{})
-		diagnostics.Append(d...)
-		return emptyInitialNotifications
-	}
-
-	vals := make([]datasource_anomalies.InitialNotificationsValue, 0, len(initialNotifications))
-	for _, n := range initialNotifications {
-		notificationVal, diags := datasource_anomalies.NewInitialNotificationsValue(
-			datasource_anomalies.InitialNotificationsValue{}.AttributeTypes(ctx),
-			map[string]attr.Value{
-				"channel":   types.StringValue(string(n.Channel)),
-				"timestamp": types.StringValue(n.Timestamp.UTC().Format(time.RFC3339Nano)),
-			},
-		)
-		diagnostics.Append(diags...)
-		vals = append(vals, notificationVal)
-	}
-
-	list, diags := types.ListValueFrom(ctx, elemType, vals)
-	diagnostics.Append(diags...)
-	return list
-}
-
-// mapAnomalySummary maps API AnomaliesResponseAnomalySummary to Terraform AnomalySummaryValue.
 func mapAnomalySummary(ctx context.Context, summary models.AnomaliesResponseAnomalySummary, diagnostics *diag.Diagnostics) datasource_anomalies.AnomalySummaryValue {
 	countBySeverityVal, diags := datasource_anomalies.NewCountBySeverityValue(
 		datasource_anomalies.CountBySeverityValue{}.AttributeTypes(ctx),
@@ -434,32 +191,4 @@ func mapAnomalySummary(ctx context.Context, summary models.AnomaliesResponseAnom
 	diagnostics.Append(diags...)
 
 	return summaryVal
-}
-
-// mapAnomalyAllocations maps API AnomalyItemAllocationsItem slice to Terraform list
-// for the anomalies data source.
-func mapAnomalyAllocations(ctx context.Context, allocations []models.AnomalyItemAllocationsItem, diagnostics *diag.Diagnostics) types.List {
-	elemType := datasource_anomalies.AllocationsValue{}.Type(ctx)
-	if len(allocations) == 0 {
-		emptyAllocations, d := types.ListValueFrom(ctx, elemType, []datasource_anomalies.AllocationsValue{})
-		diagnostics.Append(d...)
-		return emptyAllocations
-	}
-
-	vals := make([]datasource_anomalies.AllocationsValue, 0, len(allocations))
-	for _, a := range allocations {
-		allocVal, diags := datasource_anomalies.NewAllocationsValue(
-			datasource_anomalies.AllocationsValue{}.AttributeTypes(ctx),
-			map[string]attr.Value{
-				"id":   types.StringValue(a.Id),
-				"name": types.StringValue(a.Name),
-			},
-		)
-		diagnostics.Append(diags...)
-		vals = append(vals, allocVal)
-	}
-
-	list, diags := types.ListValueFrom(ctx, elemType, vals)
-	diagnostics.Append(diags...)
-	return list
 }

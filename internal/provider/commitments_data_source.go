@@ -3,14 +3,12 @@ package provider
 import (
 	"context"
 	"fmt"
-	"time"
 
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_commitment"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_commitments"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
-	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -127,253 +125,16 @@ func (d *commitmentsDataSource) Read(ctx context.Context, req datasource.ReadReq
 	if !ok {
 		return
 	}
-	allCommitments := res.items
 	data.RowCount = res.rowCount
 	data.PageToken = res.pageToken
 	data.MaxResults = res.maxResults
 
-	// Map commitment items with proper diagnostics.
-	commitmentsType := datasource_commitments.CommitmentsType{
-		AttrTypes: datasource_commitments.CommitmentsValue{}.AttributeTypes(ctx),
+	values, diags := convertGeneratedList(ctx, res.items, datasource_commitments.CommitmentsValue{}.Type(ctx),
+		schemaAttrTypes(datasource_commitment.CommitmentDataSourceSchema(ctx).Attributes), commitmentItemTerraformValue)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
 	}
-
-	if len(allCommitments) == 0 {
-		emptyList, d := types.ListValueFrom(ctx, commitmentsType, []datasource_commitments.CommitmentsValue{})
-		resp.Diagnostics.Append(d...)
-		data.Commitments = emptyList
-	} else {
-		commitmentValues := make([]datasource_commitments.CommitmentsValue, 0, len(allCommitments))
-		for _, c := range allCommitments {
-			cv, cvDiags := mapCommitmentListItem(ctx, c)
-			resp.Diagnostics.Append(cvDiags...)
-			commitmentValues = append(commitmentValues, cv)
-		}
-		commitmentList, d := types.ListValueFrom(ctx, commitmentsType, commitmentValues)
-		resp.Diagnostics.Append(d...)
-		data.Commitments = commitmentList
-	}
-
+	data.Commitments = values
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
-}
-
-func mapCommitmentListItem(ctx context.Context, c models.CommitmentExternalListItem) (datasource_commitments.CommitmentsValue, diag.Diagnostics) {
-	var diags diag.Diagnostics
-
-	var id types.String
-	if c.Id != nil {
-		id = types.StringValue(*c.Id)
-	} else {
-		id = types.StringNull()
-	}
-
-	var name types.String
-	if c.Name != nil {
-		name = types.StringValue(*c.Name)
-	} else {
-		name = types.StringNull()
-	}
-
-	var currency types.String
-	if c.Currency != nil {
-		currency = types.StringValue(*c.Currency)
-	} else {
-		currency = types.StringNull()
-	}
-
-	var cloudProvider types.String
-	if c.CloudProvider != nil {
-		cloudProvider = types.StringValue(string(*c.CloudProvider))
-	} else {
-		cloudProvider = types.StringNull()
-	}
-
-	var createTime types.Int64
-	if c.CreateTime != nil {
-		createTime = types.Int64Value(*c.CreateTime)
-	} else {
-		createTime = types.Int64Null()
-	}
-
-	var updateTime types.Int64
-	if c.UpdateTime != nil {
-		updateTime = types.Int64Value(*c.UpdateTime)
-	} else {
-		updateTime = types.Int64Null()
-	}
-
-	var totalCommitmentValue types.Float64
-	if c.TotalCommitmentValue != nil {
-		totalCommitmentValue = float64Decimal(*c.TotalCommitmentValue)
-	} else {
-		totalCommitmentValue = types.Float64Null()
-	}
-
-	var totalCurrentAttainment types.Float64
-	if c.TotalCurrentAttainment != nil {
-		totalCurrentAttainment = float64Decimal(*c.TotalCurrentAttainment)
-	} else {
-		totalCurrentAttainment = types.Float64Null()
-	}
-
-	var totalForecastValue types.Float64
-	if c.TotalForecastValue != nil {
-		totalForecastValue = float64Decimal(*c.TotalForecastValue)
-	} else {
-		totalForecastValue = types.Float64Null()
-	}
-
-	var totalMarketplaceSpend types.Float64
-	if c.TotalMarketplaceSpend != nil {
-		totalMarketplaceSpend = float64Decimal(*c.TotalMarketplaceSpend)
-	} else {
-		totalMarketplaceSpend = types.Float64Null()
-	}
-
-	var startDate types.String
-	if c.StartDate != nil {
-		startDate = types.StringValue(c.StartDate.UTC().Format(time.RFC3339Nano))
-	} else {
-		startDate = types.StringNull()
-	}
-
-	var endDate types.String
-	if c.EndDate != nil {
-		endDate = types.StringValue(c.EndDate.UTC().Format(time.RFC3339Nano))
-	} else {
-		endDate = types.StringNull()
-	}
-
-	// Map nested periods with proper diagnostics
-	periods, periodsDiags := mapCommitmentsListPeriods(ctx, c.Periods)
-	diags.Append(periodsDiags...)
-
-	cv, cvDiags := datasource_commitments.NewCommitmentsValue(
-		datasource_commitments.CommitmentsValue{}.AttributeTypes(ctx),
-		map[string]attr.Value{
-			"create_time":              createTime,
-			"currency":                 currency,
-			"end_date":                 endDate,
-			"id":                       id,
-			"name":                     name,
-			"periods":                  periods,
-			"cloud_provider":           cloudProvider,
-			"start_date":               startDate,
-			"total_commitment_value":   totalCommitmentValue,
-			"total_current_attainment": totalCurrentAttainment,
-			"total_forecast_value":     totalForecastValue,
-			"total_marketplace_spend":  totalMarketplaceSpend,
-			"update_time":              updateTime,
-		},
-	)
-	diags.Append(cvDiags...)
-	return cv, diags
-}
-
-func mapCommitmentsListPeriods(ctx context.Context, periods *[]models.CommitmentPeriod) (types.List, diag.Diagnostics) {
-	var diags diag.Diagnostics
-
-	periodsType := datasource_commitments.PeriodsType{
-		AttrTypes: datasource_commitments.PeriodsValue{}.AttributeTypes(ctx),
-	}
-
-	if periods == nil || len(*periods) == 0 {
-		emptyList, d := types.ListValueFrom(ctx, periodsType, []datasource_commitments.PeriodsValue{})
-		diags.Append(d...)
-		return emptyList, diags
-	}
-
-	periodValues := make([]datasource_commitments.PeriodsValue, 0, len(*periods))
-	for _, p := range *periods {
-		var cashAttainment types.Float64
-		if p.CashAttainment != nil {
-			cashAttainment = float64Decimal(*p.CashAttainment)
-		} else {
-			cashAttainment = types.Float64Null()
-		}
-
-		var commitmentValue types.Float64
-		if p.CommitmentValue != nil {
-			commitmentValue = float64Decimal(*p.CommitmentValue)
-		} else {
-			commitmentValue = types.Float64Null()
-		}
-
-		var marketplaceLimitPercentage types.Float64
-		if p.MarketplaceLimitPercentage != nil {
-			marketplaceLimitPercentage = float64Decimal(*p.MarketplaceLimitPercentage)
-		} else {
-			marketplaceLimitPercentage = types.Float64Null()
-		}
-
-		var startDate types.String
-		if p.StartDate != nil {
-			startDate = types.StringValue(p.StartDate.UTC().Format(time.RFC3339Nano))
-		} else {
-			startDate = types.StringNull()
-		}
-
-		var endDate types.String
-		if p.EndDate != nil {
-			endDate = types.StringValue(p.EndDate.UTC().Format(time.RFC3339Nano))
-		} else {
-			endDate = types.StringNull()
-		}
-
-		var forecastValue types.Float64
-		if p.ForecastValue != nil {
-			forecastValue = float64Decimal(*p.ForecastValue)
-		} else {
-			forecastValue = types.Float64Null()
-		}
-
-		var marketplaceLimitAmount types.Float64
-		if p.MarketplaceLimitAmount != nil {
-			marketplaceLimitAmount = float64Decimal(*p.MarketplaceLimitAmount)
-		} else {
-			marketplaceLimitAmount = types.Float64Null()
-		}
-
-		var marketplaceSpend types.Float64
-		if p.MarketplaceSpend != nil {
-			marketplaceSpend = float64Decimal(*p.MarketplaceSpend)
-		} else {
-			marketplaceSpend = types.Float64Null()
-		}
-
-		var rolloverFromPrevPeriod types.Float64
-		if p.RolloverFromPrevPeriod != nil {
-			rolloverFromPrevPeriod = float64Decimal(*p.RolloverFromPrevPeriod)
-		} else {
-			rolloverFromPrevPeriod = types.Float64Null()
-		}
-
-		var shortfallRollover types.Float64
-		if p.ShortfallRollover != nil {
-			shortfallRollover = float64Decimal(*p.ShortfallRollover)
-		} else {
-			shortfallRollover = types.Float64Null()
-		}
-
-		pv, pvDiags := datasource_commitments.NewPeriodsValue(
-			datasource_commitments.PeriodsValue{}.AttributeTypes(ctx),
-			map[string]attr.Value{
-				"cash_attainment":              cashAttainment,
-				"commitment_value":             commitmentValue,
-				"end_date":                     endDate,
-				"forecast_value":               forecastValue,
-				"marketplace_limit_amount":     marketplaceLimitAmount,
-				"marketplace_limit_percentage": marketplaceLimitPercentage,
-				"marketplace_spend":            marketplaceSpend,
-				"rollover_from_prev_period":    rolloverFromPrevPeriod,
-				"shortfall_rollover":           shortfallRollover,
-				"start_date":                   startDate,
-			},
-		)
-		diags.Append(pvDiags...)
-		periodValues = append(periodValues, pv)
-	}
-
-	periodList, d := types.ListValueFrom(ctx, periodsType, periodValues)
-	diags.Append(d...)
-	return periodList, diags
 }

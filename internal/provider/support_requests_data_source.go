@@ -4,13 +4,11 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_support_request"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_support_requests"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
-
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
-	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -125,70 +123,16 @@ func (d *supportRequestsDataSource) Read(ctx context.Context, req datasource.Rea
 	if !ok {
 		return
 	}
-	allTickets := res.items
 	data.RowCount = res.rowCount
 	data.PageToken = res.pageToken
 	data.MaxResults = res.maxResults
 
-	// Map tickets list
-	if len(allTickets) > 0 {
-		ticketVals := make([]datasource_support_requests.TicketsValue, 0, len(allTickets))
-		for _, ticket := range allTickets {
-			// Handle optional Platform enum
-			var platformVal types.String
-			if ticket.Platform != nil {
-				platformVal = types.StringValue(string(*ticket.Platform))
-			} else {
-				platformVal = types.StringNull()
-			}
-
-			var tagsVal types.List
-			if ticket.Tags != nil {
-				tagElems := make([]attr.Value, len(*ticket.Tags))
-				for j, t := range *ticket.Tags {
-					tagElems[j] = types.StringValue(t)
-				}
-				var d diag.Diagnostics
-				tagsVal, d = types.ListValue(types.StringType, tagElems)
-				resp.Diagnostics.Append(d...)
-			} else {
-				var d diag.Diagnostics
-				tagsVal, d = types.ListValue(types.StringType, []attr.Value{})
-				resp.Diagnostics.Append(d...)
-			}
-			if resp.Diagnostics.HasError() {
-				return
-			}
-
-			ticketVal, diags := datasource_support_requests.NewTicketsValue(
-				datasource_support_requests.TicketsValue{}.AttributeTypes(ctx),
-				map[string]attr.Value{
-					"id":          types.Int64PointerValue(ticket.Id),
-					"create_time": types.Int64PointerValue(ticket.CreateTime),
-					"update_time": types.Int64PointerValue(ticket.UpdateTime),
-					"is_public":   types.BoolPointerValue(ticket.IsPublic),
-					"platform":    platformVal,
-					"product":     types.StringPointerValue(ticket.Product),
-					"requester":   types.StringPointerValue(ticket.Requester),
-					"severity":    types.StringPointerValue(ticket.Severity),
-					"status":      types.StringPointerValue(ticket.Status),
-					"subject":     types.StringPointerValue(ticket.Subject),
-					"url_ui":      types.StringPointerValue(ticket.UrlUI),
-					"tags":        tagsVal,
-				},
-			)
-			resp.Diagnostics.Append(diags...)
-			ticketVals = append(ticketVals, ticketVal)
-		}
-
-		ticketList, diags := types.ListValueFrom(ctx, datasource_support_requests.TicketsValue{}.Type(ctx), ticketVals)
-		resp.Diagnostics.Append(diags...)
-		data.Tickets = ticketList
-	} else {
-		emptyList, diags := types.ListValueFrom(ctx, datasource_support_requests.TicketsValue{}.Type(ctx), []datasource_support_requests.TicketsValue{})
-		resp.Diagnostics.Append(diags...)
-		data.Tickets = emptyList
+	values, diags := convertGeneratedList(ctx, res.items, datasource_support_requests.TicketsValue{}.Type(ctx),
+		schemaAttrTypes(datasource_support_request.SupportRequestDataSourceSchema(ctx).Attributes), supportRequestItemTerraformValue)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
 	}
-
+	data.Tickets = values
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
