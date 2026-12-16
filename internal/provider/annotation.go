@@ -6,9 +6,12 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_annotation"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 // populateState fetches the annotation from the API and populates the Terraform state.
@@ -84,21 +87,46 @@ func mapAnnotationToModel(ctx context.Context, resp *models.AnnotationListItem, 
 		diags.Append(emptyDiags...)
 	}
 
-	// Map reports.
-	if resp.Reports != nil && len(*resp.Reports) > 0 {
-		reportsList, d := types.ListValueFrom(ctx, types.StringType, *resp.Reports)
-		diags.Append(d...)
-		if diags.HasError() {
-			return diags
-		}
-		state.Reports = reportsList
-	} else {
-		var emptyDiags diag.Diagnostics
-		state.Reports, emptyDiags = types.ListValueFrom(ctx, types.StringType, []string{})
-		diags.Append(emptyDiags...)
-	}
-
+	reports, d := mapStringList(ctx, resp.Reports)
+	diags.Append(d...)
+	state.Reports = reports
 	return diags
+}
+
+// Annotation data sources expose label objects. The resource stores their IDs.
+// A singular read formats all times in UTC with fractions, while list items
+// keep the API offset at whole-second precision.
+func mapAnnotationDataSource(ctx context.Context, api *models.AnnotationListItem, formatTime func(*time.Time) types.String) (datasource_annotation.AnnotationModel, diag.Diagnostics) {
+	var model datasource_annotation.AnnotationModel
+	model.Id = types.StringValue(api.Id)
+	model.Content = types.StringValue(api.Content)
+	model.Timestamp = formatTime(&api.Timestamp)
+	model.CreateTime = formatTime(api.CreateTime)
+	model.UpdateTime = formatTime(api.UpdateTime)
+	reports, diags := mapStringList(ctx, api.Reports)
+	model.Reports = reports
+	labels := sliceFromPointer(api.Labels)
+	elem := datasource_annotation.LabelsValue{}
+	list, d := buildObjectList(elem.Type(ctx), elem.AttributeTypes(ctx), len(labels),
+		func(i int) (map[string]attr.Value, diag.Diagnostics) {
+			return map[string]attr.Value{
+				"id":   types.StringValue(labels[i].Id),
+				"name": types.StringValue(labels[i].Name),
+			}, nil
+		}, datasource_annotation.NewLabelsValue)
+	diags.Append(d...)
+	model.Labels = list
+	return model, diags
+}
+
+func annotationItemTerraformValue(ctx context.Context, api *models.AnnotationListItem, attrTypes map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
+	model, diags := mapAnnotationDataSource(ctx, api, apiTimeWholeSeconds)
+	if diags.HasError() {
+		return tftypes.Value{}, diags
+	}
+	tv, d := generatedModelTerraformValue(ctx, model, attrTypes)
+	diags.Append(d...)
+	return tv, diags
 }
 
 // overlayAnnotationComputedFields uses the two-phase overlay pattern to reconcile

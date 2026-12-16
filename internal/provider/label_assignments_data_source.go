@@ -105,35 +105,16 @@ func (d *labelAssignmentsDataSource) Read(ctx context.Context, req datasource.Re
 		return
 	}
 
-	// Map assignments from API response to Terraform state
-	elemType := datasource_label_assignments.AssignmentsType{
-		AttrTypes: datasource_label_assignments.AssignmentsValue{}.AttributeTypes(ctx),
+	assignments := sliceFromPointer(apiResp.JSON200.Assignments)
+	elem := datasource_label_assignments.AssignmentsValue{}
+	list, diags := buildObjectList(elem.Type(ctx), elem.AttributeTypes(ctx), len(assignments),
+		func(i int) (map[string]attr.Value, diag.Diagnostics) {
+			return labelAssignmentAttrs(assignments[i]), nil
+		}, datasource_label_assignments.NewAssignmentsValue)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
 	}
-
-	if apiResp.JSON200.Assignments != nil && len(*apiResp.JSON200.Assignments) > 0 {
-		assignmentVals := make([]datasource_label_assignments.AssignmentsValue, len(*apiResp.JSON200.Assignments))
-		for i, a := range *apiResp.JSON200.Assignments {
-			val, diags := datasource_label_assignments.NewAssignmentsValue(
-				datasource_label_assignments.AssignmentsValue{}.AttributeTypes(ctx),
-				map[string]attr.Value{
-					"object_id":   types.StringValue(a.ObjectId),
-					"object_type": types.StringValue(string(a.ObjectType)),
-				},
-			)
-			resp.Diagnostics.Append(diags...)
-			assignmentVals[i] = val
-		}
-		if resp.Diagnostics.HasError() {
-			return
-		}
-		var listDiags diag.Diagnostics
-		data.Assignments, listDiags = types.ListValueFrom(ctx, elemType, assignmentVals)
-		resp.Diagnostics.Append(listDiags...)
-	} else {
-		var emptyDiags diag.Diagnostics
-		data.Assignments, emptyDiags = types.ListValueFrom(ctx, elemType, []datasource_label_assignments.AssignmentsValue{})
-		resp.Diagnostics.Append(emptyDiags...)
-	}
-
+	data.Assignments = list
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }

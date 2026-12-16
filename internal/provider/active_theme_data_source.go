@@ -8,7 +8,6 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
-	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
 var _ datasource.DataSource = (*activeThemeDataSource)(nil)
@@ -87,12 +86,8 @@ func (d *activeThemeDataSource) Read(ctx context.Context, req datasource.ReadReq
 		return
 	}
 
-	// Map API response to model
-	if themeResp.JSON200.ThemeId != "" {
-		data.ThemeId = types.StringValue(themeResp.JSON200.ThemeId)
-	} else {
-		data.ThemeId = types.StringValue("default")
-	}
-
+	var mapped activeThemeResourceModel
+	mapActiveThemeToModel(themeResp.JSON200, &mapped)
+	data.ThemeId = mapped.ThemeId
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }

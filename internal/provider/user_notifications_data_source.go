@@ -3,7 +3,6 @@ package provider
 import (
 	"context"
 	"fmt"
-	"maps"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_user_notifications"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
@@ -118,24 +117,7 @@ func userNotificationItemTerraformValue(ctx context.Context, apiResp *models.Use
 	if diags.HasError() {
 		return tftypes.Value{}, diags
 	}
-	obj, d := types.ObjectValueFrom(ctx, attrTypes, model.UserNotificationModel)
+	tv, d := generatedModelTerraformValueWithout(ctx, model.UserNotificationModel, attrTypes, "user_id")
 	diags.Append(d...)
-	if diags.HasError() {
-		return tftypes.Value{}, diags
-	}
-
-	attrs := obj.Attributes()
-	delete(attrs, "user_id")
-	itemTypes := maps.Clone(attrTypes)
-	delete(itemTypes, "user_id")
-	item, d := types.ObjectValue(itemTypes, attrs)
-	diags.Append(d...)
-	if diags.HasError() {
-		return tftypes.Value{}, diags
-	}
-	tv, err := item.ToTerraformValue(ctx)
-	if err != nil {
-		diags.AddError("Error Converting Value", fmt.Sprintf("Could not convert the user notification to a Terraform value: %v", err))
-	}
 	return tv, diags
 }

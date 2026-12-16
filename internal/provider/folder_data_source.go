@@ -96,13 +96,15 @@ func (d *folderDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 		return
 	}
 
-	folder := folderResp.JSON200
-
-	// Map API response to model
-	data.Id = types.StringPointerValue(folder.Id)
-	data.Name = types.StringPointerValue(folder.Name)
-	data.Description = types.StringPointerValue(folder.Description)
-	data.ParentFolderId = types.StringPointerValue(folder.ParentFolderId)
-
+	tv, diags := folderTerraformValue(ctx, folderResp.JSON200, folderAttrTypes(ctx))
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	targetTypes := schemaAttrTypes(datasource_folder.FolderDataSourceSchema(ctx).Attributes)
+	resp.Diagnostics.Append(convertGeneratedModel(ctx, tv, targetTypes, &data.FolderModel)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }

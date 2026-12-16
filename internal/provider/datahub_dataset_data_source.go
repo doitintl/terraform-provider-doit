@@ -7,10 +7,8 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_datahub_dataset"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -113,43 +111,15 @@ func (ds *datahubDatasetDataSource) Read(ctx context.Context, req datasource.Rea
 		return
 	}
 
-	dataset := datasetResp.JSON200
-
-	state.Name = types.StringPointerValue(dataset.Name)
-	state.Description = types.StringPointerValue(dataset.Description)
-	state.DisplayName = types.StringPointerValue(dataset.DisplayName)
-	state.LogoName = types.StringPointerValue(dataset.LogoName)
-	state.AnomalyDetection = types.BoolPointerValue(dataset.AnomalyDetection)
-	state.Records = types.Int64PointerValue(dataset.Records)
-	state.UpdatedBy = types.StringPointerValue(dataset.UpdatedBy)
-	state.LastUpdated = types.StringPointerValue(dataset.LastUpdated)
-
-	var d diag.Diagnostics
-	state.Dimensions, d = datahubValueList(ctx, datasource_datahub_dataset.DimensionsValue{}.Type(ctx),
-		mapPtrSlice(dataset.Dimensions, func(i models.GetDatahubDataset200ResponseDimensionsItem) datahubDimension {
-			return datahubDimension(i)
-		}),
-		func(dim datahubDimension) (datasource_datahub_dataset.DimensionsValue, diag.Diagnostics) {
-			return datasource_datahub_dataset.NewDimensionsValue(datasource_datahub_dataset.DimensionsValue{}.AttributeTypes(ctx), map[string]attr.Value{
-				"key":  types.StringValue(dim.Key),
-				"type": types.StringValue(dim.Type),
-			})
-		})
-	resp.Diagnostics.Append(d...)
-	state.Metrics, d = datahubValueList(ctx, datasource_datahub_dataset.MetricsValue{}.Type(ctx),
-		mapPtrSlice(dataset.Metrics, func(i models.GetDatahubDataset200ResponseMetricsItem) datahubMetric {
-			return datahubMetric(i)
-		}),
-		func(m datahubMetric) (datasource_datahub_dataset.MetricsValue, diag.Diagnostics) {
-			return datasource_datahub_dataset.NewMetricsValue(datasource_datahub_dataset.MetricsValue{}.AttributeTypes(ctx), map[string]attr.Value{
-				"count": types.Int64Value(m.Count),
-				"key":   types.StringValue(m.Key),
-			})
-		})
-	resp.Diagnostics.Append(d...)
+	tv, diags := datahubDatasetTerraformValue(ctx, datahubFieldsFromGet(datasetResp.JSON200), datahubDatasetAttrTypes(ctx))
+	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
-
+	targetTypes := schemaAttrTypes(datasource_datahub_dataset.DatahubDatasetDataSourceSchema(ctx).Attributes)
+	resp.Diagnostics.Append(convertGeneratedModel(ctx, tv, targetTypes, &state.DatahubDatasetModel)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }

@@ -4,13 +4,12 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_annotation"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_annotations"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
-	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -125,97 +124,16 @@ func (d *annotationsDataSource) Read(ctx context.Context, req datasource.ReadReq
 	if !ok {
 		return
 	}
-	allAnnotations := res.items
 	data.RowCount = res.rowCount
 	data.PageToken = res.pageToken
 	data.MaxResults = res.maxResults
 
-	// Map annotations list
-	if len(allAnnotations) > 0 {
-		annotationVals := make([]datasource_annotations.AnnotationsValue, 0, len(allAnnotations))
-		for _, annotation := range allAnnotations {
-			// Map nested labels
-			labelsList := mapAnnotationLabels(ctx, annotation.Labels, &resp.Diagnostics)
-
-			// Handle reports list
-			var reportsList types.List
-			if annotation.Reports != nil {
-				reportVals := make([]attr.Value, 0, len(*annotation.Reports))
-				for _, r := range *annotation.Reports {
-					reportVals = append(reportVals, types.StringValue(r))
-				}
-				var diags diag.Diagnostics
-				reportsList, diags = types.ListValue(types.StringType, reportVals)
-				resp.Diagnostics.Append(diags...)
-			} else {
-				emptyList1, d := types.ListValueFrom(ctx, types.StringType, []string{})
-				resp.Diagnostics.Append(d...)
-				reportsList = emptyList1
-			}
-
-			// Handle time.Time to string conversion
-			var createTimeVal, updateTimeVal types.String
-			if annotation.CreateTime != nil {
-				createTimeVal = types.StringValue(annotation.CreateTime.Format("2006-01-02T15:04:05Z07:00"))
-			} else {
-				createTimeVal = types.StringNull()
-			}
-			if annotation.UpdateTime != nil {
-				updateTimeVal = types.StringValue(annotation.UpdateTime.Format("2006-01-02T15:04:05Z07:00"))
-			} else {
-				updateTimeVal = types.StringNull()
-			}
-
-			annotationVal, diags := datasource_annotations.NewAnnotationsValue(
-				datasource_annotations.AnnotationsValue{}.AttributeTypes(ctx),
-				map[string]attr.Value{
-					"id":          types.StringValue(annotation.Id),
-					"content":     types.StringValue(annotation.Content),
-					"timestamp":   types.StringValue(annotation.Timestamp.Format("2006-01-02T15:04:05Z07:00")),
-					"labels":      labelsList,
-					"reports":     reportsList,
-					"create_time": createTimeVal,
-					"update_time": updateTimeVal,
-				},
-			)
-			resp.Diagnostics.Append(diags...)
-			annotationVals = append(annotationVals, annotationVal)
-		}
-
-		annotationList, diags := types.ListValueFrom(ctx, datasource_annotations.AnnotationsValue{}.Type(ctx), annotationVals)
-		resp.Diagnostics.Append(diags...)
-		data.Annotations = annotationList
-	} else {
-		emptyList, diags := types.ListValueFrom(ctx, datasource_annotations.AnnotationsValue{}.Type(ctx), []datasource_annotations.AnnotationsValue{})
-		resp.Diagnostics.Append(diags...)
-		data.Annotations = emptyList
+	values, diags := convertGeneratedList(ctx, res.items, datasource_annotations.AnnotationsValue{}.Type(ctx),
+		schemaAttrTypes(datasource_annotation.AnnotationDataSourceSchema(ctx).Attributes), annotationItemTerraformValue)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
 	}
-
+	data.Annotations = values
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
-}
-
-// mapAnnotationLabels maps API LabelInfo slice to Terraform list.
-func mapAnnotationLabels(ctx context.Context, labels *[]models.LabelInfo, diagnostics *diag.Diagnostics) types.List {
-	if labels == nil || len(*labels) == 0 {
-		emptyLabels, d := types.ListValueFrom(ctx, datasource_annotations.LabelsValue{}.Type(ctx), []datasource_annotations.LabelsValue{})
-		diagnostics.Append(d...)
-		return emptyLabels
-	}
-
-	vals := make([]datasource_annotations.LabelsValue, 0, len(*labels))
-	for _, label := range *labels {
-		labelVal, diags := datasource_annotations.NewLabelsValue(
-			datasource_annotations.LabelsValue{}.AttributeTypes(ctx),
-			map[string]attr.Value{
-				"id":   types.StringValue(label.Id),
-				"name": types.StringValue(label.Name),
-			},
-		)
-		diagnostics.Append(diags...)
-		vals = append(vals, labelVal)
-	}
-
-	list, diags := types.ListValueFrom(ctx, datasource_annotations.LabelsValue{}.Type(ctx), vals)
-	diagnostics.Append(diags...)
-	return list
 }

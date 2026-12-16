@@ -392,10 +392,7 @@ func (r *labelAssignmentsResource) apiAssignmentsToSet(assignments *[]models.Lab
 
 	vals := make([]attr.Value, 0, len(*assignments))
 	for _, a := range *assignments {
-		objVal, d := types.ObjectValue(assignmentAttrTypes(), map[string]attr.Value{
-			"object_id":   types.StringValue(a.ObjectId),
-			"object_type": types.StringValue(string(a.ObjectType)),
-		})
+		objVal, d := types.ObjectValue(assignmentAttrTypes(), labelAssignmentAttrs(a))
 		diags.Append(d...)
 		if diags.HasError() {
 			return types.SetNull(elemType)

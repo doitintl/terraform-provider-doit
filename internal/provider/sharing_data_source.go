@@ -7,9 +7,7 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_sharing"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
-	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -118,88 +116,15 @@ func (d *sharingDataSource) Read(ctx context.Context, req datasource.ReadRequest
 		return
 	}
 
-	resp.Diagnostics.Append(mapSharingResponseToDataSourceModel(ctx, getResp.JSON200, &data)...)
+	tv, diags := sharingTerraformValue(ctx, getResp.JSON200, sharingAttrTypes(ctx), data.ResourceType, data.ResourceId)
+	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
-
-	// Save data into Terraform state
+	targetTypes := schemaAttrTypes(datasource_sharing.SharingDataSourceSchema(ctx).Attributes)
+	resp.Diagnostics.Append(convertGeneratedModel(ctx, tv, targetTypes, &data.SharingModel)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
-}
-
-// mapSharingResponseToDataSourceModel maps the API response to the data source model.
-func mapSharingResponseToDataSourceModel(ctx context.Context, apiResp *models.ResourcePermissionsResponse, data *sharingDataSourceModel) diag.Diagnostics {
-	var diags diag.Diagnostics
-
-	data.Id = types.StringPointerValue(apiResp.Id)
-	data.Name = types.StringPointerValue(apiResp.Name)
-	data.Description = types.StringPointerValue(apiResp.Description)
-
-	if apiResp.CreateTime != nil {
-		data.CreateTime = types.Int64Value(*apiResp.CreateTime)
-	} else {
-		data.CreateTime = types.Int64Null()
-	}
-
-	if apiResp.UpdateTime != nil {
-		data.UpdateTime = types.Int64Value(*apiResp.UpdateTime)
-	} else {
-		data.UpdateTime = types.Int64Null()
-	}
-
-	// Map permissions using the datasource-specific PermissionsValue type
-	data.Permissions = mapDSPermissionsToList(ctx, apiResp.Permissions, &diags)
-
-	// Map public — normalize empty string to null (not expected from the API; defensive)
-	if publicVal := nullableToPointer(apiResp.Public); publicVal != nil && string(*publicVal) != "" {
-		data.Public = types.StringValue(string(*publicVal))
-	} else {
-		data.Public = types.StringNull()
-	}
-
-	return diags
-}
-
-// mapDSPermissionsToList converts the API permissions array to a Terraform list
-// using the datasource_sharing package types.
-func mapDSPermissionsToList(ctx context.Context, apiPerms *[]models.ResourcePermission, diags *diag.Diagnostics) types.List {
-	elemType := datasource_sharing.PermissionsValue{}.Type(ctx)
-
-	if apiPerms == nil || len(*apiPerms) == 0 {
-		emptyList, d := types.ListValueFrom(ctx, elemType, []datasource_sharing.PermissionsValue{})
-		diags.Append(d...)
-		return emptyList
-	}
-
-	vals := make([]datasource_sharing.PermissionsValue, 0, len(*apiPerms))
-	for _, p := range *apiPerms {
-		var user, role types.String
-		if p.User != nil {
-			user = types.StringValue(*p.User)
-		} else {
-			user = types.StringNull()
-		}
-		if p.Role != nil {
-			role = types.StringValue(string(*p.Role))
-		} else {
-			role = types.StringNull()
-		}
-
-		permVal, d := datasource_sharing.NewPermissionsValue(
-			datasource_sharing.PermissionsValue{}.AttributeTypes(ctx),
-			map[string]attr.Value{
-				"user": user,
-				"role": role,
-			},
-		)
-		diags.Append(d...)
-		if diags.HasError() {
-			return types.ListNull(elemType)
-		}
-		vals = append(vals, permVal)
-	}
-
-	listVal, d := types.ListValueFrom(ctx, elemType, vals)
-	diags.Append(d...)
-	return listVal
 }

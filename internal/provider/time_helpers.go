@@ -24,3 +24,12 @@ func timePointerToString(t *time.Time) types.String {
 	}
 	return types.StringValue(t.UTC().Format(time.RFC3339Nano))
 }
+
+// apiTimeWholeSeconds preserves the API offset and the historical precision
+// of label and annotation list items.
+func apiTimeWholeSeconds(t *time.Time) types.String {
+	if t == nil {
+		return types.StringNull()
+	}
+	return types.StringValue(t.Format(time.RFC3339)) //nolint:forbidigo // preserve whole seconds
+}

@@ -3,12 +3,10 @@ package provider
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_annotation"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
@@ -107,69 +105,11 @@ func (d *annotationDataSource) Read(ctx context.Context, req datasource.ReadRequ
 		return
 	}
 
-	annotation := annotationResp.JSON200
-
-	// Map API response to model
-	data.Id = types.StringValue(annotation.Id)
-	data.Content = types.StringValue(annotation.Content)
-	data.Timestamp = types.StringValue(annotation.Timestamp.UTC().Format(time.RFC3339Nano))
-
-	if annotation.CreateTime != nil {
-		data.CreateTime = types.StringValue(annotation.CreateTime.UTC().Format(time.RFC3339Nano))
-	} else {
-		data.CreateTime = types.StringNull()
+	mapped, diags := mapAnnotationDataSource(ctx, annotationResp.JSON200, timePointerToString)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
 	}
-
-	if annotation.UpdateTime != nil {
-		data.UpdateTime = types.StringValue(annotation.UpdateTime.UTC().Format(time.RFC3339Nano))
-	} else {
-		data.UpdateTime = types.StringNull()
-	}
-
-	// Map reports list
-	if annotation.Reports != nil && len(*annotation.Reports) > 0 {
-		reportsList, diags := types.ListValueFrom(ctx, types.StringType, *annotation.Reports)
-		resp.Diagnostics.Append(diags...)
-		if resp.Diagnostics.HasError() {
-			return
-		}
-		data.Reports = reportsList
-	} else {
-		emptyList1, d := types.ListValueFrom(ctx, types.StringType, []string{})
-		resp.Diagnostics.Append(d...)
-		data.Reports = emptyList1
-	}
-
-	// Map labels list
-	if annotation.Labels != nil && len(*annotation.Labels) > 0 {
-		labelValues := make([]attr.Value, len(*annotation.Labels))
-		for i, label := range *annotation.Labels {
-			labelAttrs := map[string]attr.Value{
-				"id":   types.StringValue(label.Id),
-				"name": types.StringValue(label.Name),
-			}
-			labelValue, diags := datasource_annotation.NewLabelsValue(
-				datasource_annotation.LabelsValue{}.AttributeTypes(ctx),
-				labelAttrs,
-			)
-			resp.Diagnostics.Append(diags...)
-			if resp.Diagnostics.HasError() {
-				return
-			}
-			labelValues[i] = labelValue
-		}
-		labelsList, diags := types.ListValueFrom(ctx, datasource_annotation.LabelsValue{}.Type(ctx), labelValues)
-		resp.Diagnostics.Append(diags...)
-		if resp.Diagnostics.HasError() {
-			return
-		}
-		data.Labels = labelsList
-	} else {
-		emptyLabels, d := types.ListValueFrom(ctx, datasource_annotation.LabelsValue{}.Type(ctx), []datasource_annotation.LabelsValue{})
-		resp.Diagnostics.Append(d...)
-		data.Labels = emptyLabels
-	}
-
-	// Save data into Terraform state
+	data.AnnotationModel = mapped
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }

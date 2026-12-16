@@ -7,8 +7,10 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_role"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 type roleResourceModel struct {
@@ -160,4 +162,19 @@ func (plan *roleResourceModel) toUpdateRequest(ctx context.Context) (models.Upda
 	}
 
 	return req, diags
+}
+
+func roleAttrTypes(ctx context.Context) map[string]attr.Type {
+	return schemaAttrTypes(resource_role.RoleResourceSchema(ctx).Attributes)
+}
+
+func roleTerraformValue(ctx context.Context, api *models.Role, attrTypes map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
+	var mapped roleResourceModel
+	diags := mapRoleToModel(ctx, api, &mapped)
+	if diags.HasError() {
+		return tftypes.Value{}, diags
+	}
+	tv, d := generatedModelTerraformValue(ctx, mapped.RoleModel, attrTypes)
+	diags.Append(d...)
+	return tv, diags
 }

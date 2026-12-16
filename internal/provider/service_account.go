@@ -9,6 +9,7 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_service_account"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
@@ -191,4 +192,8 @@ func (plan *serviceAccountResourceModel) toUpdateRequest(ctx context.Context) (m
 	}
 
 	return req, diags
+}
+
+func serviceAccountAttrTypes(ctx context.Context) map[string]attr.Type {
+	return schemaAttrTypes(resource_service_account.ServiceAccountResourceSchema(ctx).Attributes)
 }

@@ -47,15 +47,23 @@ func normalizePhone(phone *string) types.String {
 // mapUserToModel maps the API UserListItem to the Terraform model.
 // Used by Read and ImportState (full mapping from API response).
 func mapUserToModel(user *models.UserListItem, state *userResourceModel) {
-	// id = email (stable identifier)
-	state.Id = types.StringPointerValue(user.Email)
+	mapUserToModelFor(user, state, resourceMapping)
+}
+
+func mapUserToModelFor(user *models.UserListItem, state *userResourceModel, target mappingTarget) {
+	// The resource is keyed by email. The users endpoint exposes the internal ID.
+	state.Id = types.StringPointerValue(user.Id)
+	state.Phone = types.StringPointerValue(user.Phone)
+	if target == resourceMapping {
+		state.Id = types.StringPointerValue(user.Email)
+		state.Phone = normalizePhone(user.Phone)
+	}
 	state.Email = types.StringPointerValue(user.Email)
 	state.FirstName = types.StringPointerValue(user.FirstName)
 	state.LastName = types.StringPointerValue(user.LastName)
 	state.DisplayName = types.StringPointerValue(user.DisplayName)
 	state.OrganizationId = types.StringPointerValue(user.OrganizationId)
 	state.RoleId = types.StringPointerValue(user.RoleId)
-	state.Phone = normalizePhone(user.Phone)
 	state.PhoneExtension = types.StringPointerValue(user.PhoneExtension)
 
 	if user.JobTitle != nil {
@@ -71,7 +79,11 @@ func mapUserToModel(user *models.UserListItem, state *userResourceModel) {
 	}
 
 	if user.Status != nil {
-		state.Status = types.StringValue(strings.ToLower(string(*user.Status)))
+		status := string(*user.Status)
+		if target == resourceMapping {
+			status = strings.ToLower(status)
+		}
+		state.Status = types.StringValue(status)
 	} else {
 		state.Status = types.StringNull()
 	}

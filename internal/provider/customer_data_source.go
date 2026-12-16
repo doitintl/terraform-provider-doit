@@ -7,9 +7,7 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_customer"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
-	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -96,70 +94,15 @@ func (d *customerDataSource) Read(ctx context.Context, req datasource.ReadReques
 		return
 	}
 
-	customer := customerResp.JSON200
-
-	data.Id = types.StringValue(customer.Id)
-	data.CustomerId = types.StringValue(customer.Id)
-	data.Name = types.StringPointerValue(customer.Name)
-	data.PrimaryDomain = types.StringPointerValue(customer.PrimaryDomain)
-
-	var domainsDiags diag.Diagnostics
-	data.Domains, domainsDiags = mapStringList(ctx, customer.Domains)
-	resp.Diagnostics.Append(domainsDiags...)
-
-	data.UrlSlug = types.StringPointerValue(customer.UrlSlug)
-
-	if customer.Settings != nil {
-		allowedInviteDomainsVal, settingsDiags := mapStringList(ctx, customer.Settings.AllowedInviteDomains)
-		resp.Diagnostics.Append(settingsDiags...)
-
-		var currencyVal types.String
-		if customer.Settings.Currency != nil {
-			currencyVal = types.StringValue(string(*customer.Settings.Currency))
-		} else {
-			currencyVal = types.StringNull()
-		}
-
-		var mfaRequiredVal types.Bool
-		if customer.Settings.MfaRequired != nil {
-			mfaRequiredVal = types.BoolValue(*customer.Settings.MfaRequired)
-		} else {
-			mfaRequiredVal = types.BoolNull()
-		}
-
-		settingsVal, newSettingsDiags := datasource_customer.NewSettingsValue(datasource_customer.SettingsValue{}.AttributeTypes(ctx), map[string]attr.Value{
-			"allowed_invite_domains": allowedInviteDomainsVal,
-			"currency":               currencyVal,
-			"mfa_required":           mfaRequiredVal,
-		})
-		resp.Diagnostics.Append(newSettingsDiags...)
-		data.Settings = settingsVal
-	} else {
-		data.Settings = datasource_customer.NewSettingsValueNull()
-	}
-
-	if customer.Contact != nil {
-		var emails []string
-		if customer.Contact.Emails != nil {
-			for _, email := range *customer.Contact.Emails {
-				emails = append(emails, string(email))
-			}
-		}
-		emailsVal, contactDiags := mapStringList(ctx, &emails)
-		resp.Diagnostics.Append(contactDiags...)
-
-		contactVal, newContactDiags := datasource_customer.NewContactValue(datasource_customer.ContactValue{}.AttributeTypes(ctx), map[string]attr.Value{
-			"emails": emailsVal,
-		})
-		resp.Diagnostics.Append(newContactDiags...)
-		data.Contact = contactVal
-	} else {
-		data.Contact = datasource_customer.NewContactValueNull()
-	}
-
+	tv, diags := customerTerraformValue(ctx, customerResp.JSON200, customerAttrTypes(ctx))
+	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
-
+	targetTypes := schemaAttrTypes(datasource_customer.CustomerDataSourceSchema(ctx).Attributes)
+	resp.Diagnostics.Append(convertGeneratedModel(ctx, tv, targetTypes, &data.CustomerModel)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }

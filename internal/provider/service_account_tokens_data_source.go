@@ -11,6 +11,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 var _ datasource.DataSource = (*serviceAccountTokensDataSource)(nil)
@@ -91,37 +92,22 @@ func (d *serviceAccountTokensDataSource) Read(ctx context.Context, req datasourc
 // an empty list, never null, when there are no tokens. data.ServiceAccountId is
 // the requested service account and is used when an item omits its own.
 func mapServiceAccountTokensToModel(ctx context.Context, items []models.ServiceAccountToken, data *serviceAccountTokensDataSourceModel) diag.Diagnostics {
-	var diags diag.Diagnostics
-	values := make([]datasource_service_account_tokens.ItemsValue, 0, len(items))
-	for _, item := range items {
-		var mapped serviceAccountTokenResourceModel
-		mapped.ServiceAccountId = data.ServiceAccountId
-		mapServiceAccountTokenToModel(&item, &mapped)
-		if mapped.Id.IsNull() {
-			diags.AddError("Invalid Service Account Tokens Response", "A service account token in the list has no ID")
-			return diags
-		}
-		value, valueDiags := datasource_service_account_tokens.NewItemsValue(
-			datasource_service_account_tokens.ItemsValue{}.AttributeTypes(ctx),
-			map[string]attr.Value{
-				"id":                 mapped.Id,
-				"service_account_id": mapped.ServiceAccountId,
-				"customer_id":        mapped.CustomerId,
-				"name":               mapped.Name,
-				"state":              mapped.State,
-				"create_time":        mapped.CreateTime,
-				"expires_time":       mapped.ExpiresTime,
-				"last_used_time":     mapped.LastUsedTime,
-			},
-		)
-		diags.Append(valueDiags...)
-		if diags.HasError() {
-			return diags
-		}
-		values = append(values, value)
+	list, diags := convertGeneratedList(ctx, items, datasource_service_account_tokens.ItemsValue{}.Type(ctx), serviceAccountTokenAttrTypes(ctx),
+		func(ctx context.Context, item *models.ServiceAccountToken, attrTypes map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
+			var mapped serviceAccountTokenResourceModel
+			var diags diag.Diagnostics
+			mapped.ServiceAccountId = data.ServiceAccountId
+			mapServiceAccountTokenToModel(item, &mapped)
+			if mapped.Id.IsNull() {
+				diags.AddError("Invalid Service Account Tokens Response", "A service account token in the list has no ID")
+				return tftypes.Value{}, diags
+			}
+			tv, d := generatedModelTerraformValueWithout(ctx, mapped.ServiceAccountTokenModel, attrTypes, "access_token")
+			diags.Append(d...)
+			return tv, diags
+		})
+	if !diags.HasError() {
+		data.Items = list
 	}
-	list, listDiags := types.ListValueFrom(ctx, datasource_service_account_tokens.ItemsValue{}.Type(ctx), values)
-	diags.Append(listDiags...)
-	data.Items = list
 	return diags
 }

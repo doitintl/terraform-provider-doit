@@ -104,31 +104,15 @@ func (d *labelDataSource) Read(ctx context.Context, req datasource.ReadRequest, 
 		return
 	}
 
-	label := labelResp.JSON200
-
-	// Map API response to model
-	data.Id = types.StringValue(label.Id)
-	data.Name = types.StringValue(label.Name)
-	data.Color = types.StringValue(string(label.Color))
-
-	if label.Type != nil {
-		data.Type = types.StringValue(string(*label.Type))
-	} else {
-		data.Type = types.StringNull()
+	tv, diags := labelTerraformValue(ctx, labelResp.JSON200, labelAttrTypes(ctx), labelTimeUTC)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
 	}
-
-	if label.CreateTime != nil {
-		data.CreateTime = types.StringValue(label.CreateTime.UTC().Format("2006-01-02T15:04:05Z"))
-	} else {
-		data.CreateTime = types.StringNull()
+	targetTypes := schemaAttrTypes(datasource_label.LabelDataSourceSchema(ctx).Attributes)
+	resp.Diagnostics.Append(convertGeneratedModel(ctx, tv, targetTypes, &data.LabelModel)...)
+	if resp.Diagnostics.HasError() {
+		return
 	}
-
-	if label.UpdateTime != nil {
-		data.UpdateTime = types.StringValue(label.UpdateTime.UTC().Format("2006-01-02T15:04:05Z"))
-	} else {
-		data.UpdateTime = types.StringNull()
-	}
-
-	// Save data into Terraform state
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }

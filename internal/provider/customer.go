@@ -9,6 +9,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
@@ -273,4 +274,19 @@ func (plan *customerResourceModel) toUpdateRequest(ctx context.Context, config *
 	}
 
 	return req, diags
+}
+
+func customerAttrTypes(ctx context.Context) map[string]attr.Type {
+	return schemaAttrTypes(resource_customer.CustomerResourceSchema(ctx).Attributes)
+}
+
+func customerTerraformValue(ctx context.Context, api *models.Customer, attrTypes map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
+	var model customerResourceModel
+	diags := mapCustomerToModel(ctx, api, &model)
+	if diags.HasError() {
+		return tftypes.Value{}, diags
+	}
+	tv, d := generatedModelTerraformValue(ctx, model.CustomerModel, attrTypes)
+	diags.Append(d...)
+	return tv, diags
 }

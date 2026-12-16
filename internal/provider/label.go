@@ -6,9 +6,13 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_label"
+
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 // populateState fetches the label from the API and populates the Terraform state.
@@ -44,6 +48,15 @@ func (r *labelResource) populateState(ctx context.Context, state *labelResourceM
 
 // mapLabelToModel maps the API response to the Terraform model.
 func mapLabelToModel(resp *models.LabelListItem, state *labelResourceModel) {
+	mapLabelToModelWithTime(resp, state, func(t *time.Time) types.String {
+		if t == nil {
+			return types.StringNull()
+		}
+		return types.StringValue(t.Format(time.RFC3339Nano))
+	})
+}
+
+func mapLabelToModelWithTime(resp *models.LabelListItem, state *labelResourceModel, formatTime func(*time.Time) types.String) {
 	state.Id = types.StringValue(resp.Id)
 	state.Name = types.StringValue(resp.Name)
 	state.Color = types.StringValue(string(resp.Color))
@@ -54,17 +67,20 @@ func mapLabelToModel(resp *models.LabelListItem, state *labelResourceModel) {
 		state.Type = types.StringNull()
 	}
 
-	if resp.CreateTime != nil {
-		state.CreateTime = types.StringValue(resp.CreateTime.Format(time.RFC3339Nano))
-	} else {
-		state.CreateTime = types.StringNull()
-	}
+	state.CreateTime = formatTime(resp.CreateTime)
+	state.UpdateTime = formatTime(resp.UpdateTime)
+}
 
-	if resp.UpdateTime != nil {
-		state.UpdateTime = types.StringValue(resp.UpdateTime.Format(time.RFC3339Nano))
-	} else {
-		state.UpdateTime = types.StringNull()
+// Both label data sources use whole seconds. Only the singular read converts to UTC.
+func labelTimeUTC(t *time.Time) types.String {
+	if t == nil {
+		return types.StringNull()
 	}
+	return types.StringValue(t.UTC().Format(time.RFC3339)) //nolint:forbidigo // preserve whole seconds
+}
+
+func labelItemTerraformValue(ctx context.Context, api *models.LabelListItem, attrTypes map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
+	return labelTerraformValue(ctx, api, attrTypes, apiTimeWholeSeconds)
 }
 
 // overlayLabelComputedFields uses the two-phase overlay pattern to reconcile
@@ -101,4 +117,14 @@ func (plan *labelResourceModel) toUpdateRequest() models.UpdateLabelRequest {
 		Color: valueToNullable(models.UpdateLabelRequestColor(plan.Color.ValueString())),
 		Name:  valueToNullable(plan.Name.ValueString()),
 	}
+}
+
+func labelAttrTypes(ctx context.Context) map[string]attr.Type {
+	return schemaAttrTypes(resource_label.LabelResourceSchema(ctx).Attributes)
+}
+
+func labelTerraformValue(ctx context.Context, api *models.LabelListItem, attrTypes map[string]attr.Type, formatTime func(*time.Time) types.String) (tftypes.Value, diag.Diagnostics) {
+	var model labelResourceModel
+	mapLabelToModelWithTime(api, &model, formatTime)
+	return generatedModelTerraformValue(ctx, model.LabelModel, attrTypes)
 }

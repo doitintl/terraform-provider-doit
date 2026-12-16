@@ -5,37 +5,34 @@ import (
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_supported_features"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_cloudconnect_aws_account"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
 func mapCloudconnectSupportedFeaturesToModel(ctx context.Context, resp *models.SupportedFeaturesResponse, data *cloudconnectSupportedFeaturesDataSourceModel) diag.Diagnostics {
-	var diags diag.Diagnostics
-	featElems := make([]datasource_cloudconnect_supported_features.SupportedFeaturesValue, 0)
-	if resp.SupportedFeatures != nil {
-		for _, f := range *resp.SupportedFeatures {
-			featVal, featDiags := datasource_cloudconnect_supported_features.NewSupportedFeaturesValue(
-				datasource_cloudconnect_supported_features.SupportedFeaturesValue{}.AttributeTypes(ctx),
-				map[string]attr.Value{
-					"name":                     types.StringPointerValue(f.Name),
-					"has_required_permissions": types.BoolPointerValue(f.HasRequiredPermissions),
-				},
-			)
-			diags.Append(featDiags...)
-			if featDiags.HasError() {
-				return diags
-			}
-			featElems = append(featElems, featVal)
-		}
-	}
-
-	featList, listDiags := types.ListValueFrom(ctx, datasource_cloudconnect_supported_features.SupportedFeaturesValue{}.Type(ctx), featElems)
-	diags.Append(listDiags...)
-	if listDiags.HasError() {
+	features := mapPtrSlice(resp.SupportedFeatures, func(f models.SupportedFeature) models.AwsSupportedFeature {
+		return models.AwsSupportedFeature(f)
+	})
+	supported, diags := cloudconnectSupportedFeatures(ctx, features)
+	if diags.HasError() {
 		return diags
 	}
-	data.SupportedFeatures = featList
-
+	list, d := convertGeneratedAttrValue[types.List](ctx, supported, types.ListType{ElemType: datasource_cloudconnect_supported_features.SupportedFeaturesValue{}.Type(ctx)})
+	diags.Append(d...)
+	data.SupportedFeatures = list
 	return diags
+}
+
+func cloudconnectSupportedFeatures(ctx context.Context, features []models.AwsSupportedFeature) (types.List, diag.Diagnostics) {
+	feature := resource_cloudconnect_aws_account.SupportedFeaturesValue{}
+	return buildObjectList(feature.Type(ctx), feature.AttributeTypes(ctx), len(features),
+		func(i int) (map[string]attr.Value, diag.Diagnostics) {
+			f := features[i]
+			return map[string]attr.Value{
+				"name":                     types.StringPointerValue(f.Name),
+				"has_required_permissions": types.BoolPointerValue(f.HasRequiredPermissions),
+			}, nil
+		}, resource_cloudconnect_aws_account.NewSupportedFeaturesValue)
 }

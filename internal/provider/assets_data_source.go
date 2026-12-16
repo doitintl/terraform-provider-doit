@@ -8,9 +8,7 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
-	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -119,45 +117,16 @@ func (d *assetsDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 	if !ok {
 		return
 	}
-	allAssets := res.items
 	data.RowCount = res.rowCount
 	data.PageToken = res.pageToken
 	data.MaxResults = res.maxResults
 
-	// Map assets list
-	if len(allAssets) > 0 {
-		assetVals := make([]datasource_assets.AssetsValue, 0, len(allAssets))
-		for _, asset := range allAssets {
-			supportVal := datasource_assets.NewSupportValueNull()
-			if asset.Support != nil {
-				var d diag.Diagnostics
-				supportVal, d = datasource_assets.NewSupportValue(datasource_assets.SupportValue{}.AttributeTypes(ctx), assetSupportAttrs(asset.Support))
-				resp.Diagnostics.Append(d...)
-			}
-			assetVal, diags := datasource_assets.NewAssetsValue(
-				datasource_assets.AssetsValue{}.AttributeTypes(ctx),
-				map[string]attr.Value{
-					"id":          types.StringPointerValue(asset.Id),
-					"name":        types.StringPointerValue(asset.Name),
-					"type":        types.StringPointerValue(asset.Type),
-					"url":         types.StringPointerValue(asset.Url),
-					"quantity":    types.Int64PointerValue(asset.Quantity),
-					"create_time": types.Int64PointerValue(asset.CreateTime),
-					"support":     supportVal,
-				},
-			)
-			resp.Diagnostics.Append(diags...)
-			assetVals = append(assetVals, assetVal)
-		}
-
-		assetList, diags := types.ListValueFrom(ctx, datasource_assets.AssetsValue{}.Type(ctx), assetVals)
-		resp.Diagnostics.Append(diags...)
-		data.Assets = assetList
-	} else {
-		emptyList, diags := types.ListValueFrom(ctx, datasource_assets.AssetsValue{}.Type(ctx), []datasource_assets.AssetsValue{})
-		resp.Diagnostics.Append(diags...)
-		data.Assets = emptyList
+	values, diags := convertGeneratedList(ctx, res.items, datasource_assets.AssetsValue{}.Type(ctx),
+		assetAttrTypes(ctx), assetItemTerraformValue)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
 	}
-
+	data.Assets = values
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }

@@ -92,11 +92,15 @@ func (d *roleDataSource) Read(ctx context.Context, req datasource.ReadRequest, r
 		return
 	}
 
-	data.ChildTenantEligible = mapped.ChildTenantEligible
-	data.Customer = mapped.Customer
-	data.Description = mapped.Description
-	data.Name = mapped.Name
-	data.Permissions = mapped.Permissions
-	data.Type = mapped.Type
+	tv, diags := generatedModelTerraformValue(ctx, mapped.RoleModel, roleAttrTypes(ctx))
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	targetTypes := schemaAttrTypes(datasource_role.RoleDataSourceSchema(ctx).Attributes)
+	resp.Diagnostics.Append(convertGeneratedModel(ctx, tv, targetTypes, &data.RoleModel)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
