@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"maps"
-	"time"
 
 	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_billing_v2_aws_account"
@@ -263,7 +262,7 @@ func mapBillingV2AwsErrors(ctx context.Context, apiErrors *[]modelsv2.AwsBilling
 					"message":     types.StringValue(e.Message),
 					"step":        types.StringValue(e.Step),
 					"type":        types.StringValue(e.Type),
-					"update_time": types.StringValue(e.UpdateTime.UTC().Format(time.RFC3339Nano)),
+					"update_time": apiTimestamp(e.UpdateTime.UTC()),
 				},
 			)
 			diags.Append(d...)

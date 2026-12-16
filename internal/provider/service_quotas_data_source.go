@@ -3,7 +3,6 @@ package provider
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_service_quotas"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
@@ -186,7 +185,7 @@ func mapServiceQuotaToItemsValue(ctx context.Context, quota models.ServiceQuota)
 		map[string]attr.Value{
 			"cloud_provider":      types.StringValue(string(quota.CloudProvider)),
 			"limit":               float64Decimal(quota.Limit),
-			"observed_at":         types.StringValue(quota.ObservedAt.UTC().Format(time.RFC3339Nano)),
+			"observed_at":         apiTimestamp(quota.ObservedAt.UTC()),
 			"quota":               types.StringValue(quota.Quota),
 			"region":              types.StringPointerValue(quota.Region),
 			"resource":            resourceVal,

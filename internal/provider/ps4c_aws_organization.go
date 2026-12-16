@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"time"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_ps4c_aws_organization"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_ps4c_aws_organizations"
@@ -60,12 +59,7 @@ func mapOrgOnboardingStatus(ctx context.Context, status *models.AwsOnboardingSta
 }
 
 func onboardingStatusEntryAttrs(entry *models.AwsOnboardingStatusEntry) map[string]attr.Value {
-	var startedAt types.String
-	if t := nullableToPointer(entry.OnboardingStartedAt); t != nil {
-		startedAt = types.StringValue(t.UTC().Format(time.RFC3339Nano))
-	} else {
-		startedAt = types.StringNull()
-	}
+	startedAt := nullableTimeToString(entry.OnboardingStartedAt)
 
 	return map[string]attr.Value{
 		"onboarding_started_at": startedAt,

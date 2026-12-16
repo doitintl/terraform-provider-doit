@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"time"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_ps4c_gcp_spend_cuds"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
@@ -28,20 +27,11 @@ func mapGcpSpendCudsToItemsList(ctx context.Context, cuds []models.GcpSpendCud) 
 func gcpSpendCudItemAttrs(_ context.Context, cud models.GcpSpendCud) (map[string]attr.Value, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
-	endTime := types.StringNull()
-	if t := nullableToPointer(cud.EndTime); t != nil {
-		endTime = types.StringValue(t.UTC().Format(time.RFC3339Nano))
-	}
+	endTime := nullableTimeToString(cud.EndTime)
 
-	exportDate := types.StringNull()
-	if t := cud.ExportDate; t != nil {
-		exportDate = types.StringValue(t.UTC().Format(time.RFC3339Nano))
-	}
+	exportDate := timePointerToString(cud.ExportDate)
 
-	startTime := types.StringNull()
-	if t := nullableToPointer(cud.StartTime); t != nil {
-		startTime = types.StringValue(t.UTC().Format(time.RFC3339Nano))
-	}
+	startTime := nullableTimeToString(cud.StartTime)
 
 	return map[string]attr.Value{
 		"commitment_amount":      float64DecimalPointer(cud.CommitmentAmount),

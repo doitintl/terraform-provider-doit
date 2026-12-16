@@ -1161,36 +1161,15 @@ func mapReportToModelFor(ctx context.Context, resp *models.ExternalReport, state
 	configMap["custom_time_range"] = resource_report.NewCustomTimeRangeValueNull()
 
 	if ctr := nullableToPointer(config.CustomTimeRange); ctr != nil {
-		ctrMap := map[string]attr.Value{
-			"from": types.StringNull(),
-			"to":   types.StringNull(),
-		}
-
-		// Get existing custom_time_range values to preserve user's timestamp format
-		var existingFrom, existingTo string
+		var priorFrom, priorTo types.String
 		if !state.Config.IsNull() && !state.Config.IsUnknown() &&
 			!state.Config.CustomTimeRange.IsNull() && !state.Config.CustomTimeRange.IsUnknown() {
-			existingFrom = state.Config.CustomTimeRange.From.ValueString()
-			existingTo = state.Config.CustomTimeRange.To.ValueString()
+			priorFrom = state.Config.CustomTimeRange.From
+			priorTo = state.Config.CustomTimeRange.To
 		}
-
-		if ctr.From != nil {
-			// Preserve user's timestamp format if semantically equal
-			existingTime, err := time.Parse(time.RFC3339Nano, existingFrom)
-			if err == nil && existingTime.Equal(*ctr.From) {
-				ctrMap["from"] = types.StringValue(existingFrom)
-			} else {
-				ctrMap["from"] = types.StringValue(ctr.From.Format(time.RFC3339Nano))
-			}
-		}
-		if ctr.To != nil {
-			// Preserve user's timestamp format if semantically equal
-			existingTime, err := time.Parse(time.RFC3339Nano, existingTo)
-			if err == nil && existingTime.Equal(*ctr.To) {
-				ctrMap["to"] = types.StringValue(existingTo)
-			} else {
-				ctrMap["to"] = types.StringValue(ctr.To.Format(time.RFC3339Nano))
-			}
+		ctrMap := map[string]attr.Value{
+			"from": preserveRFC3339TimestampPointer(priorFrom, ctr.From),
+			"to":   preserveRFC3339TimestampPointer(priorTo, ctr.To),
 		}
 		ctrVal, d := resource_report.NewCustomTimeRangeValue(resource_report.CustomTimeRangeValue{}.AttributeTypes(ctx), ctrMap)
 		diags.Append(d...)
@@ -1647,35 +1626,16 @@ func mapReportToModelFor(ctx context.Context, resp *models.ExternalReport, state
 
 		// Nested Object: SecondaryTimeRange.CustomTimeRange
 		if config.SecondaryTimeRange.CustomTimeRange != nil {
-			ctrMap := map[string]attr.Value{
-				"from": types.StringNull(),
-				"to":   types.StringNull(),
-			}
-
-			// Get existing secondary custom_time_range values to preserve user's timestamp format
-			var existingFrom, existingTo string
+			var priorFrom, priorTo types.String
 			if !state.Config.IsNull() && !state.Config.IsUnknown() &&
 				!state.Config.SecondaryTimeRange.IsNull() && !state.Config.SecondaryTimeRange.IsUnknown() &&
 				!state.Config.SecondaryTimeRange.CustomTimeRange.IsNull() && !state.Config.SecondaryTimeRange.CustomTimeRange.IsUnknown() {
-				existingFrom = state.Config.SecondaryTimeRange.CustomTimeRange.From.ValueString()
-				existingTo = state.Config.SecondaryTimeRange.CustomTimeRange.To.ValueString()
+				priorFrom = state.Config.SecondaryTimeRange.CustomTimeRange.From
+				priorTo = state.Config.SecondaryTimeRange.CustomTimeRange.To
 			}
-
-			if config.SecondaryTimeRange.CustomTimeRange.From != nil {
-				existingTime, err := time.Parse(time.RFC3339Nano, existingFrom)
-				if err == nil && existingTime.Equal(*config.SecondaryTimeRange.CustomTimeRange.From) {
-					ctrMap["from"] = types.StringValue(existingFrom)
-				} else {
-					ctrMap["from"] = types.StringValue(config.SecondaryTimeRange.CustomTimeRange.From.Format(time.RFC3339Nano))
-				}
-			}
-			if config.SecondaryTimeRange.CustomTimeRange.To != nil {
-				existingTime, err := time.Parse(time.RFC3339Nano, existingTo)
-				if err == nil && existingTime.Equal(*config.SecondaryTimeRange.CustomTimeRange.To) {
-					ctrMap["to"] = types.StringValue(existingTo)
-				} else {
-					ctrMap["to"] = types.StringValue(config.SecondaryTimeRange.CustomTimeRange.To.Format(time.RFC3339Nano))
-				}
+			ctrMap := map[string]attr.Value{
+				"from": preserveRFC3339TimestampPointer(priorFrom, config.SecondaryTimeRange.CustomTimeRange.From),
+				"to":   preserveRFC3339TimestampPointer(priorTo, config.SecondaryTimeRange.CustomTimeRange.To),
 			}
 			ctrVal, ctrDiags := resource_report.NewCustomTimeRangeValue(resource_report.CustomTimeRangeValue{}.AttributeTypes(ctx), ctrMap)
 			diags.Append(ctrDiags...)
@@ -1766,33 +1726,16 @@ func mapReportToModelFor(ctx context.Context, resp *models.ExternalReport, state
 		}
 
 		if fs.FutureCustomDateRange != nil {
-			fcdrMap := map[string]attr.Value{
-				"from": types.StringNull(),
-				"to":   types.StringNull(),
-			}
-			var existingFutureFrom, existingFutureTo string
+			var priorFrom, priorTo types.String
 			if !state.Config.IsNull() && !state.Config.IsUnknown() &&
 				!state.Config.ForecastSettings.IsNull() && !state.Config.ForecastSettings.IsUnknown() &&
 				!state.Config.ForecastSettings.FutureCustomDateRange.IsNull() && !state.Config.ForecastSettings.FutureCustomDateRange.IsUnknown() {
-				existingFutureFrom = state.Config.ForecastSettings.FutureCustomDateRange.From.ValueString()
-				existingFutureTo = state.Config.ForecastSettings.FutureCustomDateRange.To.ValueString()
+				priorFrom = state.Config.ForecastSettings.FutureCustomDateRange.From
+				priorTo = state.Config.ForecastSettings.FutureCustomDateRange.To
 			}
-
-			if fs.FutureCustomDateRange.From != nil {
-				existingTime, err := time.Parse(time.RFC3339Nano, existingFutureFrom)
-				if err == nil && datesEqualUTC(existingTime, *fs.FutureCustomDateRange.From) {
-					fcdrMap["from"] = types.StringValue(existingFutureFrom)
-				} else {
-					fcdrMap["from"] = types.StringValue(fs.FutureCustomDateRange.From.UTC().Format(time.RFC3339Nano))
-				}
-			}
-			if fs.FutureCustomDateRange.To != nil {
-				existingTime, err := time.Parse(time.RFC3339Nano, existingFutureTo)
-				if err == nil && datesEqualUTC(existingTime, *fs.FutureCustomDateRange.To) {
-					fcdrMap["to"] = types.StringValue(existingFutureTo)
-				} else {
-					fcdrMap["to"] = types.StringValue(fs.FutureCustomDateRange.To.UTC().Format(time.RFC3339Nano))
-				}
+			fcdrMap := map[string]attr.Value{
+				"from": preserveForecastDate(priorFrom, fs.FutureCustomDateRange.From),
+				"to":   preserveForecastDate(priorTo, fs.FutureCustomDateRange.To),
 			}
 			fcdrVal, fcdrDiags := resource_report.NewFutureCustomDateRangeValue(resource_report.FutureCustomDateRangeValue{}.AttributeTypes(ctx), fcdrMap)
 			diags.Append(fcdrDiags...)
@@ -1800,33 +1743,16 @@ func mapReportToModelFor(ctx context.Context, resp *models.ExternalReport, state
 		}
 
 		if fs.HistoricalCustomDateRange != nil {
-			hcdrMap := map[string]attr.Value{
-				"from": types.StringNull(),
-				"to":   types.StringNull(),
-			}
-			var existingHistFrom, existingHistTo string
+			var priorFrom, priorTo types.String
 			if !state.Config.IsNull() && !state.Config.IsUnknown() &&
 				!state.Config.ForecastSettings.IsNull() && !state.Config.ForecastSettings.IsUnknown() &&
 				!state.Config.ForecastSettings.HistoricalCustomDateRange.IsNull() && !state.Config.ForecastSettings.HistoricalCustomDateRange.IsUnknown() {
-				existingHistFrom = state.Config.ForecastSettings.HistoricalCustomDateRange.From.ValueString()
-				existingHistTo = state.Config.ForecastSettings.HistoricalCustomDateRange.To.ValueString()
+				priorFrom = state.Config.ForecastSettings.HistoricalCustomDateRange.From
+				priorTo = state.Config.ForecastSettings.HistoricalCustomDateRange.To
 			}
-
-			if fs.HistoricalCustomDateRange.From != nil {
-				existingTime, err := time.Parse(time.RFC3339Nano, existingHistFrom)
-				if err == nil && datesEqualUTC(existingTime, *fs.HistoricalCustomDateRange.From) {
-					hcdrMap["from"] = types.StringValue(existingHistFrom)
-				} else {
-					hcdrMap["from"] = types.StringValue(fs.HistoricalCustomDateRange.From.UTC().Format(time.RFC3339Nano))
-				}
-			}
-			if fs.HistoricalCustomDateRange.To != nil {
-				existingTime, err := time.Parse(time.RFC3339Nano, existingHistTo)
-				if err == nil && datesEqualUTC(existingTime, *fs.HistoricalCustomDateRange.To) {
-					hcdrMap["to"] = types.StringValue(existingHistTo)
-				} else {
-					hcdrMap["to"] = types.StringValue(fs.HistoricalCustomDateRange.To.UTC().Format(time.RFC3339Nano))
-				}
+			hcdrMap := map[string]attr.Value{
+				"from": preserveForecastDate(priorFrom, fs.HistoricalCustomDateRange.From),
+				"to":   preserveForecastDate(priorTo, fs.HistoricalCustomDateRange.To),
 			}
 			hcdrVal, hcdrDiags := resource_report.NewHistoricalCustomDateRangeValue(resource_report.HistoricalCustomDateRangeValue{}.AttributeTypes(ctx), hcdrMap)
 			diags.Append(hcdrDiags...)
@@ -1863,6 +1789,16 @@ func mapReportToModelFor(ctx context.Context, resp *models.ExternalReport, state
 	state.Config = configVal
 
 	return diags
+}
+
+// Forecast endpoints can round an instant to midnight on the same UTC day.
+func preserveForecastDate(prior types.String, api *time.Time) types.String {
+	if api != nil && !prior.IsNull() && !prior.IsUnknown() {
+		if parsed, err := time.Parse(time.RFC3339Nano, prior.ValueString()); err == nil && datesEqualUTC(parsed, *api) {
+			return prior
+		}
+	}
+	return timePointerToString(api)
 }
 
 // datesEqualUTC compares two timestamps by UTC date only (year, month, day),

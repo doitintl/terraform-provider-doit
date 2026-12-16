@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"math/big"
 	"strings"
-	"time"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloud_diagrams_schemes"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
@@ -418,12 +417,7 @@ func mapStatussheetEntry(
 	importVal := datasource_cloud_diagrams_schemes.NewImportValueNull()
 	if ssData.Statussheet.Import != nil {
 		imp := ssData.Statussheet.Import
-		var syncedAt basetypes.StringValue
-		if imp.SyncedAt != nil {
-			syncedAt = types.StringValue(imp.SyncedAt.Format(time.RFC3339Nano))
-		} else {
-			syncedAt = types.StringNull()
-		}
+		syncedAt := apiTimePointer(imp.SyncedAt)
 
 		var importDiags diag.Diagnostics
 		importVal, importDiags = datasource_cloud_diagrams_schemes.NewImportValue(
@@ -449,7 +443,7 @@ func mapStatussheetEntry(
 			"_id":           types.StringValue(ssData.Statussheet.UnderscoreId),
 			"import":        importVal,
 			"links_version": types.Int64PointerValue(intPtrToInt64Ptr(ssData.Statussheet.LinksVersion)),
-			"updated_at":    types.StringValue(ssData.Statussheet.UpdatedAt.Format(time.RFC3339Nano)),
+			"updated_at":    apiTimestamp(ssData.Statussheet.UpdatedAt),
 		},
 	)
 	diags.Append(metaDiags...)

@@ -129,7 +129,7 @@ func anomalyNotificationAttrs(events []models.NotificationEvent) func(int) (map[
 	return func(i int) (map[string]attr.Value, diag.Diagnostics) {
 		return map[string]attr.Value{
 			"channel":   types.StringValue(string(events[i].Channel)),
-			"timestamp": timePointerToString(&events[i].Timestamp),
+			"timestamp": apiTimestamp(events[i].Timestamp.UTC()),
 		}, nil
 	}
 }

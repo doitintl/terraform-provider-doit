@@ -29,7 +29,7 @@ func ssFloat32PtrToBigFloat(v *float32) basetypes.NumberValue {
 // The singular data source keeps its configured path IDs. Only set members
 // expose the API's _id.
 func mapCloudDiagramSnapshot(snapshot *models.CloudDiagramLayerSnapshot, data *cloudDiagramsSnapshotDataSourceModel) {
-	data.CreatedAt = timePointerToString(&snapshot.CreatedAt)
+	data.CreatedAt = apiTimestamp(snapshot.CreatedAt.UTC())
 	data.Name = types.StringPointerValue(snapshot.Name)
 	data.PrevState = types.StringPointerValue(snapshot.PrevState)
 }

@@ -3,7 +3,6 @@ package provider
 import (
 	"context"
 	"fmt"
-	"time"
 
 	ds "github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloud_diagrams_export"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
@@ -142,7 +141,7 @@ func mapExportToState(
 		ds.MetadataValue{}.AttributeTypes(ctx),
 		map[string]attr.Value{
 			"connections": connectionsMap,
-			"date":        types.StringValue(export.Metadata.Date.UTC().Format(time.RFC3339Nano)),
+			"date":        apiTimestamp(export.Metadata.Date.UTC()),
 			"user":        types.StringValue(export.Metadata.User),
 			"version":     types.StringValue(export.Metadata.Version),
 		},

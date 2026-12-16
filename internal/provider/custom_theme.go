@@ -4,7 +4,6 @@ package provider
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_custom_theme"
@@ -54,17 +53,8 @@ func mapCustomThemeToModel(ctx context.Context, resp *models.CustomTheme, state 
 	state.Name = types.StringValue(resp.Name)
 	state.PrimaryColor = types.StringValue(resp.PrimaryColor)
 
-	if resp.CreateTime != nil {
-		state.CreateTime = types.StringValue(resp.CreateTime.Format(time.RFC3339Nano))
-	} else {
-		state.CreateTime = types.StringNull()
-	}
-
-	if resp.UpdateTime != nil {
-		state.UpdateTime = types.StringValue(resp.UpdateTime.Format(time.RFC3339Nano))
-	} else {
-		state.UpdateTime = types.StringNull()
-	}
+	state.CreateTime = apiTimePointer(resp.CreateTime)
+	state.UpdateTime = apiTimePointer(resp.UpdateTime)
 
 	// Map colors nested object
 	colorsVal, colorsDiags := colorsToModel(ctx, resp.Colors)

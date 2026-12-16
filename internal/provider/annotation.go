@@ -49,25 +49,10 @@ func mapAnnotationToModel(ctx context.Context, resp *models.AnnotationListItem, 
 	state.Id = types.StringValue(resp.Id)
 	state.Content = types.StringValue(resp.Content)
 
-	// Check if the timestamp has changed semantically before overwriting to preserve user formatting
-	existingTime, err := time.Parse(time.RFC3339Nano, state.Timestamp.ValueString())
-	if err == nil && existingTime.Equal(resp.Timestamp) {
-		// Keep the existing string to avoid diffs if the time is the same
-	} else {
-		state.Timestamp = types.StringValue(resp.Timestamp.UTC().Format(time.RFC3339Nano))
-	}
+	state.Timestamp = preserveRFC3339Timestamp(state.Timestamp, resp.Timestamp.UTC())
 
-	if resp.CreateTime != nil {
-		state.CreateTime = types.StringValue(resp.CreateTime.Format(time.RFC3339Nano))
-	} else {
-		state.CreateTime = types.StringNull()
-	}
-
-	if resp.UpdateTime != nil {
-		state.UpdateTime = types.StringValue(resp.UpdateTime.Format(time.RFC3339Nano))
-	} else {
-		state.UpdateTime = types.StringNull()
-	}
+	state.CreateTime = apiTimePointer(resp.CreateTime)
+	state.UpdateTime = apiTimePointer(resp.UpdateTime)
 
 	// Map labels — API returns []LabelInfo, but we store just the IDs.
 	if resp.Labels != nil && len(*resp.Labels) > 0 {

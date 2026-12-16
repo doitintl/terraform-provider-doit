@@ -4,7 +4,6 @@ package provider
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_service_account"
@@ -62,17 +61,8 @@ func mapServiceAccountToModel(ctx context.Context, resp *models.ServiceAccount, 
 	state.CreatedByUserId = types.StringPointerValue(nullableToPointer(resp.CreatedByUserId))
 	state.Etag = types.StringPointerValue(nullableToPointer(resp.Etag))
 
-	if t := nullableToPointer(resp.CreateTime); t != nil {
-		state.CreateTime = types.StringValue(t.Format(time.RFC3339Nano))
-	} else {
-		state.CreateTime = types.StringNull()
-	}
-
-	if t := nullableToPointer(resp.UpdateTime); t != nil {
-		state.UpdateTime = types.StringValue(t.Format(time.RFC3339Nano))
-	} else {
-		state.UpdateTime = types.StringNull()
-	}
+	state.CreateTime = preserveRFC3339TimestampNullable(types.StringNull(), resp.CreateTime)
+	state.UpdateTime = preserveRFC3339TimestampNullable(types.StringNull(), resp.UpdateTime)
 
 	if len(resp.Permissions) > 0 {
 		listVal, listDiags := types.ListValueFrom(ctx, types.StringType, resp.Permissions)

@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"time"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_ps4c_gcp_resource_cuds"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
@@ -28,30 +27,15 @@ func mapGcpResourceCudsToItemsList(ctx context.Context, cuds []models.GcpResourc
 func gcpResourceCudItemAttrs(ctx context.Context, cud models.GcpResourceCud) (map[string]attr.Value, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
-	createdTime := types.StringNull()
-	if t := nullableToPointer(cud.CreatedTime); t != nil {
-		createdTime = types.StringValue(t.UTC().Format(time.RFC3339Nano))
-	}
+	createdTime := nullableTimeToString(cud.CreatedTime)
 
-	customTermEligibleUntil := types.StringNull()
-	if t := nullableToPointer(cud.CustomTermEligibleUntil); t != nil {
-		customTermEligibleUntil = types.StringValue(t.UTC().Format(time.RFC3339Nano))
-	}
+	customTermEligibleUntil := nullableTimeToString(cud.CustomTermEligibleUntil)
 
-	endTime := types.StringNull()
-	if t := nullableToPointer(cud.EndTime); t != nil {
-		endTime = types.StringValue(t.UTC().Format(time.RFC3339Nano))
-	}
+	endTime := nullableTimeToString(cud.EndTime)
 
-	exportDate := types.StringNull()
-	if t := cud.ExportDate; t != nil {
-		exportDate = types.StringValue(t.UTC().Format(time.RFC3339Nano))
-	}
+	exportDate := timePointerToString(cud.ExportDate)
 
-	startTime := types.StringNull()
-	if t := nullableToPointer(cud.StartTime); t != nil {
-		startTime = types.StringValue(t.UTC().Format(time.RFC3339Nano))
-	}
+	startTime := nullableTimeToString(cud.StartTime)
 
 	var reservedResourcesItems []models.GcpResourceCudReservedResourcesItem
 	if cud.ReservedResources != nil {

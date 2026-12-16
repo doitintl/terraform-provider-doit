@@ -3,7 +3,6 @@ package provider
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_widget"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
@@ -146,7 +145,7 @@ func mapWidgetToModel(ctx context.Context, widget *models.Widget, data *widgetDa
 	var diags diag.Diagnostics
 
 	mapWidgetIdentity(&data.WidgetModel, widget.Id, widget.Alias, widget.Kind, string(widget.Type))
-	data.GenerateTime = types.StringValue(widget.GenerateTime.UTC().Format(time.RFC3339Nano))
+	data.GenerateTime = apiTimestamp(widget.GenerateTime.UTC())
 
 	metric := widget.Result.MonetaryMetric
 
@@ -158,8 +157,8 @@ func mapWidgetToModel(ctx context.Context, widget *models.Widget, data *widgetDa
 	periodVal, d := datasource_widget.NewPeriodValue(
 		datasource_widget.PeriodValue{}.AttributeTypes(ctx),
 		map[string]attr.Value{
-			"start_time": types.StringValue(metric.Period.StartTime.UTC().Format(time.RFC3339Nano)),
-			"end_time":   types.StringValue(metric.Period.EndTime.UTC().Format(time.RFC3339Nano)),
+			"start_time": apiTimestamp(metric.Period.StartTime.UTC()),
+			"end_time":   apiTimestamp(metric.Period.EndTime.UTC()),
 		},
 	)
 	diags.Append(d...)

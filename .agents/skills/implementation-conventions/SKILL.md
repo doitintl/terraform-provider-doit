@@ -78,7 +78,7 @@ A helper that more than one resource or data source family uses belongs in a sha
 | `modifyplan_<purpose>.go` | Shared resource `ModifyPlan` helpers taking `resource.ModifyPlanRequest` / `*resource.ModifyPlanResponse` (`modifyplan_requires_replace_when_cleared.go`, `modifyplan_set_nested.go`, `modifyplan_volatile.go`) |
 | `<topic>_validator.go` | Shared attribute validators (`date_validator.go`, `dimensions_type_validator.go`, `iso8601_duration_validator.go`, `rfc3339_validator.go`, `request_timeout_validator.go`) |
 | `mapping_helpers.go` | Generic API ↔ Terraform conversions: string lists, pointer slices, int/int64 pointers and nullables, case-preserving strings, object lists, Money attributes |
-| `time_helpers.go` | API timestamps → RFC 3339 strings |
+| `time_helpers.go` | RFC 3339 timestamps, prior spelling for equal instants, UTC and API-offset formatting |
 | `nullable_helpers.go` | `nullable.Nullable[T]` bridges (see [go-conventions](../go-conventions/SKILL.md#nullable-type-helpers-nullablenullablet)) |
 | `float64_decimal.go` | API floats → decimal Float64 values |
 | `freeform_json.go` | Free-form API maps → normalized JSON |

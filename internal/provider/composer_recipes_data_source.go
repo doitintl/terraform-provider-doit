@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"time"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_composer_recipes"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
@@ -148,12 +147,7 @@ func mapComposerRecipesItemsList(ctx context.Context, items []models.ComposerRec
 
 	vals := make([]datasource_composer_recipes.ItemsValue, 0, len(items))
 	for _, item := range items {
-		var detectionTime types.String
-		if item.DetectionTime != nil {
-			detectionTime = types.StringValue(item.DetectionTime.UTC().Format(time.RFC3339Nano))
-		} else {
-			detectionTime = types.StringNull()
-		}
+		detectionTime := timePointerToString(item.DetectionTime)
 
 		var estimatedFixTimeMinutes types.Int64
 		if item.EstimatedFixTimeMinutes != nil {

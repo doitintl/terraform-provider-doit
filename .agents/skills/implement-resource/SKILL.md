@@ -101,18 +101,15 @@ make docs
 
 ### Timestamp Preservation
 
-When the user provides a timestamp like `2024-01-15T00:00:00-05:00` but the API returns UTC (`2024-01-15T05:00:00Z`), check semantic equality before overwriting:
+Use the helpers in `time_helpers.go` when the API can return a configured timestamp with a different offset or fractional precision. They keep the prior string when it represents the same instant, including trailing fractional zeros. A missing API timestamp maps to null.
 
 ```go
-existingTime, err := time.Parse(time.RFC3339, state.Timestamp.ValueString())
-if err == nil && existingTime.Equal(resp.Timestamp) {
-    // Keep existing string to avoid diffs
-} else {
-    state.Timestamp = types.StringValue(resp.Timestamp.UTC().Format(time.RFC3339Nano))
-}
+state.Timestamp = preserveRFC3339Timestamp(state.Timestamp, resp.Timestamp.UTC())
+state.Start = preserveRFC3339TimestampPointer(state.Start, resp.Start)
+state.End = preserveRFC3339TimestampNullable(state.End, resp.End)
 ```
 
-Format with `time.RFC3339Nano`, not `time.RFC3339`: the latter drops fractional seconds, so a timestamp the API returns as `…00.123Z` reads back as `…00Z` and drifts (`annotation.go` is the reference). `RFC3339Nano` trims trailing zeros but keeps every non-zero digit.
+The fallback uses `time.RFC3339Nano` and keeps the supplied offset. Pass `.UTC()` for a UTC fallback. For computed timestamps use `apiTimestamp` or `apiTimePointer` to retain the API offset, and `timePointerToString` or `nullableTimeToString` for UTC. Preserve field-specific rules such as report forecast UTC dates and whole-second token timestamps.
 
 ### List Attribute Mapping
 
