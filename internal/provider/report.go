@@ -502,6 +502,9 @@ func (plan *reportResourceModel) toUpdateRequest(ctx context.Context) (req model
 	if !plan.Name.IsNull() && !plan.Name.IsUnknown() {
 		req.Name = plan.Name.ValueStringPointer()
 	}
+	if !plan.Description.IsNull() && !plan.Description.IsUnknown() {
+		req.Description = plan.Description.ValueStringPointer()
+	}
 	req.FolderId = plan.FolderId.ValueStringPointer()
 
 	req.Labels, diags = stringListPointer(ctx, plan.Labels)
