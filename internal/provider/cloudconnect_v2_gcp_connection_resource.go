@@ -437,50 +437,23 @@ func (r *cloudconnectV2GcpConnectionResource) Delete(ctx context.Context, req re
 
 	id := state.Id.ValueString()
 
-	etag := state.Etag.ValueString()
-	if etag == "" {
-		// A connection that is already gone is treated as deleted.
-		current, found, diags := r.currentEtag(ctx, id)
-		resp.Diagnostics.Append(diags...)
-		if resp.Diagnostics.HasError() || !found {
-			return
-		}
-		etag = current
-	}
-
-	deleteResp, err := r.disconnect(ctx, id, etag)
-	if err != nil {
-		resp.Diagnostics.AddError(
-			"Error Deleting GCP Cloud Connect Connection",
-			apiErrorDetail("Could not disconnect GCP Cloud Connect connection "+id, err),
-		)
-		return
-	}
-
-	// If 412 (stale ETag), retry once with a fresh ETag
-	if deleteResp.StatusCode() == 412 {
-		current, found, diags := r.currentEtag(ctx, id)
-		resp.Diagnostics.Append(diags...)
-		if resp.Diagnostics.HasError() || !found {
-			return
-		}
-		deleteResp, err = r.disconnect(ctx, id, current)
+	deleteWith := func(ifMatch string) (etagDeleteResponse, error) {
+		deleteResp, err := r.disconnect(ctx, id, ifMatch)
 		if err != nil {
-			resp.Diagnostics.AddError(
-				"Error Deleting GCP Cloud Connect Connection",
-				apiErrorDetail("Could not disconnect GCP Cloud Connect connection "+id, err),
-			)
-			return
+			return etagDeleteResponse{}, err
 		}
+		return etagDeleteResponse{status: deleteResp.StatusCode(), body: deleteResp.Body}, nil
 	}
 
-	// Treat 404 as success: the connection is already gone.
-	if deleteResp.StatusCode() != 200 && deleteResp.StatusCode() != 204 && deleteResp.StatusCode() != 404 {
-		resp.Diagnostics.AddError(
-			"Error Deleting GCP Cloud Connect Connection",
-			fmt.Sprintf("Could not disconnect GCP Cloud Connect connection, status: %d, body: %s", deleteResp.StatusCode(), string(deleteResp.Body)),
-		)
-	}
+	resp.Diagnostics.Append(deleteWithETagRetry(ctx, id, state.Etag.ValueString(), etagDelete{
+		currentEtag: r.currentEtag,
+		deleteWith:  deleteWith,
+		summary:     "Error Deleting GCP Cloud Connect Connection",
+		detail:      "Could not disconnect GCP Cloud Connect connection",
+		errorDetail: func(err error) string {
+			return apiErrorDetail("Could not disconnect GCP Cloud Connect connection "+id, err)
+		},
+	})...)
 }
 
 // disconnect removes DoiT's record of the connection. A refusal because another

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -755,6 +756,44 @@ func TestCloudconnectV2AwsAccountUpdate(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A busy refusal retries the same revision. Only a 412 changes If-Match.
+// Both paths must issue a fresh key for each new request.
+func TestCloudconnectV2AwsAccountDelete_BusyAndStale(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		rec := &testCCV2Server{}
+		server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			rec.record(r)
+			switch len(rec.all()) {
+			case 1, 4:
+				problemResponse(http.StatusConflict, problemCodeConnectionBusy, true)(w)
+			case 2:
+				problemResponse(http.StatusPreconditionFailed, "precondition_failed", false)(w)
+			case 3:
+				jsonResponse(http.StatusOK, testCCV2AccountJSON(`"2.new"`, `["core"]`, "null", "[]"))(w)
+			case 5:
+				w.WriteHeader(http.StatusNoContent)
+			default:
+				w.WriteHeader(http.StatusBadRequest)
+			}
+		}))
+		r := newTestCCV2Resource(t, server)
+		resp := &resource.DeleteResponse{}
+		r.Delete(t.Context(), resource.DeleteRequest{State: testCCV2State(t, testCCV2StoredModel(t, `"1.old"`))}, resp)
+		requireNoDiags(t, "delete", resp.Diagnostics)
+		var calls, keys []string
+		for _, req := range rec.all() {
+			calls = append(calls, req.method+req.header.Get("If-Match"))
+			if req.method == http.MethodDelete {
+				keys = append(keys, req.header.Get("Idempotency-Key"))
+			}
+		}
+		if want := []string{`DELETE"1.old"`, `DELETE"1.old"`, "GET", `DELETE"2.new"`, `DELETE"2.new"`}; !slices.Equal(calls, want) {
+			t.Errorf("calls = %v, want %v", calls, want)
+		}
+		assertDistinctKeys(t, keys, 4)
+	})
 }
 
 func TestCloudconnectV2AwsAccountDelete(t *testing.T) {

@@ -386,12 +386,7 @@ func (r *billingV2AwsAccountResource) Delete(ctx context.Context, req resource.D
 func (r *billingV2AwsAccountResource) deleteAccount(ctx context.Context, id string) diag.Diagnostics {
 	// Background steps (discovery, a stack callback) change the ETag, so the
 	// current one is read first instead of sending the stored one.
-	etag, found, diags := r.currentEtag(ctx, id)
-	if diags.HasError() || !found {
-		return diags
-	}
-
-	deleteWith := func(ifMatch string) (*modelsv2.DeleteAwsBillingAccountResp, error) {
+	deleteWith := func(ifMatch string) (etagDeleteResponse, error) {
 		var deleteResp *modelsv2.DeleteAwsBillingAccountResp
 		err := retryOnProblemCodesRegardlessOfFlag(ctx, []string{problemCodeBillingAccountBusy}, func(idempotencyKey string) error {
 			var err error
@@ -401,36 +396,19 @@ func (r *billingV2AwsAccountResource) deleteAccount(ctx context.Context, id stri
 			})
 			return err
 		})
-		return deleteResp, err
-	}
-	deleteResp, err := deleteWith(etag)
-	if err != nil {
-		diags.AddError("Error Deleting AWS Billing Account", billingV2AwsDeleteErrorDetail(id, err))
-		return diags
-	}
-
-	// The account changed between the read and the delete: the resource is
-	// being destroyed either way, so retry once with the current ETag
-	// (deleteWith uses a new key: the request changed).
-	if deleteResp.StatusCode() == 412 {
-		etag, found, etagDiags := r.currentEtag(ctx, id)
-		diags.Append(etagDiags...)
-		if diags.HasError() || !found {
-			return diags
-		}
-		deleteResp, err = deleteWith(etag)
 		if err != nil {
-			diags.AddError("Error Deleting AWS Billing Account", billingV2AwsDeleteErrorDetail(id, err))
-			return diags
+			return etagDeleteResponse{}, err
 		}
+		return etagDeleteResponse{status: deleteResp.StatusCode(), body: deleteResp.Body}, nil
 	}
 
-	if deleteResp.StatusCode() != 200 && deleteResp.StatusCode() != 204 && deleteResp.StatusCode() != 404 {
-		diags.AddError("Error Deleting AWS Billing Account",
-			fmt.Sprintf("Could not delete the billing onboarding of AWS account %s, status: %d, body: %s",
-				id, deleteResp.StatusCode(), string(deleteResp.Body)))
-	}
-	return diags
+	return deleteWithETagRetry(ctx, id, "", etagDelete{
+		currentEtag: r.currentEtag,
+		deleteWith:  deleteWith,
+		summary:     "Error Deleting AWS Billing Account",
+		detail:      "Could not delete the billing onboarding of AWS account " + id,
+		errorDetail: func(err error) string { return billingV2AwsDeleteErrorDetail(id, err) },
+	})
 }
 
 // billingV2AwsDeleteErrorDetail describes a refused delete, with what to do

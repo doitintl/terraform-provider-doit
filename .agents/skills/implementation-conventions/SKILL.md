@@ -86,6 +86,7 @@ A helper that more than one resource or data source family uses belongs in a sha
 | `overlay_helpers.go`, `set_nested_overlay.go` | Element-wise overlay of nested lists and sets |
 | `na_sentinel_helpers.go`, `na_sentinel_validator.go` | NullFallback sentinels (`[Service N/A]`): restore on Read, warn in validators |
 | `idempotency.go` | `Idempotency-Key` values |
+| `delete_etag.go` | v2 DELETE with a strong ETag, including a single retry after HTTP 412 |
 | `notification_*.go`, `cost_anomaly.go` | Code shared by the notification and subscription resources |
 | `cloud_diagrams.go` | Code shared by the Cloud Diagrams data sources |
 | `list_data_source_pagination.go` | Smart pagination runner (`paginateList`), row-count helpers (`listRowCount`), and list pagination schema descriptions |
@@ -291,18 +292,22 @@ Every new endpoint is in the v2 spec (`OpenAPI/openapi_spec_v2.yml`, api-specs `
 
 - **Client:** `clients.v2` from `Configure` (above). There is no separate constructor.
 - **Errors:** v2 errors are RFC 9457 Problem Details. Show them with `apiErrorDetail("Could not create the thing", err)`, which renders title, detail, status, code, field details and the request ID, instead of the raw body. To branch on the error, decode it: `if problem, ok := problemFromError(err); ok && problem.Code == "onboarding.connection_exists" { ... }`.
-- **Headers come from the operation, not the HTTP method.** Set the per-request headers (`Idempotency-Key`, `If-Match`) exactly where the generated `...Params` struct of the operation declares them; a field that is not there must not be invented, and the resource keeps no state for it. Leave `XTenantId` nil: every v2 operation declares the optional `X-Tenant-Id`, but the shared request editor sets it from the provider's `customer_context`. In the onboarding spec (2.4.0), for example:
+- **Headers come from the operation, not the HTTP method.** Set the per-request headers (`Idempotency-Key`, `If-Match`) exactly where the generated `...Params` struct of the operation declares them; a field that is not there must not be invented, and the resource keeps no state for it. Leave `XTenantId` nil: every v2 operation declares the optional `X-Tenant-Id`, but the shared request editor sets it from the provider's `customer_context`. Examples from the onboarding API follow.
 
   | Operations | `Idempotency-Key` | `If-Match` |
   |---|---|---|
   | Cloud Connect AWS / GCP / Azure: create | yes | no |
-  | Cloud Connect: PATCH, DELETE; Azure billing subscriptions: PATCH, DELETE | yes | yes (strong `etag`) |
+  | Cloud Connect and Azure billing subscriptions PATCH and DELETE, AWS billing accounts DELETE | yes | yes (strong `etag`) |
   | GCP billing accounts: create, DELETE; Azure billing: create, `enable-amortized-cost` | yes | no (GCP billing accounts have no `etag`) |
   | `.../requirements` and `.../actions/verify` POSTs | no | no |
 
 - **`Idempotency-Key`**, where the operation declares it: mint it once per request with `newIdempotencyKey()` (`idempotency.go`) and put it in the generated params. Transport retries (429, 502–504, 409 `idempotency_request_in_progress`) resend the same request and key, which is what makes them safe. A request you change (a new `If-Match` after a 412) needs a new key: the API fingerprints the request and answers a reused key with a different request with `422 idempotency_key_reused`.
 - **Refusals that clear by themselves** (IAM access that has not propagated, a busy account): wrap the call in `retryOnProblemCodes(ctx, []string{"<service>.<code>"}, func(key string) error {...})`. It retries only 4xx refusals with a listed code and `"retryable": true` (never a 5xx, which does not guarantee the request had no effect), waits `Retry-After` or `problemRetryInterval`, and passes a new key per attempt, because the API's idempotency store replays a refused response for the same key for 24 hours. List codes deliberately: some retryable codes last far longer than an apply should wait.
-- **`If-Match`**, where the operation declares it: keep the strong `etag` from the response in state and send it. A stale one answers `412 precondition_failed`, which comes back as a response (see above): refetch the current `etag`, and retry a DELETE once with it and a new key; for a PATCH, report the conflict instead of retrying, so a concurrent change is not overwritten silently. A missing one answers `428`. An operation without `If-Match` (GCP billing DELETE) has no ETag to track.
+- **`If-Match`** uses the strong ETag from the response. Report a stale PATCH (HTTP 412) as a conflict so a concurrent change cannot be overwritten. GCP billing DELETE has no `If-Match` and uses only its busy-response policy.
+- **DELETE with `If-Match`** uses `deleteWithETagRetry(ctx, id, state.Etag.ValueString(), op)` from `delete_etag.go`. Append the returned diagnostics. Pass an empty ETag to force an initial GET for AWS Billing, where background work can advance the revision.
+  - Set `etagDelete.currentEtag` to the resource's lookup method. Return `found=false` without errors for 404. Report missing ETags and other lookup failures as diagnostics.
+  - In `deleteWith(ifMatch)`, build the endpoint's generated params with the supplied ETag and return the response status and body or the client error. Mint a fresh key inside the callback with `newIdempotencyKey()` or use the key supplied by the endpoint's problem-code retry helper. A busy retry keeps the same ETag.
+  - Supply `summary` and `detail` for the resource. Use `errorDetail` for special API errors such as blocked AWS billing deletes. The helper accepts 200, 204 and 404, refetches once on 412, and reports the final status and body if the retry also fails.
 - **PATCH** bodies are `application/merge-patch+json`: use the generated `...WithApplicationMergePatchPlusJSONBody` method. An omitted key is untouched and `null` removes it (nullable fields are `nullable.Nullable`).
 
 ## Interface Satisfaction Style
