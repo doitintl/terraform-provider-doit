@@ -109,7 +109,9 @@ state.Start = preserveRFC3339TimestampPointer(state.Start, resp.Start)
 state.End = preserveRFC3339TimestampNullable(state.End, resp.End)
 ```
 
-The fallback uses `time.RFC3339Nano` and keeps the supplied offset. Pass `.UTC()` for a UTC fallback. For computed timestamps use `apiTimestamp` or `apiTimePointer` to retain the API offset, and `timePointerToString` or `nullableTimeToString` for UTC. Preserve field-specific rules such as report forecast UTC dates and whole-second token timestamps.
+The fallback uses `time.RFC3339Nano` and keeps the supplied offset. The pointer and nullable helpers keep the API offset too. If an optional field needs a UTC fallback, convert a nullable value with `nullableToPointer` first. Return `types.StringNull()` for a nil pointer. Otherwise call `preserveRFC3339Timestamp(prior, t.UTC())`.
+
+For computed timestamps, use `apiTimestamp`, `apiTimePointer` or `apiTimeNullable` to retain the API offset. Use `timePointerToString` or `nullableTimeToString` for UTC. Preserve field-specific rules such as report forecast UTC dates and whole-second token timestamps.
 
 ### List Attribute Mapping
 

@@ -8,8 +8,8 @@ import (
 )
 
 // preserveRFC3339Timestamp keeps the exact spelling of a configured instant,
-// including its offset and trailing fractional zeros. Pass api.UTC() when
-// the field's fallback is UTC rather than the offset returned by the API.
+// including its offset and trailing fractional zeros. For a UTC fallback,
+// pass api.UTC() after resolving any optional value.
 func preserveRFC3339Timestamp(prior types.String, api time.Time) types.String {
 	if !prior.IsNull() && !prior.IsUnknown() {
 		if parsed, err := time.Parse(time.RFC3339Nano, prior.ValueString()); err == nil && parsed.Equal(api) {
@@ -37,6 +37,10 @@ func apiTimestamp(t time.Time) types.String {
 
 func apiTimePointer(t *time.Time) types.String {
 	return preserveRFC3339TimestampPointer(types.StringNull(), t)
+}
+
+func apiTimeNullable(t nullable.Nullable[time.Time]) types.String {
+	return preserveRFC3339TimestampNullable(types.StringNull(), t)
 }
 
 // nullableTimeToString and timePointerToString format optional timestamps in UTC.

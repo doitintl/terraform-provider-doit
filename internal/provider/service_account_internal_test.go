@@ -244,6 +244,31 @@ func TestToUpdateRequest_ClearingLifecycle(t *testing.T) {
 	}
 }
 
+func TestServiceAccountUpdatePermissions(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name        string
+		permissions types.List
+		want        string
+	}{
+		{"unknown omitted", types.ListUnknown(types.StringType), `{"name":"sa"}`},
+		{"null clears", types.ListNull(types.StringType), `{"name":"sa","permissions":[]}`},
+		{"empty clears", testStrings(t), `{"name":"sa","permissions":[]}`},
+		{"replace", testStrings(t, "a", "b"), `{"name":"sa","permissions":["a","b"]}`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			plan := serviceAccountResourceModel{
+				Name:        types.StringValue("sa"),
+				Description: types.StringUnknown(),
+				Permissions: tt.permissions,
+			}
+			req, d := plan.toUpdateRequest(t.Context())
+			requireNoDiags(t, "update", d)
+			assertJSONEqual(t, req, tt.want)
+		})
+	}
+}
+
 func TestServiceAccount_PopulateState_NotFound(t *testing.T) {
 	ctx := t.Context()
 

@@ -61,8 +61,8 @@ func mapServiceAccountToModel(ctx context.Context, resp *models.ServiceAccount, 
 	state.CreatedByUserId = types.StringPointerValue(nullableToPointer(resp.CreatedByUserId))
 	state.Etag = types.StringPointerValue(nullableToPointer(resp.Etag))
 
-	state.CreateTime = preserveRFC3339TimestampNullable(types.StringNull(), resp.CreateTime)
-	state.UpdateTime = preserveRFC3339TimestampNullable(types.StringNull(), resp.UpdateTime)
+	state.CreateTime = apiTimeNullable(resp.CreateTime)
+	state.UpdateTime = apiTimeNullable(resp.UpdateTime)
 
 	state.Permissions, diags = mapStringSlice(ctx, resp.Permissions)
 	return diags

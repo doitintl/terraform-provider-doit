@@ -39,15 +39,40 @@ func TestPreserveRFC3339Timestamp(t *testing.T) {
 	}
 
 	for variant, got := range map[string]types.String{
-		"absent":         preserveRFC3339TimestampPointer(types.StringValue(prior), nil),
-		"unspecified":    preserveRFC3339TimestampNullable(types.StringValue(prior), nil),
-		"null":           preserveRFC3339TimestampNullable(types.StringValue(prior), nullable.NewNullNullable[time.Time]()),
-		"nil API offset": apiTimePointer(nil),
-		"nil UTC":        timePointerToString(nil),
-		"null UTC":       nullableTimeToString(nullable.NewNullNullable[time.Time]()),
+		"absent":                 preserveRFC3339TimestampPointer(types.StringValue(prior), nil),
+		"unspecified":            preserveRFC3339TimestampNullable(types.StringValue(prior), nil),
+		"null":                   preserveRFC3339TimestampNullable(types.StringValue(prior), nullable.NewNullNullable[time.Time]()),
+		"nil API offset":         apiTimePointer(nil),
+		"unspecified API offset": apiTimeNullable(nil),
+		"null API offset":        apiTimeNullable(nullable.NewNullNullable[time.Time]()),
+		"nil UTC":                timePointerToString(nil),
+		"unspecified UTC":        nullableTimeToString(nil),
+		"null UTC":               nullableTimeToString(nullable.NewNullNullable[time.Time]()),
 	} {
 		if !got.IsNull() {
 			t.Errorf("%s = %s, want null", variant, got)
+		}
+	}
+}
+
+func TestComputedTimestampOffsets(t *testing.T) {
+	t.Parallel()
+	api := time.Date(2026, 8, 2, 0, 30, 0, 123456789, time.FixedZone("offset", 2*3600))
+	const offset = "2026-08-02T00:30:00.123456789+02:00"
+	const utc = "2026-08-01T22:30:00.123456789Z"
+	for _, tt := range []struct {
+		name string
+		got  types.String
+		want string
+	}{
+		{"value", apiTimestamp(api), offset},
+		{"pointer", apiTimePointer(&api), offset},
+		{"nullable", apiTimeNullable(valueToNullable(api)), offset},
+		{"UTC pointer", timePointerToString(&api), utc},
+		{"UTC nullable", nullableTimeToString(valueToNullable(api)), utc},
+	} {
+		if !tt.got.Equal(types.StringValue(tt.want)) {
+			t.Errorf("%s = %s, want %q", tt.name, tt.got, tt.want)
 		}
 	}
 }
