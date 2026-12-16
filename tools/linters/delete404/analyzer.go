@@ -28,36 +28,42 @@ func run(pass *analysis.Pass) (any, error) {
 		fn := cursor.Node().(*ast.FuncDecl)
 		direct := fn.Recv != nil && fn.Name.Name == "Delete"
 		if fn.Body != nil && (direct || hasShared) {
-			checkHandler(pass, cursor, direct)
+			checkHandler(pass, cursor.Child(fn.Body), direct)
 		}
 	}
 	return nil, nil
 }
 
-func checkHandler(pass *analysis.Pass, fn inspector.Cursor, direct bool) {
-	// Keep the original direct-method check for nonstandard conditions such
-	// as StatusCode() >= 400, even when there's no generic != branch.
-	var first *ast.IfStmt
-	var directHandled bool
-	fn.Inspect([]ast.Node{(*ast.IfStmt)(nil), (*ast.FuncLit)(nil)}, func(c inspector.Cursor) bool {
-		stmt, ok := c.Node().(*ast.IfStmt)
-		if !ok {
-			return false // callbacks run separately from the handler
+func checkHandler(pass *analysis.Pass, body inspector.Cursor, direct bool) {
+	// Preserve the direct-method fallback for nonstandard StatusCode checks.
+	// A nil entry means this response already has a guard or a checked branch.
+	fallback := make(map[httpresponse.Response]*ast.IfStmt)
+	body.Inspect([]ast.Node{(*ast.IfStmt)(nil), (*ast.FuncLit)(nil)}, func(c inspector.Cursor) bool {
+		if lit, ok := c.Node().(*ast.FuncLit); ok {
+			checkHandler(pass, c.Child(lit.Body), direct)
+			return false
 		}
-		if direct && first == nil && containsStatusCodeCall(stmt.Cond) {
-			first = stmt
-		}
+		stmt := c.Node().(*ast.IfStmt)
 		cmp := httpresponse.FindComparison(pass, stmt.Cond)
-		if cmp.Var == nil || (!direct && !cmp.Shared) {
+		if (!direct && !cmp.Shared) || (cmp.Shared && cmp.Op != token.NEQ) {
 			return true
 		}
-		if !cmp.Shared && (cmp.Op == token.NEQ || returnsOn404(pass, stmt, cmp.Response)) {
-			directHandled = true
-		}
-		if cmp.Op != token.NEQ {
+
+		// A specific status (such as the 412 retry) may precede the final
+		// error check. Defer the fallback until we've seen the whole handler.
+		if cmp.Var == nil || cmp.Op == token.EQL {
+			if cmp.Var != nil && returnsOn404(pass, stmt, cmp.Response) {
+				fallback[cmp.Response] = nil
+			} else if resp, ok := directStatus(pass, stmt.Cond); ok {
+				if _, seen := fallback[resp]; !seen {
+					fallback[resp] = stmt
+				}
+			}
 			return true
 		}
-		if matches404(pass, stmt.Cond, cmp.Response, token.NEQ) || earlierReturn(pass, c, cmp.Response) {
+		fallback[cmp.Response] = nil
+		if matches404(pass, stmt.Cond, cmp.Response, token.NEQ) ||
+			leadingReturn(pass, stmt.Body, cmp.Response) || earlierReturn(pass, c, cmp.Response) {
 			return true
 		}
 
@@ -70,20 +76,28 @@ func checkHandler(pass *analysis.Pass, fn inspector.Cursor, direct bool) {
 		}
 		return true
 	})
-	if first != nil && !directHandled {
-		pass.Reportf(first.Pos(), "Delete method must treat 404 as success (resource already gone)")
+	for _, stmt := range fallback {
+		if stmt != nil {
+			pass.Reportf(stmt.Pos(), "Delete method must treat 404 as success (resource already gone)")
+		}
 	}
 }
 
-func containsStatusCodeCall(expr ast.Expr) bool {
-	for n := range ast.Preorder(expr) {
+func directStatus(pass *analysis.Pass, expr ast.Expr) (httpresponse.Response, bool) {
+	var resp httpresponse.Response
+	var found bool
+	ast.Inspect(expr, func(n ast.Node) bool {
+		if _, ok := n.(*ast.FuncLit); ok || found {
+			return false
+		}
 		if call, ok := n.(*ast.CallExpr); ok {
 			if sel, ok := call.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "StatusCode" {
-				return true
+				resp, found = httpresponse.Status(pass, call), true
 			}
 		}
-	}
-	return false
+		return !found
+	})
+	return resp, found
 }
 
 // For an error branch, look for "!= 404" among && terms. For an early
@@ -107,11 +121,59 @@ func matches404(pass *analysis.Pass, expr ast.Expr, resp httpresponse.Response, 
 	return v != nil && v.Kind() == constant.Int && constant.Compare(v, token.EQL, constant.MakeInt64(404))
 }
 
-// A guard in another branch or after the error check can't protect it.
+func leadingReturn(pass *analysis.Pass, body *ast.BlockStmt, resp httpresponse.Response) bool {
+	if len(body.List) == 0 {
+		return false
+	}
+	guard, ok := body.List[0].(*ast.IfStmt)
+	return ok && guard.Init == nil && returnsOn404(pass, guard, resp)
+}
+
+// A guard protects only the response value it tested. A retry may replace
+// that value even when its assignment is nested in a conditional branch.
 func earlierReturn(pass *analysis.Pass, c inspector.Cursor, resp httpresponse.Response) bool {
+	if init := c.Node().(*ast.IfStmt).Init; init != nil && writesResponse(pass, init, resp) {
+		return false
+	}
 	for prev, ok := c.PrevSibling(); ok; prev, ok = prev.PrevSibling() {
 		if stmt, ok := prev.Node().(*ast.IfStmt); ok && returnsOn404(pass, stmt, resp) {
 			return true
+		}
+		if writesResponse(pass, prev.Node(), resp) {
+			return false
+		}
+	}
+	return false
+}
+
+func writesResponse(pass *analysis.Pass, node ast.Node, resp httpresponse.Response) bool {
+	writes := func(expr ast.Expr) bool {
+		if expr == nil {
+			return false
+		}
+		expr = ast.Unparen(expr)
+		if resp.Shared && httpresponse.Status(pass, expr) == resp {
+			return true
+		}
+		id, ok := expr.(*ast.Ident)
+		return ok && pass.TypesInfo.Uses[id] == resp.Var
+	}
+	for n := range ast.Preorder(node) {
+		switch stmt := n.(type) {
+		case *ast.AssignStmt:
+			for _, lhs := range stmt.Lhs {
+				if writes(lhs) {
+					return true
+				}
+			}
+		case *ast.RangeStmt:
+			if writes(stmt.Key) || writes(stmt.Value) {
+				return true
+			}
+		case *ast.IncDecStmt:
+			if writes(stmt.X) {
+				return true
+			}
 		}
 	}
 	return false

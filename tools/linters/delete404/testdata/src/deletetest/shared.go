@@ -162,3 +162,120 @@ func (directSuccess) Delete(result httpResponse, d diagList) {
 	}
 	d.AddError("Error", "failed")
 }
+
+type retryCallback struct{}
+
+func (retryCallback) Delete(retry func(func()), result httpResponse, d diagList) {
+	retry(func() {
+		if result.StatusCode() != http.StatusOK { // want "Delete method must treat 404 as success"
+			d.AddError("Error", "failed")
+		}
+	})
+	retry(func() {
+		if result.StatusCode() != http.StatusOK && result.StatusCode() != http.StatusNotFound {
+			d.AddError("Error", "failed")
+		}
+	})
+}
+
+type rangeWithLookup struct{}
+
+func (rangeWithLookup) Delete(lookup, result httpResponse, d diagList) {
+	if lookup.StatusCode() == 404 {
+		return
+	}
+	if result.StatusCode() >= 400 { // want "Delete method must treat 404 as success"
+		d.AddError("Delete", "failed")
+	}
+}
+
+type nestedGuard struct{}
+
+func (nestedGuard) Delete(result httpResponse, d diagList) {
+	if result.StatusCode() != 200 {
+		if result.StatusCode() == http.StatusNotFound {
+			return
+		}
+		d.AddError("Delete", "failed")
+	}
+}
+
+func wrongNestedGuard(result, lookup etagDeleteResponse, d diagList) {
+	if result.status != 200 { // want "must treat 404 as success.*result.status"
+		if lookup.status == 404 {
+			return
+		}
+		d.AddError("Delete", "failed")
+	}
+}
+
+type retryReassigned struct{}
+
+func (retryReassigned) Delete(result httpResponse, retry func() httpResponse, d diagList) {
+	if result.StatusCode() == 404 {
+		return
+	}
+	if result.StatusCode() == 412 {
+		result = retry()
+	}
+	if result.StatusCode() != 200 { // want "Delete method must treat 404 as success.*result.StatusCode"
+		d.AddError("Delete", "failed")
+	}
+}
+
+func newAttempt(result etagDeleteResponse, op etagDelete, d diagList) {
+	if result.status == 404 {
+		return
+	}
+	result, err := op.deleteWith("new")
+	if err != nil {
+		return
+	}
+	if result.status != 200 { // want "must treat 404 as success.*result.status"
+		d.AddError("Delete", "failed")
+	}
+}
+
+func unaffectedGuard(result etagDeleteResponse, other etagDeleteResponse, d diagList) {
+	if result.status == 404 {
+		return
+	}
+	if result.status == 412 {
+		result := other
+		_ = result
+	}
+	if result.status != 200 {
+		d.AddError("Delete", "failed")
+	}
+}
+
+type callbackCondition struct{}
+
+func (callbackCondition) Delete(retry func(func()) error, result httpResponse, d diagList) {
+	if err := retry(func() {
+		if result.StatusCode() != 200 && result.StatusCode() != 404 {
+			d.AddError("Delete", "failed")
+		}
+	}); err != nil {
+		d.AddError("Retry", err.Error())
+	}
+	if retry(func() {
+		if result.StatusCode() != 200 { // want "Delete method must treat 404 as success"
+			d.AddError("Delete", "failed")
+		}
+	}) != nil {
+		d.AddError("Retry", "failed")
+	}
+}
+
+type rangeAfterRetry struct{}
+
+func (rangeAfterRetry) Delete(result httpResponse, retry func() httpResponse, d diagList) {
+	if result.StatusCode() == 404 {
+		return
+	}
+	result = retry()
+	if result.StatusCode() >= 400 { // want "Delete method must treat 404 as success"
+		d.AddError("Delete", "failed")
+	}
+}

@@ -88,3 +88,20 @@ func exempt(result etagDeleteResponse, job other, d diagList) {
 		d.AddError("Error", "job failed")
 	}
 }
+
+func nestedStatus(resp etagDeleteResponse, lookup httpResponse, d diagList) {
+	if resp.status != http.StatusOK {
+		if resp.status == http.StatusPreconditionFailed {
+			d.AddError("Delete", "stale ETag")
+		} else {
+			d.AddError("Delete", string(resp.body)) // want "missing resp.status"
+		}
+		if lookup.StatusCode() != 200 {
+			d.AddError("Lookup", fmt.Sprint(lookup.StatusCode(), lookup.Body))
+			d.AddError("Lookup", string(lookup.Body)) // want "missing lookup.StatusCode"
+		}
+		if len(resp.body) == 0 {
+			d.AddError("Delete", fmt.Sprint(resp.status)) // want "missing resp.body"
+		}
+	}
+}

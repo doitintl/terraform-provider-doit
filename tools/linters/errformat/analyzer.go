@@ -23,27 +23,34 @@ var Analyzer = &analysis.Analyzer{
 
 func run(pass *analysis.Pass) (any, error) {
 	insp := pass.ResultOf[inspect.Analyzer].(*inspector.Inspector)
-	insp.Preorder([]ast.Node{(*ast.IfStmt)(nil)}, func(n ast.Node) {
-		stmt := n.(*ast.IfStmt)
-		cmp := httpresponse.FindComparison(pass, stmt.Cond)
-		if cmp.Op != token.NEQ {
-			return
+	for cursor := range insp.Root().Preorder((*ast.CallExpr)(nil)) {
+		call := cursor.Node().(*ast.CallExpr)
+		sel, ok := call.Fun.(*ast.SelectorExpr)
+		if !ok || sel.Sel.Name != "AddError" || len(call.Args) < 2 {
+			continue
 		}
-		ast.Inspect(stmt.Body, func(n ast.Node) bool {
-			if _, ok := n.(*ast.FuncLit); ok {
-				return false
-			}
-			call, ok := n.(*ast.CallExpr)
-			if !ok || len(call.Args) < 2 {
-				return true
-			}
-			if sel, ok := call.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "AddError" {
-				checkAddErrorArgs(pass, call, cmp.Response)
-			}
-			return true
-		})
-	})
+		if cmp := enclosingStatus(pass, cursor); cmp.Op == token.NEQ {
+			checkAddErrorArgs(pass, call, cmp.Response)
+		}
+	}
 	return nil, nil
+}
+
+// The nearest status condition whose then-branch contains the call wins.
+// A specific status overrides an outer generic check, even for the same response.
+func enclosingStatus(pass *analysis.Pass, call inspector.Cursor) httpresponse.Comparison {
+	for parent := range call.Enclosing((*ast.IfStmt)(nil), (*ast.FuncLit)(nil)) {
+		stmt, ok := parent.Node().(*ast.IfStmt)
+		if !ok {
+			break // A callback does not inherit its caller's status condition.
+		}
+		if parent.Child(stmt.Body).Contains(call) {
+			if cmp := httpresponse.FindComparison(pass, stmt.Cond); cmp.Var != nil {
+				return cmp
+			}
+		}
+	}
+	return httpresponse.Comparison{}
 }
 
 func checkAddErrorArgs(pass *analysis.Pass, call *ast.CallExpr, resp httpresponse.Response) {

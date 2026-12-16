@@ -72,7 +72,7 @@ func FindComparison(pass *analysis.Pass, expr ast.Expr) Comparison {
 			return left
 		}
 		return FindComparison(pass, bin.Y)
-	case token.NEQ, token.EQL:
+	case token.NEQ, token.EQL, token.GTR, token.GEQ, token.LSS, token.LEQ:
 		if r := Status(pass, bin.X); r.Var != nil {
 			return Comparison{r, bin.Op, bin.Y}
 		}
