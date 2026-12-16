@@ -10,7 +10,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
-	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 var _ datasource.DataSource = (*serviceAccountsDataSource)(nil)
@@ -77,42 +77,23 @@ func (d *serviceAccountsDataSource) Read(ctx context.Context, req datasource.Rea
 }
 
 func mapServiceAccountsToModel(ctx context.Context, items []models.ServiceAccount, data *serviceAccountsDataSourceModel) diag.Diagnostics {
-	var diags diag.Diagnostics
-	values := make([]datasource_service_accounts.ItemsValue, 0, len(items))
-	for _, item := range items {
-		var mapped serviceAccountResourceModel
-		diags.Append(mapServiceAccountToModel(ctx, &item, &mapped)...)
-		if diags.HasError() {
-			return diags
-		}
-		if mapped.Id.IsNull() {
-			diags.AddError("Invalid Service Accounts Response", "A service account in the list has no ID")
-			return diags
-		}
-		value, valueDiags := datasource_service_accounts.NewItemsValue(
-			datasource_service_accounts.ItemsValue{}.AttributeTypes(ctx),
-			map[string]attr.Value{
-				"id":                 mapped.Id,
-				"customer_id":        mapped.CustomerId,
-				"name":               mapped.Name,
-				"description":        mapped.Description,
-				"permissions":        mapped.Permissions,
-				"created_by":         mapped.CreatedBy,
-				"created_by_email":   mapped.CreatedByEmail,
-				"created_by_user_id": mapped.CreatedByUserId,
-				"create_time":        mapped.CreateTime,
-				"update_time":        mapped.UpdateTime,
-				"etag":               mapped.Etag,
-			},
-		)
-		diags.Append(valueDiags...)
-		if diags.HasError() {
-			return diags
-		}
-		values = append(values, value)
+	list, diags := convertGeneratedList(ctx, items, datasource_service_accounts.ItemsValue{}.Type(ctx), serviceAccountAttrTypes(ctx),
+		func(ctx context.Context, item *models.ServiceAccount, attrTypes map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
+			var mapped serviceAccountResourceModel
+			diags := mapServiceAccountToModel(ctx, item, &mapped)
+			if diags.HasError() {
+				return tftypes.Value{}, diags
+			}
+			if mapped.Id.IsNull() {
+				diags.AddError("Invalid Service Accounts Response", "A service account in the list has no ID")
+				return tftypes.Value{}, diags
+			}
+			tv, d := generatedModelTerraformValue(ctx, mapped.ServiceAccountModel, attrTypes)
+			diags.Append(d...)
+			return tv, diags
+		})
+	if !diags.HasError() {
+		data.Items = list
 	}
-	list, listDiags := types.ListValueFrom(ctx, datasource_service_accounts.ItemsValue{}.Type(ctx), values)
-	diags.Append(listDiags...)
-	data.Items = list
 	return diags
 }

@@ -3,14 +3,11 @@ package provider
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_custom_themes"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
-	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -104,86 +101,12 @@ func (d *customThemesDataSource) Read(ctx context.Context, req datasource.ReadRe
 		data.RowCount = types.Int64Value(int64(len(allThemes)))
 	}
 
-	// Map themes list
-	if len(allThemes) > 0 {
-		themeVals := make([]datasource_custom_themes.ThemesValue, 0, len(allThemes))
-		for _, theme := range allThemes {
-			colorsVal, colorsDiags := dsThemesColorsToModel(ctx, theme.Colors)
-			resp.Diagnostics.Append(colorsDiags...)
-			if resp.Diagnostics.HasError() {
-				return
-			}
-
-			var createTime, updateTime types.String
-			if theme.CreateTime != nil {
-				createTime = types.StringValue(theme.CreateTime.Format(time.RFC3339Nano))
-			} else {
-				createTime = types.StringNull()
-			}
-			if theme.UpdateTime != nil {
-				updateTime = types.StringValue(theme.UpdateTime.Format(time.RFC3339Nano))
-			} else {
-				updateTime = types.StringNull()
-			}
-
-			themeVal, themeValDiags := datasource_custom_themes.NewThemesValue(
-				datasource_custom_themes.ThemesValue{}.AttributeTypes(ctx),
-				map[string]attr.Value{
-					"id":            types.StringValue(theme.Id),
-					"name":          types.StringValue(theme.Name),
-					"primary_color": types.StringValue(theme.PrimaryColor),
-					"create_time":   createTime,
-					"update_time":   updateTime,
-					"colors":        colorsVal,
-				},
-			)
-			resp.Diagnostics.Append(themeValDiags...)
-			themeVals = append(themeVals, themeVal)
-		}
-
-		themeList, listDiags := types.ListValueFrom(ctx, datasource_custom_themes.ThemesValue{}.Type(ctx), themeVals)
-		resp.Diagnostics.Append(listDiags...)
-		data.Themes = themeList
-	} else {
-		emptyList, listDiags := types.ListValueFrom(ctx, datasource_custom_themes.ThemesValue{}.Type(ctx), []datasource_custom_themes.ThemesValue{})
-		resp.Diagnostics.Append(listDiags...)
-		data.Themes = emptyList
+	values, diags := convertGeneratedList(ctx, allThemes, datasource_custom_themes.ThemesValue{}.Type(ctx),
+		customThemeAttrTypes(ctx), customThemeTerraformValue)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
 	}
-
+	data.Themes = values
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
-}
-
-// dsThemesColorsToModel converts an API ThemeColors response into the list data source's ColorsValue type.
-func dsThemesColorsToModel(ctx context.Context, tc models.ThemeColors) (datasource_custom_themes.ColorsValue, diag.Diagnostics) {
-	var diags diag.Diagnostics
-
-	lightVals := make([]attr.Value, len(tc.Light))
-	for i, c := range tc.Light {
-		lightVals[i] = types.StringValue(c)
-	}
-
-	darkVals := make([]attr.Value, len(tc.Dark))
-	for i, c := range tc.Dark {
-		darkVals[i] = types.StringValue(c)
-	}
-
-	lightList, lightDiags := types.ListValue(types.StringType, lightVals)
-	diags.Append(lightDiags...)
-	darkList, darkDiags := types.ListValue(types.StringType, darkVals)
-	diags.Append(darkDiags...)
-
-	if diags.HasError() {
-		return datasource_custom_themes.NewColorsValueUnknown(), diags
-	}
-
-	colorsVal, colorsDiags := datasource_custom_themes.NewColorsValue(
-		datasource_custom_themes.ColorsValue{}.AttributeTypes(ctx),
-		map[string]attr.Value{
-			"light": lightList,
-			"dark":  darkList,
-		},
-	)
-	diags.Append(colorsDiags...)
-
-	return colorsVal, diags
 }

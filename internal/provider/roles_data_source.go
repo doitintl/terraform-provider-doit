@@ -8,7 +8,6 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
@@ -98,42 +97,12 @@ func (d *rolesDataSource) Read(ctx context.Context, req datasource.ReadRequest, 
 		data.RowCount = types.Int64Value(roleCount)
 	}
 
-	// Map API response to data source model
-	if result.Roles != nil && len(*result.Roles) > 0 {
-		roleVals := make([]datasource_roles.RolesValue, 0, len(*result.Roles))
-		for _, role := range *result.Roles {
-			// Map permissions list
-			permissions := role.Permissions
-			if permissions == nil {
-				permissions = []string{}
-			}
-			permissionsList, diags := types.ListValueFrom(ctx, types.StringType, permissions)
-			resp.Diagnostics.Append(diags...)
-
-			roleVal, diags := datasource_roles.NewRolesValue(
-				datasource_roles.RolesValue{}.AttributeTypes(ctx),
-				map[string]attr.Value{
-					"child_tenant_eligible": types.BoolValue(role.ChildTenantEligible),
-					"customer":              types.StringValue(role.Customer),
-					"description":           types.StringValue(role.Description),
-					"id":                    types.StringValue(role.Id),
-					"name":                  types.StringValue(role.Name),
-					"permissions":           permissionsList,
-					"type":                  types.StringValue(string(role.Type)),
-				},
-			)
-			resp.Diagnostics.Append(diags...)
-			roleVals = append(roleVals, roleVal)
-		}
-
-		rolesList, diags := types.ListValueFrom(ctx, datasource_roles.RolesValue{}.Type(ctx), roleVals)
-		resp.Diagnostics.Append(diags...)
-		data.Roles = rolesList
-	} else {
-		emptyList, diags := types.ListValueFrom(ctx, datasource_roles.RolesValue{}.Type(ctx), []datasource_roles.RolesValue{})
-		resp.Diagnostics.Append(diags...)
-		data.Roles = emptyList
+	values, diags := convertGeneratedList(ctx, sliceFromPointer(result.Roles), datasource_roles.RolesValue{}.Type(ctx),
+		roleAttrTypes(ctx), roleTerraformValue)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
 	}
-
+	data.Roles = values
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }

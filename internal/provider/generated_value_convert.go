@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"maps"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -27,6 +28,36 @@ func generatedModelTerraformValue(ctx context.Context, model any, attrTypes map[
 		return tftypes.Value{}, diags
 	}
 	tv, err := obj.ToTerraformValue(ctx)
+	if err != nil {
+		diags.AddError("Error Converting Value", fmt.Sprintf("Could not convert %T to a Terraform value: %v", model, err))
+	}
+	return tv, diags
+}
+
+// generatedModelTerraformValueWithout projects a generated model onto a
+// smaller schema. Only explicitly named fields may be dropped. Attribute
+// types are shared by all items of a list and must stay intact.
+func generatedModelTerraformValueWithout(ctx context.Context, model any, attrTypes map[string]attr.Type, without ...string) (tftypes.Value, diag.Diagnostics) {
+	obj, diags := types.ObjectValueFrom(ctx, attrTypes, model)
+	if diags.HasError() {
+		return tftypes.Value{}, diags
+	}
+	attrs := obj.Attributes()
+	projected := maps.Clone(attrTypes)
+	for _, name := range without {
+		if _, ok := projected[name]; !ok {
+			diags.AddError("Error Converting Value", fmt.Sprintf("Cannot omit missing attribute %q from %T", name, model))
+			return tftypes.Value{}, diags
+		}
+		delete(attrs, name)
+		delete(projected, name)
+	}
+	item, d := types.ObjectValue(projected, attrs)
+	diags.Append(d...)
+	if diags.HasError() {
+		return tftypes.Value{}, diags
+	}
+	tv, err := item.ToTerraformValue(ctx)
 	if err != nil {
 		diags.AddError("Error Converting Value", fmt.Sprintf("Could not convert %T to a Terraform value: %v", model, err))
 	}

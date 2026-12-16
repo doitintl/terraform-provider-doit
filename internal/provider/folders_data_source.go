@@ -8,7 +8,6 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
@@ -119,36 +118,16 @@ func (d *foldersDataSource) Read(ctx context.Context, req datasource.ReadRequest
 	if !ok {
 		return
 	}
-	allFolders := res.items
 	data.RowCount = res.rowCount
 	data.PageToken = res.pageToken
 	data.MaxResults = res.maxResults
 
-	// Map folders list
-	if len(allFolders) > 0 {
-		folderVals := make([]datasource_folders.FoldersValue, 0, len(allFolders))
-		for _, folder := range allFolders {
-			folderVal, diags := datasource_folders.NewFoldersValue(
-				datasource_folders.FoldersValue{}.AttributeTypes(ctx),
-				map[string]attr.Value{
-					"id":               types.StringPointerValue(folder.Id),
-					"name":             types.StringPointerValue(folder.Name),
-					"description":      types.StringPointerValue(folder.Description),
-					"parent_folder_id": types.StringPointerValue(folder.ParentFolderId),
-				},
-			)
-			resp.Diagnostics.Append(diags...)
-			folderVals = append(folderVals, folderVal)
-		}
-
-		folderList, diags := types.ListValueFrom(ctx, datasource_folders.FoldersValue{}.Type(ctx), folderVals)
-		resp.Diagnostics.Append(diags...)
-		data.Folders = folderList
-	} else {
-		emptyList, diags := types.ListValueFrom(ctx, datasource_folders.FoldersValue{}.Type(ctx), []datasource_folders.FoldersValue{})
-		resp.Diagnostics.Append(diags...)
-		data.Folders = emptyList
+	values, diags := convertGeneratedList(ctx, res.items, datasource_folders.FoldersValue{}.Type(ctx),
+		folderAttrTypes(ctx), folderTerraformValue)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
 	}
-
+	data.Folders = values
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }

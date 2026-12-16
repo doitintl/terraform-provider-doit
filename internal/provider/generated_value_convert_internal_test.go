@@ -5,14 +5,21 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_active_theme"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_alert"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_alerts"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_allocation"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_annotation"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_annotations"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_asset"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_assets"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_billing_v2_aws_accounts"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_billing_v2_azure_subscriptions"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_billing_v2_gcp_account"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_budget"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_budgets"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_aws_account"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_supported_features"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_aws_accounts"
 	awsds "github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_aws_requirements"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_azure_management_groups"
@@ -20,15 +27,35 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_gcp_connections"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_custom_metric"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_custom_metrics"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_custom_theme"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_custom_themes"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_customer"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_customer_notification"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_customer_notifications"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_customer_subscription"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_customer_subscriptions"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_datahub_dataset"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_datahub_datasets"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_folder"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_folders"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_label"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_label_assignments"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_labels"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_report"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_role"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_roles"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_service_account"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_service_account_token"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_service_account_tokens"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_service_accounts"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_sharing"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_user_notification"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_user_notifications"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_users"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_active_theme"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_billing_v2_aws_account"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_billing_v2_gcp_account"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_cloudconnect_aws_account"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	dsschema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -255,13 +282,14 @@ func TestConvertGeneratedList(t *testing.T) {
 
 // TestDataSourceSchemasMatchResource pins the Terraform types that
 // convertGeneratedModel and convertGeneratedList rely on. The test accounts for fields
-// that an adapter explicitly adds or removes.
+// that an adapter explicitly adds or removes. The source may be a resource,
+// a singular data source or a shared nested object.
 func TestDataSourceSchemasMatchResource(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 
 	tests := map[string]struct {
-		resource        map[string]attr.Type
+		source          map[string]attr.Type
 		singular        map[string]attr.Type
 		items           attr.Type // nil when the list is absent or returns summaries
 		extraItems      map[string]attr.Type
@@ -269,78 +297,156 @@ func TestDataSourceSchemasMatchResource(t *testing.T) {
 		withoutItems    []string
 	}{
 		"cloudconnect_v2_aws_account": {
-			resource: cloudconnectV2AwsAccountAttrTypes(ctx),
+			source:   cloudconnectV2AwsAccountAttrTypes(ctx),
 			singular: cloudconnectV2AwsAccountDataSourceObjectType(ctx).AttrTypes,
 			items:    datasource_cloudconnect_v2_aws_accounts.ItemsValue{}.Type(ctx),
 		},
 		"cloudconnect_v2_azure_management_group": {
-			resource: cloudconnectV2AzureManagementGroupAttrTypes(ctx),
+			source:   cloudconnectV2AzureManagementGroupAttrTypes(ctx),
 			singular: cloudconnectV2AzureManagementGroupDataSourceObjectType(ctx).AttrTypes,
 			items:    datasource_cloudconnect_v2_azure_management_groups.ItemsValue{}.Type(ctx),
 		},
 		"cloudconnect_v2_gcp_connection": {
-			resource: cloudconnectV2GcpConnectionAttrTypes(ctx),
+			source:   cloudconnectV2GcpConnectionAttrTypes(ctx),
 			singular: cloudconnectV2GcpConnectionDataSourceObjectType(ctx).AttrTypes,
 			items:    datasource_cloudconnect_v2_gcp_connections.ItemsValue{}.Type(ctx),
 		},
 		// activation is only in the response of a create (see
 		// billingV2AwsAccountTerraformValue).
 		"billing_v2_aws_account": {
-			resource:        schemaAttrTypes(resource_billing_v2_aws_account.BillingV2AwsAccountResourceSchema(ctx).Attributes),
+			source:          schemaAttrTypes(resource_billing_v2_aws_account.BillingV2AwsAccountResourceSchema(ctx).Attributes),
 			withoutSingular: []string{"activation"},
 			withoutItems:    []string{"activation"},
 			singular:        billingV2AwsAccountDataSourceObjectType(ctx).AttrTypes,
 			items:           datasource_billing_v2_aws_accounts.ItemsValue{}.Type(ctx),
 		},
 		"billing_v2_azure_subscription": {
-			resource: billingV2AzureSubscriptionAttrTypes(ctx),
+			source:   billingV2AzureSubscriptionAttrTypes(ctx),
 			singular: billingV2AzureSubscriptionDataSourceObjectType(ctx).AttrTypes,
 			items:    datasource_billing_v2_azure_subscriptions.ItemsValue{}.Type(ctx),
 		},
 		// The data source converts the resource's model by a Go type
 		// conversion, which holds while both have the same attributes.
 		"billing_v2_gcp_account": {
-			resource: schemaAttrTypes(resource_billing_v2_gcp_account.BillingV2GcpAccountResourceSchema(ctx).Attributes),
+			source:   schemaAttrTypes(resource_billing_v2_gcp_account.BillingV2GcpAccountResourceSchema(ctx).Attributes),
 			singular: schemaAttrTypes(datasource_billing_v2_gcp_account.BillingV2GcpAccountDataSourceSchema(ctx).Attributes),
 		},
+		"asset": {
+			source:       assetAttrTypes(ctx),
+			singular:     schemaAttrTypes(datasource_asset.AssetDataSourceSchema(ctx).Attributes),
+			items:        datasource_assets.AssetsValue{}.Type(ctx),
+			withoutItems: []string{"properties"},
+		},
+		"custom_theme": {
+			source:   customThemeAttrTypes(ctx),
+			singular: schemaAttrTypes(datasource_custom_theme.CustomThemeDataSourceSchema(ctx).Attributes),
+			items:    datasource_custom_themes.ThemesValue{}.Type(ctx),
+		},
+		"customer": {
+			source:   customerAttrTypes(ctx),
+			singular: schemaAttrTypes(datasource_customer.CustomerDataSourceSchema(ctx).Attributes),
+		},
+		"datahub_dataset": {
+			source:   datahubDatasetAttrTypes(ctx),
+			singular: schemaAttrTypes(datasource_datahub_dataset.DatahubDatasetDataSourceSchema(ctx).Attributes),
+			items:    datasource_datahub_datasets.DatasetsValue{}.Type(ctx),
+		},
+		"folder": {
+			source:   folderAttrTypes(ctx),
+			singular: schemaAttrTypes(datasource_folder.FolderDataSourceSchema(ctx).Attributes),
+			items:    datasource_folders.FoldersValue{}.Type(ctx),
+		},
+		"label": {
+			source:   labelAttrTypes(ctx),
+			singular: schemaAttrTypes(datasource_label.LabelDataSourceSchema(ctx).Attributes),
+			items:    datasource_labels.LabelsValue{}.Type(ctx),
+		},
+		"role": {
+			source:   roleAttrTypes(ctx),
+			singular: schemaAttrTypes(datasource_role.RoleDataSourceSchema(ctx).Attributes),
+			items:    datasource_roles.RolesValue{}.Type(ctx),
+		},
+		"service_account": {
+			source:   serviceAccountAttrTypes(ctx),
+			singular: schemaAttrTypes(datasource_service_account.ServiceAccountDataSourceSchema(ctx).Attributes),
+			items:    datasource_service_accounts.ItemsValue{}.Type(ctx),
+		},
+		"service_account_token": {
+			source:          serviceAccountTokenAttrTypes(ctx),
+			singular:        schemaAttrTypes(datasource_service_account_token.ServiceAccountTokenDataSourceSchema(ctx).Attributes),
+			items:           datasource_service_account_tokens.ItemsValue{}.Type(ctx),
+			withoutSingular: []string{"access_token"},
+			withoutItems:    []string{"access_token"},
+		},
+		"sharing": {
+			source:   sharingAttrTypes(ctx),
+			singular: schemaAttrTypes(datasource_sharing.SharingDataSourceSchema(ctx).Attributes),
+		},
+		"active_theme": {
+			source:   schemaAttrTypes(resource_active_theme.ActiveThemeResourceSchema(ctx).Attributes),
+			singular: schemaAttrTypes(datasource_active_theme.ActiveThemeDataSourceSchema(ctx).Attributes),
+		},
+		"cloudconnect_aws_account": {
+			source:   cloudconnectAwsAccountAttrTypes(ctx),
+			singular: schemaAttrTypes(datasource_cloudconnect_aws_account.CloudconnectAwsAccountDataSourceSchema(ctx).Attributes),
+		},
+		// Both data sources expose label objects, unlike the resource's IDs.
+		"annotation": {
+			source: schemaAttrTypes(datasource_annotation.AnnotationDataSourceSchema(ctx).Attributes),
+			items:  datasource_annotations.AnnotationsValue{}.Type(ctx),
+		},
+		// The user resource customizes the generated schema.
+		"user": {
+			source:       schemaAttrTypes(resourceSchemaForTest(ctx, NewUserResource()).Attributes),
+			withoutItems: []string{"timeouts"},
+			items:        datasource_users.UsersValue{}.Type(ctx),
+		},
+		"label_assignments": {
+			source: schemaAttrTypes(resourceSchemaForTest(ctx, NewLabelAssignmentsResource()).Attributes["assignments"].(rsschema.SetNestedAttribute).NestedObject.Attributes),
+			items:  datasource_label_assignments.AssignmentsValue{}.Type(ctx),
+		},
+		"cloudconnect_supported_features": {
+			source: resource_cloudconnect_aws_account.SupportedFeaturesValue{}.AttributeTypes(ctx),
+			items:  datasource_cloudconnect_supported_features.SupportedFeaturesValue{}.Type(ctx),
+		},
 		"customer_notification": {
-			resource: customerNotificationAttrTypes(ctx),
+			source:   customerNotificationAttrTypes(ctx),
 			singular: schemaAttrTypes(datasource_customer_notification.CustomerNotificationDataSourceSchema(ctx).Attributes),
 			items:    datasource_customer_notifications.ItemsValue{}.Type(ctx),
 		},
 		"user_notification": {
-			resource: userNotificationAttrTypes(ctx),
+			source:   userNotificationAttrTypes(ctx),
 			singular: schemaAttrTypes(datasource_user_notification.UserNotificationDataSourceSchema(ctx).Attributes),
 			items:    datasource_user_notifications.ItemsValue{}.Type(ctx),
 			// user_id belongs to the list request and the singular model only.
 			withoutItems: []string{"user_id"},
 		},
 		"customer_subscription": {
-			resource: customerSubscriptionAttrTypes(ctx),
+			source:   customerSubscriptionAttrTypes(ctx),
 			singular: schemaAttrTypes(datasource_customer_subscription.CustomerSubscriptionDataSourceSchema(ctx).Attributes),
 			items:    datasource_customer_subscriptions.ItemsValue{}.Type(ctx),
 		},
 		"custom_metric": {
-			resource: customMetricAttrTypes(ctx),
+			source:   customMetricAttrTypes(ctx),
 			singular: schemaAttrTypes(datasource_custom_metric.CustomMetricDataSourceSchema(ctx).Attributes),
 			items:    datasource_custom_metrics.ItemsValue{}.Type(ctx),
 		},
 		"alert": {
-			resource:   alertAttrTypes(ctx),
+			source:     alertAttrTypes(ctx),
 			singular:   schemaAttrTypes(datasource_alert.AlertDataSourceSchema(ctx).Attributes),
 			items:      datasource_alerts.AlertsValue{}.Type(ctx),
 			extraItems: map[string]attr.Type{"owner": types.StringType},
 		},
 		"allocation": {
-			resource: allocationAttrTypes(ctx),
+			source:   allocationAttrTypes(ctx),
 			singular: schemaAttrTypes(datasource_allocation.AllocationDataSourceSchema(ctx).Attributes),
 		},
 		"budget": {
-			resource: budgetAttrTypes(ctx),
+			source:   budgetAttrTypes(ctx),
 			singular: schemaAttrTypes(datasource_budget.BudgetDataSourceSchema(ctx).Attributes),
 		},
 		"report": {
-			resource: reportAttrTypes(ctx),
+			source:   reportAttrTypes(ctx),
 			singular: schemaAttrTypes(datasource_report.ReportDataSourceSchema(ctx).Attributes),
 		},
 	}
@@ -350,18 +456,18 @@ func TestDataSourceSchemasMatchResource(t *testing.T) {
 			check := func(label string, got attr.Type, without []string, extra map[string]attr.Type) {
 				t.Helper()
 				want := tftypes.Object{AttributeTypes: map[string]tftypes.Type{}}
-				for name, a := range tt.resource {
+				for name, a := range tt.source {
 					want.AttributeTypes[name] = a.TerraformType(ctx)
 				}
 				for _, name := range without {
 					if _, ok := want.AttributeTypes[name]; !ok {
-						t.Fatalf("%s excludes %q but the resource has no such attribute", label, name)
+						t.Fatalf("%s excludes %q but the source has no such attribute", label, name)
 					}
 					delete(want.AttributeTypes, name)
 				}
 				for name, a := range extra {
-					if _, exists := tt.resource[name]; exists {
-						t.Fatalf("%s adds %q but the resource already has it", label, name)
+					if _, exists := tt.source[name]; exists {
+						t.Fatalf("%s adds %q but the source already has it", label, name)
 					}
 					want.AttributeTypes[name] = a.TerraformType(ctx)
 				}
@@ -369,7 +475,12 @@ func TestDataSourceSchemasMatchResource(t *testing.T) {
 					t.Errorf("%s has type\n%s\nwant\n%s", label, typ, want)
 				}
 			}
-			check("singular", types.ObjectType{AttrTypes: tt.singular}, tt.withoutSingular, nil)
+			if tt.singular != nil {
+				check("singular", types.ObjectType{AttrTypes: tt.singular}, tt.withoutSingular, nil)
+			}
+			if tt.singular == nil && tt.items == nil {
+				t.Fatal("missing target schema")
+			}
 			if tt.items != nil {
 				check("list items", tt.items, tt.withoutItems, tt.extraItems)
 			}
@@ -385,5 +496,41 @@ func TestBudgetListScopesMatchResource(t *testing.T) {
 	got := datasource_budgets.BudgetsValue{}.AttributeTypes(ctx)["scopes"].TerraformType(ctx)
 	if !got.Equal(want) {
 		t.Errorf("list scopes have type %s, want %s", got, want)
+	}
+}
+
+func TestGeneratedModelTerraformValueWithout(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	type model struct {
+		ID     types.String `tfsdk:"id"`
+		Parent types.String `tfsdk:"parent"`
+		Tags   types.List   `tfsdk:"tags"`
+	}
+	in := model{ID: types.StringValue("a"), Parent: types.StringValue("b"), Tags: testStrings(t, "x")}
+	source := map[string]attr.Type{"id": types.StringType, "parent": types.StringType, "tags": types.ListType{ElemType: types.StringType}}
+	tv, diags := generatedModelTerraformValueWithout(ctx, in, source, "id", "parent")
+	requireNoDiags(t, "project", diags)
+	if len(source) != 3 {
+		t.Fatalf("modified shared types: %v", source)
+	}
+	want, err := types.ObjectValueMust(map[string]attr.Type{"tags": types.ListType{ElemType: types.StringType}}, map[string]attr.Value{"tags": testStrings(t, "x")}).ToTerraformValue(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !tv.Equal(want) {
+		t.Fatalf("got %s, want %s", tv, want)
+	}
+	if _, diags := generatedModelTerraformValueWithout(ctx, in, source, "absent"); !diags.HasError() {
+		t.Fatal("missing exclusion should fail")
+	}
+}
+
+func TestAnnotationResourceLabels(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	got := resourceSchemaForTest(ctx, NewAnnotationResource()).Attributes["labels"].GetType()
+	if !got.Equal(types.ListType{ElemType: types.StringType}) {
+		t.Fatalf("resource labels must contain IDs, got %s", got)
 	}
 }

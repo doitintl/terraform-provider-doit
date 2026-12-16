@@ -93,12 +93,15 @@ func (d *serviceAccountTokenDataSource) Read(ctx context.Context, req datasource
 		return
 	}
 
-	data.CustomerId = mapped.CustomerId
-	data.Name = mapped.Name
-	data.State = mapped.State
-	data.CreateTime = mapped.CreateTime
-	data.ExpiresTime = mapped.ExpiresTime
-	data.LastUsedTime = mapped.LastUsedTime
-	data.ServiceAccountId = mapped.ServiceAccountId
+	tv, diags := generatedModelTerraformValueWithout(ctx, mapped.ServiceAccountTokenModel, serviceAccountTokenAttrTypes(ctx), "access_token")
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	targetTypes := schemaAttrTypes(datasource_service_account_token.ServiceAccountTokenDataSourceSchema(ctx).Attributes)
+	resp.Diagnostics.Append(convertGeneratedModel(ctx, tv, targetTypes, &data.ServiceAccountTokenModel)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }

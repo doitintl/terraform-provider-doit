@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 // populateState fetches the asset from the API and populates the Terraform state.
@@ -234,4 +235,34 @@ func overlayAssetComputedFields(ctx context.Context, apiResp *models.AssetItemDe
 	plan.Support = resolved.Support
 
 	return diags
+}
+
+func assetAttrTypes(ctx context.Context) map[string]attr.Type {
+	return schemaAttrTypes(resource_asset.AssetResourceSchema(ctx).Attributes)
+}
+
+func assetTerraformValue(ctx context.Context, api *models.AssetItemDetailed, attrTypes map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
+	var model assetResourceModel
+	diags := mapAssetToModel(ctx, api, &model)
+	if diags.HasError() {
+		return tftypes.Value{}, diags
+	}
+	tv, d := generatedModelTerraformValue(ctx, model.AssetModel, attrTypes)
+	diags.Append(d...)
+	return tv, diags
+}
+
+func assetItemTerraformValue(ctx context.Context, item *models.AssetItem, attrTypes map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
+	asset := models.AssetItemDetailed{
+		Id: item.Id, Name: item.Name, CreateTime: item.CreateTime, Quantity: item.Quantity,
+		Type: item.Type, Url: item.Url, Support: item.Support,
+	}
+	var model assetResourceModel
+	diags := mapAssetToModel(ctx, &asset, &model)
+	if diags.HasError() {
+		return tftypes.Value{}, diags
+	}
+	tv, d := generatedModelTerraformValueWithout(ctx, model.AssetModel, attrTypes, "properties")
+	diags.Append(d...)
+	return tv, diags
 }

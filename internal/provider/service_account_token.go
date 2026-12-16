@@ -10,6 +10,7 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_service_account_token"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -188,4 +189,8 @@ func (plan *serviceAccountTokenResourceModel) toUpdateRequest() models.UpdateSer
 	}
 
 	return req
+}
+
+func serviceAccountTokenAttrTypes(ctx context.Context) map[string]attr.Type {
+	return schemaAttrTypes(resource_service_account_token.ServiceAccountTokenResourceSchema(ctx).Attributes)
 }

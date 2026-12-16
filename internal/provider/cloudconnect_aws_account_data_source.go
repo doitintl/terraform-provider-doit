@@ -7,9 +7,7 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_aws_account"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
-	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -101,65 +99,15 @@ func (d *cloudconnectAwsAccountDataSource) Read(ctx context.Context, req datasou
 		return
 	}
 
-	resp.Diagnostics.Append(mapCloudConnectAwsAccountToDataSourceModel(ctx, accountResp.JSON200, &data)...)
+	tv, diags := cloudconnectAwsAccountTerraformValue(ctx, accountResp.JSON200, cloudconnectAwsAccountAttrTypes(ctx))
+	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
-
+	targetTypes := schemaAttrTypes(datasource_cloudconnect_aws_account.CloudconnectAwsAccountDataSourceSchema(ctx).Attributes)
+	resp.Diagnostics.Append(convertGeneratedModel(ctx, tv, targetTypes, &data.CloudconnectAwsAccountModel)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
-}
-
-// mapCloudConnectAwsAccountToDataSourceModel maps the API response to the data
-// source model. This is separate from the resource mapping because the data
-// source uses its own generated SupportedFeaturesValue type.
-func mapCloudConnectAwsAccountToDataSourceModel(ctx context.Context, resp *models.AwsAccountResponse, data *cloudconnectAwsAccountDataSourceModel) diag.Diagnostics {
-	var diags diag.Diagnostics
-
-	data.AccountId = types.StringPointerValue(resp.AccountID)
-	data.RoleArn = types.StringPointerValue(resp.RoleArn)
-	data.TimeLinked = types.StringPointerValue(resp.TimeLinked)
-	data.S3bucket = types.StringPointerValue(resp.S3Bucket)
-	data.S3bucketRegion = types.StringPointerValue(resp.S3BucketRegion)
-
-	if resp.EnabledFeatures != nil {
-		elems := make([]attr.Value, 0, len(*resp.EnabledFeatures))
-		for _, f := range *resp.EnabledFeatures {
-			elems = append(elems, types.StringValue(f))
-		}
-		var listDiags diag.Diagnostics
-		data.EnabledFeatures, listDiags = types.ListValue(types.StringType, elems)
-		diags.Append(listDiags...)
-		if listDiags.HasError() {
-			return diags
-		}
-	} else {
-		data.EnabledFeatures = types.ListValueMust(types.StringType, []attr.Value{})
-	}
-
-	featElems := make([]datasource_cloudconnect_aws_account.SupportedFeaturesValue, 0)
-	if resp.SupportedFeatures != nil {
-		for _, f := range *resp.SupportedFeatures {
-			featVal, featDiags := datasource_cloudconnect_aws_account.NewSupportedFeaturesValue(
-				datasource_cloudconnect_aws_account.SupportedFeaturesValue{}.AttributeTypes(ctx),
-				map[string]attr.Value{
-					"name":                     types.StringPointerValue(f.Name),
-					"has_required_permissions": types.BoolPointerValue(f.HasRequiredPermissions),
-				},
-			)
-			diags.Append(featDiags...)
-			if featDiags.HasError() {
-				return diags
-			}
-			featElems = append(featElems, featVal)
-		}
-	}
-
-	featList, listDiags := types.ListValueFrom(ctx, datasource_cloudconnect_aws_account.SupportedFeaturesValue{}.Type(ctx), featElems)
-	diags.Append(listDiags...)
-	if listDiags.HasError() {
-		return diags
-	}
-	data.SupportedFeatures = featList
-
-	return diags
 }

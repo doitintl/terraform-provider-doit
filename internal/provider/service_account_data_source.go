@@ -91,15 +91,15 @@ func (d *serviceAccountDataSource) Read(ctx context.Context, req datasource.Read
 		resp.Diagnostics.AddError("Invalid Service Account Response", fmt.Sprintf("Requested service account %s but API returned ID %q", data.Id.ValueString(), mapped.Id.ValueString()))
 		return
 	}
-	data.CustomerId = mapped.CustomerId
-	data.Name = mapped.Name
-	data.Description = mapped.Description
-	data.Permissions = mapped.Permissions
-	data.CreatedBy = mapped.CreatedBy
-	data.CreatedByEmail = mapped.CreatedByEmail
-	data.CreatedByUserId = mapped.CreatedByUserId
-	data.CreateTime = mapped.CreateTime
-	data.UpdateTime = mapped.UpdateTime
-	data.Etag = mapped.Etag
+	tv, diags := generatedModelTerraformValue(ctx, mapped.ServiceAccountModel, serviceAccountAttrTypes(ctx))
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	targetTypes := schemaAttrTypes(datasource_service_account.ServiceAccountDataSourceSchema(ctx).Attributes)
+	resp.Diagnostics.Append(convertGeneratedModel(ctx, tv, targetTypes, &data.ServiceAccountModel)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }

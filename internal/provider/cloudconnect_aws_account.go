@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 // populateState fetches the CloudConnect AWS account from the API and populates the
@@ -50,69 +51,32 @@ func (r *cloudconnectAwsAccountResource) populateState(ctx context.Context, stat
 // mapCloudConnectAwsAccountToModel maps ALL fields from the API response to the
 // Terraform model. Used by populateState (Read/ImportState) and as Phase 1 of the overlay pattern.
 func mapCloudConnectAwsAccountToModel(ctx context.Context, resp *models.AwsAccountResponse, state *cloudconnectAwsAccountResourceModel) diag.Diagnostics {
-	var diags diag.Diagnostics
+	return mapCloudConnectAwsAccountToModelFor(ctx, resp, state, resourceMapping)
+}
 
+func mapCloudConnectAwsAccountToModelFor(ctx context.Context, resp *models.AwsAccountResponse, state *cloudconnectAwsAccountResourceModel, target mappingTarget) diag.Diagnostics {
 	state.AccountId = types.StringPointerValue(resp.AccountID)
 	state.RoleArn = types.StringPointerValue(resp.RoleArn)
 	state.TimeLinked = types.StringPointerValue(resp.TimeLinked)
-
-	// s3bucket and s3bucket_region are clearable (Category A): normalize nil → ""
-	// to match the useEmptyForUnknownWhenConfigNull() modifier's plan value.
-	// Without this, a nil API response would produce StringNull(), drifting
-	// against the "" proposed by the modifier when the user omits the field.
-	if resp.S3Bucket != nil {
-		state.S3bucket = types.StringValue(*resp.S3Bucket)
-	} else {
-		state.S3bucket = types.StringValue("")
-	}
-	if resp.S3BucketRegion != nil {
-		state.S3bucketRegion = types.StringValue(*resp.S3BucketRegion)
-	} else {
-		state.S3bucketRegion = types.StringValue("")
-	}
-
-	// Map enabled_features from API response.
-	if resp.EnabledFeatures != nil {
-		elems := make([]attr.Value, 0, len(*resp.EnabledFeatures))
-		for _, f := range *resp.EnabledFeatures {
-			elems = append(elems, types.StringValue(f))
+	state.S3bucket = types.StringPointerValue(resp.S3Bucket)
+	state.S3bucketRegion = types.StringPointerValue(resp.S3BucketRegion)
+	// Only the resource's clear-on-omission plan modifiers expect empty strings.
+	if target == resourceMapping {
+		if resp.S3Bucket == nil {
+			state.S3bucket = types.StringValue("")
 		}
-		state.EnabledFeatures, diags = types.ListValue(types.StringType, elems)
-		if diags.HasError() {
-			return diags
-		}
-	} else {
-		state.EnabledFeatures = types.ListValueMust(types.StringType, []attr.Value{})
-	}
-
-	// Build supported_features list from API response.
-	featElems := make([]resource_cloudconnect_aws_account.SupportedFeaturesValue, 0)
-	if resp.SupportedFeatures != nil {
-		for _, f := range *resp.SupportedFeatures {
-			featVal, featDiags := resource_cloudconnect_aws_account.NewSupportedFeaturesValue(
-				resource_cloudconnect_aws_account.SupportedFeaturesValue{}.AttributeTypes(ctx),
-				map[string]attr.Value{
-					"name":                     types.StringPointerValue(f.Name),
-					"has_required_permissions": types.BoolPointerValue(f.HasRequiredPermissions),
-				},
-			)
-			diags.Append(featDiags...)
-			if featDiags.HasError() {
-				return diags
-			}
-			featElems = append(featElems, featVal)
+		if resp.S3BucketRegion == nil {
+			state.S3bucketRegion = types.StringValue("")
 		}
 	}
-
-	featList, listDiags := types.ListValueFrom(ctx, resource_cloudconnect_aws_account.SupportedFeaturesType{
-		AttrTypes: resource_cloudconnect_aws_account.SupportedFeaturesValue{}.AttributeTypes(ctx),
-	}, featElems)
-	diags.Append(listDiags...)
-	if listDiags.HasError() {
+	enabled, diags := mapStringList(ctx, resp.EnabledFeatures)
+	if diags.HasError() {
 		return diags
 	}
-	state.SupportedFeatures = featList
-
+	state.EnabledFeatures = enabled
+	supported, d := cloudconnectSupportedFeatures(ctx, sliceFromPointer(resp.SupportedFeatures))
+	diags.Append(d...)
+	state.SupportedFeatures = supported
 	return diags
 }
 
@@ -153,4 +117,19 @@ func overlayCloudConnectAwsAccountComputedFields(ctx context.Context, apiResp *m
 	// account_id, role_arn: Required — never touch.
 
 	return diags
+}
+
+func cloudconnectAwsAccountAttrTypes(ctx context.Context) map[string]attr.Type {
+	return schemaAttrTypes(resource_cloudconnect_aws_account.CloudconnectAwsAccountResourceSchema(ctx).Attributes)
+}
+
+func cloudconnectAwsAccountTerraformValue(ctx context.Context, api *models.AwsAccountResponse, attrTypes map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
+	var model cloudconnectAwsAccountResourceModel
+	diags := mapCloudConnectAwsAccountToModelFor(ctx, api, &model, dataSourceMapping)
+	if diags.HasError() {
+		return tftypes.Value{}, diags
+	}
+	tv, d := generatedModelTerraformValue(ctx, model.CloudconnectAwsAccountModel, attrTypes)
+	diags.Append(d...)
+	return tv, diags
 }

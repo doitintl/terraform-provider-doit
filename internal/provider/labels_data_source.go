@@ -8,7 +8,6 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
@@ -127,59 +126,16 @@ func (d *labelsDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 	if !ok {
 		return
 	}
-	allLabels := res.items
 	data.RowCount = res.rowCount
 	data.PageToken = res.pageToken
 	data.MaxResults = res.maxResults
 
-	// Map labels list
-	if len(allLabels) > 0 {
-		labelVals := make([]datasource_labels.LabelsValue, 0, len(allLabels))
-		for _, label := range allLabels {
-			// Handle optional Type enum
-			var typeVal types.String
-			if label.Type != nil {
-				typeVal = types.StringValue(string(*label.Type))
-			} else {
-				typeVal = types.StringNull()
-			}
-
-			// Handle time.Time to string conversion
-			var createTimeVal, updateTimeVal types.String
-			if label.CreateTime != nil {
-				createTimeVal = types.StringValue(label.CreateTime.Format("2006-01-02T15:04:05Z07:00"))
-			} else {
-				createTimeVal = types.StringNull()
-			}
-			if label.UpdateTime != nil {
-				updateTimeVal = types.StringValue(label.UpdateTime.Format("2006-01-02T15:04:05Z07:00"))
-			} else {
-				updateTimeVal = types.StringNull()
-			}
-
-			labelVal, diags := datasource_labels.NewLabelsValue(
-				datasource_labels.LabelsValue{}.AttributeTypes(ctx),
-				map[string]attr.Value{
-					"id":          types.StringValue(label.Id),
-					"name":        types.StringValue(label.Name),
-					"color":       types.StringValue(string(label.Color)),
-					"type":        typeVal,
-					"create_time": createTimeVal,
-					"update_time": updateTimeVal,
-				},
-			)
-			resp.Diagnostics.Append(diags...)
-			labelVals = append(labelVals, labelVal)
-		}
-
-		labelList, diags := types.ListValueFrom(ctx, datasource_labels.LabelsValue{}.Type(ctx), labelVals)
-		resp.Diagnostics.Append(diags...)
-		data.Labels = labelList
-	} else {
-		emptyList, diags := types.ListValueFrom(ctx, datasource_labels.LabelsValue{}.Type(ctx), []datasource_labels.LabelsValue{})
-		resp.Diagnostics.Append(diags...)
-		data.Labels = emptyList
+	values, diags := convertGeneratedList(ctx, res.items, datasource_labels.LabelsValue{}.Type(ctx),
+		labelAttrTypes(ctx), labelItemTerraformValue)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
 	}
-
+	data.Labels = values
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }

@@ -179,6 +179,8 @@ func TestMapUserToModel_NewAttributes(t *testing.T) {
 	lang := models.UserListItemLanguageEn
 
 	user := &models.UserListItem{
+		Id:             new("internal-id"),
+		Status:         new(models.UserListItemStatus("ACTIVE")),
 		Email:          &email,
 		Phone:          &phone,
 		PhoneExtension: &phoneExt,
@@ -188,6 +190,12 @@ func TestMapUserToModel_NewAttributes(t *testing.T) {
 	var state userResourceModel
 	mapUserToModel(user, &state)
 
+	if state.Id.ValueString() != email {
+		t.Errorf("got id %q, want email %q", state.Id.ValueString(), email)
+	}
+	if state.Status.ValueString() != "active" {
+		t.Errorf("got status %q, want active", state.Status.ValueString())
+	}
 	if state.Phone.ValueString() != "+44" {
 		t.Errorf("got phone %q, want %q", state.Phone.ValueString(), "+44")
 	}

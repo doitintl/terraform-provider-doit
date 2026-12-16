@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 // populateState fetches the dataset from the API and populates the Terraform state.
@@ -39,8 +40,11 @@ func (r *datahubDatasetResource) populateState(ctx context.Context, state *datah
 		}
 	}
 
-	d := datasetResp.JSON200
-	return mapDatahubDatasetToModel(ctx, datahubDatasetFields{
+	return mapDatahubDatasetToModel(ctx, datahubFieldsFromGet(datasetResp.JSON200), state)
+}
+
+func datahubFieldsFromGet(d *models.GetDatahubDataset200Response) datahubDatasetFields {
+	return datahubDatasetFields{
 		Name:             d.Name,
 		Description:      d.Description,
 		DisplayName:      d.DisplayName,
@@ -55,7 +59,26 @@ func (r *datahubDatasetResource) populateState(ctx context.Context, state *datah
 		Metrics: mapPtrSlice(d.Metrics, func(i models.GetDatahubDataset200ResponseMetricsItem) datahubMetric {
 			return datahubMetric(i)
 		}),
-	}, state)
+	}
+}
+
+func datahubDatasetItemTerraformValue(ctx context.Context, d *models.ListDatahubDatasets200ResponseDatasetsItem, attrTypes map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
+	return datahubDatasetTerraformValue(ctx, datahubDatasetFields{
+		Name:             d.Name,
+		Description:      d.Description,
+		DisplayName:      d.DisplayName,
+		LogoName:         d.LogoName,
+		AnomalyDetection: d.AnomalyDetection,
+		Records:          d.Records,
+		UpdatedBy:        d.UpdatedBy,
+		LastUpdated:      d.LastUpdated,
+		Dimensions: mapPtrSlice(d.Dimensions, func(i models.ListDatahubDatasets200ResponseDatasetsItemDimensionsItem) datahubDimension {
+			return datahubDimension(i)
+		}),
+		Metrics: mapPtrSlice(d.Metrics, func(i models.ListDatahubDatasets200ResponseDatasetsItemMetricsItem) datahubMetric {
+			return datahubMetric(i)
+		}),
+	}, attrTypes)
 }
 
 // The generated descriptions say the lists are "absent" when nothing is
@@ -238,4 +261,19 @@ func (plan *datahubDatasetResourceModel) toUpdateRequest(state *datahubDatasetRe
 		req.AnomalyDetection = new(plan.AnomalyDetection.ValueBool())
 	}
 	return req
+}
+
+func datahubDatasetAttrTypes(ctx context.Context) map[string]attr.Type {
+	return schemaAttrTypes(resource_datahub_dataset.DatahubDatasetResourceSchema(ctx).Attributes)
+}
+
+func datahubDatasetTerraformValue(ctx context.Context, api datahubDatasetFields, attrTypes map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
+	var model datahubDatasetResourceModel
+	diags := mapDatahubDatasetToModel(ctx, api, &model)
+	if diags.HasError() {
+		return tftypes.Value{}, diags
+	}
+	tv, d := generatedModelTerraformValue(ctx, model.DatahubDatasetModel, attrTypes)
+	diags.Append(d...)
+	return tv, diags
 }

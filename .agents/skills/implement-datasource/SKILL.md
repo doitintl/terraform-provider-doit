@@ -105,9 +105,15 @@ data.Items = items
 Handle intentional differences explicitly. For example, `user_notification`
 seeds the singular model's `user_id` from the request path. The plural data
 source keeps it on the outer model and removes it from each item's values
-and a copy of the attribute types. Never mutate the shared source types.
+and a copy of the attribute types. Use `generatedModelTerraformValueWithout`
+with explicit names for these projections. Never mutate the shared source types.
 Record each omission in the parity test's `withoutSingular` or `withoutItems`
 and cover the behavior in a read test.
+
+Compare the effective schema when the resource customizes generated fields
+(as `user` does). If only nested elements agree, compare those types and
+keep the collection semantics of each endpoint. For example, label
+assignments are a set on the resource and a list on the data source.
 
 When a list item adds a field, extend a fresh resource attribute map once
 before calling `convertGeneratedList`. In the callback, embed the generated

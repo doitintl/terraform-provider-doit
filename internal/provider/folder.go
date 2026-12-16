@@ -5,9 +5,13 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_folder"
+
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 // populateState fetches the folder from the API and populates the Terraform state.
@@ -44,31 +48,14 @@ func (r *folderResource) populateState(ctx context.Context, state *folderResourc
 // mapFolderToModel maps the API response to the Terraform model.
 // Used by Read and ImportState (full mapping from API response).
 func mapFolderToModel(resp *models.Folder, state *folderResourceModel) {
-	if resp.Id != nil {
-		state.Id = types.StringValue(*resp.Id)
-	} else {
-		state.Id = types.StringNull()
-	}
+	mapFolderToModelFor(resp, state, resourceMapping)
+}
 
-	if resp.Name != nil {
-		state.Name = types.StringValue(*resp.Name)
-	} else {
-		state.Name = types.StringNull()
-	}
-
-	if resp.Description != nil {
-		state.Description = types.StringValue(*resp.Description)
-	} else {
-		state.Description = types.StringNull()
-	}
-
-	// Defend against API returning nil: fall back to "root" to match the
-	// schema default and prevent perpetual plan drift.
-	if resp.ParentFolderId != nil {
-		state.ParentFolderId = types.StringValue(*resp.ParentFolderId)
-	} else {
-		state.ParentFolderId = types.StringValue("root")
-	}
+func mapFolderToModelFor(resp *models.Folder, state *folderResourceModel, target mappingTarget) {
+	state.Id = types.StringPointerValue(resp.Id)
+	state.Name = types.StringPointerValue(resp.Name)
+	state.Description = types.StringPointerValue(resp.Description)
+	state.ParentFolderId = target.folderID(resp.ParentFolderId)
 }
 
 // overlayFolderComputedFields uses the two-phase overlay pattern to reconcile
@@ -124,4 +111,14 @@ func (plan *folderResourceModel) toUpdateRequest() models.UpdateFolderRequest {
 	}
 
 	return req
+}
+
+func folderAttrTypes(ctx context.Context) map[string]attr.Type {
+	return schemaAttrTypes(resource_folder.FolderResourceSchema(ctx).Attributes)
+}
+
+func folderTerraformValue(ctx context.Context, api *models.Folder, attrTypes map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
+	var model folderResourceModel
+	mapFolderToModelFor(api, &model, dataSourceMapping)
+	return generatedModelTerraformValue(ctx, model.FolderModel, attrTypes)
 }

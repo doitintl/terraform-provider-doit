@@ -12,6 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 // populateState fetches the custom theme from the API and populates the Terraform state.
@@ -211,4 +212,19 @@ func colorsFromPlanPtr(ctx context.Context, colors resource_custom_theme.ColorsV
 // hexColorPtr returns a pointer to a HexColor value, for use in Update requests.
 func hexColorPtr(v basetypes.StringValue) *models.HexColor {
 	return new(v.ValueString())
+}
+
+func customThemeAttrTypes(ctx context.Context) map[string]attr.Type {
+	return schemaAttrTypes(resource_custom_theme.CustomThemeResourceSchema(ctx).Attributes)
+}
+
+func customThemeTerraformValue(ctx context.Context, api *models.CustomTheme, attrTypes map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
+	var model customThemeResourceModel
+	diags := mapCustomThemeToModel(ctx, api, &model)
+	if diags.HasError() {
+		return tftypes.Value{}, diags
+	}
+	tv, d := generatedModelTerraformValue(ctx, model.CustomThemeModel, attrTypes)
+	diags.Append(d...)
+	return tv, diags
 }
