@@ -163,11 +163,7 @@ func mapComposerRecipesItemsList(ctx context.Context, items []models.ComposerRec
 			status = types.StringNull()
 		}
 
-		importantPointsSlice := []string{}
-		if item.Metadata.ImportantPoints != nil && len(*item.Metadata.ImportantPoints) > 0 {
-			importantPointsSlice = *item.Metadata.ImportantPoints
-		}
-		importantPointsList, d := types.ListValueFrom(ctx, types.StringType, importantPointsSlice)
+		importantPointsList, d := mapStringList(ctx, item.Metadata.ImportantPoints)
 		diags.Append(d...)
 		if diags.HasError() {
 			return types.ListNull(datasource_composer_recipes.ItemsValue{}.Type(ctx)), diags

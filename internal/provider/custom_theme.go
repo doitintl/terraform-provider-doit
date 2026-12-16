@@ -132,20 +132,9 @@ func (plan *customThemeResourceModel) toUpdateRequest(ctx context.Context) (mode
 func colorsToModel(ctx context.Context, tc models.ThemeColors) (resource_custom_theme.ColorsValue, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
-	// Convert []HexColor → []attr.Value
-	lightVals := make([]attr.Value, len(tc.Light))
-	for i, c := range tc.Light {
-		lightVals[i] = types.StringValue(c)
-	}
-
-	darkVals := make([]attr.Value, len(tc.Dark))
-	for i, c := range tc.Dark {
-		darkVals[i] = types.StringValue(c)
-	}
-
-	lightList, lightDiags := types.ListValue(types.StringType, lightVals)
+	lightList, lightDiags := mapStringSlice(ctx, tc.Light)
 	diags.Append(lightDiags...)
-	darkList, darkDiags := types.ListValue(types.StringType, darkVals)
+	darkList, darkDiags := mapStringSlice(ctx, tc.Dark)
 	diags.Append(darkDiags...)
 
 	if diags.HasError() {

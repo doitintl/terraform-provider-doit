@@ -55,26 +55,16 @@ func mapAnnotationToModel(ctx context.Context, resp *models.AnnotationListItem, 
 	state.UpdateTime = apiTimePointer(resp.UpdateTime)
 
 	// Map labels — API returns []LabelInfo, but we store just the IDs.
-	if resp.Labels != nil && len(*resp.Labels) > 0 {
-		labelIDs := make([]string, len(*resp.Labels))
-		for i, label := range *resp.Labels {
-			labelIDs[i] = label.Id
-		}
-		labelsList, d := types.ListValueFrom(ctx, types.StringType, labelIDs)
-		diags.Append(d...)
-		if diags.HasError() {
-			return diags
-		}
-		state.Labels = labelsList
-	} else {
-		var emptyDiags diag.Diagnostics
-		state.Labels, emptyDiags = types.ListValueFrom(ctx, types.StringType, []string{})
-		diags.Append(emptyDiags...)
+	labels := sliceFromPointer(resp.Labels)
+	labelIDs := make([]string, len(labels))
+	for i, label := range labels {
+		labelIDs[i] = label.Id
 	}
-
-	reports, d := mapStringList(ctx, resp.Reports)
+	var d diag.Diagnostics
+	state.Labels, d = mapStringSlice(ctx, labelIDs)
 	diags.Append(d...)
-	state.Reports = reports
+	state.Reports, d = mapStringList(ctx, resp.Reports)
+	diags.Append(d...)
 	return diags
 }
 
@@ -179,25 +169,12 @@ func (plan *annotationResourceModel) toCreateRequest(ctx context.Context) (model
 		Timestamp: timestamp,
 	}
 
-	// Handle optional labels list
-	if !plan.Labels.IsNull() && !plan.Labels.IsUnknown() {
-		var labels []string
-		diags.Append(plan.Labels.ElementsAs(ctx, &labels, false)...)
-		if diags.HasError() {
-			return req, diags
-		}
-		req.Labels = &labels
-	}
-
-	// Handle optional reports list
-	if !plan.Reports.IsNull() && !plan.Reports.IsUnknown() {
-		var reports []string
-		diags.Append(plan.Reports.ElementsAs(ctx, &reports, false)...)
-		if diags.HasError() {
-			return req, diags
-		}
-		req.Reports = &reports
-	}
+	labels, d := stringListPointer(ctx, plan.Labels)
+	diags.Append(d...)
+	reports, d := stringListPointer(ctx, plan.Reports)
+	diags.Append(d...)
+	req.Labels = labels
+	req.Reports = reports
 
 	return req, diags
 }
@@ -220,25 +197,12 @@ func (plan *annotationResourceModel) toUpdateRequest(ctx context.Context) (model
 		Timestamp: valueToNullable(timestamp),
 	}
 
-	// Handle optional labels list
-	if !plan.Labels.IsNull() && !plan.Labels.IsUnknown() {
-		var labels []string
-		diags.Append(plan.Labels.ElementsAs(ctx, &labels, false)...)
-		if diags.HasError() {
-			return req, diags
-		}
-		req.Labels = valueToNullable(labels)
-	}
-
-	// Handle optional reports list
-	if !plan.Reports.IsNull() && !plan.Reports.IsUnknown() {
-		var reports []string
-		diags.Append(plan.Reports.ElementsAs(ctx, &reports, false)...)
-		if diags.HasError() {
-			return req, diags
-		}
-		req.Reports = valueToNullable(reports)
-	}
+	labels, d := stringListPointer(ctx, plan.Labels)
+	diags.Append(d...)
+	reports, d := stringListPointer(ctx, plan.Reports)
+	diags.Append(d...)
+	req.Labels = pointerToNullable(labels)
+	req.Reports = pointerToNullable(reports)
 
 	return req, diags
 }

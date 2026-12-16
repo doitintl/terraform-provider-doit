@@ -104,7 +104,7 @@ func mapBudgetSuggestionScopeChips(ctx context.Context, chips *[]models.BudgetSu
 
 	vals := make([]attr.Value, 0, len(*chips))
 	for _, chip := range *chips {
-		values, d := types.ListValueFrom(ctx, types.StringType, sliceFromPointer(chip.Values))
+		values, d := mapStringList(ctx, chip.Values)
 		diags.Append(d...)
 
 		chipVal, d := datasource_budget_suggestions.NewScopeChipsValue(

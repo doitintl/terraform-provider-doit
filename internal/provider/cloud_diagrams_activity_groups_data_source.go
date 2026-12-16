@@ -90,13 +90,10 @@ func (d *cloudDiagramsActivityGroupsDataSource) Read(ctx context.Context, req da
 	if !data.Offset.IsNull() {
 		params.Offset = new(int(data.Offset.ValueInt64()))
 	}
-	if !data.Tags.IsNull() {
-		var tags []string
-		resp.Diagnostics.Append(data.Tags.ElementsAs(ctx, &tags, false)...)
-		if resp.Diagnostics.HasError() {
-			return
-		}
-		params.Tags = &tags
+	params.Tags, diags = stringListPointer(ctx, data.Tags)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
 	}
 
 	// Call the API.

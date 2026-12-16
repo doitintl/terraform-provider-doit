@@ -239,14 +239,6 @@ func mapExportIssuesList(ctx context.Context, issues *[]models.CloudDiagramIssue
 	return list, diags
 }
 
-// mapExportTagsList maps a string slice pointer to a Terraform list value.
-func mapExportTagsList(ctx context.Context, tags *[]string) (basetypes.ListValue, diag.Diagnostics) {
-	if tags == nil || len(*tags) == 0 {
-		return types.ListValueFrom(ctx, types.StringType, []string{})
-	}
-	return types.ListValueFrom(ctx, types.StringType, *tags)
-}
-
 // --- Node ---
 
 func mapExportNodeList(ctx context.Context, nodes *[]models.CloudDiagramNode) (basetypes.ListValue, diag.Diagnostics) {
@@ -265,7 +257,7 @@ func mapExportNodeList(ctx context.Context, nodes *[]models.CloudDiagramNode) (b
 			return basetypes.ListValue{}, diags
 		}
 
-		tags, tagsDiags := mapExportTagsList(ctx, n.Tags)
+		tags, tagsDiags := mapStringList(ctx, n.Tags)
 		diags.Append(tagsDiags...)
 		if diags.HasError() {
 			return basetypes.ListValue{}, diags
@@ -338,7 +330,7 @@ func mapExportElementList(ctx context.Context, elements *[]models.CloudDiagramEl
 			return basetypes.ListValue{}, diags
 		}
 
-		tags, tagsDiags := mapExportTagsList(ctx, e.Tags)
+		tags, tagsDiags := mapStringList(ctx, e.Tags)
 		diags.Append(tagsDiags...)
 		if diags.HasError() {
 			return basetypes.ListValue{}, diags
@@ -397,7 +389,7 @@ func mapExportGroupList(ctx context.Context, groups *[]models.CloudDiagramGroup)
 			return basetypes.ListValue{}, diags
 		}
 
-		tags, tagsDiags := mapExportTagsList(ctx, g.Tags)
+		tags, tagsDiags := mapStringList(ctx, g.Tags)
 		diags.Append(tagsDiags...)
 		if diags.HasError() {
 			return basetypes.ListValue{}, diags
@@ -480,7 +472,7 @@ func mapExportLinkList(ctx context.Context, links *[]models.CloudDiagramLink) (b
 			return basetypes.ListValue{}, diags
 		}
 
-		tags, tagsDiags := mapExportTagsList(ctx, l.Tags)
+		tags, tagsDiags := mapStringList(ctx, l.Tags)
 		diags.Append(tagsDiags...)
 		if diags.HasError() {
 			return basetypes.ListValue{}, diags
@@ -562,7 +554,7 @@ func mapExportAttachmentList(ctx context.Context, attachments *[]models.CloudDia
 			return basetypes.ListValue{}, diags
 		}
 
-		tags, tagsDiags := mapExportTagsList(ctx, a.Tags)
+		tags, tagsDiags := mapStringList(ctx, a.Tags)
 		diags.Append(tagsDiags...)
 		if diags.HasError() {
 			return basetypes.ListValue{}, diags

@@ -59,7 +59,7 @@ func mapCloudconnectV2GcpRequirementsToModel(ctx context.Context, apiResp *model
 		data.PolicyVersion = types.StringValue(apiResp.PolicyVersion)
 	}
 	data.CatalogVersion = types.StringValue(apiResp.CatalogVersion)
-	data.Permissions, d = mapStringList(ctx, &apiResp.Permissions)
+	data.Permissions, d = mapStringSlice(ctx, apiResp.Permissions)
 	diags.Append(d...)
 
 	preconditions, d := mapCloudconnectV2RequirementsPreconditions(ctx, apiResp.Preconditions)

@@ -251,7 +251,7 @@ func notificationSettingsObjects(ctx context.Context, s notificationSettingsSour
 		if v == nil {
 			continue
 		}
-		ids, d := notificationListValue(ctx, v.BillingProfileIds)
+		ids, d := mapStringList(ctx, v.BillingProfileIds)
 		diags.Append(d...)
 		objects[name] = map[string]attr.Value{"billing_profile_ids": ids}
 	}
@@ -260,17 +260,17 @@ func notificationSettingsObjects(ctx context.Context, s notificationSettingsSour
 		if v == nil {
 			continue
 		}
-		ids, d := notificationListValue(ctx, &v.AllocationIds)
+		ids, d := mapStringSlice(ctx, v.AllocationIds)
 		diags.Append(d...)
 		objects[name] = map[string]attr.Value{"allocation_ids": ids}
 	}
 
 	if v := s.insights; v != nil {
-		pillars, d := notificationListValue(ctx, v.Pillars)
+		pillars, d := mapStringList(ctx, v.Pillars)
 		diags.Append(d...)
-		severities, d := notificationListValue(ctx, v.Severities)
+		severities, d := mapStringList(ctx, v.Severities)
 		diags.Append(d...)
-		providers, d := notificationListValue(ctx, v.Providers)
+		providers, d := mapStringList(ctx, v.Providers)
 		diags.Append(d...)
 		objects["insights"] = map[string]attr.Value{
 			"pillars":    pillars,
@@ -323,28 +323,8 @@ func notificationSettingsValues(ctx context.Context, attrTypes map[string]attr.T
 	return values, diags
 }
 
-// notificationListValue maps an API list to a string list; nil maps to [].
-func notificationListValue(ctx context.Context, values *[]string) (types.List, diag.Diagnostics) {
-	elements := []string{}
-	if values != nil {
-		elements = append(elements, *values...)
-	}
-	return types.ListValueFrom(ctx, types.StringType, elements)
-}
-
-// notificationListPointer returns the planned list, or nil while it is
-// unknown so the request leaves it out and the API applies its default (all).
-func notificationListPointer(ctx context.Context, list types.List) (*[]string, diag.Diagnostics) {
-	if list.IsNull() || list.IsUnknown() {
-		return nil, nil
-	}
-	values := []string{}
-	diags := list.ElementsAs(ctx, &values, false)
-	return &values, diags
-}
-
 func notificationBillingProfiles(ctx context.Context, ids types.List) (models.BillingProfileNotificationSettings, diag.Diagnostics) {
-	list, diags := notificationListPointer(ctx, ids)
+	list, diags := stringListPointer(ctx, ids)
 	return models.BillingProfileNotificationSettings{BillingProfileIds: list}, diags
 }
 
@@ -356,11 +336,11 @@ func notificationDigest(ctx context.Context, ids types.List) (models.DigestNotif
 
 func notificationInsights(ctx context.Context, pillars, severities, providers types.List) (models.InsightsNotificationSettings, diag.Diagnostics) {
 	var diags diag.Diagnostics
-	pillarList, d := notificationListPointer(ctx, pillars)
+	pillarList, d := stringListPointer(ctx, pillars)
 	diags.Append(d...)
-	severityList, d := notificationListPointer(ctx, severities)
+	severityList, d := stringListPointer(ctx, severities)
 	diags.Append(d...)
-	providerList, d := notificationListPointer(ctx, providers)
+	providerList, d := stringListPointer(ctx, providers)
 	diags.Append(d...)
 	return models.InsightsNotificationSettings{Pillars: pillarList, Severities: severityList, Providers: providerList}, diags
 }

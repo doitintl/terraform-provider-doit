@@ -36,7 +36,7 @@ func mapBillingV2GcpRequirementsToModel(ctx context.Context, resp *modelsv2.GcpB
 		})
 	diags.Append(d...)
 
-	data.Prerequisites, d = mapStringList(ctx, &resp.Prerequisites)
+	data.Prerequisites, d = mapStringSlice(ctx, resp.Prerequisites)
 	diags.Append(d...)
 
 	return diags

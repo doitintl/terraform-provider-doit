@@ -232,7 +232,7 @@ func mapBillingV2AwsExports(ctx context.Context, apiExports *modelsv2.AwsBilling
 // billingV2AwsExportAttributes returns the attributes of one export; absent
 // validation errors are an empty list.
 func billingV2AwsExportAttributes(ctx context.Context, e modelsv2.AwsBillingExport) (map[string]attr.Value, diag.Diagnostics) {
-	errList, diags := mapStringList(ctx, &e.ValidationErrors)
+	errList, diags := mapStringSlice(ctx, e.ValidationErrors)
 	return map[string]attr.Value{
 		"bucket":            types.StringValue(e.Bucket),
 		"format":            types.StringPointerValue(e.Format),

@@ -329,15 +329,12 @@ func convertValueExtractionToModel(ctx context.Context, ve resource_allocation.V
 			Key:  s.Key.ValueString(),
 			Type: models.AllocationValueExtractionSourceType(s.SourcesType.ValueString()),
 		}
-		if !s.Providers.IsNull() && !s.Providers.IsUnknown() {
-			var provs []string
-			d := s.Providers.ElementsAs(ctx, &provs, false)
-			diags.Append(d...)
-			if diags.HasError() {
-				return nullable.Nullable[models.AllocationValueExtraction]{}, diags
-			}
-			src.Providers = valueToNullable(provs)
+		provs, d := stringListPointer(ctx, s.Providers)
+		diags.Append(d...)
+		if diags.HasError() {
+			return nullable.Nullable[models.AllocationValueExtraction]{}, diags
 		}
+		src.Providers = pointerToNullable(provs)
 		modelSources = append(modelSources, src)
 	}
 
@@ -372,21 +369,13 @@ func toValueExtractionValue(ctx context.Context, nullableVE nullable.Nullable[mo
 	sourceVals := make([]attr.Value, len(ve.Sources))
 	for i, s := range ve.Sources {
 		var provList basetypes.ListValue
-		if provs := nullableToPointer(s.Providers); provs != nil {
-			pVals := make([]attr.Value, len(*provs))
-			for j, p := range *provs {
-				pVals[j] = types.StringValue(p)
-			}
+		if provs := nullableToPointer(s.Providers); provs != nil || target == dataSourceMapping {
 			var d diag.Diagnostics
-			provList, d = types.ListValue(types.StringType, pVals)
+			provList, d = mapStringList(ctx, provs)
 			diags.Append(d...)
 			if diags.HasError() {
 				return resource_allocation.NewValueExtractionValueNull(), diags
 			}
-		} else if target == dataSourceMapping {
-			var d diag.Diagnostics
-			provList, d = types.ListValue(types.StringType, []attr.Value{})
-			diags.Append(d...)
 		} else {
 			provList = types.ListNull(types.StringType)
 		}
@@ -1029,12 +1018,8 @@ func toAllocationRuleComponentsListValue(ctx context.Context, components []model
 			}
 			apiValues = mergeSentinelValues(apiValues, eligiblePrior, apiIncludeNull)
 		}
-		values := make([]attr.Value, len(apiValues))
-		for j := range apiValues {
-			values[j] = types.StringValue(apiValues[j])
-		}
 		var d diag.Diagnostics
-		m["values"], d = types.ListValue(types.StringType, values)
+		m["values"], d = mapStringSlice(ctx, apiValues)
 		diags.Append(d...)
 		if diags.HasError() {
 			return

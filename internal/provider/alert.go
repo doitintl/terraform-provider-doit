@@ -149,14 +149,9 @@ func overlayAlertScope(_ context.Context, resolved, plan *resource_alert.ScopesV
 func (plan *alertResourceModel) toAlertRequest(ctx context.Context) (req models.AlertRequest, diags diag.Diagnostics) {
 	req.Name = plan.Name.ValueString()
 
-	// Convert recipients
-	if !plan.Recipients.IsNull() && !plan.Recipients.IsUnknown() {
-		var recipients []string
-		diags.Append(plan.Recipients.ElementsAs(ctx, &recipients, false)...)
-		if diags.HasError() {
-			return req, diags
-		}
-		req.Recipients = &recipients
+	req.Recipients, diags = stringListPointer(ctx, plan.Recipients)
+	if diags.HasError() {
+		return req, diags
 	}
 
 	// Convert recipients_slack_channels
@@ -179,7 +174,9 @@ func (plan *alertResourceModel) toAlertRequest(ctx context.Context) (req models.
 	}
 
 	// Convert config
-	req.Config, diags = plan.toAlertConfig(ctx)
+	var d diag.Diagnostics
+	req.Config, d = plan.toAlertConfig(ctx)
+	diags.Append(d...)
 
 	return req, diags
 }
@@ -189,17 +186,13 @@ func (plan *alertResourceModel) toAlertRequest(ctx context.Context) (req models.
 func (plan *alertResourceModel) toAlertUpdateRequest(ctx context.Context) (req models.AlertUpdateRequest, diags diag.Diagnostics) {
 	req.Name = new(plan.Name.ValueString())
 
-	// Convert recipients
-	if plan.Recipients.IsNull() || (!plan.Recipients.IsUnknown() && len(plan.Recipients.Elements()) == 0) {
-		emptyRecipients := []string{}
-		req.Recipients = &emptyRecipients
-	} else if !plan.Recipients.IsUnknown() {
-		var recipients []string
-		diags.Append(plan.Recipients.ElementsAs(ctx, &recipients, false)...)
+	if plan.Recipients.IsNull() {
+		req.Recipients = &[]string{}
+	} else {
+		req.Recipients, diags = stringListPointer(ctx, plan.Recipients)
 		if diags.HasError() {
 			return req, diags
 		}
-		req.Recipients = &recipients
 	}
 
 	// Convert recipients_slack_channels
@@ -225,7 +218,9 @@ func (plan *alertResourceModel) toAlertUpdateRequest(ctx context.Context) (req m
 	}
 
 	// Convert config
-	req.Config, diags = plan.toAlertConfigUpdate(ctx)
+	var d diag.Diagnostics
+	req.Config, d = plan.toAlertConfigUpdate(ctx)
+	diags.Append(d...)
 
 	return req, diags
 }
@@ -300,14 +295,12 @@ func (plan *alertResourceModel) toAlertConfig(ctx context.Context) (config model
 			if !scope.Mode.IsNull() && !scope.Mode.IsUnknown() {
 				apiScopes[i].Mode = new(models.ExternalScopeFilterMode(scope.Mode.ValueString()))
 			}
-			if !scope.Values.IsNull() && !scope.Values.IsUnknown() {
-				var values []string
-				diags.Append(scope.Values.ElementsAs(ctx, &values, false)...)
-				if diags.HasError() {
-					return config, diags
-				}
-				apiScopes[i].Values = &values
+			values, d := stringListPointer(ctx, scope.Values)
+			diags.Append(d...)
+			if diags.HasError() {
+				return config, diags
 			}
+			apiScopes[i].Values = values
 		}
 		config.Scopes = &apiScopes
 	}
@@ -382,14 +375,12 @@ func (plan *alertResourceModel) toAlertConfigUpdate(ctx context.Context) (config
 			if !scope.Mode.IsNull() && !scope.Mode.IsUnknown() {
 				apiScopes[i].Mode = new(models.ExternalScopeFilterMode(scope.Mode.ValueString()))
 			}
-			if !scope.Values.IsNull() && !scope.Values.IsUnknown() {
-				var values []string
-				diags.Append(scope.Values.ElementsAs(ctx, &values, false)...)
-				if diags.HasError() {
-					return nil, diags
-				}
-				apiScopes[i].Values = &values
+			values, d := stringListPointer(ctx, scope.Values)
+			diags.Append(d...)
+			if diags.HasError() {
+				return nil, diags
 			}
+			apiScopes[i].Values = values
 		}
 		cfg.Scopes = &apiScopes
 	}
@@ -463,17 +454,7 @@ func mapAlertToModelFor(ctx context.Context, resp *models.Alert, state *alertRes
 	state.UpdateTime = types.Int64PointerValue(resp.UpdateTime)
 	state.LastAlerted = types.Int64PointerValue(nullableToPointer(resp.LastAlerted))
 
-	// Convert recipients list
-	if resp.Recipients != nil {
-		recipientsList, listDiags := types.ListValueFrom(ctx, types.StringType, *resp.Recipients)
-		diags.Append(listDiags...)
-		state.Recipients = recipientsList
-	} else {
-		// Use empty list instead of null to match user config if they set recipients = []
-		var listDiags diag.Diagnostics
-		state.Recipients, listDiags = types.ListValue(types.StringType, []attr.Value{})
-		diags.Append(listDiags...)
-	}
+	state.Recipients, diags = mapStringList(ctx, resp.Recipients)
 
 	// Convert recipients_slack_channels list
 	if resp.RecipientsSlackChannels != nil && len(*resp.RecipientsSlackChannels) > 0 {
@@ -548,10 +529,7 @@ func mapAlertConfigToModel(ctx context.Context, config *models.AlertConfig, targ
 			// by comparing the API response against the prior state.
 			// See: https://doitintl.atlassian.net/browse/CMP-38116
 			apiIncludeNull := scope.IncludeNull != nil && *scope.IncludeNull
-			var apiValues []string
-			if scope.Values != nil {
-				apiValues = *scope.Values
-			}
+			apiValues := sliceFromPointer(scope.Values)
 			mergedValues := apiValues
 			if i < len(existingScopeValues) && !existingScopeValues[i].IsNull() && !existingScopeValues[i].IsUnknown() {
 				var stateVals []string
@@ -559,16 +537,8 @@ func mapAlertConfigToModel(ctx context.Context, config *models.AlertConfig, targ
 					mergedValues = mergeSentinelValues(apiValues, stateVals, apiIncludeNull)
 				}
 			}
-			var valuesVal types.List
-			if len(mergedValues) > 0 {
-				var listDiags diag.Diagnostics
-				valuesVal, listDiags = types.ListValueFrom(ctx, types.StringType, mergedValues)
-				diags.Append(listDiags...)
-			} else {
-				var emptyDiags diag.Diagnostics
-				valuesVal, emptyDiags = types.ListValue(types.StringType, []attr.Value{})
-				diags.Append(emptyDiags...)
-			}
+			valuesVal, listDiags := mapStringSlice(ctx, mergedValues)
+			diags.Append(listDiags...)
 
 			// Normalize alias types and IDs to preserve user's configured value.
 			// E.g. user configures "allocation_rule", API returns "attribution" — preserve user's value.

@@ -233,13 +233,11 @@ func (plan *budgetResourceModel) toRequestParts(ctx context.Context, isUpdate bo
 		parts.collaborators = &reqCollaborators
 	}
 
-	if !plan.Recipients.IsNull() && !plan.Recipients.IsUnknown() {
-		var recipients []string
-		diags.Append(plan.Recipients.ElementsAs(ctx, &recipients, false)...)
-		if diags.HasError() {
-			return parts, diags
-		}
-		parts.recipients = &recipients
+	var d diag.Diagnostics
+	parts.recipients, d = stringListPointer(ctx, plan.Recipients)
+	diags.Append(d...)
+	if diags.HasError() {
+		return parts, diags
 	}
 
 	if !plan.RecipientsSlackChannels.IsNull() && !plan.RecipientsSlackChannels.IsUnknown() {
@@ -282,14 +280,12 @@ func (plan *budgetResourceModel) toRequestParts(ctx context.Context, isUpdate bo
 		if !scope.Mode.IsNull() && !scope.Mode.IsUnknown() {
 			parts.scopes[i].Mode = new(models.ExternalScopeFilterMode(scope.Mode.ValueString()))
 		}
-		if !scope.Values.IsNull() && !scope.Values.IsUnknown() {
-			var values []string
-			diags.Append(scope.Values.ElementsAs(ctx, &values, false)...)
-			if diags.HasError() {
-				return parts, diags
-			}
-			parts.scopes[i].Values = &values
+		values, d := stringListPointer(ctx, scope.Values)
+		diags.Append(d...)
+		if diags.HasError() {
+			return parts, diags
 		}
+		parts.scopes[i].Values = values
 	}
 
 	if !plan.SeasonalAmounts.IsNull() && !plan.SeasonalAmounts.IsUnknown() {
@@ -673,17 +669,9 @@ func mapBudgetToModelFor(ctx context.Context, resp *models.BudgetAPI, state *bud
 	state.Rollover, d = mapBudgetRollover(ctx, resp.Rollover, state.Rollover, target)
 	diags.Append(d...)
 
-	// Convert recipients list
-	if resp.Recipients != nil {
-		recipientsList, listDiags := types.ListValueFrom(ctx, types.StringType, recipientsInPriorOrder(state.Recipients, *resp.Recipients))
-		diags.Append(listDiags...)
-		state.Recipients = recipientsList
-	} else {
-		// Return empty list for nil to avoid inconsistent result if user sets []
-		var emptyDiags diag.Diagnostics
-		state.Recipients, emptyDiags = types.ListValue(types.StringType, []attr.Value{})
-		diags.Append(emptyDiags...)
-	}
+	recipients := recipientsInPriorOrder(state.Recipients, sliceFromPointer(resp.Recipients))
+	state.Recipients, d = mapStringSlice(ctx, recipients)
+	diags.Append(d...)
 
 	// Convert recipients_slack_channels
 	if resp.RecipientsSlackChannels != nil && len(*resp.RecipientsSlackChannels) > 0 {
@@ -804,10 +792,7 @@ func budgetScopesValue(ctx context.Context, scopes []models.ExternalConfigFilter
 			// by comparing the API response against the prior state.
 			// See: https://doitintl.atlassian.net/browse/CMP-38116
 			apiIncludeNull := scope.IncludeNull != nil && *scope.IncludeNull
-			var apiValues []string
-			if scope.Values != nil {
-				apiValues = *scope.Values
-			}
+			apiValues := sliceFromPointer(scope.Values)
 			mergedValues := apiValues
 			if i < len(existingScopeValues) && !existingScopeValues[i].IsNull() && !existingScopeValues[i].IsUnknown() {
 				var stateVals []string
@@ -815,16 +800,8 @@ func budgetScopesValue(ctx context.Context, scopes []models.ExternalConfigFilter
 					mergedValues = mergeSentinelValues(apiValues, stateVals, apiIncludeNull)
 				}
 			}
-			var valuesVal types.List
-			if len(mergedValues) > 0 {
-				var listDiags diag.Diagnostics
-				valuesVal, listDiags = types.ListValueFrom(ctx, types.StringType, mergedValues)
-				diags.Append(listDiags...)
-			} else {
-				var emptyDiags diag.Diagnostics
-				valuesVal, emptyDiags = types.ListValue(types.StringType, []attr.Value{})
-				diags.Append(emptyDiags...)
-			}
+			valuesVal, listDiags := mapStringSlice(ctx, mergedValues)
+			diags.Append(listDiags...)
 
 			// Normalize alias types and IDs to preserve user's configured value.
 			// E.g. user configures "allocation_rule", API returns "attribution" — preserve user's value.

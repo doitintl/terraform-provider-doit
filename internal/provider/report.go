@@ -483,13 +483,9 @@ func (plan *reportResourceModel) toCreateRequest(ctx context.Context) (req model
 	}
 	req.FolderId = plan.FolderId.ValueStringPointer()
 
-	if !plan.Labels.IsNull() && !plan.Labels.IsUnknown() {
-		var labels []string
-		diags.Append(plan.Labels.ElementsAs(ctx, &labels, false)...)
-		if diags.HasError() {
-			return req, diags
-		}
-		req.Labels = &labels
+	req.Labels, diags = stringListPointer(ctx, plan.Labels)
+	if diags.HasError() {
+		return req, diags
 	}
 
 	config, d := toExternalConfigWrite(ctx, plan.Config)
@@ -508,17 +504,9 @@ func (plan *reportResourceModel) toUpdateRequest(ctx context.Context) (req model
 	}
 	req.FolderId = plan.FolderId.ValueStringPointer()
 
-	if !plan.Labels.IsNull() && !plan.Labels.IsUnknown() {
-		var labels []string
-		diags.Append(plan.Labels.ElementsAs(ctx, &labels, false)...)
-		if diags.HasError() {
-			return req, diags
-		}
-		req.Labels = &labels
-	}
-
-	if !plan.Description.IsNull() && !plan.Description.IsUnknown() {
-		req.Description = plan.Description.ValueStringPointer()
+	req.Labels, diags = stringListPointer(ctx, plan.Labels)
+	if diags.HasError() {
+		return req, diags
 	}
 
 	config, d := toExternalConfigWrite(ctx, plan.Config)
@@ -715,14 +703,12 @@ func toExternalConfig(ctx context.Context, config resource_report.ConfigValue) (
 					Inverse:         f.Inverse.ValueBoolPointer(),
 					Type:            filterType,
 				}
-				if !f.Values.IsNull() && !f.Values.IsUnknown() {
-					var values []string
-					diags.Append(f.Values.ElementsAs(ctx, &values, false)...)
-					if diags.HasError() {
-						continue
-					}
-					externalFilters[i].Values = &values
+				values, d := stringListPointer(ctx, f.Values)
+				diags.Append(d...)
+				if d.HasError() {
+					continue
 				}
+				externalFilters[i].Values = values
 				if !f.Mode.IsNull() && !f.Mode.IsUnknown() {
 					externalFilters[i].Mode = new(models.ExternalConfigFilterMode(f.Mode.ValueString()))
 				}
@@ -1050,16 +1036,7 @@ func mapReportToModelFor(ctx context.Context, resp *models.ExternalReport, state
 		state.Type = types.StringNull()
 	}
 
-	// Labels: user-configurable list — always return empty list instead of null
-	if resp.Labels != nil && len(*resp.Labels) > 0 {
-		var labelsDiags diag.Diagnostics
-		state.Labels, labelsDiags = types.ListValueFrom(ctx, types.StringType, *resp.Labels)
-		diags.Append(labelsDiags...)
-	} else {
-		var emptyLabelsDiags diag.Diagnostics
-		state.Labels, emptyLabelsDiags = types.ListValue(types.StringType, []attr.Value{})
-		diags.Append(emptyLabelsDiags...)
-	}
+	state.Labels, diags = mapStringList(ctx, resp.Labels)
 
 	if resp.Config == nil {
 		state.Config = resource_report.NewConfigValueNull()
@@ -1304,10 +1281,7 @@ func mapReportToModelFor(ctx context.Context, resp *models.ExternalReport, state
 			//   • values genuinely cleared by user in UI → keep empty (includeNull stays false)
 			// See: https://doitintl.atlassian.net/browse/CMP-38116
 			apiIncludeNull := f.IncludeNull != nil && *f.IncludeNull
-			var apiValues []string
-			if f.Values != nil {
-				apiValues = *f.Values
-			}
+			apiValues := sliceFromPointer(f.Values)
 			mergedValues := apiValues
 			// Scan state values and restore any NullFallback sentinels the API stripped.
 			if i < len(existingFilterValues) && !existingFilterValues[i].IsNull() && !existingFilterValues[i].IsUnknown() {
@@ -1316,15 +1290,9 @@ func mapReportToModelFor(ctx context.Context, resp *models.ExternalReport, state
 					mergedValues = mergeSentinelValues(apiValues, stateVals, apiIncludeNull)
 				}
 			}
-			if len(mergedValues) > 0 {
-				values, d := types.ListValueFrom(ctx, types.StringType, mergedValues)
-				diags.Append(d...)
-				m["values"] = values
-			} else {
-				var emptyDiags diag.Diagnostics
-				m["values"], emptyDiags = types.ListValueFrom(ctx, types.StringType, []string{})
-				diags.Append(emptyDiags...)
-			}
+			values, d := mapStringSlice(ctx, mergedValues)
+			diags.Append(d...)
+			m["values"] = values
 			filterVal, d := resource_report.NewFiltersValue(resource_report.FiltersValue{}.AttributeTypes(ctx), m)
 			diags.Append(d...)
 			filters[i] = filterVal

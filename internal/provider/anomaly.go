@@ -89,7 +89,7 @@ func mapAnomalyToModel(ctx context.Context, anomaly *models.AnomalyItem, data *d
 	data.EndTime = intPointerToInt64(nullableToPointer(anomaly.EndTime))
 	data.Status = mapEnumPointerValue(nullableToPointer(anomaly.Status))
 	data.DeactivationReason = mapEnumPointerValue(nullableToPointer(anomaly.DeactivationReason))
-	linked, diags := mapStringList(ctx, &anomaly.LinkedAnomalies)
+	linked, diags := mapStringSlice(ctx, anomaly.LinkedAnomalies)
 	data.LinkedAnomalies = linked
 
 	resources, d := mapAnomalyResourceData(ctx, anomaly.ResourceData)

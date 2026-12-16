@@ -195,7 +195,7 @@ func mapCloudconnectV2RequirementsRole(ctx context.Context, r modelsv2.AzureRole
 
 func mapCloudconnectV2RequirementsAdditionalScope(ctx context.Context, s modelsv2.PermissionFragment) (ds.AdditionalScopesValue, diag.Diagnostics) {
 	var diags diag.Diagnostics
-	permissions, d := mapStringList(ctx, &s.Permissions)
+	permissions, d := mapStringSlice(ctx, s.Permissions)
 	diags.Append(d...)
 	if diags.HasError() {
 		return ds.NewAdditionalScopesValueNull(), diags
@@ -360,7 +360,7 @@ func mapCloudconnectV2RequirementsCloudFormationParameter(ctx context.Context, p
 
 func mapCloudconnectV2RequirementsFollowUp(ctx context.Context, f modelsv2.RequirementsFollowUp) (ds.FollowUpsValue, diag.Diagnostics) {
 	var diags diag.Diagnostics
-	requiredFor, d := mapStringList(ctx, &f.RequiredFor)
+	requiredFor, d := mapStringSlice(ctx, f.RequiredFor)
 	diags.Append(d...)
 	if diags.HasError() {
 		return ds.NewFollowUpsValueNull(), diags

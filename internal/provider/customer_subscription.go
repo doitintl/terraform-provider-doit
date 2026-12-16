@@ -125,9 +125,9 @@ func buildCustomerSubscriptionRecipients(ctx context.Context, recipients models.
 		emails[i] = preserveCustomerNotificationEmail(priorEmails, i, string(email))
 	}
 
-	emailList, d := types.ListValueFrom(ctx, types.StringType, emails)
+	emailList, d := mapStringSlice(ctx, emails)
 	diags.Append(d...)
-	slackList, d := types.ListValueFrom(ctx, types.StringType, nonNilStrings(recipients.SlackChannels))
+	slackList, d := mapStringSlice(ctx, recipients.SlackChannels)
 	diags.Append(d...)
 
 	v, d := resource_customer_subscription.NewRecipientsValue(
@@ -208,7 +208,7 @@ func buildCustomerSubscriptionEntry(ctx context.Context, entry models.CustomerSu
 			values = append(values, string(a))
 		}
 	}
-	attachments, d := types.ListValueFrom(ctx, types.StringType, values)
+	attachments, d := mapStringSlice(ctx, values)
 	diags.Append(d...)
 
 	// pdf_settings is only returned for report subscriptions.

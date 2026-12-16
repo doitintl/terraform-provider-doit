@@ -156,61 +156,22 @@ func (d *cloudDiagramsStatussheetDataSource) Read(ctx context.Context, req datas
 
 	// Populate the request body with component IDs.
 	body := models.GetStatussheetComponentsJSONRequestBody{}
-	if !data.NodeIds.IsNull() {
-		var ids []string
-		resp.Diagnostics.Append(data.NodeIds.ElementsAs(ctx, &ids, false)...)
-		if resp.Diagnostics.HasError() {
-			return
-		}
-		body.Node = &ids
-	}
-	if !data.ElementIds.IsNull() {
-		var ids []string
-		resp.Diagnostics.Append(data.ElementIds.ElementsAs(ctx, &ids, false)...)
-		if resp.Diagnostics.HasError() {
-			return
-		}
-		body.Element = &ids
-	}
-	if !data.GroupIds.IsNull() {
-		var ids []string
-		resp.Diagnostics.Append(data.GroupIds.ElementsAs(ctx, &ids, false)...)
-		if resp.Diagnostics.HasError() {
-			return
-		}
-		body.Group = &ids
-	}
-	if !data.LinkIds.IsNull() {
-		var ids []string
-		resp.Diagnostics.Append(data.LinkIds.ElementsAs(ctx, &ids, false)...)
-		if resp.Diagnostics.HasError() {
-			return
-		}
-		body.Link = &ids
-	}
-	if !data.AttachmentIds.IsNull() {
-		var ids []string
-		resp.Diagnostics.Append(data.AttachmentIds.ElementsAs(ctx, &ids, false)...)
-		if resp.Diagnostics.HasError() {
-			return
-		}
-		body.Attachment = &ids
-	}
-	if !data.CombinerIds.IsNull() {
-		var ids []string
-		resp.Diagnostics.Append(data.CombinerIds.ElementsAs(ctx, &ids, false)...)
-		if resp.Diagnostics.HasError() {
-			return
-		}
-		body.Combiner = &ids
-	}
-	if !data.NoteIds.IsNull() {
-		var ids []string
-		resp.Diagnostics.Append(data.NoteIds.ElementsAs(ctx, &ids, false)...)
-		if resp.Diagnostics.HasError() {
-			return
-		}
-		body.Note = &ids
+	body.Node, diags = stringListPointer(ctx, data.NodeIds)
+	resp.Diagnostics.Append(diags...)
+	body.Element, diags = stringListPointer(ctx, data.ElementIds)
+	resp.Diagnostics.Append(diags...)
+	body.Group, diags = stringListPointer(ctx, data.GroupIds)
+	resp.Diagnostics.Append(diags...)
+	body.Link, diags = stringListPointer(ctx, data.LinkIds)
+	resp.Diagnostics.Append(diags...)
+	body.Attachment, diags = stringListPointer(ctx, data.AttachmentIds)
+	resp.Diagnostics.Append(diags...)
+	body.Combiner, diags = stringListPointer(ctx, data.CombinerIds)
+	resp.Diagnostics.Append(diags...)
+	body.Note, diags = stringListPointer(ctx, data.NoteIds)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
 	}
 
 	apiResp, err := d.client.GetStatussheetComponentsWithResponse(ctx, layerID, params, body)
@@ -341,14 +302,6 @@ func mapSSIssuesList(ctx context.Context, issues *[]models.CloudDiagramIssue) (b
 	return list, diags
 }
 
-// mapSSTagsList maps a string slice pointer to a Terraform list value.
-func mapSSTagsList(ctx context.Context, tags *[]string) (basetypes.ListValue, diag.Diagnostics) {
-	if tags == nil || len(*tags) == 0 {
-		return types.ListValueFrom(ctx, types.StringType, []string{})
-	}
-	return types.ListValueFrom(ctx, types.StringType, *tags)
-}
-
 // mapSSPropsValue serializes the free-form props map as a JSON string.
 func mapSSPropsValue(props *map[string]any) jsontypes.Normalized {
 	return mapFreeformJSON(props)
@@ -372,7 +325,7 @@ func mapSSNodeMap(ctx context.Context, nodes *map[string]models.CloudDiagramNode
 			return basetypes.MapValue{}, diags
 		}
 
-		tags, tagsDiags := mapSSTagsList(ctx, n.Tags)
+		tags, tagsDiags := mapStringList(ctx, n.Tags)
 		diags.Append(tagsDiags...)
 		if diags.HasError() {
 			return basetypes.MapValue{}, diags
@@ -445,7 +398,7 @@ func mapSSElementMap(ctx context.Context, elements *map[string]models.CloudDiagr
 			return basetypes.MapValue{}, diags
 		}
 
-		tags, tagsDiags := mapSSTagsList(ctx, e.Tags)
+		tags, tagsDiags := mapStringList(ctx, e.Tags)
 		diags.Append(tagsDiags...)
 		if diags.HasError() {
 			return basetypes.MapValue{}, diags
@@ -504,7 +457,7 @@ func mapSSGroupMap(ctx context.Context, groups *map[string]models.CloudDiagramGr
 			return basetypes.MapValue{}, diags
 		}
 
-		tags, tagsDiags := mapSSTagsList(ctx, g.Tags)
+		tags, tagsDiags := mapStringList(ctx, g.Tags)
 		diags.Append(tagsDiags...)
 		if diags.HasError() {
 			return basetypes.MapValue{}, diags
@@ -587,7 +540,7 @@ func mapSSLinkMap(ctx context.Context, links *map[string]models.CloudDiagramLink
 			return basetypes.MapValue{}, diags
 		}
 
-		tags, tagsDiags := mapSSTagsList(ctx, l.Tags)
+		tags, tagsDiags := mapStringList(ctx, l.Tags)
 		diags.Append(tagsDiags...)
 		if diags.HasError() {
 			return basetypes.MapValue{}, diags
@@ -669,7 +622,7 @@ func mapSSAttachmentMap(ctx context.Context, attachments *map[string]models.Clou
 			return basetypes.MapValue{}, diags
 		}
 
-		tags, tagsDiags := mapSSTagsList(ctx, a.Tags)
+		tags, tagsDiags := mapStringList(ctx, a.Tags)
 		diags.Append(tagsDiags...)
 		if diags.HasError() {
 			return basetypes.MapValue{}, diags

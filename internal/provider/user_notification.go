@@ -148,11 +148,7 @@ func buildUserNotificationCostAnomalies(ctx context.Context, ca *models.CostAnom
 		return resource_user_notification.NewCostAnomaliesValueNull(), diags
 	}
 
-	ids := []string{}
-	if ca.Allocations.Ids != nil {
-		ids = ca.Allocations.Ids
-	}
-	idList, d := types.ListValueFrom(ctx, types.StringType, ids)
+	idList, d := mapStringSlice(ctx, ca.Allocations.Ids)
 	diags.Append(d...)
 	allocations, d := resource_user_notification.NewAllocationsValue(
 		resource_user_notification.AllocationsValue{}.AttributeTypes(ctx),
