@@ -10,10 +10,8 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -125,27 +123,8 @@ func (d *usersDataSource) Read(ctx context.Context, req datasource.ReadRequest, 
 		data.RowCount = types.Int64Value(userCount)
 	}
 
-	users := sliceFromPointer(result.Users)
 	elem := datasource_users.UsersValue{}
-	list, diags := buildObjectList(elem.Type(ctx), elem.AttributeTypes(ctx), len(users),
-		func(i int) (map[string]attr.Value, diag.Diagnostics) {
-			var mapped userResourceModel
-			mapUserToModelFor(&users[i], &mapped, dataSourceMapping)
-			return map[string]attr.Value{
-				"id":              mapped.Id,
-				"email":           mapped.Email,
-				"display_name":    mapped.DisplayName,
-				"first_name":      mapped.FirstName,
-				"last_name":       mapped.LastName,
-				"job_title":       mapped.JobTitle,
-				"language":        mapped.Language,
-				"phone":           mapped.Phone,
-				"phone_extension": mapped.PhoneExtension,
-				"organization_id": mapped.OrganizationId,
-				"role_id":         mapped.RoleId,
-				"status":          mapped.Status,
-			}, nil
-		}, datasource_users.NewUsersValue)
+	list, diags := convertGeneratedList(ctx, sliceFromPointer(result.Users), elem.Type(ctx), elem.AttributeTypes(ctx), userTerraformValue)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return

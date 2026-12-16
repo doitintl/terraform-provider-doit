@@ -48,7 +48,7 @@ func (r *labelResource) populateState(ctx context.Context, state *labelResourceM
 
 // mapLabelToModel maps the API response to the Terraform model.
 func mapLabelToModel(resp *models.LabelListItem, state *labelResourceModel) {
-	mapLabelToModelWithTime(resp, state, func(t *time.Time) types.String {
+	mapLabelToModelFor(resp, state, func(t *time.Time) types.String {
 		if t == nil {
 			return types.StringNull()
 		}
@@ -56,7 +56,7 @@ func mapLabelToModel(resp *models.LabelListItem, state *labelResourceModel) {
 	})
 }
 
-func mapLabelToModelWithTime(resp *models.LabelListItem, state *labelResourceModel, formatTime func(*time.Time) types.String) {
+func mapLabelToModelFor(resp *models.LabelListItem, state *labelResourceModel, formatTime func(*time.Time) types.String) {
 	state.Id = types.StringValue(resp.Id)
 	state.Name = types.StringValue(resp.Name)
 	state.Color = types.StringValue(string(resp.Color))
@@ -125,6 +125,6 @@ func labelAttrTypes(ctx context.Context) map[string]attr.Type {
 
 func labelTerraformValue(ctx context.Context, api *models.LabelListItem, attrTypes map[string]attr.Type, formatTime func(*time.Time) types.String) (tftypes.Value, diag.Diagnostics) {
 	var model labelResourceModel
-	mapLabelToModelWithTime(api, &model, formatTime)
+	mapLabelToModelFor(api, &model, formatTime)
 	return generatedModelTerraformValue(ctx, model.LabelModel, attrTypes)
 }

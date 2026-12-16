@@ -88,6 +88,6 @@ func (d *activeThemeDataSource) Read(ctx context.Context, req datasource.ReadReq
 
 	var mapped activeThemeResourceModel
 	mapActiveThemeToModel(themeResp.JSON200, &mapped)
-	data.ThemeId = mapped.ThemeId
+	data.ActiveThemeModel = datasource_active_theme.ActiveThemeModel(mapped.ActiveThemeModel)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }

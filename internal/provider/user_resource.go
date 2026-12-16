@@ -21,19 +21,24 @@ type (
 		client *models.ClientWithResponses
 	}
 	userResourceModel struct {
-		Id             types.String   `tfsdk:"id"`
-		Email          types.String   `tfsdk:"email"`
-		FirstName      types.String   `tfsdk:"first_name"`
-		LastName       types.String   `tfsdk:"last_name"`
-		JobTitle       types.String   `tfsdk:"job_title"`
-		RoleId         types.String   `tfsdk:"role_id"`
-		OrganizationId types.String   `tfsdk:"organization_id"`
-		Phone          types.String   `tfsdk:"phone"`
-		PhoneExtension types.String   `tfsdk:"phone_extension"`
-		Language       types.String   `tfsdk:"language"`
-		DisplayName    types.String   `tfsdk:"display_name"`
-		Status         types.String   `tfsdk:"status"`
-		Timeouts       timeouts.Value `tfsdk:"timeouts"`
+		userModel
+		Timeouts timeouts.Value `tfsdk:"timeouts"`
+	}
+
+	// userModel matches the final resource schema after removing PATCH response fields.
+	userModel struct {
+		Id             types.String `tfsdk:"id"`
+		Email          types.String `tfsdk:"email"`
+		FirstName      types.String `tfsdk:"first_name"`
+		LastName       types.String `tfsdk:"last_name"`
+		JobTitle       types.String `tfsdk:"job_title"`
+		RoleId         types.String `tfsdk:"role_id"`
+		OrganizationId types.String `tfsdk:"organization_id"`
+		Phone          types.String `tfsdk:"phone"`
+		PhoneExtension types.String `tfsdk:"phone_extension"`
+		Language       types.String `tfsdk:"language"`
+		DisplayName    types.String `tfsdk:"display_name"`
+		Status         types.String `tfsdk:"status"`
 	}
 )
 

@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+	"time"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
@@ -50,25 +51,30 @@ func (f mappingFixture) check(t *testing.T) {
 
 func TestResourceDataSourceMapping(t *testing.T) {
 	t.Parallel()
+	const dataset = `{"name":"a","description":"Source events","displayName":"Events","logoName":"logo","anomalyDetection":true,"records":42,"updatedBy":"a@example.com","lastUpdated":"2026-07-05T10:15:01Z","dimensions":[{"key":"k","type":"s"}],"metrics":[{"key":"cost","count":7}]}`
+	const datasetState = `{"name":"a","description":"Source events","display_name":"Events","logo_name":"logo","anomaly_detection":true,"records":42,"updated_by":"a@example.com","last_updated":"2026-07-05T10:15:01Z","dimensions":[{"key":"k","type":"s"}],"metrics":[{"key":"cost","count":7}]}`
 	for name, fixture := range map[string]mappingFixture{
 		"Annotation": {NewAnnotationDataSource, `{"id":"1"}`,
 			`{"id":"1","content":"note","labels":[{"id":"L","name":"label"}],"reports":[],"timestamp":"2026-07-05T12:15:01.123+02:00","createTime":"2026-07-05T12:15:01.123+02:00"}`,
 			`{"id":"1","content":"note","labels":[{"id":"L","name":"label"}],"reports":[],"timestamp":"2026-07-05T10:15:01.123Z","create_time":"2026-07-05T10:15:01.123Z"}`},
 		"Annotations": {NewAnnotationsDataSource, `{}`,
-			`{"annotations":[{"id":"1","content":"note","labels":[{"id":"L","name":"label"}],"reports":[],"timestamp":"2026-07-05T12:15:01.123+02:00","createTime":"2026-07-05T12:15:01.123+02:00"}]}`,
-			`{"annotations":[{"id":"1","content":"note","labels":[{"id":"L","name":"label"}],"reports":[],"timestamp":"2026-07-05T12:15:01+02:00","create_time":"2026-07-05T12:15:01+02:00"}],"row_count":1}`},
+			`{"annotations":[{"id":"1","content":"note","labels":[{"id":"L","name":"label"}],"reports":[],"timestamp":"2026-07-05T12:15:01.123+02:00","createTime":"2026-07-05T12:15:01.123+02:00"},{"id":"2","content":"another","timestamp":"2026-07-06T10:15:01Z","reports":["r"]}]}`,
+			`{"annotations":[{"id":"1","content":"note","labels":[{"id":"L","name":"label"}],"reports":[],"timestamp":"2026-07-05T12:15:01+02:00","create_time":"2026-07-05T12:15:01+02:00"},{"id":"2","content":"another","timestamp":"2026-07-06T10:15:01Z","labels":[],"reports":["r"]}],"row_count":2}`},
+		"AnnotationWithoutLabels": {NewAnnotationDataSource, `{"id":"2"}`,
+			`{"id":"2","content":"another","timestamp":"2026-07-06T10:15:01Z","reports":["r"]}`,
+			`{"id":"2","content":"another","timestamp":"2026-07-06T10:15:01Z","labels":[],"reports":["r"]}`},
 		"Label": {NewLabelDataSource, `{"id":"1"}`,
-			`{"id":"1","color":"blue","name":"hello","createTime":"2026-07-05T12:15:01.123+02:00"}`,
-			`{"id":"1","color":"blue","name":"hello","create_time":"2026-07-05T10:15:01Z"}`},
+			`{"id":"1","color":"blue","type":"custom","name":"hello","createTime":"2026-07-05T12:15:01.123+02:00"}`,
+			`{"id":"1","color":"blue","type":"custom","name":"hello","create_time":"2026-07-05T10:15:01Z"}`},
 		"Labels": {NewLabelsDataSource, `{}`,
-			`{"labels":[{"id":"1","color":"blue","name":"hello","createTime":"2026-07-05T12:15:01.123+02:00"}]}`,
-			`{"labels":[{"id":"1","color":"blue","name":"hello","create_time":"2026-07-05T12:15:01+02:00"}],"row_count":1}`},
+			`{"labels":[{"id":"1","color":"blue","type":"custom","name":"hello","createTime":"2026-07-05T12:15:01.123+02:00"}]}`,
+			`{"labels":[{"id":"1","color":"blue","type":"custom","name":"hello","create_time":"2026-07-05T12:15:01+02:00"}],"row_count":1}`},
 		"Asset": {NewAssetDataSource, `{"id":"1"}`,
 			`{"id":"1","properties":{"subscription":{"plan":{"planName":"p"}}}}`,
 			`{"id":"1","properties":{"subscription":{"plan":{"plan_name":"p"}}}}`},
 		"Assets": {NewAssetsDataSource, `{}`,
-			`{"assets":[{"id":"1","support":{"tier":"basic"}},{"id":"2"}]}`,
-			`{"assets":[{"id":"1","support":{"tier":"basic"}},{"id":"2"}],"row_count":2}`},
+			`{"assets":[{"id":"1","name":"Project","url":"https://example.com/asset","type":"google-cloud","quantity":3,"createTime":1783246501000,"support":{"tier":"basic"}},{"id":"2"}]}`,
+			`{"assets":[{"id":"1","name":"Project","url":"https://example.com/asset","type":"google-cloud","quantity":3,"create_time":1783246501000,"support":{"tier":"basic"}},{"id":"2"}],"row_count":2}`},
 		"CustomTheme": {NewCustomThemeDataSource, `{"id":"1"}`,
 			`{"id":"1","colors":{"dark":[],"light":["#abcdef","#ffffff"]},"name":"theme","primaryColor":"red","createTime":"2026-07-05T12:15:01.123+02:00"}`,
 			`{"id":"1","colors":{"dark":[],"light":["#abcdef","#ffffff"]},"name":"theme","primary_color":"red","create_time":"2026-07-05T12:15:01.123+02:00"}`},
@@ -78,21 +84,28 @@ func TestResourceDataSourceMapping(t *testing.T) {
 		"ActiveTheme": {NewActiveThemeDataSource, `{}`,
 			`{"themeId":""}`,
 			`{"theme_id":"default"}`},
+		"ActiveThemeExplicit": {NewActiveThemeDataSource, `{}`,
+			`{"themeId":"custom"}`,
+			`{"theme_id":"custom"}`},
+		"CustomerContact": {NewCustomerDataSource, `{"customer_id":"1"}`,
+			`{"id":"1","contact":{"emails":["a@example.com"]},"settings":{"currency":"USD","mfaRequired":true}}`,
+			`{"id":"1","customer_id":"1","domains":[],"contact":{"emails":["a@example.com"]},"settings":{"allowed_invite_domains":[],"currency":"USD","mfa_required":true}}`},
 		"Customer": {NewCustomerDataSource, `{"customer_id":"1"}`,
 			`{"id":"1","settings":{}}`,
 			`{"id":"1","customer_id":"1","domains":[],"settings":{"allowed_invite_domains":[]}}`},
-		"DatahubDataset": {NewDatahubDatasetDataSource, `{"name":"a"}`,
-			`{"name":"a","dimensions":[{"key":"k","type":"s"}],"metrics":[]}`,
-			`{"name":"a","dimensions":[{"key":"k","type":"s"}],"metrics":[]}`},
+		"DatahubDataset": {NewDatahubDatasetDataSource, `{"name":"a"}`, dataset, datasetState},
 		"DatahubDatasets": {NewDatahubDatasetsDataSource, `{}`,
-			`{"datasets":[{"name":"a","dimensions":[{"key":"k","type":"s"}],"metrics":[]},{"name":"b"}]}`,
-			`{"datasets":[{"name":"a","dimensions":[{"key":"k","type":"s"}],"metrics":[]},{"name":"b","metrics":[],"dimensions":[]}]}`},
+			`{"datasets":[` + dataset + `,{"name":"b"}]}`,
+			`{"datasets":[` + datasetState + `,{"name":"b","metrics":[],"dimensions":[]}]}`},
 		"Folder": {NewFolderDataSource, `{"id":"1"}`,
 			`{"id":"1"}`,
 			`{"id":"1"}`},
+		"FolderWithParent": {NewFolderDataSource, `{"id":"2"}`,
+			`{"id":"2","name":"Child","description":"Nested folder","parentFolderId":"1"}`,
+			`{"id":"2","name":"Child","description":"Nested folder","parent_folder_id":"1"}`},
 		"Folders": {NewFoldersDataSource, `{}`,
-			`{"folders":[{"id":"1"}]}`,
-			`{"folders":[{"id":"1"}],"row_count":1}`},
+			`{"folders":[{"id":"1"},{"id":"2","name":"Child","description":"Nested folder","parentFolderId":"1"}]}`,
+			`{"folders":[{"id":"1"},{"id":"2","name":"Child","description":"Nested folder","parent_folder_id":"1"}],"row_count":2}`},
 		"Role": {NewRoleDataSource, `{"id":"1"}`,
 			`{"id":"1","customer":"c","name":"me","description":"","type":"custom","permissions":[]}`,
 			`{"id":"1","customer":"c","name":"me","description":"","type":"custom","permissions":[],"child_tenant_eligible":false}`},
@@ -111,15 +124,21 @@ func TestResourceDataSourceMapping(t *testing.T) {
 		"ServiceAccountTokens": {NewServiceAccountTokensDataSource, `{"service_account_id":"sa"}`,
 			`{"items":[{"id":"1","name":"token","state":"active"},{"id":"2","name":"token","state":"active","serviceAccountId":"other"}]}`,
 			`{"service_account_id":"sa","items":[{"id":"1","name":"token","state":"active","service_account_id":"sa"},{"id":"2","name":"token","state":"active","service_account_id":"other"}]}`},
-		"Sharing": {NewSharingDataSource, `{"resource_id":"1","resource_type":"report"}`,
+		"Sharing": {NewSharingDataSource, `{"resource_id":"1","resource_type":"reports"}`,
 			`{"id":"1","public":"","permissions":[{"user":"u","role":"owner"}]}`,
-			`{"id":"1","resource_id":"1","resource_type":"report","permissions":[{"user":"u","role":"owner"}]}`},
+			`{"id":"1","resource_id":"1","resource_type":"reports","permissions":[{"user":"u","role":"owner"}]}`},
+		"SharingPublic": {NewSharingDataSource, `{"resource_id":"1","resource_type":"reports"}`,
+			`{"id":"1","public":"viewer"}`,
+			`{"id":"1","resource_id":"1","resource_type":"reports","public":"viewer","permissions":[]}`},
 		"Users": {NewUsersDataSource, `{}`,
-			`{"users":[{"id":"1","email":"a@example.com","phone":"491","status":"ACTIVE"}]}`,
-			`{"users":[{"id":"1","email":"a@example.com","phone":"491","status":"ACTIVE"}],"row_count":1}`},
+			`{"users":[{"id":"1","email":"a@example.com","displayName":"Alex P","firstName":"Alex","lastName":"Park","jobTitle":"Founder","language":"en","phone":"491","phoneExtension":"123","organizationId":"org","roleId":"role","status":"ACTIVE"}]}`,
+			`{"users":[{"id":"1","email":"a@example.com","display_name":"Alex P","first_name":"Alex","last_name":"Park","job_title":"Founder","language":"en","phone":"491","phone_extension":"123","organization_id":"org","role_id":"role","status":"ACTIVE"}],"row_count":1}`},
 		"CloudconnectAwsAccount": {NewCloudconnectAwsAccountDataSource, `{"account_id":"a"}`,
 			`{"accountID":"a","supportedFeatures":[{"name":"compute","hasRequiredPermissions":false}]}`,
 			`{"account_id":"a","supported_features":[{"name":"compute","has_required_permissions":false}],"enabled_features":[]}`},
+		"CloudconnectAwsAccountWithBucket": {NewCloudconnectAwsAccountDataSource, `{"account_id":"a"}`,
+			`{"accountID":"a","s3Bucket":"bucket","s3BucketRegion":"us-east-1","roleArn":"arn:aws:iam::123456789012:role/DoiTRole","timeLinked":"2026-07-05T10:15:01Z","enabledFeatures":["compute"]}`,
+			`{"account_id":"a","s3bucket":"bucket","s3bucket_region":"us-east-1","role_arn":"arn:aws:iam::123456789012:role/DoiTRole","time_linked":"2026-07-05T10:15:01Z","enabled_features":["compute"],"supported_features":[]}`},
 		"CloudconnectSupportedFeatures": {NewCloudconnectSupportedFeaturesDataSource, `{"account_id":"a"}`,
 			`{"supportedFeatures":[{"name":"compute","hasRequiredPermissions":false}]}`,
 			`{"account_id":"a","supported_features":[{"name":"compute","has_required_permissions":false}]}`},
@@ -142,5 +161,15 @@ func TestResourceMappingDefaults(t *testing.T) {
 	requireNoDiags(t, "account", mapCloudConnectAwsAccountToModel(t.Context(), &models.AwsAccountResponse{}, &account))
 	if !account.S3bucket.Equal(types.StringValue("")) || !account.S3bucketRegion.Equal(types.StringValue("")) {
 		t.Errorf("omitted bucket and region must be empty strings, got %s and %s", account.S3bucket, account.S3bucketRegion)
+	}
+}
+
+func TestLabelResourceTimestamp(t *testing.T) {
+	t.Parallel()
+	created := time.Date(2026, 7, 5, 12, 15, 1, 123456789, time.FixedZone("UTC+2", 2*60*60))
+	var state labelResourceModel
+	mapLabelToModel(&models.LabelListItem{CreateTime: &created}, &state)
+	if got := state.CreateTime.ValueString(); got != "2026-07-05T12:15:01.123456789+02:00" {
+		t.Errorf("resource create_time lost precision or offset: %q", got)
 	}
 }

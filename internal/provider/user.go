@@ -7,8 +7,10 @@ import (
 	"strings"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
@@ -87,6 +89,12 @@ func mapUserToModelFor(user *models.UserListItem, state *userResourceModel, targ
 	} else {
 		state.Status = types.StringNull()
 	}
+}
+
+func userTerraformValue(ctx context.Context, api *models.UserListItem, attrTypes map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
+	var model userResourceModel
+	mapUserToModelFor(api, &model, dataSourceMapping)
+	return generatedModelTerraformValue(ctx, model.userModel, attrTypes)
 }
 
 // overlayUserComputedFields implements the plan-first overlay pattern for
