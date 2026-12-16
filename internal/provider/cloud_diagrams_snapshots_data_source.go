@@ -3,11 +3,9 @@ package provider
 import (
 	"context"
 	"fmt"
-	"time"
 
 	ds "github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloud_diagrams_snapshots"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
-
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
@@ -115,15 +113,16 @@ func (d *cloudDiagramsSnapshotsDataSource) Read(ctx context.Context, req datasou
 	if apiResp.JSON200 != nil && len(*apiResp.JSON200) > 0 {
 		snapshotVals = make([]ds.CloudDiagramsSnapshotsValue, 0, len(*apiResp.JSON200))
 		for _, s := range *apiResp.JSON200 {
-			createdAtStr := s.CreatedAt.UTC().Format(time.RFC3339Nano)
+			var mapped cloudDiagramsSnapshotDataSourceModel
+			mapCloudDiagramSnapshot(&s, &mapped)
 
 			snapshotVal, valDiags := ds.NewCloudDiagramsSnapshotsValue(
 				ds.CloudDiagramsSnapshotsValue{}.AttributeTypes(ctx),
 				map[string]attr.Value{
 					"_id":        types.StringValue(s.UnderscoreId),
-					"created_at": types.StringValue(createdAtStr),
-					"name":       types.StringPointerValue(s.Name),
-					"prev_state": types.StringPointerValue(s.PrevState),
+					"created_at": mapped.CreatedAt,
+					"name":       mapped.Name,
+					"prev_state": mapped.PrevState,
 				},
 			)
 			resp.Diagnostics.Append(valDiags...)

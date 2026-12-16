@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_ps4c_gcp_recommendation"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_ps4c_gcp_recommendations"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -51,23 +52,19 @@ func mapGcpRecommendationToModel(ctx context.Context, apiResp *models.GcpRecomme
 func mapGcpRecommendationValue(ctx context.Context, rec *models.GcpRecommendation) (datasource_ps4c_gcp_recommendation.RecommendationValue, diag.Diagnostics) {
 	attrTypes := datasource_ps4c_gcp_recommendation.RecommendationValue{}.AttributeTypes(ctx)
 
-	policy := types.StringPointerValue(rec.Policy)
-	service := types.StringNull()
-	if rec.Service != nil {
-		service = types.StringValue(string(*rec.Service))
-	}
+	return datasource_ps4c_gcp_recommendation.NewRecommendationValue(attrTypes, gcpRecommendationAttrs(rec))
+}
 
-	attrs := map[string]attr.Value{
+func gcpRecommendationAttrs(rec *models.GcpRecommendation) map[string]attr.Value {
+	return map[string]attr.Value{
 		"current_commitment":           float64DecimalPointer(rec.CurrentCommitment),
 		"estimated_average_coverage":   float64DecimalPointer(rec.EstimatedAverageCoverage),
-		"policy":                       policy,
+		"policy":                       types.StringPointerValue(rec.Policy),
 		"potential_additional_savings": float64DecimalPointer(rec.PotentialAdditionalSavings),
 		"recommended_commitment":       float64DecimalPointer(rec.RecommendedCommitment),
 		"region":                       types.StringPointerValue(rec.Region),
-		"service":                      service,
+		"service":                      mapEnumPointerValue(rec.Service),
 	}
-
-	return datasource_ps4c_gcp_recommendation.NewRecommendationValue(attrTypes, attrs)
 }
 
 func mapEligibleUsageToModel(ctx context.Context, usage []models.EligibleSpendDataPoint) (types.List, diag.Diagnostics) {
@@ -102,4 +99,11 @@ func mapEligibleUsageToModel(ctx context.Context, usage []models.EligibleSpendDa
 	list, d := types.ListValue(elemType, vals)
 	diags.Append(d...)
 	return list, diags
+}
+
+func mapGcpRecommendationsToItemsList(ctx context.Context, items []models.GcpRecommendation) (types.List, diag.Diagnostics) {
+	elem := datasource_ps4c_gcp_recommendations.ItemsValue{}
+	return buildObjectList(elem.Type(ctx), elem.AttributeTypes(ctx), len(items),
+		func(i int) (map[string]attr.Value, diag.Diagnostics) { return gcpRecommendationAttrs(&items[i]), nil },
+		datasource_ps4c_gcp_recommendations.NewItemsValue)
 }

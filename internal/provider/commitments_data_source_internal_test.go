@@ -26,36 +26,19 @@ func TestCommitmentsDataSourceSchema_ValidateImplementation(t *testing.T) {
 	}
 }
 
-func TestMapCommitmentsListPeriods_EmptyReturnsNonNullList(t *testing.T) {
+func TestCommitmentsDataSource_Items(t *testing.T) {
 	ctx := t.Context()
-
-	for _, tc := range []struct {
-		name    string
-		periods *[]models.CommitmentPeriod
-	}{
-		{name: "nil slice", periods: nil},
-		{name: "empty slice", periods: &[]models.CommitmentPeriod{}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			list, diags := mapCommitmentsListPeriods(ctx, tc.periods)
-			if diags.HasError() {
-				t.Fatalf("unexpected diagnostics: %v", diags)
-			}
-			if list.IsNull() {
-				t.Fatal("expected non-null empty list, got null")
-			}
-			if list.IsUnknown() {
-				t.Fatal("expected known list, got unknown")
-			}
-			if got := len(list.Elements()); got != 0 {
-				t.Fatalf("expected 0 elements, got %d", got)
-			}
-		})
+	readItem := func(t *testing.T, item models.CommitmentExternalListItem) datasource_commitments.CommitmentsValue {
+		t.Helper()
+		var data commitmentsDataSourceModel
+		readDataSourceFixture(t, NewCommitmentsDataSource(), "", models.CommitmentExternalList{Commitments: &[]models.CommitmentExternalListItem{item}}, &data)
+		var items []datasource_commitments.CommitmentsValue
+		requireNoDiags(t, "commitments", data.Commitments.ElementsAs(ctx, &items, false))
+		if len(items) != 1 {
+			t.Fatalf("got %d commitments, want one", len(items))
+		}
+		return items[0]
 	}
-}
-
-func TestMapCommitmentListItem(t *testing.T) {
-	ctx := t.Context()
 
 	t.Run("fully populated item and periods", func(t *testing.T) {
 		start := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -104,11 +87,7 @@ func TestMapCommitmentListItem(t *testing.T) {
 			},
 		}
 
-		cv, diags := mapCommitmentListItem(ctx, item)
-		if diags.HasError() {
-			t.Fatalf("unexpected diagnostics: %v", diags)
-		}
-
+		cv := readItem(t, item)
 		if cv.Id.ValueString() != "comm-1" {
 			t.Errorf("id = %q, want %q", cv.Id.ValueString(), "comm-1")
 		}
@@ -145,16 +124,12 @@ func TestMapCommitmentListItem(t *testing.T) {
 		}
 	})
 
-	t.Run("omitted fields map to null and nil periods map to empty list", func(t *testing.T) {
+	t.Run("omitted commitment and period fields map to null", func(t *testing.T) {
 		item := models.CommitmentExternalListItem{
 			Periods: &[]models.CommitmentPeriod{{}},
 		}
 
-		cv, diags := mapCommitmentListItem(ctx, item)
-		if diags.HasError() {
-			t.Fatalf("unexpected diagnostics: %v", diags)
-		}
-
+		cv := readItem(t, item)
 		if !cv.Id.IsNull() {
 			t.Errorf("expected null id, got %v", cv.Id)
 		}

@@ -136,6 +136,26 @@ values with `convertGeneratedAttrValue` and test their Terraform types
 separately, as in `TestBudgetListScopesMatchResource`. Simple scalar
 assignments can stay inline in `Read`.
 
+### Singular and plural data sources without a resource
+
+Use the singular generated model as the source for `convertGeneratedList`
+when the item types agree. Adapt distinct API response types to one shared
+mapper. Keep request IDs and list metadata in their own reads. For example,
+`commitment` keeps the requested ID while each `commitments` item uses the
+API's nullable ID.
+
+For a summary, map the common fields once, fill detail fields only on GET,
+and project the list item with `generatedModelTerraformValueWithout`.
+Initialize omitted collection fields (list, set, or map) on the source model
+with typed nulls before conversion. See `ps4c_gcp_billing_account.go`. For a nested match,
+share the attribute builder with both generated constructors, as in
+`ps4c_gcp_recommendation.go`.
+
+Register the source and item types in `TestDataSourceSchemasMatchResource`.
+Record omissions and extra fields explicitly. Keep distinct semantics local.
+For example, the singular dimension normalizes the configured ID and type
+aliases while the dimensions list exposes the API spelling.
+
 ### Input schemas derived from a resource
 
 A data source can build its input schema from a resource's schema, as `doit_report_query` builds its `config` from `doit_report`. Data source attributes have no `Default`, so an omitted defaulted input stays **null** in state while the API runs with its default. This is intended for an input-only configuration: state shows what was configured. Do not "fix" it by filling in the default. Say it in the attribute's description (`excludePartialIntervalsQueryNote`, `report_exclude_partial_intervals_schema.go`) and pin it with a state check that expects `knownvalue.Null()`.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_widget"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_widgets"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
@@ -92,40 +93,24 @@ func (d *widgetsDataSource) Read(ctx context.Context, req datasource.ReadRequest
 }
 
 func mapWidgetsToModel(ctx context.Context, items []models.WidgetItem, data *widgetsDataSourceModel) diag.Diagnostics {
-	var diags diag.Diagnostics
-
-	if len(items) == 0 {
-		emptyList, d := types.ListValueFrom(ctx, datasource_widgets.ItemsValue{}.Type(ctx), []datasource_widgets.ItemsValue{})
-		diags.Append(d...)
-		data.Items = emptyList
-		data.RowCount = types.Int64Value(0)
+	elem := datasource_widgets.ItemsValue{}
+	list, diags := buildObjectList(elem.Type(ctx), elem.AttributeTypes(ctx), len(items), func(i int) (map[string]attr.Value, diag.Diagnostics) {
+		item := items[i]
+		var identity datasource_widget.WidgetModel
+		mapWidgetIdentity(&identity, item.Id, item.Alias, item.Kind, string(item.Type))
+		return map[string]attr.Value{
+			"alias":       identity.Alias,
+			"description": types.StringValue(item.Description),
+			"id":          identity.Id,
+			"kind":        identity.Kind,
+			"name":        types.StringValue(item.Name),
+			"type":        identity.Type,
+		}, nil
+	}, datasource_widgets.NewItemsValue)
+	if diags.HasError() {
 		return diags
 	}
-
-	itemVals := make([]datasource_widgets.ItemsValue, 0, len(items))
-	for _, item := range items {
-		val, d := datasource_widgets.NewItemsValue(
-			datasource_widgets.ItemsValue{}.AttributeTypes(ctx),
-			map[string]attr.Value{
-				"alias":       types.StringValue(item.Alias),
-				"description": types.StringValue(item.Description),
-				"id":          types.StringValue(item.Id),
-				"kind":        types.StringValue(string(item.Kind)),
-				"name":        types.StringValue(item.Name),
-				"type":        types.StringValue(string(item.Type)),
-			},
-		)
-		diags.Append(d...)
-		if diags.HasError() {
-			return diags
-		}
-		itemVals = append(itemVals, val)
-	}
-
-	itemsList, d := types.ListValueFrom(ctx, datasource_widgets.ItemsValue{}.Type(ctx), itemVals)
-	diags.Append(d...)
-	data.Items = itemsList
+	data.Items = list
 	data.RowCount = types.Int64Value(int64(len(items)))
-
 	return diags
 }

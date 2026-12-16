@@ -145,21 +145,14 @@ func (d *widgetDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 func mapWidgetToModel(ctx context.Context, widget *models.Widget, data *widgetDataSourceModel) diag.Diagnostics {
 	var diags diag.Diagnostics
 
-	data.Id = types.StringValue(widget.Id)
-	data.Alias = types.StringValue(widget.Alias)
-	data.Type = types.StringValue(string(widget.Type))
-	data.Kind = types.StringValue(string(widget.Kind))
+	mapWidgetIdentity(&data.WidgetModel, widget.Id, widget.Alias, widget.Kind, string(widget.Type))
 	data.GenerateTime = types.StringValue(widget.GenerateTime.UTC().Format(time.RFC3339Nano))
 
 	metric := widget.Result.MonetaryMetric
 
 	valVal, d := datasource_widget.NewValueValue(
 		datasource_widget.ValueValue{}.AttributeTypes(ctx),
-		map[string]attr.Value{
-			"amount":   types.StringValue(metric.Value.Amount),
-			"currency": types.StringValue(metric.Value.Currency),
-		},
-	)
+		moneyAttrs(metric.Value.Amount, metric.Value.Currency))
 	diags.Append(d...)
 
 	periodVal, d := datasource_widget.NewPeriodValue(
@@ -171,27 +164,11 @@ func mapWidgetToModel(ctx context.Context, widget *models.Widget, data *widgetDa
 	)
 	diags.Append(d...)
 
-	var growthAmtVal datasource_widget.MonthToMonthGrowthAmountValue
-	if amt := nullableToPointer(metric.MonthToMonthGrowthAmount); amt != nil {
-		var growthDiags diag.Diagnostics
-		growthAmtVal, growthDiags = datasource_widget.NewMonthToMonthGrowthAmountValue(
-			datasource_widget.MonthToMonthGrowthAmountValue{}.AttributeTypes(ctx),
-			map[string]attr.Value{
-				"amount":   types.StringValue(amt.Amount),
-				"currency": types.StringValue(amt.Currency),
-			},
-		)
-		diags.Append(growthDiags...)
-	} else {
-		growthAmtVal = datasource_widget.NewMonthToMonthGrowthAmountValueNull()
-	}
-
-	var pctVal types.Float64
-	if pct := nullableToPointer(metric.MonthToMonthGrowthPercentage); pct != nil {
-		pctVal = float64Decimal(*pct)
-	} else {
-		pctVal = types.Float64Null()
-	}
+	growthAmtVal, growthDiags := buildMoneyValue(nullableToPointer(metric.MonthToMonthGrowthAmount),
+		datasource_widget.MonthToMonthGrowthAmountValue{}.AttributeTypes(ctx),
+		datasource_widget.NewMonthToMonthGrowthAmountValue, datasource_widget.NewMonthToMonthGrowthAmountValueNull)
+	diags.Append(growthDiags...)
+	pctVal := float64DecimalPointer(nullableToPointer(metric.MonthToMonthGrowthPercentage))
 
 	monetaryMetricVal, d := datasource_widget.NewMonetaryMetricValue(
 		datasource_widget.MonetaryMetricValue{}.AttributeTypes(ctx),

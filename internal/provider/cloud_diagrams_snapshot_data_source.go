@@ -3,11 +3,9 @@ package provider
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloud_diagrams_snapshot"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
-
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -123,12 +121,6 @@ func (d *cloudDiagramsSnapshotDataSource) Read(ctx context.Context, req datasour
 		return
 	}
 
-	snapshot := apiResp.JSON200
-
-	// Map API response to Terraform state.
-	data.CreatedAt = types.StringValue(snapshot.CreatedAt.UTC().Format(time.RFC3339Nano))
-	data.Name = types.StringPointerValue(snapshot.Name)
-	data.PrevState = types.StringPointerValue(snapshot.PrevState)
-
+	mapCloudDiagramSnapshot(apiResp.JSON200, &data)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }

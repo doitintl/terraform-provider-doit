@@ -4,11 +4,10 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloud_incident"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloud_incidents"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
-
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
@@ -124,49 +123,12 @@ func (d *cloudIncidentsDataSource) Read(ctx context.Context, req datasource.Read
 	data.PageToken = types.StringPointerValue(result.PageToken)
 	data.RowCount = listRowCount(result.RowCount, len(allIncidents))
 
-	// Map incidents list
-	if len(allIncidents) > 0 {
-		incidentVals := make([]datasource_cloud_incidents.IncidentsValue, 0, len(allIncidents))
-		for _, inc := range allIncidents {
-			// Handle optional Platform enum
-			var platformVal types.String
-			if inc.Platform != nil {
-				platformVal = types.StringValue(string(*inc.Platform))
-			} else {
-				platformVal = types.StringNull()
-			}
-
-			// Handle optional Status enum
-			var statusVal types.String
-			if inc.Status != nil {
-				statusVal = types.StringValue(string(*inc.Status))
-			} else {
-				statusVal = types.StringNull()
-			}
-
-			incVal, diags := datasource_cloud_incidents.NewIncidentsValue(
-				datasource_cloud_incidents.IncidentsValue{}.AttributeTypes(ctx),
-				map[string]attr.Value{
-					"id":          types.StringPointerValue(inc.Id),
-					"create_time": types.Int64PointerValue(inc.CreateTime),
-					"platform":    platformVal,
-					"product":     types.StringPointerValue(inc.Product),
-					"status":      statusVal,
-					"title":       types.StringPointerValue(inc.Title),
-				},
-			)
-			resp.Diagnostics.Append(diags...)
-			incidentVals = append(incidentVals, incVal)
-		}
-
-		incidentList, diags := types.ListValueFrom(ctx, datasource_cloud_incidents.IncidentsValue{}.Type(ctx), incidentVals)
-		resp.Diagnostics.Append(diags...)
-		data.Incidents = incidentList
-	} else {
-		emptyList, diags := types.ListValueFrom(ctx, datasource_cloud_incidents.IncidentsValue{}.Type(ctx), []datasource_cloud_incidents.IncidentsValue{})
-		resp.Diagnostics.Append(diags...)
-		data.Incidents = emptyList
+	values, diags := convertGeneratedList(ctx, allIncidents, datasource_cloud_incidents.IncidentsValue{}.Type(ctx),
+		schemaAttrTypes(datasource_cloud_incident.CloudIncidentDataSourceSchema(ctx).Attributes), cloudIncidentItemTerraformValue)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
 	}
-
+	data.Incidents = values
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }

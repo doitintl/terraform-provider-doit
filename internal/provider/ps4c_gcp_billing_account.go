@@ -5,40 +5,27 @@ import (
 	"time"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_ps4c_gcp_billing_account"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_ps4c_gcp_billing_accounts"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 // mapGcpBillingAccountDetailToModel maps a GetGcpBillingAccount API response onto
 // the ps4c_gcp_billing_account data source model.
 func mapGcpBillingAccountDetailToModel(ctx context.Context, apiResp *models.GcpBillingAccountDetail, data *ps4cGcpBillingAccountDataSourceModel) diag.Diagnostics {
-	var diags diag.Diagnostics
-
-	data.BillingAccountId = types.StringValue(apiResp.BillingAccountId)
-	data.DisplayName = types.StringPointerValue(nullableToPointer(apiResp.DisplayName))
-	data.Currency = types.StringPointerValue(nullableToPointer(apiResp.Currency))
-	data.CudExportHealthy = types.BoolPointerValue(nullableToPointer(apiResp.CudExportHealthy))
-
-	if syncTime := nullableToPointer(apiResp.CommitmentsSyncTime); syncTime != nil {
-		data.CommitmentsSyncTime = types.StringValue(syncTime.UTC().Format(time.RFC3339Nano))
-	} else {
-		data.CommitmentsSyncTime = types.StringNull()
-	}
-
-	onboardingStatus, d := mapGcpAccountOnboardingStatus(ctx, apiResp.OnboardingStatus)
-	diags.Append(d...)
-	data.OnboardingStatus = onboardingStatus
-
-	stats30d, d := mapGcpAccountStats30d(ctx, apiResp.Stats30d)
-	diags.Append(d...)
-	data.Stats30d = stats30d
-
-	savingsTotals, d := mapGcpAccountSavingsTotals(ctx, apiResp.SavingsTotals)
-	diags.Append(d...)
-	data.SavingsTotals = savingsTotals
-
+	diags := mapGcpBillingAccountSummary(ctx, &models.GcpBillingAccount{
+		BillingAccountId:    apiResp.BillingAccountId,
+		CommitmentsSyncTime: apiResp.CommitmentsSyncTime,
+		CudExportHealthy:    apiResp.CudExportHealthy,
+		Currency:            apiResp.Currency,
+		DisplayName:         apiResp.DisplayName,
+		OnboardingStatus:    apiResp.OnboardingStatus,
+		SavingsTotals:       apiResp.SavingsTotals,
+		Stats30d:            apiResp.Stats30d,
+	}, &data.Ps4cGcpBillingAccountModel)
 	monthlyStats, d := mapGcpAccountMonthlyStats(ctx, apiResp.MonthlyStats)
 	diags.Append(d...)
 	data.MonthlyStats = monthlyStats
@@ -48,41 +35,6 @@ func mapGcpBillingAccountDetailToModel(ctx context.Context, apiResp *models.GcpB
 	data.DailyCoverage = dailyCoverage
 
 	return diags
-}
-
-func moneyAttrsAccount(amount, currency string) map[string]attr.Value {
-	return map[string]attr.Value{
-		"amount":   types.StringValue(amount),
-		"currency": types.StringValue(currency),
-	}
-}
-
-func buildGcpAccountMoneyValue[V attr.Value](m *models.Money, attrTypes map[string]attr.Type, newFn func(map[string]attr.Type, map[string]attr.Value) (V, diag.Diagnostics), newNullFn func() V) (V, diag.Diagnostics) {
-	if m == nil {
-		return newNullFn(), nil
-	}
-	return newFn(attrTypes, moneyAttrsAccount(m.Amount, m.Currency))
-}
-
-func buildGcpAccountObjectList[V attr.Value](elemType attr.Type, attrTypes map[string]attr.Type, n int, attrsAt func(i int) (map[string]attr.Value, diag.Diagnostics), newFn func(map[string]attr.Type, map[string]attr.Value) (V, diag.Diagnostics)) (types.List, diag.Diagnostics) {
-	var diags diag.Diagnostics
-
-	if n == 0 {
-		return types.ListValueMust(elemType, []attr.Value{}), diags
-	}
-
-	vals := make([]attr.Value, 0, n)
-	for i := range n {
-		a, d := attrsAt(i)
-		diags.Append(d...)
-		v, d := newFn(attrTypes, a)
-		diags.Append(d...)
-		vals = append(vals, v)
-	}
-
-	list, d := types.ListValue(elemType, vals)
-	diags.Append(d...)
-	return list, diags
 }
 
 // --- onboarding_status ---
@@ -96,7 +48,7 @@ func mapGcpAccountOnboardingStatus(ctx context.Context, status *[]models.GcpOnbo
 	elemType := datasource_ps4c_gcp_billing_account.OnboardingStatusValue{}.Type(ctx)
 	attrTypes := datasource_ps4c_gcp_billing_account.OnboardingStatusValue{}.AttributeTypes(ctx)
 
-	return buildGcpAccountObjectList(elemType, attrTypes, len(entries),
+	return buildObjectList(elemType, attrTypes, len(entries),
 		func(i int) (map[string]attr.Value, diag.Diagnostics) {
 			startedAt := types.StringNull()
 			if t := nullableToPointer(entries[i].OnboardingStartedAt); t != nil {
@@ -124,12 +76,12 @@ func mapGcpAccountStats30d(ctx context.Context, stats *[]models.GcpStats30dBySer
 	elemType := datasource_ps4c_gcp_billing_account.Stats30dValue{}.Type(ctx)
 	attrTypes := datasource_ps4c_gcp_billing_account.Stats30dValue{}.AttributeTypes(ctx)
 
-	return buildGcpAccountObjectList(elemType, attrTypes, len(entries),
+	return buildObjectList(elemType, attrTypes, len(entries),
 		func(i int) (map[string]attr.Value, diag.Diagnostics) {
 			var diags diag.Diagnostics
 			entry := entries[i]
 
-			savings, d := buildGcpAccountMoneyValue(entry.Savings,
+			savings, d := buildMoneyValue(entry.Savings,
 				datasource_ps4c_gcp_billing_account.SavingsValue{}.AttributeTypes(ctx),
 				datasource_ps4c_gcp_billing_account.NewSavingsValue,
 				datasource_ps4c_gcp_billing_account.NewSavingsValueNull,
@@ -157,19 +109,19 @@ func mapGcpAccountSavingsTotals(ctx context.Context, totals *[]models.GcpSavings
 	elemType := datasource_ps4c_gcp_billing_account.SavingsTotalsValue{}.Type(ctx)
 	attrTypes := datasource_ps4c_gcp_billing_account.SavingsTotalsValue{}.AttributeTypes(ctx)
 
-	return buildGcpAccountObjectList(elemType, attrTypes, len(entries),
+	return buildObjectList(elemType, attrTypes, len(entries),
 		func(i int) (map[string]attr.Value, diag.Diagnostics) {
 			var diags diag.Diagnostics
 			entry := entries[i]
 
-			lifetime, d := buildGcpAccountMoneyValue(&entry.Lifetime,
+			lifetime, d := buildMoneyValue(&entry.Lifetime,
 				datasource_ps4c_gcp_billing_account.LifetimeValue{}.AttributeTypes(ctx),
 				datasource_ps4c_gcp_billing_account.NewLifetimeValue,
 				datasource_ps4c_gcp_billing_account.NewLifetimeValueNull,
 			)
 			diags.Append(d...)
 
-			ytd, d := buildGcpAccountMoneyValue(&entry.Ytd,
+			ytd, d := buildMoneyValue(&entry.Ytd,
 				datasource_ps4c_gcp_billing_account.YtdValue{}.AttributeTypes(ctx),
 				datasource_ps4c_gcp_billing_account.NewYtdValue,
 				datasource_ps4c_gcp_billing_account.NewYtdValueNull,
@@ -197,12 +149,12 @@ func mapGcpAccountMonthlyStats(ctx context.Context, stats *[]models.GcpMonthlySt
 	elemType := datasource_ps4c_gcp_billing_account.MonthlyStatsValue{}.Type(ctx)
 	attrTypes := datasource_ps4c_gcp_billing_account.MonthlyStatsValue{}.AttributeTypes(ctx)
 
-	return buildGcpAccountObjectList(elemType, attrTypes, len(entries),
+	return buildObjectList(elemType, attrTypes, len(entries),
 		func(i int) (map[string]attr.Value, diag.Diagnostics) {
 			var diags diag.Diagnostics
 			entry := entries[i]
 
-			months, d := buildGcpAccountObjectList(
+			months, d := buildObjectList(
 				datasource_ps4c_gcp_billing_account.MonthsValue{}.Type(ctx),
 				datasource_ps4c_gcp_billing_account.MonthsValue{}.AttributeTypes(ctx),
 				len(entry.Months),
@@ -225,14 +177,14 @@ func mapGcpAccountMonthlyStats(ctx context.Context, stats *[]models.GcpMonthlySt
 func gcpAccountMonthlyStatsEntryAttrs(ctx context.Context, e models.GcpMonthlyStatsEntry) (map[string]attr.Value, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
-	costWithSavings, d := buildGcpAccountMoneyValue(&e.CostWithSavings,
+	costWithSavings, d := buildMoneyValue(&e.CostWithSavings,
 		datasource_ps4c_gcp_billing_account.CostWithSavingsValue{}.AttributeTypes(ctx),
 		datasource_ps4c_gcp_billing_account.NewCostWithSavingsValue,
 		datasource_ps4c_gcp_billing_account.NewCostWithSavingsValueNull,
 	)
 	diags.Append(d...)
 
-	onDemandCost, d := buildGcpAccountMoneyValue(&e.OnDemandCost,
+	onDemandCost, d := buildMoneyValue(&e.OnDemandCost,
 		datasource_ps4c_gcp_billing_account.OnDemandCostValue{}.AttributeTypes(ctx),
 		datasource_ps4c_gcp_billing_account.NewOnDemandCostValue,
 		datasource_ps4c_gcp_billing_account.NewOnDemandCostValueNull,
@@ -258,12 +210,12 @@ func mapGcpAccountDailyCoverage(ctx context.Context, coverage *[]models.GcpDaily
 	elemType := datasource_ps4c_gcp_billing_account.DailyCoverageValue{}.Type(ctx)
 	attrTypes := datasource_ps4c_gcp_billing_account.DailyCoverageValue{}.AttributeTypes(ctx)
 
-	return buildGcpAccountObjectList(elemType, attrTypes, len(entries),
+	return buildObjectList(elemType, attrTypes, len(entries),
 		func(i int) (map[string]attr.Value, diag.Diagnostics) {
 			var diags diag.Diagnostics
 			entry := entries[i]
 
-			days, d := buildGcpAccountObjectList(
+			days, d := buildObjectList(
 				datasource_ps4c_gcp_billing_account.DaysValue{}.Type(ctx),
 				datasource_ps4c_gcp_billing_account.DaysValue{}.AttributeTypes(ctx),
 				len(entry.Days),
@@ -286,91 +238,91 @@ func mapGcpAccountDailyCoverage(ctx context.Context, coverage *[]models.GcpDaily
 func gcpAccountDailyCoverageEntryAttrs(ctx context.Context, e models.GcpDailyCoverageEntry) (map[string]attr.Value, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
-	alloyDb, d := buildGcpAccountMoneyValue(e.AlloyDb,
+	alloyDb, d := buildMoneyValue(e.AlloyDb,
 		datasource_ps4c_gcp_billing_account.AlloyDbValue{}.AttributeTypes(ctx),
 		datasource_ps4c_gcp_billing_account.NewAlloyDbValue,
 		datasource_ps4c_gcp_billing_account.NewAlloyDbValueNull,
 	)
 	diags.Append(d...)
 
-	backupForOracle, d := buildGcpAccountMoneyValue(e.BackupForOracle,
+	backupForOracle, d := buildMoneyValue(e.BackupForOracle,
 		datasource_ps4c_gcp_billing_account.BackupForOracleValue{}.AttributeTypes(ctx),
 		datasource_ps4c_gcp_billing_account.NewBackupForOracleValue,
 		datasource_ps4c_gcp_billing_account.NewBackupForOracleValueNull,
 	)
 	diags.Append(d...)
 
-	bigQuery, d := buildGcpAccountMoneyValue(e.BigQuery,
+	bigQuery, d := buildMoneyValue(e.BigQuery,
 		datasource_ps4c_gcp_billing_account.BigQueryValue{}.AttributeTypes(ctx),
 		datasource_ps4c_gcp_billing_account.NewBigQueryValue,
 		datasource_ps4c_gcp_billing_account.NewBigQueryValueNull,
 	)
 	diags.Append(d...)
 
-	bigtable, d := buildGcpAccountMoneyValue(e.Bigtable,
+	bigtable, d := buildMoneyValue(e.Bigtable,
 		datasource_ps4c_gcp_billing_account.BigtableValue{}.AttributeTypes(ctx),
 		datasource_ps4c_gcp_billing_account.NewBigtableValue,
 		datasource_ps4c_gcp_billing_account.NewBigtableValueNull,
 	)
 	diags.Append(d...)
 
-	cloudFirestore, d := buildGcpAccountMoneyValue(e.CloudFirestore,
+	cloudFirestore, d := buildMoneyValue(e.CloudFirestore,
 		datasource_ps4c_gcp_billing_account.CloudFirestoreValue{}.AttributeTypes(ctx),
 		datasource_ps4c_gcp_billing_account.NewCloudFirestoreValue,
 		datasource_ps4c_gcp_billing_account.NewCloudFirestoreValueNull,
 	)
 	diags.Append(d...)
 
-	cloudRun, d := buildGcpAccountMoneyValue(e.CloudRun,
+	cloudRun, d := buildMoneyValue(e.CloudRun,
 		datasource_ps4c_gcp_billing_account.CloudRunValue{}.AttributeTypes(ctx),
 		datasource_ps4c_gcp_billing_account.NewCloudRunValue,
 		datasource_ps4c_gcp_billing_account.NewCloudRunValueNull,
 	)
 	diags.Append(d...)
 
-	cloudSpanner, d := buildGcpAccountMoneyValue(e.CloudSpanner,
+	cloudSpanner, d := buildMoneyValue(e.CloudSpanner,
 		datasource_ps4c_gcp_billing_account.CloudSpannerValue{}.AttributeTypes(ctx),
 		datasource_ps4c_gcp_billing_account.NewCloudSpannerValue,
 		datasource_ps4c_gcp_billing_account.NewCloudSpannerValueNull,
 	)
 	diags.Append(d...)
 
-	cloudSql, d := buildGcpAccountMoneyValue(e.CloudSql,
+	cloudSql, d := buildMoneyValue(e.CloudSql,
 		datasource_ps4c_gcp_billing_account.CloudSqlValue{}.AttributeTypes(ctx),
 		datasource_ps4c_gcp_billing_account.NewCloudSqlValue,
 		datasource_ps4c_gcp_billing_account.NewCloudSqlValueNull,
 	)
 	diags.Append(d...)
 
-	computeFlexible, d := buildGcpAccountMoneyValue(e.ComputeFlexible,
+	computeFlexible, d := buildMoneyValue(e.ComputeFlexible,
 		datasource_ps4c_gcp_billing_account.ComputeFlexibleValue{}.AttributeTypes(ctx),
 		datasource_ps4c_gcp_billing_account.NewComputeFlexibleValue,
 		datasource_ps4c_gcp_billing_account.NewComputeFlexibleValueNull,
 	)
 	diags.Append(d...)
 
-	kafka, d := buildGcpAccountMoneyValue(e.Kafka,
+	kafka, d := buildMoneyValue(e.Kafka,
 		datasource_ps4c_gcp_billing_account.KafkaValue{}.AttributeTypes(ctx),
 		datasource_ps4c_gcp_billing_account.NewKafkaValue,
 		datasource_ps4c_gcp_billing_account.NewKafkaValueNull,
 	)
 	diags.Append(d...)
 
-	memorystoreForRedis, d := buildGcpAccountMoneyValue(e.MemorystoreForRedis,
+	memorystoreForRedis, d := buildMoneyValue(e.MemorystoreForRedis,
 		datasource_ps4c_gcp_billing_account.MemorystoreForRedisValue{}.AttributeTypes(ctx),
 		datasource_ps4c_gcp_billing_account.NewMemorystoreForRedisValue,
 		datasource_ps4c_gcp_billing_account.NewMemorystoreForRedisValueNull,
 	)
 	diags.Append(d...)
 
-	onDemand, d := buildGcpAccountMoneyValue(e.OnDemand,
+	onDemand, d := buildMoneyValue(e.OnDemand,
 		datasource_ps4c_gcp_billing_account.OnDemandValue{}.AttributeTypes(ctx),
 		datasource_ps4c_gcp_billing_account.NewOnDemandValue,
 		datasource_ps4c_gcp_billing_account.NewOnDemandValueNull,
 	)
 	diags.Append(d...)
 
-	resourceBased, d := buildGcpAccountMoneyValue(e.ResourceBased,
+	resourceBased, d := buildMoneyValue(e.ResourceBased,
 		datasource_ps4c_gcp_billing_account.ResourceBasedValue{}.AttributeTypes(ctx),
 		datasource_ps4c_gcp_billing_account.NewResourceBasedValue,
 		datasource_ps4c_gcp_billing_account.NewResourceBasedValueNull,
@@ -393,4 +345,46 @@ func gcpAccountDailyCoverageEntryAttrs(ctx context.Context, e models.GcpDailyCov
 		"on_demand":             onDemand,
 		"resource_based":        resourceBased,
 	}, diags
+}
+
+func mapGcpBillingAccountSummary(ctx context.Context, item *models.GcpBillingAccount, data *datasource_ps4c_gcp_billing_account.Ps4cGcpBillingAccountModel) diag.Diagnostics {
+	var diags diag.Diagnostics
+
+	data.BillingAccountId = types.StringValue(item.BillingAccountId)
+	data.DisplayName = types.StringPointerValue(nullableToPointer(item.DisplayName))
+	data.Currency = types.StringPointerValue(nullableToPointer(item.Currency))
+	data.CudExportHealthy = types.BoolPointerValue(nullableToPointer(item.CudExportHealthy))
+
+	data.CommitmentsSyncTime = nullableTimeToString(item.CommitmentsSyncTime)
+
+	onboardingStatus, d := mapGcpAccountOnboardingStatus(ctx, item.OnboardingStatus)
+	diags.Append(d...)
+	data.OnboardingStatus = onboardingStatus
+
+	stats30d, d := mapGcpAccountStats30d(ctx, item.Stats30d)
+	diags.Append(d...)
+	data.Stats30d = stats30d
+
+	savingsTotals, d := mapGcpAccountSavingsTotals(ctx, item.SavingsTotals)
+	diags.Append(d...)
+	data.SavingsTotals = savingsTotals
+
+	return diags
+}
+
+func mapGcpBillingAccountsToItemsList(ctx context.Context, items []models.GcpBillingAccount) (types.List, diag.Diagnostics) {
+	return convertGeneratedList(ctx, items, datasource_ps4c_gcp_billing_accounts.ItemsValue{}.Type(ctx),
+		schemaAttrTypes(datasource_ps4c_gcp_billing_account.Ps4cGcpBillingAccountDataSourceSchema(ctx).Attributes),
+		func(ctx context.Context, item *models.GcpBillingAccount, attrTypes map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
+			var data datasource_ps4c_gcp_billing_account.Ps4cGcpBillingAccountModel
+			diags := mapGcpBillingAccountSummary(ctx, item, &data)
+			if diags.HasError() {
+				return tftypes.Value{}, diags
+			}
+			data.MonthlyStats = types.ListNull(datasource_ps4c_gcp_billing_account.MonthlyStatsValue{}.Type(ctx))
+			data.DailyCoverage = types.ListNull(datasource_ps4c_gcp_billing_account.DailyCoverageValue{}.Type(ctx))
+			tv, d := generatedModelTerraformValueWithout(ctx, data, attrTypes, "daily_coverage", "monthly_stats")
+			diags.Append(d...)
+			return tv, diags
+		})
 }

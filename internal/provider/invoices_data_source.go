@@ -4,11 +4,10 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_invoice"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_invoices"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
-
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
@@ -124,65 +123,16 @@ func (d *invoicesDataSource) Read(ctx context.Context, req datasource.ReadReques
 	if !ok {
 		return
 	}
-	allInvoices := res.items
 	data.RowCount = res.rowCount
 	data.PageToken = res.pageToken
 	data.MaxResults = res.maxResults
 
-	// Map invoices list
-	if len(allInvoices) > 0 {
-		invoiceVals := make([]datasource_invoices.InvoicesValue, 0, len(allInvoices))
-		for _, inv := range allInvoices {
-			// Handle optional Currency enum
-			var currencyVal types.String
-			if inv.Currency != nil {
-				currencyVal = types.StringValue(string(*inv.Currency))
-			} else {
-				currencyVal = types.StringNull()
-			}
-
-			// Handle optional Platform enum
-			var platformVal types.String
-			if inv.Platform != nil {
-				platformVal = types.StringValue(string(*inv.Platform))
-			} else {
-				platformVal = types.StringNull()
-			}
-
-			// Handle optional Status enum
-			var statusVal types.String
-			if inv.Status != nil {
-				statusVal = types.StringValue(string(*inv.Status))
-			} else {
-				statusVal = types.StringNull()
-			}
-
-			invVal, diags := datasource_invoices.NewInvoicesValue(
-				datasource_invoices.InvoicesValue{}.AttributeTypes(ctx),
-				map[string]attr.Value{
-					"id":             types.StringPointerValue(inv.Id),
-					"balance_amount": float64DecimalPointer(inv.BalanceAmount),
-					"total_amount":   float64DecimalPointer(inv.TotalAmount),
-					"currency":       currencyVal,
-					"due_date":       types.Int64PointerValue(inv.DueDate),
-					"invoice_date":   types.Int64PointerValue(inv.InvoiceDate),
-					"platform":       platformVal,
-					"status":         statusVal,
-					"url":            types.StringPointerValue(inv.Url),
-				},
-			)
-			resp.Diagnostics.Append(diags...)
-			invoiceVals = append(invoiceVals, invVal)
-		}
-
-		invoiceList, diags := types.ListValueFrom(ctx, datasource_invoices.InvoicesValue{}.Type(ctx), invoiceVals)
-		resp.Diagnostics.Append(diags...)
-		data.Invoices = invoiceList
-	} else {
-		emptyList, diags := types.ListValueFrom(ctx, datasource_invoices.InvoicesValue{}.Type(ctx), []datasource_invoices.InvoicesValue{})
-		resp.Diagnostics.Append(diags...)
-		data.Invoices = emptyList
+	values, diags := convertGeneratedList(ctx, res.items, datasource_invoices.InvoicesValue{}.Type(ctx),
+		schemaAttrTypes(datasource_invoice.InvoiceDataSourceSchema(ctx).Attributes), invoiceItemTerraformValue)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
 	}
-
+	data.Invoices = values
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }

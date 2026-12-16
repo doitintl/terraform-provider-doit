@@ -2,45 +2,33 @@ package provider
 
 import (
 	"context"
-	"time"
 
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_ps4c_commitment_policies"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_ps4c_commitment_policy"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 // mapCommitmentPolicyDetailToModel maps a GetCommitmentPolicy API response onto
 // the ps4c_commitment_policy data source model.
 func mapCommitmentPolicyDetailToModel(ctx context.Context, apiResp *models.CommitmentPolicyDetail, data *ps4cCommitmentPolicyDataSourceModel) diag.Diagnostics {
-	var diags diag.Diagnostics
-
-	data.Id = types.StringValue(apiResp.Id)
-	data.PolicyId = types.StringValue(apiResp.Id)
-	data.Name = types.StringValue(apiResp.Name)
-	data.IsBuiltIn = types.BoolValue(apiResp.IsBuiltIn)
-	data.TargetCoverage = float64Decimal(apiResp.TargetCoverage)
-	data.LookbackDays = types.Int64Value(int64(apiResp.LookbackDays))
-	data.LadderStepPercent = float64Decimal(apiResp.LadderStepPercent)
-	data.BootstrapPercent = float64Decimal(apiResp.BootstrapPercent)
-
-	if createdTime := nullableToPointer(apiResp.CreatedTime); createdTime != nil {
-		data.CreatedTime = types.StringValue(createdTime.UTC().Format(time.RFC3339Nano))
-	} else {
-		data.CreatedTime = types.StringNull()
-	}
-
-	if updatedTime := nullableToPointer(apiResp.UpdatedTime); updatedTime != nil {
-		data.UpdatedTime = types.StringValue(updatedTime.UTC().Format(time.RFC3339Nano))
-	} else {
-		data.UpdatedTime = types.StringNull()
-	}
-
-	assignments, d := mapCommitmentPolicyAssignmentsToList(ctx, apiResp.Assignments)
-	diags.Append(d...)
+	mapCommitmentPolicySummary(&models.CommitmentPolicy{
+		BootstrapPercent:  apiResp.BootstrapPercent,
+		Id:                apiResp.Id,
+		IsBuiltIn:         apiResp.IsBuiltIn,
+		LadderStepPercent: apiResp.LadderStepPercent,
+		LookbackDays:      apiResp.LookbackDays,
+		Name:              apiResp.Name,
+		TargetCoverage:    apiResp.TargetCoverage,
+	}, &data.Ps4cCommitmentPolicyModel)
+	data.PolicyId = data.Id
+	data.CreatedTime = nullableTimeToString(apiResp.CreatedTime)
+	data.UpdatedTime = nullableTimeToString(apiResp.UpdatedTime)
+	assignments, diags := mapCommitmentPolicyAssignmentsToList(ctx, apiResp.Assignments)
 	data.Assignments = assignments
-
 	return diags
 }
 
@@ -78,4 +66,25 @@ func mapCommitmentPolicyAssignmentsToList(ctx context.Context, assignments []mod
 	list, d := types.ListValue(elemType, vals)
 	diags.Append(d...)
 	return list, diags
+}
+
+func mapCommitmentPolicySummary(item *models.CommitmentPolicy, data *datasource_ps4c_commitment_policy.Ps4cCommitmentPolicyModel) {
+	data.Id = types.StringValue(item.Id)
+	data.Name = types.StringValue(item.Name)
+	data.IsBuiltIn = types.BoolValue(item.IsBuiltIn)
+	data.TargetCoverage = float64Decimal(item.TargetCoverage)
+	data.LookbackDays = types.Int64Value(int64(item.LookbackDays))
+	data.LadderStepPercent = float64Decimal(item.LadderStepPercent)
+	data.BootstrapPercent = float64Decimal(item.BootstrapPercent)
+}
+
+func mapCommitmentPoliciesToItemsList(ctx context.Context, items []models.CommitmentPolicy) (types.List, diag.Diagnostics) {
+	return convertGeneratedList(ctx, items, datasource_ps4c_commitment_policies.ItemsValue{}.Type(ctx),
+		schemaAttrTypes(datasource_ps4c_commitment_policy.Ps4cCommitmentPolicyDataSourceSchema(ctx).Attributes),
+		func(ctx context.Context, item *models.CommitmentPolicy, attrTypes map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
+			var data datasource_ps4c_commitment_policy.Ps4cCommitmentPolicyModel
+			mapCommitmentPolicySummary(item, &data)
+			data.Assignments = types.ListNull(datasource_ps4c_commitment_policy.AssignmentsValue{}.Type(ctx))
+			return generatedModelTerraformValueWithout(ctx, data, attrTypes, "assignments", "created_time", "policy_id", "updated_time")
+		})
 }

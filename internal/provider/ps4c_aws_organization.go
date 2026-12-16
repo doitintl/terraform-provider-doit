@@ -5,42 +5,26 @@ import (
 	"time"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_ps4c_aws_organization"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_ps4c_aws_organizations"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 // mapAwsOrganizationDetailToModel maps a GetAwsOrganization API response onto
 // the ps4c_aws_organization data source model.
 func mapAwsOrganizationDetailToModel(ctx context.Context, apiResp *models.AwsOrganizationDetail, data *ps4cAwsOrganizationDataSourceModel) diag.Diagnostics {
-	var diags diag.Diagnostics
-
-	data.ManagementAccountId = types.StringValue(apiResp.ManagementAccountId)
-	data.DisplayName = types.StringPointerValue(nullableToPointer(apiResp.DisplayName))
-
-	if syncTime := nullableToPointer(apiResp.SavingsPlansSyncTime); syncTime != nil {
-		data.SavingsPlansSyncTime = types.StringValue(syncTime.UTC().Format(time.RFC3339Nano))
-	} else {
-		data.SavingsPlansSyncTime = types.StringNull()
-	}
-
-	onboardingStatus, d := mapOrgOnboardingStatus(ctx, apiResp.OnboardingStatus)
-	diags.Append(d...)
-	data.OnboardingStatus = onboardingStatus
-
-	stats30d, d := mapOrgStats30d(ctx, apiResp.Stats30d)
-	diags.Append(d...)
-	data.Stats30d = stats30d
-
-	savingsTotals, d := mapOrgSavingsTotals(ctx, apiResp.SavingsTotals)
-	diags.Append(d...)
-	data.SavingsTotals = savingsTotals
-
-	monthlyPotentialSavings, d := mapOrgMonthlyPotentialSavings(ctx, apiResp.MonthlyPotentialSavings)
-	diags.Append(d...)
-	data.MonthlyPotentialSavings = monthlyPotentialSavings
-
+	diags := mapAwsOrganizationSummary(ctx, &models.AwsOrganization{
+		DisplayName:             apiResp.DisplayName,
+		ManagementAccountId:     apiResp.ManagementAccountId,
+		MonthlyPotentialSavings: apiResp.MonthlyPotentialSavings,
+		OnboardingStatus:        apiResp.OnboardingStatus,
+		SavingsPlansSyncTime:    apiResp.SavingsPlansSyncTime,
+		SavingsTotals:           apiResp.SavingsTotals,
+		Stats30d:                apiResp.Stats30d,
+	}, &data.Ps4cAwsOrganizationModel)
 	monthlyStats, d := mapOrgMonthlyStats(ctx, apiResp.MonthlyStats)
 	diags.Append(d...)
 	data.MonthlyStats = monthlyStats
@@ -50,18 +34,6 @@ func mapAwsOrganizationDetailToModel(ctx context.Context, apiResp *models.AwsOrg
 	data.DailyCoverage = dailyCoverage
 
 	return diags
-}
-
-// buildMoneyValue constructs a Money-shaped nested object using the given
-// package-generated constructor, or its null variant when m is nil. Each
-// nesting path in this schema generates its own distinct Go type for what is
-// conceptually the same {amount, currency} shape, so the constructors must be
-// supplied per call site.
-func buildMoneyValue[V attr.Value](m *models.Money, attrTypes map[string]attr.Type, newFn func(map[string]attr.Type, map[string]attr.Value) (V, diag.Diagnostics), newNullFn func() V) (V, diag.Diagnostics) {
-	if m == nil {
-		return newNullFn(), nil
-	}
-	return newFn(attrTypes, moneyAttrs(m.Amount, m.Currency))
 }
 
 // --- onboarding_status ---
@@ -469,4 +441,46 @@ func mapOrgDailyCoverage(ctx context.Context, dc *models.AwsOrganizationDetailAl
 	)
 	diags.Append(d...)
 	return val, diags
+}
+
+func mapAwsOrganizationSummary(ctx context.Context, item *models.AwsOrganization, data *datasource_ps4c_aws_organization.Ps4cAwsOrganizationModel) diag.Diagnostics {
+	var diags diag.Diagnostics
+
+	data.ManagementAccountId = types.StringValue(item.ManagementAccountId)
+	data.DisplayName = types.StringPointerValue(nullableToPointer(item.DisplayName))
+
+	data.SavingsPlansSyncTime = nullableTimeToString(item.SavingsPlansSyncTime)
+
+	onboardingStatus, d := mapOrgOnboardingStatus(ctx, item.OnboardingStatus)
+	diags.Append(d...)
+	data.OnboardingStatus = onboardingStatus
+
+	stats30d, d := mapOrgStats30d(ctx, item.Stats30d)
+	diags.Append(d...)
+	data.Stats30d = stats30d
+
+	savingsTotals, d := mapOrgSavingsTotals(ctx, item.SavingsTotals)
+	diags.Append(d...)
+	data.SavingsTotals = savingsTotals
+
+	monthlyPotentialSavings, d := mapOrgMonthlyPotentialSavings(ctx, item.MonthlyPotentialSavings)
+	diags.Append(d...)
+	data.MonthlyPotentialSavings = monthlyPotentialSavings
+
+	return diags
+}
+
+func mapAwsOrganizationsToItemsList(ctx context.Context, items []models.AwsOrganization) (types.List, diag.Diagnostics) {
+	return convertGeneratedList(ctx, items, datasource_ps4c_aws_organizations.ItemsValue{}.Type(ctx),
+		schemaAttrTypes(datasource_ps4c_aws_organization.Ps4cAwsOrganizationDataSourceSchema(ctx).Attributes),
+		func(ctx context.Context, item *models.AwsOrganization, attrTypes map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
+			var data datasource_ps4c_aws_organization.Ps4cAwsOrganizationModel
+			diags := mapAwsOrganizationSummary(ctx, item, &data)
+			if diags.HasError() {
+				return tftypes.Value{}, diags
+			}
+			tv, d := generatedModelTerraformValueWithout(ctx, data, attrTypes, "daily_coverage", "discount_view", "monthly_stats")
+			diags.Append(d...)
+			return tv, diags
+		})
 }

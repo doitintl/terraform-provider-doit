@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -142,4 +143,22 @@ func buildObjectList[V attr.Value](elemType attr.Type, attrTypes map[string]attr
 	list, d := types.ListValue(elemType, vals)
 	diags.Append(d...)
 	return list, diags
+}
+
+// mapEnumPointerValue converts a typed enum pointer to types.String.
+// Works for any ~string enum type.
+func mapEnumPointerValue[T ~string](v *T) types.String {
+	if v != nil {
+		return types.StringValue(string(*v))
+	}
+	return types.StringNull()
+}
+
+// buildMoneyValue constructs a nested Money object with its generated
+// constructor, preserving a missing Money as a null object.
+func buildMoneyValue[V attr.Value](m *models.Money, attrTypes map[string]attr.Type, newFn func(map[string]attr.Type, map[string]attr.Value) (V, diag.Diagnostics), newNullFn func() V) (V, diag.Diagnostics) {
+	if m == nil {
+		return newNullFn(), nil
+	}
+	return newFn(attrTypes, moneyAttrs(m.Amount, m.Currency))
 }

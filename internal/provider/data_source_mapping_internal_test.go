@@ -41,8 +41,12 @@ func (f mappingFixture) check(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !state.Raw.Equal(want) {
-		t.Errorf("state differs from expected mapping: %s\nwant %s", state.Raw, want)
+	diffs, err := state.Raw.Diff(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, diff := range diffs {
+		t.Errorf("state differs from expected mapping: %s", diff)
 	}
 	if n := len(server.calls()); n != 1 {
 		t.Errorf("got %d requests, want 1", n)
@@ -171,5 +175,170 @@ func TestLabelResourceTimestamp(t *testing.T) {
 	mapLabelToModel(&models.LabelListItem{CreateTime: &created}, &state)
 	if got := state.CreateTime.ValueString(); got != "2026-07-05T12:15:01.123456789+02:00" {
 		t.Errorf("resource create_time lost precision or offset: %q", got)
+	}
+}
+
+func TestPairedDataSourceMapping(t *testing.T) {
+	t.Parallel()
+
+	// Share the common JSON fields across each pair. Keep the expected state
+	// independent of the API representation and the production mappers.
+	const (
+		commitment = `
+			"name":"annual","currency":"USD","cloudProvider":"aws","createTime":101,"updateTime":202,
+			"startDate":"2026-07-05T12:15:01.123+02:00","endDate":"2027-07-05T10:15:01Z",
+			"totalCommitmentValue":100.1,"totalCurrentAttainment":40.2,"totalForecastValue":90.3,"totalMarketplaceSpend":20.4,
+			"periods":[{"cashAttainment":0.1,"commitmentValue":10.2,"forecastValue":9.3,
+				"marketplaceLimitAmount":4.4,"marketplaceLimitPercentage":5.5,"marketplaceSpend":3.6,
+				"rolloverFromPrevPeriod":0.7,"shortfallRollover":0.8,
+				"startDate":"2026-07-06T00:00:00Z","endDate":"2026-08-06T00:00:00Z"}]`
+		commitmentState = `
+			"name":"annual","currency":"USD","cloud_provider":"aws","create_time":101,"update_time":202,
+			"start_date":"2026-07-05T10:15:01.123Z","end_date":"2027-07-05T10:15:01Z",
+			"total_commitment_value":100.1,"total_current_attainment":40.2,"total_forecast_value":90.3,"total_marketplace_spend":20.4,
+			"periods":[{"cash_attainment":0.1,"commitment_value":10.2,"forecast_value":9.3,
+				"marketplace_limit_amount":4.4,"marketplace_limit_percentage":5.5,"marketplace_spend":3.6,
+				"rollover_from_prev_period":0.7,"shortfall_rollover":0.8,
+				"start_date":"2026-07-06T00:00:00Z","end_date":"2026-08-06T00:00:00Z"}]`
+
+		anomaly = `
+			"acknowledged":true,"acknowledgedAt":"2026-07-06T14:00:00.123+02:00","acknowledgedBy":"owner@example.com",
+			"actualCost":12.3,"expectedMaxCost":8.2,"costOfAnomaly":4.1,"allocations":[{"id":"1","name":"n"}],
+			"attribution":"team","billingAccount":"billing","deactivationReason":"expired","endTime":202,
+			"entityLabel":"Project","entityName":"sample","monitorLevel":"service","platform":"gcp",
+			"providerDisplayName":"Google Cloud","scope":"prod","serviceName":"compute","severityLevel":"warning",
+			"startTime":101,"status":"inactive","timeFrame":"daily","linkedAnomalies":["b"],
+			"initialNotifications":[{"channel":"slack","timestamp":"2026-07-05T09:00:00Z"}],
+			"notifications":[{"channel":"email","timestamp":"2026-07-05T12:15:01.123+02:00"}],
+			"resourceData":[{"cost":3.2,"operation":"run","resourceId":"vm","skuDescription":"cpu",
+				"labels":[{"cost":1.4,"key":"k","value":"v"}]}],"top3SKUs":[{"name":"abc","cost":2.5}]`
+		anomalyState = `
+			"acknowledged":true,"acknowledged_at":"2026-07-06T12:00:00.123Z","acknowledged_by":"owner@example.com",
+			"actual_cost":12.3,"expected_max_cost":8.2,"cost_of_anomaly":4.1,"allocations":[{"id":"1","name":"n"}],
+			"attribution":"team","billing_account":"billing","deactivation_reason":"expired","end_time":202,
+			"entity_label":"Project","entity_name":"sample","monitor_level":"service","platform":"gcp",
+			"provider_display_name":"Google Cloud","scope":"prod","service_name":"compute","severity_level":"warning",
+			"start_time":101,"status":"inactive","time_frame":"daily","linked_anomalies":["b"],
+			"initial_notifications":[{"channel":"slack","timestamp":"2026-07-05T09:00:00Z"}],
+			"notifications":[{"channel":"email","timestamp":"2026-07-05T10:15:01.123Z"}],
+			"resource_data":[{"cost":3.2,"operation":"run","resource_id":"vm","sku_description":"cpu",
+				"labels":[{"cost":1.4,"key":"k","value":"v"}]}],"top3skus":[{"name":"abc","cost":2.5}]`
+
+		policy         = `"id":"a","name":"policy","targetCoverage":0.3,"lookbackDays":30,"ladderStepPercent":5.1,"bootstrapPercent":10.2,"isBuiltIn":true`
+		policyState    = `"id":"a","name":"policy","target_coverage":0.3,"lookback_days":30,"ladder_step_percent":5.1,"bootstrap_percent":10.2,"is_built_in":true`
+		recommendation = `{"service":"compute","currentCommitment":0.1,"estimatedAverageCoverage":0.2,
+			"potentialAdditionalSavings":3.4,"policy":"balanced","recommendedCommitment":5.6}`
+		recommendationState = `{"service":"compute","current_commitment":0.1,"estimated_average_coverage":0.2,
+			"potential_additional_savings":3.4,"policy":"balanced","recommended_commitment":5.6}`
+
+		invoice = `"id":"a","balanceAmount":0.3,"totalAmount":7.5,"currency":"USD","dueDate":202,"invoiceDate":101,
+			"platform":"aws","status":"paid","url":"https://example.com/invoice"`
+		invoiceState = `"id":"a","balance_amount":0.3,"total_amount":7.5,"currency":"USD","due_date":202,"invoice_date":101,
+			"platform":"aws","status":"paid","url":"https://example.com/invoice"`
+		ticket = `"id":2,"createTime":101,"updateTime":202,"is_public":true,"platform":"aws","product":"EC2",
+			"requester":"a@example.com","severity":"high","status":"open","subject":"Question","tags":["z","a"],"urlUI":"https://example.com/ticket"`
+		ticketState = `"id":2,"create_time":101,"update_time":202,"is_public":true,"platform":"aws","product":"EC2",
+			"requester":"a@example.com","severity":"high","status":"open","subject":"Question","tags":["z","a"],"url_ui":"https://example.com/ticket"`
+		incident      = `"id":"a","createTime":101,"product":"EC2","platform":"aws","title":"down","status":"open"`
+		incidentState = `"id":"a","create_time":101,"product":"EC2","platform":"aws","title":"down","status":"open"`
+	)
+
+	for name, fixture := range map[string]mappingFixture{
+		"Commitment": {NewCommitmentDataSource, `{"id":"a"}`,
+			`{"id":"b",` + commitment + `}`,
+			`{"id":"a",` + commitmentState + `}`},
+		"Commitments": {NewCommitmentsDataSource, `{}`,
+			`{"commitments":[{"id":"b",` + commitment + `},{}]}`,
+			`{"commitments":[{"id":"b",` + commitmentState + `},{"periods":[]}],"row_count":2}`},
+		"Anomaly": {NewAnomalyDataSource, `{"id":"a"}`,
+			`{` + anomaly + `,"customerFeedback":{"reviewStatus":"RESOLVED","resolution":"NOT_ANOMALY",
+				"resolutionNote":{"reason":"EXPECTED_COST_SPIKE"},"updatedAt":"2026-07-07T11:00:00+02:00","updatedBy":"admin@example.com"}}`,
+			`{"id":"a",` + anomalyState + `,"customer_feedback":{"review_status":"RESOLVED","resolution":"NOT_ANOMALY",
+				"resolution_note":{"reason":"EXPECTED_COST_SPIKE"},"updated_at":"2026-07-07T09:00:00Z","updated_by":"admin@example.com"}}`},
+		"Anomalies": {NewAnomaliesDataSource, `{}`,
+			`{"anomalies":[{"id":"api-id",` + anomaly + `}],"totalCount":4,"truncated":true}`,
+			`{"anomalies":[{"id":"api-id",` + anomalyState + `}],
+				"anomaly_summary":{"count_by_severity":{"critical":0,"information":0,"warning":0},"total_cost_of_anomaly":0},
+				"row_count":1,"total_count":4,"total_count_exact":false,"truncated":false}`},
+		"Ps4cAwsOrganization": {NewPs4cAwsOrganizationDataSource, `{"management_account_id":"a"}`,
+			`{"managementAccountId":"a","savingsPlansSyncTime":"2026-07-05T12:15:01.123+02:00","onboardingStatus":{"compute":{"status":"pending"}}}`,
+			`{"management_account_id":"a","savings_plans_sync_time":"2026-07-05T10:15:01.123Z","onboarding_status":{"compute":{"status":"pending"}}}`},
+		"Ps4cAwsOrganizations": {NewPs4cAwsOrganizationsDataSource, `{}`,
+			`{"items":[{"managementAccountId":"a","savingsPlansSyncTime":"2026-07-05T12:15:01.123+02:00","onboardingStatus":{"compute":{"status":"pending"}}}]}`,
+			`{"items":[{"management_account_id":"a","savings_plans_sync_time":"2026-07-05T10:15:01.123Z","onboarding_status":{"compute":{"status":"pending"}}}],"row_count":1}`},
+		"Ps4cGcpBillingAccount": {NewPs4cGcpBillingAccountDataSource, `{"billing_account_id":"a"}`,
+			`{"billingAccountId":"a","commitmentsSyncTime":"2026-07-05T14:15:01.456+02:00","cudExportHealthy":false}`,
+			`{"billing_account_id":"a","commitments_sync_time":"2026-07-05T12:15:01.456Z","cud_export_healthy":false,"onboarding_status":[],"stats30d":[],"savings_totals":[],"daily_coverage":[],"monthly_stats":[]}`},
+		"Ps4cGcpBillingAccounts": {NewPs4cGcpBillingAccountsDataSource, `{}`,
+			`{"items":[{"billingAccountId":"a","commitmentsSyncTime":"2026-07-05T14:15:01.456+02:00","cudExportHealthy":false}]}`,
+			`{"items":[{"billing_account_id":"a","commitments_sync_time":"2026-07-05T12:15:01.456Z","cud_export_healthy":false,"onboarding_status":[],"stats30d":[],"savings_totals":[]}],"row_count":1}`},
+		"Ps4cCommitmentPolicy": {NewPs4cCommitmentPolicyDataSource, `{"policy_id":"a"}`,
+			`{` + policy + `}`,
+			`{` + policyState + `,"policy_id":"a","assignments":[]}`},
+		"Ps4cCommitmentPolicies": {NewPs4cCommitmentPoliciesDataSource, `{}`,
+			`{"items":[{` + policy + `}],"rowCount":1}`,
+			`{"items":[{` + policyState + `}],"row_count":1}`},
+		"Ps4cGcpRecommendation": {NewPs4cGcpRecommendationDataSource, `{"billing_account_id":"a","gcp_service":"compute"}`,
+			`{"recommendation":` + recommendation + `}`,
+			`{"billing_account_id":"a","gcp_service":"compute","region":"global","granularity":"day",
+				"eligible_usage":[],"recommendation":` + recommendationState + `}`},
+		"Ps4cGcpRecommendations": {NewPs4cGcpRecommendationsDataSource, `{"billing_account_id":"a","gcp_service":"compute"}`,
+			`{"items":[` + recommendation + `]}`,
+			`{"billing_account_id":"a","gcp_service":"compute","items":[` + recommendationState + `],"row_count":1}`},
+		"Invoice": {NewInvoiceDataSource, `{"id":"a"}`,
+			`{` + invoice + `,"lineItems":[{"currency":"EUR","description":"Compute","details":"two cores","price":0.1,"qty":2.5,"type":"usage"}]}`,
+			`{` + invoiceState + `,"line_items":[{"currency":"EUR","description":"Compute","details":"two cores","price":0.1,"qty":2.5,"type":"usage"}]}`},
+		"InvoiceWithoutLineItems": {NewInvoiceDataSource, `{"id":"a"}`,
+			`{"id":"a"}`,
+			`{"id":"a","line_items":[]}`},
+		"Invoices": {NewInvoicesDataSource, `{}`,
+			`{"invoices":[{` + invoice + `}]}`,
+			`{"invoices":[{` + invoiceState + `}],"row_count":1}`},
+		"SupportRequest": {NewSupportRequestDataSource, `{"ticket_id":1}`,
+			`{` + ticket + `,"description":"Issue","platform_info":"account"}`,
+			`{"ticket_id":1,` + ticketState + `,"description":"Issue","platform_info":"account"}`},
+		"SupportRequestWithoutTags": {NewSupportRequestDataSource, `{"ticket_id":1}`,
+			`{"id":2}`,
+			`{"ticket_id":1,"id":2,"tags":[]}`},
+		"SupportRequests": {NewSupportRequestsDataSource, `{}`,
+			`{"tickets":[{` + ticket + `},{"id":3}]}`,
+			`{"tickets":[{` + ticketState + `},{"id":3,"tags":[]}],"row_count":2}`},
+		"CloudIncident": {NewCloudIncidentDataSource, `{"id":"a"}`,
+			`{` + incident + `,"summary":"Outage","description":"Region offline","symptoms":"Timeouts","workaround":"Fail over"}`,
+			`{` + incidentState + `,"summary":"Outage","description":"Region offline","symptoms":"Timeouts","workaround":"Fail over"}`},
+		"CloudIncidents": {NewCloudIncidentsDataSource, `{}`,
+			`{"incidents":[{` + incident + `},{"id":"b"}],"pageToken":"next"}`,
+			`{"incidents":[{` + incidentState + `},{"id":"b"}],"page_token":"next","row_count":2}`},
+		"Widget": {NewWidgetDataSource, `{"widget_id":"q"}`,
+			`{
+				"id":"a","alias":"w","type":"metric","kind":"cost","generateTime":"2026-07-05T12:15:01.123+02:00",
+				"result":{
+					"monetaryMetric":{
+						"value":{"amount":"1.2","currency":"EUR"},
+						"period":{"startTime":"2026-07-05T12:15:01.123+02:00","endTime":"2026-07-05T12:15:01.123+02:00"}
+					}
+				}
+			}`,
+			`{
+				"id":"a","alias":"w","type":"metric","kind":"cost","widget_id":"q",
+				"generate_time":"2026-07-05T10:15:01.123Z",
+				"result":{
+					"monetary_metric":{
+						"value":{"amount":"1.2","currency":"EUR"},
+						"period":{"start_time":"2026-07-05T10:15:01.123Z","end_time":"2026-07-05T10:15:01.123Z"}
+					}
+				}
+			}`},
+		"Widgets": {NewWidgetsDataSource, `{}`,
+			`{"items":[{"id":"a","alias":"w","type":"metric","kind":"cost","name":"Spend","description":"Monthly costs"}],"rowCount":1}`,
+			`{"items":[{"id":"a","alias":"w","type":"metric","kind":"cost","name":"Spend","description":"Monthly costs"}],"row_count":1}`},
+		"CloudDiagramsSnapshot": {NewCloudDiagramsSnapshotDataSource, `{"id":"a","snapshot_id":"s"}`,
+			`{"_id":"api-id","createdAt":"2026-07-05T12:15:01.123+02:00","prevState":"p","name":"Snapshot"}`,
+			`{"id":"a","snapshot_id":"s","created_at":"2026-07-05T10:15:01.123Z","prev_state":"p","name":"Snapshot"}`},
+		"CloudDiagramsSnapshots": {NewCloudDiagramsSnapshotsDataSource, `{"id":"a"}`,
+			`[{"_id":"s","createdAt":"2026-07-05T12:15:01.123+02:00","prevState":"p","name":"Snapshot"}]`,
+			`{"id":"a","cloud_diagrams_snapshots":[{"created_at":"2026-07-05T10:15:01.123Z","prev_state":"p","name":"Snapshot","_id":"s"}]}`},
+	} {
+		t.Run(name, fixture.check)
 	}
 }
