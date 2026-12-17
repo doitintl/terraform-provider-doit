@@ -13,13 +13,17 @@ package provider
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"maps"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	resourceschema "github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
@@ -29,6 +33,7 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_alerts"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_budgets"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_allocation"
 )
 
 // spelling selects the legacy or the new names of the two allocation types.
@@ -835,5 +840,194 @@ func TestReportOmittedRuleTypeIDStaysEmpty(t *testing.T) {
 				assertSpellings(t, reportSpellings(ctx, t, s, &plan), want)
 			})
 		}
+	}
+}
+
+// ── doit_allocation components ───────────────────────────────────────────────
+
+// allocationSpellingComponents returns the components of an allocation rule as
+// the API returns them: a component of the rule type, a fixed one and, with
+// extra, a second rule-type component that has no prior component.
+func allocationSpellingComponents(s spelling, extra bool) []models.AllocationComponent {
+	components := []models.AllocationComponent{
+		{Key: "allocation_rule", Mode: "is", Type: models.AllocationDimensionsTypes(ruleType(s)), Values: []string{"rule-1"}},
+		{Key: "country", Mode: "is", Type: "fixed", Values: []string{"JP"}},
+	}
+	if extra {
+		components = append(components, models.AllocationComponent{
+			Key: "allocation_rule", Mode: "is", Type: models.AllocationDimensionsTypes(ruleType(s)), Values: []string{"rule-2"},
+		})
+	}
+	return components
+}
+
+// allocationSpellingPrior is the state of the first two components of
+// allocationSpellingComponents. The resource validator rejects the legacy
+// spelling, so a configured component always has the new one.
+func allocationSpellingPrior(t *testing.T) types.List {
+	t.Helper()
+	ctx := t.Context()
+	component := func(key, typ, value string) attr.Value {
+		return resource_allocation.NewComponentsValueMust(resource_allocation.ComponentsValue{}.AttributeTypes(ctx), map[string]attr.Value{
+			"key": types.StringValue(key), "mode": types.StringValue("is"), "type": types.StringValue(typ),
+			"values":           types.ListValueMust(types.StringType, []attr.Value{types.StringValue(value)}),
+			"case_insensitive": types.BoolValue(false), "include_null": types.BoolValue(false), "inverse": types.BoolValue(false),
+		})
+	}
+	return types.ListValueMust(resource_allocation.ComponentsValue{}.Type(ctx), []attr.Value{
+		component("allocation_rule", "allocation_rule", "rule-1"),
+		component("country", "fixed", "JP"),
+	})
+}
+
+func wantAllocationComponentTypes(extra bool) []string {
+	want := []string{"allocation_rule", "fixed"}
+	if extra {
+		want = append(want, "allocation_rule")
+	}
+	return want
+}
+
+// allocationComponentTypes collects the type of every element of a
+// "components" list below value, in order.
+func allocationComponentTypes(t *testing.T, value attr.Value) []string {
+	t.Helper()
+	raw, err := value.ToTerraformValue(t.Context())
+	if err != nil {
+		t.Fatalf("terraform value: %v", err)
+	}
+	var got []string
+	err = tftypes.Walk(raw, func(p *tftypes.AttributePath, v tftypes.Value) (bool, error) {
+		steps := p.Steps()
+		if len(steps) < 3 || steps[len(steps)-1] != tftypes.AttributeName("type") || steps[len(steps)-3] != tftypes.AttributeName("components") {
+			return true, nil
+		}
+		var s string
+		if asErr := v.As(&s); asErr != nil {
+			return false, asErr
+		}
+		got = append(got, s)
+		return true, nil
+	})
+	if err != nil {
+		t.Fatalf("walking value: %v", err)
+	}
+	return got
+}
+
+// allocationChildServer serves a group allocation with one rule ("child")
+// that names nothing but its id, as the API does, and the child's components.
+func allocationChildServer(t *testing.T, components []models.AllocationComponent) *httptest.Server {
+	t.Helper()
+	child, err := json.Marshal(models.Allocation{
+		Id:   new("child"),
+		Rule: valueToNullable(models.AllocationRule{Formula: "A AND B", Components: components}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	group, err := json.Marshal(allocationGroupForTest("child"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/analytics/v1/allocations/group-1":
+			writeJSON(w, http.StatusOK, string(group))
+		case "/analytics/v1/allocations/child":
+			writeJSON(w, http.StatusOK, string(child))
+		default:
+			t.Errorf("unexpected request: %s", r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+}
+
+// Allocation components of the rule type read back as "allocation_rule"
+// whichever spelling the API returns. A configured component already has the
+// new spelling, and import, a component added outside Terraform and the data
+// source have no prior component whose spelling could be kept.
+func TestAllocationComponentsDimensionsTypeSpelling(t *testing.T) {
+	t.Parallel()
+
+	for _, apiSpelling := range spellings {
+		t.Run(fmt.Sprintf("resource single rule, API %s", apiSpelling), func(t *testing.T) {
+			t.Parallel()
+			ctx := t.Context()
+			for _, tc := range []struct {
+				name     string
+				hasPrior bool
+				extra    bool
+			}{
+				{name: "prior state", hasPrior: true},
+				{name: "import"},
+				{name: "component added outside Terraform", hasPrior: true, extra: true},
+			} {
+				t.Run(tc.name, func(t *testing.T) {
+					state := &allocationResourceModel{}
+					state.Rule = resource_allocation.NewRuleValueNull()
+					if tc.hasPrior {
+						state.Rule = resource_allocation.NewRuleValueMust(resource_allocation.RuleValue{}.AttributeTypes(ctx), map[string]attr.Value{
+							"formula": types.StringValue("A AND B"), "components": allocationSpellingPrior(t),
+							"validity_periods": types.ListValueMust(resource_allocation.ValidityPeriodsValue{}.Type(ctx), []attr.Value{}),
+							"value_extraction": resource_allocation.NewValueExtractionValueNull(),
+						})
+					}
+					api := &models.Allocation{
+						Id:   new("single"),
+						Rule: valueToNullable(models.AllocationRule{Formula: "A AND B", Components: allocationSpellingComponents(apiSpelling, tc.extra)}),
+					}
+					requireNoDiags(t, "map", mapAllocationToModel(ctx, nil, api, state))
+					if got, want := allocationComponentTypes(t, state.Rule), wantAllocationComponentTypes(tc.extra); !slices.Equal(got, want) {
+						t.Errorf("rule.components[*].type = %v, want %v", got, want)
+					}
+				})
+			}
+		})
+
+		t.Run(fmt.Sprintf("resource group rule with action create, API %s", apiSpelling), func(t *testing.T) {
+			t.Parallel()
+			ctx := t.Context()
+			for _, extra := range []bool{false, true} {
+				t.Run(fmt.Sprintf("component added outside Terraform %t", extra), func(t *testing.T) {
+					server := allocationChildServer(t, allocationSpellingComponents(apiSpelling, extra))
+					state := &allocationResourceModel{Rules: types.ListValueMust(resource_allocation.RulesValue{}.Type(ctx), []attr.Value{
+						modifyPlanTestRule(t, map[string]attr.Value{
+							"action": types.StringValue("create"), "id": types.StringValue("child"),
+							"name": types.StringValue("child"), "description": types.StringValue(""),
+							"formula": types.StringValue("A AND B"), "components": allocationSpellingPrior(t),
+						}),
+					})}
+					requireNoDiags(t, "map", mapAllocationToModel(ctx, newTestAPIClient(t, server), allocationGroupForTest("child"), state))
+					if got, want := allocationComponentTypes(t, state.Rules), wantAllocationComponentTypes(extra); !slices.Equal(got, want) {
+						t.Errorf("rules[*].components[*].type = %v, want %v", got, want)
+					}
+				})
+			}
+		})
+
+		t.Run(fmt.Sprintf("data source, API %s", apiSpelling), func(t *testing.T) {
+			t.Parallel()
+			want := wantAllocationComponentTypes(false)
+
+			var single allocationDataSourceModel
+			readDataSourceFixture(t, NewAllocationDataSource(), "single", &models.Allocation{
+				Id:   new("single"),
+				Rule: valueToNullable(models.AllocationRule{Formula: "A AND B", Components: allocationSpellingComponents(apiSpelling, false)}),
+			}, &single)
+			if got := allocationComponentTypes(t, single.Rule); !slices.Equal(got, want) {
+				t.Errorf("rule.components[*].type = %v, want %v", got, want)
+			}
+
+			server := allocationChildServer(t, allocationSpellingComponents(apiSpelling, false))
+			state, diags := readTestDataSource(t, NewAllocationDataSource(), server, map[string]tftypes.Value{"id": tftypes.NewValue(tftypes.String, "group-1")})
+			requireNoDiags(t, "read", diags)
+			var group allocationDataSourceModel
+			requireNoDiags(t, "state", state.Get(t.Context(), &group))
+			if got := allocationComponentTypes(t, group.Rules); !slices.Equal(got, want) {
+				t.Errorf("rules[*].components[*].type = %v, want %v", got, want)
+			}
+		})
 	}
 }
