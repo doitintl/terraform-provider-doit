@@ -94,59 +94,6 @@ const userNotificationMinimalJSON = `{
 	}}
 }`
 
-func TestUserNotificationDataSourceUnknownInputs(t *testing.T) {
-	unknown := tftypes.NewValue(tftypes.String, tftypes.UnknownValue)
-	known := tftypes.NewValue(tftypes.String, "known")
-	for _, tc := range []struct {
-		name   string
-		userID tftypes.Value
-		id     tftypes.Value
-	}{
-		{"unknown id", known, unknown},
-		{"unknown user_id", unknown, known},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			var calls atomic.Int32
-			server := httptest.NewTestServer(t, http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) { calls.Add(1) }))
-			resp := readUserNotificationDataSourceForTest(t, server, &tc.userID, &tc.id)
-			if resp.Diagnostics.HasError() {
-				t.Fatal(resp.Diagnostics)
-			}
-			if calls.Load() != 0 {
-				t.Fatalf("made %d API requests for unknown input", calls.Load())
-			}
-			var data userNotificationDataSourceModel
-			if diags := resp.State.Get(t.Context(), &data); diags.HasError() {
-				t.Fatal(diags)
-			}
-			if !data.Name.IsUnknown() || !data.Etag.IsUnknown() || !data.CreateTime.IsUnknown() ||
-				!data.Destinations.IsUnknown() || !data.Settings.IsUnknown() {
-				t.Fatalf("outputs must remain unknown: %+v", data)
-			}
-		})
-	}
-}
-
-func TestUserNotificationsDataSourceUnknownUserID(t *testing.T) {
-	var calls atomic.Int32
-	server := httptest.NewTestServer(t, http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) { calls.Add(1) }))
-	unknown := tftypes.NewValue(tftypes.String, tftypes.UnknownValue)
-	resp := readUserNotificationDataSourceForTest(t, server, &unknown, nil)
-	if resp.Diagnostics.HasError() {
-		t.Fatal(resp.Diagnostics)
-	}
-	if calls.Load() != 0 {
-		t.Fatalf("made %d API requests for unknown input", calls.Load())
-	}
-	var data userNotificationsDataSourceModel
-	if diags := resp.State.Get(t.Context(), &data); diags.HasError() {
-		t.Fatal(diags)
-	}
-	if !data.Items.IsUnknown() {
-		t.Fatalf("items must remain unknown: %+v", data.Items)
-	}
-}
-
 func TestUserNotificationDataSourceReadErrors(t *testing.T) {
 	for _, tc := range []struct {
 		name        string
@@ -155,7 +102,6 @@ func TestUserNotificationDataSourceReadErrors(t *testing.T) {
 		body        string
 		want        string
 	}{
-		{"not found", 404, "application/json", `{"error":"missing"}`, "status 404"},
 		{"server error", 500, "application/json", `{"error":"boom"}`, "boom"},
 		{"non-JSON", 200, "text/plain", "wrong content type", "status 200"},
 	} {

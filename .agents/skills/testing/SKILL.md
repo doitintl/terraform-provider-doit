@@ -360,17 +360,78 @@ must report an error and preserve prior state. Delete must accept 200, 204 and
 Run the guard and contract locally with
 `env -u TF_ACC -u TF_ACC_SWEEP go test ./internal/provider -run '^TestResourceLifecycle'`.
 
+## Data Source Contract Test
+
+Every registered data source belongs to exactly one shared suite. Use its
+Terraform type name without `doit_` as the key.
+
+- For a schema with both `max_results` and `page_token`, add a
+  [pagination case](#shared-pagination-tests) to `listDataSourceCases`.
+- For every other schema, including unpaged collections, add a case to
+  `dataSourceContractCases` in `internal/provider/data_source_contract_internal_test.go`.
+  Use `idDataSourceCase("/analytics/v1/alerts/test-id")` for a GET with
+  `id = "test-id"`. Otherwise supply the request `path`, the `method` if
+  different from GET and the minimal known Terraform `config` as JSON.
+  Omitted fields decode as typed nulls. Omit `config` for an empty configuration.
+
+`TestDataSourceContractCoverage` compares both tables with `DataSources()`.
+It requires a nonempty name after the `doit_` prefix and rejects missing,
+stale and overlapping cases and duplicate registrations. Both suites use
+the registered constructor for every read.
+`TestListDataSourcePaginationCoverage` verifies the schema-based split.
+
+`TestDataSourceContract` calls the registered constructor for each read and
+configures the real retry client against an in-memory test server. With known
+inputs, both 404 and 500 must reach the expected method and path exactly once,
+produce one error identifying the failure and leave state null. The server and
+read run inside `synctest.Test` so an unexpected retry fails on the request
+count and elapsed virtual time. For asynchronous reports the tested request
+is the initial submission.
+
+The test makes each lookup or filter input unknown independently. It also
+walks every populated descendant in the fixture, including list elements
+and nested fields such as `config.metrics[0].value` and
+`config.dimensions[0].id`. Each case leaves the
+parent containers and sibling values intact. String lists get an additional
+case with one known and one unknown element even when omitted in the fixture.
+Every source with a lookup or filter input repeats one case with a known
+`timeouts.read` to check that deferral preserves it.
+When only `timeouts` is configurable, the suite exercises an unknown object
+and an unknown `timeouts.read` automatically. For every read that guards the
+whole configuration and has other inputs, set `checkTimeouts: true` to cover
+both cases with known lookup inputs.
+
+A deferred read must make no requests, return no errors and set every
+computed-only attribute unknown. Inputs stay as configured. For
+`Optional+Computed` attributes, list fields the API always replaces in
+`results` and fields the read fills in only when omitted in `echoes`.
+Include explicit values for defaulted inputs such as recommendation
+`region` and `granularity`. While each required input is unknown, the suite
+omits configured fields in `echoes` together and one at a time. Only the
+omitted fields should become unknown. Configured siblings must stay intact.
+Give each `results` field a known value in the fixture so the test can catch
+a read that incorrectly preserves it. The timeout cases also check the
+behavior when these fields are omitted.
+Keep specialized tests for nested unknowns, mapping, invalid responses,
+specific diagnostic wording and Terraform Core planning behavior.
+
+Run both suites locally with
+`env -u TF_ACC -u TF_ACC_SWEEP go test ./internal/provider -run '^(TestDataSourceContract|TestListDataSource)'`.
+
 ## List Data Sources
 
 ### Shared pagination tests
 
-`list_data_source_pagination_internal_test.go` tests every paged list data source from one table, `listDataSourceCases`. A new data source with `max_results` and `page_token` gets an entry there (`TestListDataSourcePaginationCoverage` fails without one). The entry holds the constructor, the list path, the JSON key and the attribute of the items, a minimal item, the required inputs and the [row-count kind](../implement-datasource/SKILL.md#row-count). The rows:
+`list_data_source_pagination_internal_test.go` tests every paged list data source from one table, `listDataSourceCases`. A new data source with `max_results` and `page_token` gets an entry there (`TestListDataSourcePaginationCoverage` fails without one). The entry holds the list path, the JSON key and the attribute of the items, a minimal item, the required inputs and the [row-count kind](../implement-datasource/SKILL.md#row-count). The rows:
 
-- **Unknown guard**: `max_results` omitted, known and unknown, × `page_token` omitted and known, with `timeouts` unknown. No request is made; every computed-only attribute and `page_token` are unknown; every input is as configured.
+- **Unknown inputs** use the shared contract to vary each input independently, including filters, `max_results`, `page_token` and `timeouts.read`. A separate matrix combines unknown `timeouts` with omitted, known and unknown `max_results` and omitted or known `page_token`. Deferred reads make no requests. Every computed-only attribute and `page_token` must be unknown and all other inputs must stay as configured.
 - **Auto mode**: pages of 2, 1 and 1 items with `rowCount` omitted, null, and present. The present value differs from the number of items served (10 against 4), so a test can tell an API total from a fetched count. It also grows by one on every later response, so a data source that takes the count from a later page fails. Rows that expect no next page require `page_token` to be null, not `""`, because a chained read guarded by `page_token != null` would treat `""` as a token. One row starts from a configured `page_token`, and one row serves empty, empty, then non-empty pages.
 - **Single page**: the next token and the row count; the last page returns no token; and a page without `rowCount`.
 
-The shared rows check pagination only. Mapping, filters and anything specific to one data source stay in its own `_internal_test.go`.
+Set `filters` in a pagination case to repeat the unknown-input checks with
+known filters, as in `alerts`. This checks that deferral preserves the
+configured values while retaining the cases where filters are omitted.
+Keep endpoint-specific mapping and filter behavior in the data source’s own `_internal_test.go`.
 
 ### Acceptance tests
 

@@ -108,21 +108,6 @@ func TestCloudconnectSupportedFeaturesReadErrors(t *testing.T) {
 	}
 }
 
-func TestCloudconnectSupportedFeaturesUnknownAccount(t *testing.T) {
-	server := httptest.NewTestServer(t, http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) { t.Error("unknown account must not make an API request") }))
-	resp := readCloudconnectSupportedFeatures(t, server, types.StringUnknown())
-	if resp.Diagnostics.HasError() {
-		t.Fatal(resp.Diagnostics)
-	}
-	var state cloudconnectSupportedFeaturesDataSourceModel
-	if diags := resp.State.Get(t.Context(), &state); diags.HasError() {
-		t.Fatal(diags)
-	}
-	if !state.AccountId.IsUnknown() || !state.SupportedFeatures.IsUnknown() {
-		t.Fatalf("unknown account must preserve unknown state: %+v", state)
-	}
-}
-
 func readCloudconnectSupportedFeatures(t *testing.T, server *httptest.Server, accountID types.String) datasource.ReadResponse {
 	t.Helper()
 	ctx := t.Context()

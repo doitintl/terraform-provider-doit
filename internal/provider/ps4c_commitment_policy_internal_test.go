@@ -240,33 +240,6 @@ func TestPs4cCommitmentPolicyRead_NotFound(t *testing.T) {
 	}
 }
 
-func TestPs4cCommitmentPolicyRead_UnknownInput(t *testing.T) {
-	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		t.Error("API should not be called when policy_id is unknown")
-		http.Error(w, "unexpected request", http.StatusInternalServerError)
-	}))
-
-	resp := readPs4cCommitmentPolicy(t, server, tftypes.NewValue(tftypes.String, tftypes.UnknownValue))
-	if resp.Diagnostics.HasError() {
-		t.Fatalf("unexpected diagnostics: %v", resp.Diagnostics)
-	}
-
-	var state ps4cCommitmentPolicyDataSourceModel
-	if diags := resp.State.Get(t.Context(), &state); diags.HasError() {
-		t.Fatal(diags)
-	}
-
-	if !state.Id.IsUnknown() {
-		t.Errorf("id should be unknown")
-	}
-	if !state.TargetCoverage.IsUnknown() {
-		t.Errorf("target_coverage should be unknown")
-	}
-	if !state.Assignments.IsUnknown() {
-		t.Errorf("assignments should be unknown")
-	}
-}
-
 func readPs4cCommitmentPolicy(t *testing.T, server *httptest.Server, policyId tftypes.Value) datasource.ReadResponse {
 	t.Helper()
 	ctx := t.Context()

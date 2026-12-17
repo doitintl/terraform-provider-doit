@@ -66,26 +66,6 @@ func groupType(s spelling) string {
 
 // ── Raw value helpers ────────────────────────────────────────────────────────
 
-// tfPath renders a tftypes path as "config.filters[0].type".
-func tfPath(prefix string, p *tftypes.AttributePath) string {
-	var b strings.Builder
-	b.WriteString(prefix)
-	for _, step := range p.Steps() {
-		switch s := step.(type) {
-		case tftypes.AttributeName:
-			if b.Len() > 0 {
-				b.WriteString(".")
-			}
-			b.WriteString(string(s))
-		case tftypes.ElementKeyInt:
-			fmt.Fprintf(&b, "[%d]", int64(s))
-		default:
-			fmt.Fprintf(&b, "<%v>", s)
-		}
-	}
-	return b.String()
-}
-
 // typeAndIDStrings collects every "type" and "id" string below one of the
 // given roots, keyed by path. Only list elements are collected, so the
 // resource's own top-level id and type stay out.

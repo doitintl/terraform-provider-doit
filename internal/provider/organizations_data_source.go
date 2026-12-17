@@ -67,6 +67,13 @@ func (d *organizationsDataSource) Read(ctx context.Context, req datasource.ReadR
 	ctx, cancel := context.WithTimeout(ctx, readTimeout)
 	defer cancel()
 
+	if !req.Config.Raw.IsFullyKnown() {
+		data.Organizations = types.ListUnknown(datasource_organizations.OrganizationsValue{}.Type(ctx))
+		data.RowCount = types.Int64Unknown()
+		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+		return
+	}
+
 	apiResp, err := d.client.ListOrganizationsWithResponse(ctx)
 	if err != nil {
 		resp.Diagnostics.AddError(

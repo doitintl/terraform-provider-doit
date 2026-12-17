@@ -98,69 +98,6 @@ const customerNotificationMinimalJSON = `{
 	}}
 }`
 
-func TestCustomerNotificationDataSourceUnknownID(t *testing.T) {
-	var calls atomic.Int32
-	server := httptest.NewTestServer(t, http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) { calls.Add(1) }))
-	unknown := tftypes.NewValue(tftypes.String, tftypes.UnknownValue)
-	resp := readCustomerNotificationDataSourceForTest(t, server, &unknown)
-	if resp.Diagnostics.HasError() {
-		t.Fatal(resp.Diagnostics)
-	}
-	if calls.Load() != 0 {
-		t.Fatalf("made %d API requests for unknown input", calls.Load())
-	}
-	var data customerNotificationDataSourceModel
-	if diags := resp.State.Get(t.Context(), &data); diags.HasError() {
-		t.Fatal(diags)
-	}
-	if !data.Name.IsUnknown() || !data.Etag.IsUnknown() || !data.CreateTime.IsUnknown() || !data.UpdateTime.IsUnknown() ||
-		!data.Destinations.IsUnknown() || !data.Settings.IsUnknown() {
-		t.Fatalf("outputs must remain unknown: %+v", data)
-	}
-}
-
-func TestCustomerNotificationsDataSourceUnknownConfig(t *testing.T) {
-	var calls atomic.Int32
-	server := httptest.NewTestServer(t, http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) { calls.Add(1) }))
-	httpClient := server.Client()
-	client, err := models.NewClientWithResponses(server.URL, models.WithHTTPClient(httpClient))
-	if err != nil {
-		t.Fatal(err)
-	}
-	ds := &customerNotificationsDataSource{client: client}
-	ctx := t.Context()
-	var schemaResp datasource.SchemaResponse
-	ds.Schema(ctx, datasource.SchemaRequest{}, &schemaResp)
-
-	// The only configurable attribute is timeouts; make it unknown.
-	attrTypes := map[string]tftypes.Type{}
-	values := map[string]tftypes.Value{}
-	for name, attribute := range schemaResp.Schema.Attributes {
-		tfType := attribute.GetType().TerraformType(ctx)
-		attrTypes[name] = tfType
-		if name == "timeouts" {
-			values[name] = tftypes.NewValue(tfType, tftypes.UnknownValue)
-		} else {
-			values[name] = tftypes.NewValue(tfType, nil)
-		}
-	}
-	resp := datasource.ReadResponse{State: tfsdk.State{Schema: schemaResp.Schema}}
-	ds.Read(ctx, datasource.ReadRequest{Config: tfsdk.Config{Schema: schemaResp.Schema, Raw: tftypes.NewValue(tftypes.Object{AttributeTypes: attrTypes}, values)}}, &resp)
-	if resp.Diagnostics.HasError() {
-		t.Fatal(resp.Diagnostics)
-	}
-	if calls.Load() != 0 {
-		t.Fatalf("made %d API requests for unknown input", calls.Load())
-	}
-	var data customerNotificationsDataSourceModel
-	if diags := resp.State.Get(ctx, &data); diags.HasError() {
-		t.Fatal(diags)
-	}
-	if !data.Items.IsUnknown() {
-		t.Fatalf("items must remain unknown: %+v", data.Items)
-	}
-}
-
 func TestCustomerNotificationDataSourceReadErrors(t *testing.T) {
 	for _, tc := range []struct {
 		name        string
@@ -169,7 +106,6 @@ func TestCustomerNotificationDataSourceReadErrors(t *testing.T) {
 		body        string
 		want        string
 	}{
-		{"not found", 404, "application/json", `{"error":"missing"}`, "status 404"},
 		{"forbidden", 403, "application/json", `{"error":"no settings permission"}`, "status 403"},
 		{"server error", 500, "application/json", `{"error":"boom"}`, "boom"},
 		{"non-JSON", 200, "text/plain", "wrong content type", "status 200"},

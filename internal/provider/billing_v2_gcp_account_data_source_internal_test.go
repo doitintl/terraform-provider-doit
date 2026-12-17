@@ -10,8 +10,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
-// readBillingV2GcpAccountTestConfig reads the data source for id, or for an
-// unknown id when id is empty.
 func readBillingV2GcpAccountTestConfig(t *testing.T, d *billingV2GcpAccountDataSource, id string) (billingV2GcpAccountDataSourceModel, *datasource.ReadResponse) {
 	t.Helper()
 	ctx := t.Context()
@@ -29,10 +27,7 @@ func readBillingV2GcpAccountTestConfig(t *testing.T, d *billingV2GcpAccountDataS
 		attrTypes[name] = tfType
 		values[name] = tftypes.NewValue(tfType, nil)
 	}
-	values["id"] = tftypes.NewValue(tftypes.String, tftypes.UnknownValue)
-	if id != "" {
-		values["id"] = tftypes.NewValue(tftypes.String, id)
-	}
+	values["id"] = tfString(id)
 
 	resp := &datasource.ReadResponse{State: tfsdk.State{Schema: schemaResp.Schema}}
 	d.Read(ctx, datasource.ReadRequest{Config: tfsdk.Config{
@@ -103,24 +98,6 @@ func TestBillingV2GcpAccountDataSource_ResponseWithoutID(t *testing.T) {
 	}
 	if data.Id.ValueString() != testBillingAccountID {
 		t.Errorf("id = %v, want the configured %s", data.Id, testBillingAccountID)
-	}
-}
-
-func TestBillingV2GcpAccountDataSource_UnknownConfig(t *testing.T) {
-	server, recorder := newOnboardingTestServer(t, nil)
-	d := &billingV2GcpAccountDataSource{client: newTestV2Client(t, server)}
-
-	data, resp := readBillingV2GcpAccountTestConfig(t, d, "")
-	if resp.Diagnostics.HasError() {
-		t.Fatalf("unexpected diagnostics: %v", resp.Diagnostics)
-	}
-
-	if !data.Id.IsUnknown() || !data.BillingAccountId.IsUnknown() || !data.ExportProjectId.IsUnknown() ||
-		!data.ExportDatasetId.IsUnknown() || !data.Status.IsUnknown() || !data.FailureReason.IsUnknown() {
-		t.Errorf("results are not all unknown: %+v", data)
-	}
-	if got := len(recorder.requestKeys(http.MethodGet)); got != 0 {
-		t.Errorf("requests = %d, want 0 while the configuration is not fully known", got)
 	}
 }
 

@@ -5,12 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
-	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
 // The JSON-form helpers (testCCV2ReqConfig, testCCV2ReqJSON,
@@ -159,30 +156,6 @@ func TestBillingV2GcpRequirementsRead_Errors(t *testing.T) {
 			}
 		})
 	}
-}
-
-// timeouts is the only input, so an unknown timeout is the only way the
-// configuration can be not fully known: no request, every result unknown,
-// timeouts as configured.
-func TestBillingV2GcpRequirementsRead_UnknownConfig(t *testing.T) {
-	s := testBillingV2GcpReqSchema(t)
-	server := newTestBillingV2GcpReqServer(t, http.StatusOK, "application/json", testBillingV2GcpReqResponse)
-	unknownTimeouts := timeouts.Value{Object: types.ObjectValueMust(
-		map[string]attr.Type{"read": types.StringType},
-		map[string]attr.Value{"read": types.StringUnknown()})}
-	resp := testBillingV2GcpReqRead(t, server, testCCV2ReqConfig(t, s, map[string]attr.Value{"timeouts": unknownTimeouts}))
-	if resp.Diagnostics.HasError() {
-		t.Fatal(resp.Diagnostics)
-	}
-	if got := server.calls.Load(); got != 0 {
-		t.Fatalf("requests = %d, want 0", got)
-	}
-	assertCCV2ReqEqualJSON(t, "state", testCCV2ReqJSON(t, resp.State.Raw), map[string]any{
-		"timeouts":              map[string]any{"read": testCCV2ReqUnknown},
-		"service_account_email": testCCV2ReqUnknown,
-		"grants":                testCCV2ReqUnknown,
-		"prerequisites":         testCCV2ReqUnknown,
-	})
 }
 
 func TestBillingV2GcpRequirementsSchema_GrantsDescription(t *testing.T) {

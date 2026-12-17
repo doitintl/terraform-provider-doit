@@ -65,6 +65,12 @@ func (d *accountTeamDataSource) Read(ctx context.Context, req datasource.ReadReq
 	ctx, cancel := context.WithTimeout(ctx, readTimeout)
 	defer cancel()
 
+	if !req.Config.Raw.IsFullyKnown() {
+		data.AccountManagers = types.ListUnknown(datasource_account_team.AccountManagersValue{}.Type(ctx))
+		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+		return
+	}
+
 	apiResp, err := d.client.ListAccountTeamWithResponse(ctx)
 	if err != nil {
 		resp.Diagnostics.AddError(

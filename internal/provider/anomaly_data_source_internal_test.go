@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"sync/atomic"
 	"testing"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_anomaly"
@@ -66,57 +65,6 @@ func readAnomalyHelper(t *testing.T, server *httptest.Server, overrides map[stri
 	}
 
 	return data, readResp.State, readResp.Diagnostics
-}
-
-func TestAnomalyDataSource_UnknownID(t *testing.T) {
-	t.Parallel()
-
-	var requestCount atomic.Int32
-	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		requestCount.Add(1)
-		w.WriteHeader(http.StatusOK)
-	}))
-
-	overrides := map[string]tftypes.Value{
-		"id": tftypes.NewValue(tftypes.String, tftypes.UnknownValue),
-	}
-
-	data, _, diags := readAnomalyHelper(t, server, overrides)
-	if diags.HasError() {
-		t.Fatalf("Read() returned unexpected diagnostics: %v", diags)
-	}
-
-	if reqs := requestCount.Load(); reqs != 0 {
-		t.Errorf("expected 0 API requests when id is unknown, got %d", reqs)
-	}
-
-	if !data.EntityLabel.IsUnknown() {
-		t.Errorf("expected EntityLabel to be unknown, got %v", data.EntityLabel)
-	}
-	if !data.EntityName.IsUnknown() {
-		t.Errorf("expected EntityName to be unknown, got %v", data.EntityName)
-	}
-	if !data.ProviderDisplayName.IsUnknown() {
-		t.Errorf("expected ProviderDisplayName to be unknown, got %v", data.ProviderDisplayName)
-	}
-	if !data.Platform.IsUnknown() {
-		t.Errorf("expected Platform to be unknown, got %v", data.Platform)
-	}
-	if !data.ServiceName.IsUnknown() {
-		t.Errorf("expected ServiceName to be unknown, got %v", data.ServiceName)
-	}
-	if !data.LinkedAnomalies.IsUnknown() {
-		t.Errorf("expected LinkedAnomalies to be unknown, got %v", data.LinkedAnomalies)
-	}
-	if !data.Allocations.IsUnknown() {
-		t.Errorf("expected Allocations to be unknown, got %v", data.Allocations)
-	}
-	if !data.CustomerFeedback.IsUnknown() {
-		t.Errorf("expected CustomerFeedback to be unknown, got %v", data.CustomerFeedback)
-	}
-	if !data.InitialNotifications.IsUnknown() {
-		t.Errorf("expected InitialNotifications to be unknown, got %v", data.InitialNotifications)
-	}
 }
 
 func TestAnomalyDataSource_EntityFieldsMapping(t *testing.T) {

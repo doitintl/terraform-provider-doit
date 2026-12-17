@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
-	"sync/atomic"
 	"testing"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
@@ -12,31 +11,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
-
-func TestRoleDataSourceUnknownID(t *testing.T) {
-	var calls atomic.Int32
-	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { calls.Add(1) }))
-	id := tftypes.NewValue(tftypes.String, tftypes.UnknownValue)
-	resp := readRoleDataSourceForTest(t, server, &id)
-	if resp.Diagnostics.HasError() {
-		t.Fatal(resp.Diagnostics)
-	}
-	if calls.Load() != 0 {
-		t.Fatalf("made %d API requests for unknown ID", calls.Load())
-	}
-	var data roleDataSourceModel
-	if diags := resp.State.Get(t.Context(), &data); diags.HasError() {
-		t.Fatal(diags)
-	}
-	if !data.Name.IsUnknown() ||
-		!data.Description.IsUnknown() ||
-		!data.Type.IsUnknown() ||
-		!data.Customer.IsUnknown() ||
-		!data.ChildTenantEligible.IsUnknown() ||
-		!data.Permissions.IsUnknown() {
-		t.Fatalf("outputs must remain unknown: %+v", data)
-	}
-}
 
 func TestRoleDataSourceRead(t *testing.T) {
 	for _, tc := range []struct {
@@ -167,8 +141,6 @@ func TestRoleDataSourceReadErrors(t *testing.T) {
 		body        string
 		want        string
 	}{
-		{"missing", 404, "application/json", `{"error":"missing"}`, "status 404"},
-		{"server error", 500, "application/json", `{"error":"internal"}`, "status 500"},
 		{"non-JSON", 200, "text/plain", "wrong content type", "status 200"},
 		{"mismatched ID", 200, "application/json", `{"id":"unexpected-id","name":"Role","type":"custom","permissions":[]}`, "Requested role role-1 but API returned ID \"unexpected-id\""},
 	} {

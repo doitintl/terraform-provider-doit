@@ -68,6 +68,13 @@ func (d *budgetSuggestionsDataSource) Read(ctx context.Context, req datasource.R
 	ctx, cancel := context.WithTimeout(ctx, readTimeout)
 	defer cancel()
 
+	if !req.Config.Raw.IsFullyKnown() {
+		data.Items = types.ListUnknown(datasource_budget_suggestions.ItemsValue{}.Type(ctx))
+		data.RowCount = types.Int64Unknown()
+		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+		return
+	}
+
 	apiResp, err := d.client.ListBudgetSuggestionsWithResponse(ctx)
 	if err != nil {
 		resp.Diagnostics.AddError(

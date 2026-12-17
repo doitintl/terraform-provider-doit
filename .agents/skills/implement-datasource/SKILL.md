@@ -195,10 +195,16 @@ if !req.Config.Raw.IsFullyKnown() {
 
 A list can be known while containing unknown elements (e.g., `resources = [some_resource.id]`), which `IsUnknown()` on the list itself would miss.
 
+When `timeouts` is the only configurable attribute, use the same
+`!req.Config.Raw.IsFullyKnown()` guard. An unknown `timeouts` object or
+an unknown `timeouts.read` must defer the request. Keep the timeout
+configuration intact and write typed unknowns for all results.
+
 If the defensive fallback writes state, it must predict what a real read of the same configuration writes:
 
 - Every value the read takes from the API is `Unknown`, not `Null`. `Null` means "this value does not exist" while `Unknown` means "not yet determined." That includes every computed-only attribute, not just the main list.
 - Every value the read leaves as configured stays as configured, known, unknown or null. An omitted Optional+Computed filter that the API never echoes stays null, because a real read leaves it null.
+- If a successful read fills an omitted Optional+Computed input from the response or a default, mark it unknown on deferral and preserve explicit values. For example, a GCP recommendation read fills in omitted `region` and `granularity`.
 
 Decide each attribute from what this data source's own read writes, not from its schema class. `Optional+Computed` covers both cases: a filter is an input the read keeps, while `page_token` in a list data source is a result, because every read replaces it (see [Unknown guard](#unknown-guard)).
 
@@ -255,8 +261,17 @@ data.Items = types.ListNull(elemType)
 
 Add to `provider_registry.go` in the `DataSources()` method.
 
+Register the Terraform name without `doit_` in exactly one
+[shared data source test suite](../testing/SKILL.md#data-source-contract-test).
+Use `listDataSourceCases` for schemas with both `max_results` and `page_token`.
+Use `dataSourceContractCases` for all other data sources, including unpaged
+collections. Supply a minimal valid configuration and the expected HTTP method
+and path. Identify any `Optional+Computed` results or echoed inputs according
+to what a successful read writes.
+
 ## Step 6: Add Tests and Examples
 
+- Run the shared contract and pagination tests. Keep endpoint-specific unit tests in `<name>_data_source_internal_test.go` for behavior beyond the shared cases, such as mapping, nested inputs and problem-specific diagnostics.
 - Test file: `internal/provider/<name>_data_source_test.go`
 - Example: `examples/data-sources/doit_<name>/data-source.tf`
 - Add test env vars to `.envrc.local`

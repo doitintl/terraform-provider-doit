@@ -1,7 +1,6 @@
 package provider
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"maps"
@@ -16,7 +15,6 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
@@ -25,7 +23,6 @@ import (
 // pagination tests. Every data source with max_results and page_token needs an
 // entry; TestListDataSourcePaginationCoverage enforces it.
 type listDataSourceCase struct {
-	newDataSource func() datasource.DataSource
 	// path is the request path the fake server answers.
 	path string
 	// itemsKey is the JSON key of the items in the list response.
@@ -36,7 +33,9 @@ type listDataSourceCase struct {
 	item func(i int) string
 	// config holds the required inputs.
 	config map[string]tftypes.Value
-	kind   listRowCountKind
+	// filters are configured for an additional run of the deferral checks.
+	filters map[string]tftypes.Value
+	kind    listRowCountKind
 	// countRequired is true when the response's rowCount is a required field,
 	// so the API never omits it.
 	countRequired bool
@@ -50,89 +49,93 @@ func listItemWithNumericID(i int) string { return fmt.Sprintf(`{"id":%d}`, i+1) 
 
 var listDataSourceCases = map[string]listDataSourceCase{
 	"alert_slack_channels": {
-		newDataSource: NewAlertSlackChannelsDataSource, path: "/analytics/v1/alerts/slack-channels", itemsKey: "items", itemsAttr: "items", item: listItemWithID,
+		path: "/analytics/v1/alerts/slack-channels", itemsKey: "items", itemsAttr: "items", item: listItemWithID,
 		kind: listRowCountTotalUnlessPaged,
 	},
-	"alerts":      {newDataSource: NewAlertsDataSource, path: "/analytics/v1/alerts", itemsKey: "alerts", itemsAttr: "alerts", item: listItemWithID, kind: listRowCountPage},
-	"allocations": {newDataSource: NewAllocationsDataSource, path: "/analytics/v1/allocations", itemsKey: "allocations", itemsAttr: "allocations", item: listItemWithID, kind: listRowCountPage},
-	"annotations": {newDataSource: NewAnnotationsDataSource, path: "/analytics/v1/annotations", itemsKey: "annotations", itemsAttr: "annotations", item: listItemWithID, kind: listRowCountPage},
-	"anomalies":   {newDataSource: NewAnomaliesDataSource, path: "/anomalies/v1", itemsKey: "anomalies", itemsAttr: "anomalies", item: listItemWithID, kind: listRowCountPage, countRequired: true},
-	"assets":      {newDataSource: NewAssetsDataSource, path: "/billing/v1/assets", itemsKey: "assets", itemsAttr: "assets", item: listItemWithID, kind: listRowCountPage},
+	"alerts": {
+		path: "/analytics/v1/alerts", itemsKey: "alerts", itemsAttr: "alerts", item: listItemWithID,
+		filters: map[string]tftypes.Value{"filter": tfString("name:[budget]"), "name_contains": tfString("bud")},
+		kind:    listRowCountPage,
+	},
+	"allocations": {path: "/analytics/v1/allocations", itemsKey: "allocations", itemsAttr: "allocations", item: listItemWithID, kind: listRowCountPage},
+	"annotations": {path: "/analytics/v1/annotations", itemsKey: "annotations", itemsAttr: "annotations", item: listItemWithID, kind: listRowCountPage},
+	"anomalies":   {path: "/anomalies/v1", itemsKey: "anomalies", itemsAttr: "anomalies", item: listItemWithID, kind: listRowCountPage, countRequired: true},
+	"assets":      {path: "/billing/v1/assets", itemsKey: "assets", itemsAttr: "assets", item: listItemWithID, kind: listRowCountPage},
 	"billing_v2_aws_accounts": {
-		newDataSource: NewBillingV2AwsAccountsDataSource, path: "/onboarding/v2/billing/aws/accounts", itemsKey: "items", itemsAttr: "items",
+		path: "/onboarding/v2/billing/aws/accounts", itemsKey: "items", itemsAttr: "items",
 		item: func(i int) string {
 			return fmt.Sprintf(`{"id":"item-%d","accountId":"123456789012","readyToActivate":false,"state":"pending_stack","next":"deploy_stack"}`, i)
 		},
 		kind: listRowCountTotal,
 	},
 	"billing_v2_azure_subscriptions": {
-		newDataSource: NewBillingV2AzureSubscriptionsDataSource, path: "/onboarding/v2/billing/azure/subscriptions", itemsKey: "items", itemsAttr: "items",
+		path: "/onboarding/v2/billing/azure/subscriptions", itemsKey: "items", itemsAttr: "items",
 		item: func(i int) string {
 			return fmt.Sprintf(`{"id":"item-%d","subscriptionId":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","resourceGroup":"rg","storageAccount":"sa","container":"c","directoryPrefix":"p"}`, i)
 		},
 		kind: listRowCountTotal,
 	},
-	"budgets":         {newDataSource: NewBudgetsDataSource, path: "/analytics/v1/budgets", itemsKey: "budgets", itemsAttr: "budgets", item: listItemWithID, kind: listRowCountPage},
-	"cloud_incidents": {newDataSource: NewCloudIncidentsDataSource, path: "/core/v1/cloudincidents", itemsKey: "incidents", itemsAttr: "incidents", item: listItemWithID, kind: listRowCountPage, singlePageOnly: true},
+	"budgets":         {path: "/analytics/v1/budgets", itemsKey: "budgets", itemsAttr: "budgets", item: listItemWithID, kind: listRowCountPage},
+	"cloud_incidents": {path: "/core/v1/cloudincidents", itemsKey: "incidents", itemsAttr: "incidents", item: listItemWithID, kind: listRowCountPage, singlePageOnly: true},
 	"cloudconnect_v2_aws_accounts": {
-		newDataSource: NewCloudconnectV2AwsAccountsDataSource, path: "/onboarding/v2/cloud-connect/aws/accounts", itemsKey: "items", itemsAttr: "items",
+		path: "/onboarding/v2/cloud-connect/aws/accounts", itemsKey: "items", itemsAttr: "items",
 		item: func(i int) string {
 			return fmt.Sprintf(`{"id":"item-%d","accountId":"123456789012","roleArn":"arn:aws:iam::123456789012:role/doit","featureIds":["core"]}`, i)
 		},
 		kind: listRowCountTotal,
 	},
 	"cloudconnect_v2_azure_management_groups": {
-		newDataSource: NewCloudconnectV2AzureManagementGroupsDataSource, path: "/onboarding/v2/cloud-connect/azure/management-groups", itemsKey: "items", itemsAttr: "items",
+		path: "/onboarding/v2/cloud-connect/azure/management-groups", itemsKey: "items", itemsAttr: "items",
 		item: func(i int) string {
 			return fmt.Sprintf(`{"id":"item-%d","tenantId":"11111111-1111-4111-8111-111111111111","managementGroupId":"mg","featureIds":["advisor"]}`, i)
 		},
 		kind: listRowCountTotal,
 	},
 	"cloudconnect_v2_gcp_connections": {
-		newDataSource: NewCloudconnectV2GcpConnectionsDataSource, path: "/onboarding/v2/cloud-connect/gcp/connections", itemsKey: "items", itemsAttr: "items",
+		path: "/onboarding/v2/cloud-connect/gcp/connections", itemsKey: "items", itemsAttr: "items",
 		item: func(i int) string {
 			return fmt.Sprintf(`{"id":"item-%d","scopeKind":"gcp_project","projectId":"my-project","serviceAccount":{"email":"sa@my-project.iam.gserviceaccount.com","uniqueId":"1","projectId":"my-project"},"featureIds":["core"]}`, i)
 		},
 		kind: listRowCountTotal,
 	},
-	"commitments":      {newDataSource: NewCommitmentsDataSource, path: "/analytics/v1/commitment-manager", itemsKey: "commitments", itemsAttr: "commitments", item: listItemWithID, kind: listRowCountPage},
-	"composer_recipes": {newDataSource: NewComposerRecipesDataSource, path: "/insights/v2/recipes", itemsKey: "items", itemsAttr: "items", item: listItemWithNumericID, kind: listRowCountTotal, countRequired: true},
+	"commitments":      {path: "/analytics/v1/commitment-manager", itemsKey: "commitments", itemsAttr: "commitments", item: listItemWithID, kind: listRowCountPage},
+	"composer_recipes": {path: "/insights/v2/recipes", itemsKey: "items", itemsAttr: "items", item: listItemWithNumericID, kind: listRowCountTotal, countRequired: true},
 	"composer_recipe_results": {
-		newDataSource: NewComposerRecipeResultsDataSource, path: "/insights/v2/recipes/1/results", itemsKey: "items", itemsAttr: "items", item: listItemWithNumericID,
+		path: "/insights/v2/recipes/1/results", itemsKey: "items", itemsAttr: "items", item: listItemWithNumericID,
 		config: map[string]tftypes.Value{"recipe_id": tftypes.NewValue(tftypes.Number, 1)}, kind: listRowCountTotal, countRequired: true,
 	},
-	"custom_metrics":         {newDataSource: NewCustomMetricsDataSource, path: "/analytics/v1/custom-metrics", itemsKey: "items", itemsAttr: "items", item: listItemWithID, kind: listRowCountTotal},
-	"customer_subscriptions": {newDataSource: NewCustomerSubscriptionsDataSource, path: "/customers/v1/subscriptions", itemsKey: "items", itemsAttr: "items", item: listItemWithID, kind: listRowCountTotal, countRequired: true},
-	"dimensions":             {newDataSource: NewDimensionsDataSource, path: "/analytics/v1/dimensions", itemsKey: "dimensions", itemsAttr: "dimensions", item: listItemWithID, kind: listRowCountPage},
+	"custom_metrics":         {path: "/analytics/v1/custom-metrics", itemsKey: "items", itemsAttr: "items", item: listItemWithID, kind: listRowCountTotal},
+	"customer_subscriptions": {path: "/customers/v1/subscriptions", itemsKey: "items", itemsAttr: "items", item: listItemWithID, kind: listRowCountTotal, countRequired: true},
+	"dimensions":             {path: "/analytics/v1/dimensions", itemsKey: "dimensions", itemsAttr: "dimensions", item: listItemWithID, kind: listRowCountPage},
 	"extended_metrics": {
-		newDataSource: NewExtendedMetricsDataSource, path: "/analytics/v1/extended-metrics", itemsKey: "items", itemsAttr: "items",
+		path: "/analytics/v1/extended-metrics", itemsKey: "items", itemsAttr: "items",
 		item: func(i int) string { return fmt.Sprintf(`{"key":"k%d","label":"L%d","dataSource":"billing"}`, i, i) }, kind: listRowCountTotal,
 	},
-	"folders":                {newDataSource: NewFoldersDataSource, path: "/analytics/v1/folders", itemsKey: "folders", itemsAttr: "folders", item: listItemWithID, kind: listRowCountPage},
-	"invoices":               {newDataSource: NewInvoicesDataSource, path: "/billing/v1/invoices", itemsKey: "invoices", itemsAttr: "invoices", item: listItemWithID, kind: listRowCountPage},
-	"labels":                 {newDataSource: NewLabelsDataSource, path: "/analytics/v1/labels", itemsKey: "labels", itemsAttr: "labels", item: listItemWithID, kind: listRowCountPage},
-	"ps4c_aws_organizations": {newDataSource: NewPs4cAwsOrganizationsDataSource, path: "/ps4commitments/v1/aws/organizations", itemsKey: "items", itemsAttr: "items", item: listItemWithID, kind: listRowCountTotal},
+	"folders":                {path: "/analytics/v1/folders", itemsKey: "folders", itemsAttr: "folders", item: listItemWithID, kind: listRowCountPage},
+	"invoices":               {path: "/billing/v1/invoices", itemsKey: "invoices", itemsAttr: "invoices", item: listItemWithID, kind: listRowCountPage},
+	"labels":                 {path: "/analytics/v1/labels", itemsKey: "labels", itemsAttr: "labels", item: listItemWithID, kind: listRowCountPage},
+	"ps4c_aws_organizations": {path: "/ps4commitments/v1/aws/organizations", itemsKey: "items", itemsAttr: "items", item: listItemWithID, kind: listRowCountTotal},
 	"ps4c_commitment_policies": {
-		newDataSource: NewPs4cCommitmentPoliciesDataSource, path: "/ps4commitments/v1/general/policies", itemsKey: "items", itemsAttr: "items", item: listItemWithID,
+		path: "/ps4commitments/v1/general/policies", itemsKey: "items", itemsAttr: "items", item: listItemWithID,
 		kind: listRowCountTotal, countRequired: true,
 	},
-	"ps4c_gcp_billing_accounts": {newDataSource: NewPs4cGcpBillingAccountsDataSource, path: "/ps4commitments/v1/gcp/billing-accounts", itemsKey: "items", itemsAttr: "items", item: listItemWithID, kind: listRowCountTotal},
+	"ps4c_gcp_billing_accounts": {path: "/ps4commitments/v1/gcp/billing-accounts", itemsKey: "items", itemsAttr: "items", item: listItemWithID, kind: listRowCountTotal},
 	"ps4c_gcp_planned_purchases": {
-		newDataSource: NewPs4cGcpPlannedPurchasesDataSource, path: "/ps4commitments/v1/gcp/billing-accounts/ba1/planned-purchases", itemsKey: "items", itemsAttr: "items", item: listItemWithID,
+		path: "/ps4commitments/v1/gcp/billing-accounts/ba1/planned-purchases", itemsKey: "items", itemsAttr: "items", item: listItemWithID,
 		config: map[string]tftypes.Value{"billing_account_id": tftypes.NewValue(tftypes.String, "ba1")}, kind: listRowCountPage, countRequired: true,
 	},
 	"ps4c_gcp_resource_cuds": {
-		newDataSource: NewPs4cGcpResourceCudsDataSource, path: "/ps4commitments/v1/gcp/billing-accounts/ba1/resource-based", itemsKey: "items", itemsAttr: "items", item: listItemWithID,
+		path: "/ps4commitments/v1/gcp/billing-accounts/ba1/resource-based", itemsKey: "items", itemsAttr: "items", item: listItemWithID,
 		config: map[string]tftypes.Value{"billing_account_id": tftypes.NewValue(tftypes.String, "ba1")}, kind: listRowCountTotal,
 	},
-	"ps4c_gcp_settings": {newDataSource: NewPs4cGcpSettingsDataSource, path: "/ps4commitments/v1/gcp/settings", itemsKey: "items", itemsAttr: "items", item: listItemWithID, kind: listRowCountPage},
+	"ps4c_gcp_settings": {path: "/ps4commitments/v1/gcp/settings", itemsKey: "items", itemsAttr: "items", item: listItemWithID, kind: listRowCountPage},
 	"ps4c_gcp_spend_cuds": {
-		newDataSource: NewPs4cGcpSpendCudsDataSource, path: "/ps4commitments/v1/gcp/billing-accounts/ba1/spend-based", itemsKey: "items", itemsAttr: "items", item: listItemWithID,
+		path: "/ps4commitments/v1/gcp/billing-accounts/ba1/spend-based", itemsKey: "items", itemsAttr: "items", item: listItemWithID,
 		config: map[string]tftypes.Value{"billing_account_id": tftypes.NewValue(tftypes.String, "ba1")}, kind: listRowCountTotal,
 	},
-	"reports":          {newDataSource: NewReportsDataSource, path: "/analytics/v1/reports", itemsKey: "reports", itemsAttr: "reports", item: listItemWithID, kind: listRowCountPage},
-	"service_quotas":   {newDataSource: NewServiceQuotasDataSource, path: "/core/v1/service-quotas", itemsKey: "items", itemsAttr: "items", item: listItemWithID, kind: listRowCountTotal, countRequired: true},
-	"support_requests": {newDataSource: NewSupportRequestsDataSource, path: "/support/v1/tickets", itemsKey: "tickets", itemsAttr: "tickets", item: listItemWithNumericID, kind: listRowCountPage},
+	"reports":          {path: "/analytics/v1/reports", itemsKey: "reports", itemsAttr: "reports", item: listItemWithID, kind: listRowCountPage},
+	"service_quotas":   {path: "/core/v1/service-quotas", itemsKey: "items", itemsAttr: "items", item: listItemWithID, kind: listRowCountTotal, countRequired: true},
+	"support_requests": {path: "/support/v1/tickets", itemsKey: "tickets", itemsAttr: "tickets", item: listItemWithNumericID, kind: listRowCountPage},
 }
 
 // listPage is one page the fake server returns. rowCount is the JSON of the
@@ -205,57 +208,14 @@ func (s *listFakeServer) requestCount() int {
 	return len(s.requests)
 }
 
-// readListDataSource reads the data source with config on top of an all-null
-// configuration and returns the state's attributes.
-func readListDataSource(t *testing.T, c listDataSourceCase, server *listFakeServer, config map[string]tftypes.Value) (map[string]tftypes.Value, schema.Schema) {
+func readListDataSource(t *testing.T, ds datasource.DataSource, c listDataSourceCase, server *listFakeServer, config map[string]tftypes.Value) (stateValues, input map[string]tftypes.Value) {
 	t.Helper()
-	ctx := t.Context()
-	httpClient := server.Client()
-	clients, err := newAPIClientsWithHTTPClient(server.URL, "token", "", "test", "test", httpClient)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ds := c.newDataSource()
-	configurable, ok := ds.(datasource.DataSourceWithConfigure)
-	if !ok {
-		t.Fatal("data source does not implement Configure")
-	}
-	var configureResp datasource.ConfigureResponse
-	configurable.Configure(ctx, datasource.ConfigureRequest{ProviderData: clients}, &configureResp)
-	if configureResp.Diagnostics.HasError() {
-		t.Fatal(configureResp.Diagnostics)
-	}
-
-	s := listDataSourceSchema(ctx, t, ds)
-	attrTypes := map[string]tftypes.Type{}
-	values := map[string]tftypes.Value{}
-	for name, attribute := range s.Attributes {
-		attrTypes[name] = attribute.GetType().TerraformType(ctx)
-		values[name] = tftypes.NewValue(attrTypes[name], nil)
-	}
-	maps.Copy(values, c.config)
-	maps.Copy(values, config)
-	objectType := tftypes.Object{AttributeTypes: attrTypes}
-	resp := datasource.ReadResponse{State: tfsdk.State{Schema: s, Raw: tftypes.NewValue(objectType, nil)}}
-	ds.Read(ctx, datasource.ReadRequest{Config: tfsdk.Config{Schema: s, Raw: tftypes.NewValue(objectType, values)}}, &resp)
-	if resp.Diagnostics.HasError() {
-		t.Fatalf("read failed: %v", resp.Diagnostics)
-	}
-	var state map[string]tftypes.Value
-	if err := resp.State.Raw.As(&state); err != nil {
-		t.Fatal(err)
-	}
-	return state, s
-}
-
-func listDataSourceSchema(ctx context.Context, t *testing.T, ds datasource.DataSource) schema.Schema {
-	t.Helper()
-	var resp datasource.SchemaResponse
-	ds.Schema(ctx, datasource.SchemaRequest{}, &resp)
-	if resp.Diagnostics.HasError() {
-		t.Fatal(resp.Diagnostics)
-	}
-	return resp.Schema
+	input = map[string]tftypes.Value{}
+	maps.Copy(input, c.config)
+	maps.Copy(input, config)
+	state, diags := readTestDataSource(t, ds, server.Server, input)
+	requireNoDiags(t, "read", diags)
+	return dataSourceStateValues(t, state), input
 }
 
 // listInt64 returns the number in v, or -1 when v is null.
@@ -292,29 +252,36 @@ func listRowCountJSON(c listDataSourceCase, pageItems int) string {
 }
 
 func TestListDataSourcePaginationCoverage(t *testing.T) {
-	ctx := t.Context()
-	p := &doitProvider{}
-	for _, newDataSource := range p.DataSources(ctx) {
-		ds := newDataSource()
-		var metadata datasource.MetadataResponse
-		ds.Metadata(ctx, datasource.MetadataRequest{ProviderTypeName: "doit"}, &metadata)
-		s := listDataSourceSchema(ctx, t, ds)
+	for name, factory := range registeredDataSources(t) {
+		s := dataSourceSchemaForTest(t.Context(), t, factory())
 		_, hasMaxResults := s.Attributes["max_results"]
 		_, hasPageToken := s.Attributes["page_token"]
-		name := strings.TrimPrefix(metadata.TypeName, "doit_")
-		if !hasMaxResults || !hasPageToken {
-			continue
+		_, listed := listDataSourceCases[name]
+		if hasMaxResults && hasPageToken && !listed {
+			t.Errorf("doit_%s has max_results and page_token but no entry in listDataSourceCases", name)
 		}
-		if _, ok := listDataSourceCases[name]; !ok {
-			t.Errorf("%s has max_results and page_token but no entry in listDataSourceCases", metadata.TypeName)
+		if listed && (!hasMaxResults || !hasPageToken) {
+			t.Errorf("doit_%s belongs in dataSourceContractCases because it lacks max_results or page_token", name)
 		}
 	}
 }
 
+func registeredListDataSources(t *testing.T) map[string]func() datasource.DataSource {
+	t.Helper()
+	registered := registeredDataSources(t)
+	for name := range registered {
+		if _, listed := listDataSourceCases[name]; !listed {
+			delete(registered, name)
+		}
+	}
+	return registered
+}
+
 func TestListDataSourceSchemaDescriptions(t *testing.T) {
-	for name, c := range listDataSourceCases {
+	for name, factory := range registeredListDataSources(t) {
+		c := listDataSourceCases[name]
 		t.Run(name, func(t *testing.T) {
-			s := listDataSourceSchema(t.Context(), t, c.newDataSource())
+			s := dataSourceSchemaForTest(t.Context(), t, factory())
 			generatedMaxResults, ok := s.Attributes["max_results"].(schema.Int64Attribute)
 			if !ok {
 				t.Fatal("max_results is not a number attribute")
@@ -352,6 +319,28 @@ func TestListDataSourceSchemaDescriptions(t *testing.T) {
 	}
 }
 
+// Exercise each input independently. In the pagination matrix below, unknown
+// timeouts alone can trigger deferral even if the read ignores an unknown filter.
+func TestListDataSourceUnknownInputs(t *testing.T) {
+	contract := dataSourceContractCase{results: []string{"page_token"}, checkTimeouts: true}
+	for name, factory := range registeredListDataSources(t) {
+		t.Run(name, func(t *testing.T) {
+			s := dataSourceSchemaForTest(t.Context(), t, factory())
+			config := dataSourceConfigFromJSON(t, s.Type().TerraformType(t.Context()), `{"max_results":2,"page_token":"t1"}`)
+			c := listDataSourceCases[name]
+			maps.Copy(config, c.config)
+			contract.testUnknownInputs(t, factory, s, config)
+			if len(c.filters) > 0 {
+				t.Run("with_filters", func(t *testing.T) {
+					filtered := maps.Clone(config)
+					maps.Copy(filtered, c.filters)
+					contract.testUnknownInputs(t, factory, s, filtered)
+				})
+			}
+		})
+	}
+}
+
 // TestListDataSourceUnknownConfig checks the defensive guard for configuration
 // that is not fully known: no request, every result unknown, and every input,
 // max_results included, as configured. page_token is a result in every mode,
@@ -360,7 +349,8 @@ func TestListDataSourceUnknownConfig(t *testing.T) {
 	maxResultsValues := map[string]*tftypes.Value{"omitted": nil, "known": new(tfNumber(2)), "unknown": new(tftypes.NewValue(tftypes.Number, tftypes.UnknownValue))}
 	pageTokenValues := map[string]*tftypes.Value{"omitted": nil, "known": new(tfString("t1"))}
 
-	for name, c := range listDataSourceCases {
+	for name, factory := range registeredListDataSources(t) {
+		c := listDataSourceCases[name]
 		for maxResultsName, maxResults := range maxResultsValues {
 			for pageTokenName, pageToken := range pageTokenValues {
 				t.Run(fmt.Sprintf("%s/max_results_%s/page_token_%s", name, maxResultsName, pageTokenName), func(t *testing.T) {
@@ -368,7 +358,7 @@ func TestListDataSourceUnknownConfig(t *testing.T) {
 					// count rather than on the response.
 					server := newListFakeServer(t, c, []listPage{{items: 1}, {items: 1}})
 					ctx := t.Context()
-					s := listDataSourceSchema(ctx, t, c.newDataSource())
+					s := dataSourceSchemaForTest(ctx, t, factory())
 					timeoutsType := s.Attributes["timeouts"].GetType().TerraformType(ctx)
 					config := map[string]tftypes.Value{"timeouts": tftypes.NewValue(timeoutsType, tftypes.UnknownValue)}
 					if maxResults != nil {
@@ -378,30 +368,12 @@ func TestListDataSourceUnknownConfig(t *testing.T) {
 						config["page_token"] = *pageToken
 					}
 
-					state, _ := readListDataSource(t, c, server, config)
+					state, input := readListDataSource(t, factory(), c, server, config)
 
 					if n := server.requestCount(); n != 0 {
 						t.Errorf("made %d requests, want none", n)
 					}
-					expected := map[string]tftypes.Value{}
-					for attrName, attribute := range s.Attributes {
-						attrType := attribute.GetType().TerraformType(ctx)
-						switch {
-						case attrName == "page_token" || !attribute.IsOptional() && !attribute.IsRequired():
-							expected[attrName] = tftypes.NewValue(attrType, tftypes.UnknownValue)
-						case config[attrName].Type() != nil:
-							expected[attrName] = config[attrName]
-						case c.config[attrName].Type() != nil:
-							expected[attrName] = c.config[attrName]
-						default:
-							expected[attrName] = tftypes.NewValue(attrType, nil)
-						}
-					}
-					for _, attrName := range slices.Sorted(maps.Keys(expected)) {
-						if !state[attrName].Equal(expected[attrName]) {
-							t.Errorf("%s = %v, want %v", attrName, state[attrName], expected[attrName])
-						}
-					}
+					assertDeferredDataSourceState(t, s, state, input, []string{"page_token"}, nil)
 				})
 			}
 		}
@@ -533,7 +505,8 @@ func TestListDataSourceRead(t *testing.T) {
 		},
 	}
 
-	for name, c := range listDataSourceCases {
+	for name, factory := range registeredListDataSources(t) {
+		c := listDataSourceCases[name]
 		for _, row := range rows {
 			t.Run(name+"/"+row.name, func(t *testing.T) {
 				if row.skip != nil {
@@ -548,7 +521,7 @@ func TestListDataSourceRead(t *testing.T) {
 				server := newListFakeServer(t, c, row.pages(c))
 				want := row.expect(c)
 
-				state, _ := readListDataSource(t, c, server, row.config)
+				state, _ := readListDataSource(t, factory(), c, server, row.config)
 
 				if got := server.requestCount(); got != want.requests {
 					t.Errorf("made %d requests, want %d", got, want.requests)

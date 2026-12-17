@@ -348,24 +348,6 @@ func toAttrValues[V attr.Value](in []V) []attr.Value {
 	return out
 }
 
-// TestDatahubDatasetDataSource_Read_UnknownName: a read of an unknown name
-// makes no request and plans every API-derived value, the lists included, unknown.
-func TestDatahubDatasetDataSource_Read_UnknownName(t *testing.T) {
-	client, requests := newDatahubTestClient(t, func(_ http.ResponseWriter, r *http.Request) {
-		t.Errorf("unexpected request %s %s", r.Method, r.URL)
-	})
-	resp, data := readDatahubDatasetDataSource(t, client, tftypes.NewValue(tftypes.String, tftypes.UnknownValue))
-	if resp.Diagnostics.HasError() {
-		t.Fatalf("unexpected diagnostics: %v", resp.Diagnostics)
-	}
-	if n := requests.Load(); n != 0 {
-		t.Errorf("requests = %d, want 0", n)
-	}
-	if !data.Dimensions.IsUnknown() || !data.Metrics.IsUnknown() {
-		t.Errorf("dimensions/metrics = %v / %v, want unknown", data.Dimensions, data.Metrics)
-	}
-}
-
 func TestDatahubDatasetsDataSource_Read_DimensionsAndMetrics(t *testing.T) {
 	ctx := t.Context()
 	client, _ := newDatahubTestClient(t, func(w http.ResponseWriter, _ *http.Request) {

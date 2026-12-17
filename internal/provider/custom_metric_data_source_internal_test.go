@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
-	"sync/atomic"
 	"testing"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_custom_metric"
@@ -185,47 +184,5 @@ func TestCustomMetricDataSource_UnparsableBody(t *testing.T) {
 	_, diags := readCustomMetricHelper(t, server, map[string]tftypes.Value{"id": cmString("m1")})
 	if !diags.HasError() {
 		t.Fatal("Read() returned no error for an unparsable body")
-	}
-}
-
-// TestCustomMetricDataSource_UnknownConfigDefensiveFallback exercises the
-// protocol-level fallback directly: an unknown id makes no API call and leaves
-// every result unknown.
-func TestCustomMetricDataSource_UnknownConfigDefensiveFallback(t *testing.T) {
-	t.Parallel()
-
-	var calls atomic.Int32
-	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		calls.Add(1)
-		w.WriteHeader(http.StatusInternalServerError)
-	}))
-
-	data, diags := readCustomMetricHelper(t, server, map[string]tftypes.Value{
-		"id": tftypes.NewValue(tftypes.String, tftypes.UnknownValue),
-	})
-	if diags.HasError() {
-		t.Fatalf("Read() error: %v", diags)
-	}
-	if calls.Load() != 0 {
-		t.Errorf("made %d API calls with an unknown id", calls.Load())
-	}
-	if !data.Id.IsUnknown() {
-		t.Errorf("id = %v, want unknown", data.Id)
-	}
-	for name, unknown := range map[string]bool{
-		"etag":        data.Etag.IsUnknown(),
-		"name":        data.Name.IsUnknown(),
-		"description": data.Description.IsUnknown(),
-		"owner":       data.Owner.IsUnknown(),
-		"formula":     data.Formula.IsUnknown(),
-		"unit_type":   data.UnitType.IsUnknown(),
-		"create_time": data.CreateTime.IsUnknown(),
-		"update_time": data.UpdateTime.IsUnknown(),
-		"decimals":    data.Decimals.IsUnknown(),
-		"variables":   data.Variables.IsUnknown(),
-	} {
-		if !unknown {
-			t.Errorf("%s is not unknown", name)
-		}
 	}
 }

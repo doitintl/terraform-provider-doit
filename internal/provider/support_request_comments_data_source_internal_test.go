@@ -5,7 +5,6 @@ import (
 	"math/big"
 	"net/http"
 	"net/http/httptest"
-	"sync/atomic"
 	"testing"
 
 	ds "github.com/doitintl/terraform-provider-doit/internal/provider/datasource_support_request_comments"
@@ -179,33 +178,6 @@ func TestSupportRequestCommentsDataSource_Read_PublicMapping(t *testing.T) {
 	}
 	if c2.Public.IsNull() || c2.Public.IsUnknown() {
 		t.Errorf("comment[1].Public must be known and not null")
-	}
-}
-
-func TestSupportRequestCommentsDataSource_UnknownTicketId(t *testing.T) {
-	t.Parallel()
-
-	var reqCount atomic.Int32
-	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		reqCount.Add(1)
-		w.WriteHeader(http.StatusOK)
-	}))
-
-	overrides := map[string]tftypes.Value{
-		"ticket_id": tftypes.NewValue(tftypes.Number, tftypes.UnknownValue),
-	}
-
-	data, _, diags := readSupportRequestCommentsHelper(t, server, overrides)
-	if diags.HasError() {
-		t.Fatalf("Read() returned unexpected diagnostics: %v", diags)
-	}
-
-	if reqCount.Load() != 0 {
-		t.Errorf("expected 0 HTTP requests when ticket_id is unknown, got %d", reqCount.Load())
-	}
-
-	if !data.Comments.IsUnknown() {
-		t.Errorf("expected Comments to be unknown, got %v", data.Comments)
 	}
 }
 
