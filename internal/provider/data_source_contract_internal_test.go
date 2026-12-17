@@ -72,7 +72,7 @@ var dataSourceContractCases = map[string]dataSourceContractCase{
 	"cloud_diagrams_relationships": {
 		checkTimeouts: true,
 		path:          "/clouddiagrams/v1/statussheet/layer/resources/node/relationships",
-		config:        `{"id":"layer","rid":"node","direction":"upstream"}`,
+		config:        `{"id":"layer","rid":"node","direction":"upstream","depth":"transitive","kind":"both"}`,
 		results:       []string{"direction", "depth", "kind"},
 	},
 	"cloud_diagrams_schemes":          {checkTimeouts: true, path: "/clouddiagrams/v1/scheme/get", method: http.MethodPost, config: `{"scheme_ids":["scheme"]}`},
@@ -208,6 +208,11 @@ func TestDataSourceContract(t *testing.T) {
 					t.Fatalf("missing required input %s", attr)
 				}
 			}
+			for _, name := range c.results {
+				if v, ok := config[name]; !ok || v.IsNull() {
+					t.Fatalf("configure %s so the contract can detect a read that preserves it instead of marking it unknown", name)
+				}
+			}
 			c.testUnknownInputs(t, factory, s, config)
 			for _, status := range []int{http.StatusNotFound, http.StatusInternalServerError} {
 				t.Run(strconv.Itoa(status), func(t *testing.T) {
@@ -224,10 +229,8 @@ func TestDataSourceContract(t *testing.T) {
 
 func (c dataSourceContractCase) testUnknownInputs(t *testing.T, factory func() datasource.DataSource, s schema.Schema, config map[string]tftypes.Value) {
 	t.Helper()
-	check := func(name, attr string, v tftypes.Value) {
+	check := func(name string, input map[string]tftypes.Value) {
 		t.Run("unknown/"+name, func(t *testing.T) {
-			input := maps.Clone(config)
-			input[attr] = v
 			server, rec := dataSourceContractServer(t, http.StatusInternalServerError)
 			state, diags := readTestDataSource(t, factory(), server, input)
 			if got := rec.all(); len(got) != 0 {
@@ -236,6 +239,12 @@ func (c dataSourceContractCase) testUnknownInputs(t *testing.T, factory func() d
 			requireNoDiags(t, "deferred read", diags)
 			assertDeferredDataSourceState(t, s, dataSourceStateValues(t, state), input, c.results, c.echoes)
 		})
+	}
+
+	withInput := func(attr string, v tftypes.Value) map[string]tftypes.Value {
+		input := maps.Clone(config)
+		input[attr] = v
+		return input
 	}
 
 	// Change one input at a time. An unknown sibling could hide a missing guard.
@@ -247,27 +256,15 @@ func (c dataSourceContractCase) testUnknownInputs(t *testing.T, factory func() d
 		}
 		hasInputs = true
 		typ := a.GetType().TerraformType(t.Context())
-		check(name, name, tftypes.NewValue(typ, tftypes.UnknownValue))
-		// A known object can still contain unknown fields. Keep the rest
-		// of the fixture intact, e.g. when only config.aggregation is unknown.
-		if _, ok := typ.(tftypes.Object); ok && !config[name].IsNull() {
-			var fields map[string]tftypes.Value
-			if err := config[name].As(&fields); err != nil {
-				t.Fatal(err)
-			}
-			for _, field := range slices.Sorted(maps.Keys(fields)) {
-				if fields[field].IsNull() {
-					continue
-				}
-				partial := maps.Clone(fields)
-				partial[field] = tftypes.NewValue(fields[field].Type(), tftypes.UnknownValue)
-				check(name+"."+field, name, tftypes.NewValue(typ, partial))
-			}
+		check(name, withInput(name, tftypes.NewValue(typ, tftypes.UnknownValue)))
+		partial := unknownDescendants(t, name, config[name])
+		for _, path := range slices.Sorted(maps.Keys(partial)) {
+			check(path, withInput(name, partial[path]))
 		}
 		if list, ok := typ.(tftypes.List); ok && list.ElementType.Is(tftypes.String) {
-			check(name+"_element", name, tftypes.NewValue(typ, []tftypes.Value{
+			check(name+"_element", withInput(name, tftypes.NewValue(typ, []tftypes.Value{
 				tfString("known"), tftypes.NewValue(tftypes.String, tftypes.UnknownValue),
-			}))
+			})))
 		}
 	}
 	if !hasInputs || c.checkTimeouts {
@@ -275,11 +272,47 @@ func (c dataSourceContractCase) testUnknownInputs(t *testing.T, factory func() d
 			t.Fatal("missing timeouts input for deferral test")
 		}
 		typ := config["timeouts"].Type()
-		check("timeouts", "timeouts", tftypes.NewValue(typ, tftypes.UnknownValue))
-		check("timeouts.read", "timeouts", tftypes.NewValue(typ, map[string]tftypes.Value{
+		unknownTimeouts := tftypes.NewValue(typ, tftypes.UnknownValue)
+		check("timeouts", withInput("timeouts", unknownTimeouts))
+		check("timeouts.read", withInput("timeouts", tftypes.NewValue(typ, map[string]tftypes.Value{
 			"read": tftypes.NewValue(tftypes.String, tftypes.UnknownValue),
-		}))
+		})))
+		// API results must become unknown whether configured or omitted.
+		if len(c.results) > 0 {
+			omitted := withInput("timeouts", unknownTimeouts)
+			for _, name := range c.results {
+				delete(omitted, name)
+			}
+			check("timeouts_omitted_results", omitted)
+		}
 	}
+}
+
+// unknownDescendants replaces one populated descendant at a time, leaving
+// containers and siblings known even for paths like config.metrics[0].value.
+func unknownDescendants(t *testing.T, name string, input tftypes.Value) map[string]tftypes.Value {
+	t.Helper()
+	cases := map[string]tftypes.Value{}
+	err := tftypes.Walk(input, func(target *tftypes.AttributePath, v tftypes.Value) (bool, error) {
+		if v.IsNull() || target.LastStep() == nil {
+			return true, nil
+		}
+		partial, err := tftypes.Transform(input, func(path *tftypes.AttributePath, current tftypes.Value) (tftypes.Value, error) {
+			if path.Equal(target) {
+				return tftypes.NewValue(current.Type(), tftypes.UnknownValue), nil
+			}
+			return current, nil
+		})
+		if err != nil {
+			return false, err
+		}
+		cases[tfPath(name, target)] = partial
+		return true, nil
+	})
+	if err != nil {
+		t.Fatalf("building unknown inputs for %s: %v", name, err)
+	}
+	return cases
 }
 
 func dataSourceContractServer(t *testing.T, status int) (*httptest.Server, *testRequestRecorder) {
