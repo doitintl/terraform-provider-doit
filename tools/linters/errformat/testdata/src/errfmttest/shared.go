@@ -105,3 +105,30 @@ func nestedStatus(resp etagDeleteResponse, lookup httpResponse, d diagList) {
 		}
 	}
 }
+
+func mixedRange(resp httpResponse, d diagList) {
+	if resp.StatusCode() >= 400 && resp.StatusCode() != 404 {
+		d.AddError("Delete", "failed") // want "must include both resp.StatusCode.*and resp.Body"
+	}
+}
+
+func nestedRange(resp etagDeleteResponse, d diagList) {
+	if resp.status != 200 {
+		if resp.status >= http.StatusBadRequest {
+			d.AddError("Delete", "failed") // want "must include both resp.status and resp.body"
+		}
+	}
+}
+
+func retryFailure(resp etagDeleteResponse, op etagDelete, d diagList) {
+	if resp.status != 200 {
+		_, err := op.deleteWith("new")
+		if err != nil {
+			d.AddError("Retry", err.Error())
+			return
+		}
+		if resp.body != nil {
+			d.AddError("Delete", string(resp.body)) // want "missing resp.status"
+		}
+	}
+}

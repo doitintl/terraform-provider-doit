@@ -6,6 +6,7 @@ package errformat
 import (
 	"go/ast"
 	"go/token"
+	"go/types"
 
 	"github.com/doitintl/terraform-provider-doit/tools/linters/internal/httpresponse"
 	"golang.org/x/tools/go/analysis"
@@ -29,7 +30,7 @@ func run(pass *analysis.Pass) (any, error) {
 		if !ok || sel.Sel.Name != "AddError" || len(call.Args) < 2 {
 			continue
 		}
-		if cmp := enclosingStatus(pass, cursor); cmp.Op == token.NEQ {
+		if cmp := enclosingStatus(pass, cursor); cmp.Var != nil && cmp.Op != token.EQL {
 			checkAddErrorArgs(pass, call, cmp.Response)
 		}
 	}
@@ -44,13 +45,32 @@ func enclosingStatus(pass *analysis.Pass, call inspector.Cursor) httpresponse.Co
 		if !ok {
 			break // A callback does not inherit its caller's status condition.
 		}
-		if parent.Child(stmt.Body).Contains(call) {
-			if cmp := httpresponse.FindComparison(pass, stmt.Cond); cmp.Var != nil {
-				return cmp
-			}
+		if !parent.Child(stmt.Body).Contains(call) {
+			continue
+		}
+		if transportError(pass, stmt.Cond) {
+			break
+		}
+		if cmp := httpresponse.FindComparison(pass, stmt.Cond); cmp.Var != nil {
+			return cmp
 		}
 	}
 	return httpresponse.Comparison{}
+}
+
+// A retry can fail before it has a response. Only an error value checked
+// against nil interrupts the enclosing status check, not e.g. resp.body != nil.
+func transportError(pass *analysis.Pass, cond ast.Expr) bool {
+	bin, ok := ast.Unparen(cond).(*ast.BinaryExpr)
+	if !ok || bin.Op != token.NEQ {
+		return false
+	}
+	value, other := bin.X, bin.Y
+	if pass.TypesInfo.Types[value].IsNil() {
+		value, other = other, value
+	}
+	return pass.TypesInfo.Types[other].IsNil() &&
+		types.Identical(pass.TypesInfo.TypeOf(value), types.Universe.Lookup("error").Type())
 }
 
 func checkAddErrorArgs(pass *analysis.Pass, call *ast.CallExpr, resp httpresponse.Response) {

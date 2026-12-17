@@ -211,7 +211,7 @@ if resp.StatusCode() != 201 {
 }
 ```
 
-> **Linter:** `errformat` checks the detail argument of `AddError` in generic HTTP error branches (`!=`). Include the checked response's `StatusCode()` and `Body`, or `status` and `body` for an `etagDeleteResponse`. Specific status checks (`==`) can use a semantic message. Transport errors and missing-resource lookups do not require a response body.
+> **Linter:** `errformat` checks the detail argument of `AddError` in generic HTTP error branches (`!=` or status ranges). Include the checked response's `StatusCode()` and `Body`, or `status` and `body` for an `etagDeleteResponse`. Specific status checks (`==`) can use a semantic message. A retry that fails with `err != nil` has no new response to report. Missing-resource lookups also need no response body.
 
 ### Statuses resource code can see
 
