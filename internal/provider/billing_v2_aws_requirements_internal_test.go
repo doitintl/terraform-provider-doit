@@ -2,14 +2,12 @@ package provider
 
 import (
 	"io"
-	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
 
-	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -354,60 +352,6 @@ func TestBillingV2AwsRequirementsRead_Errors(t *testing.T) {
 			if !resp.State.Raw.IsNull() {
 				t.Fatal("a failed read must not write state")
 			}
-		})
-	}
-}
-
-// TestBillingV2AwsRequirementsRead_UnknownConfig checks the defensive guard:
-// no request, every result unknown, the inputs as configured.
-func TestBillingV2AwsRequirementsRead_UnknownConfig(t *testing.T) {
-	s := testBillingV2AwsReqSchema(t)
-	results := map[string]any{
-		"role_name": testCCV2ReqUnknown, "role_path": testCCV2ReqUnknown, "role_description": testCCV2ReqUnknown,
-		"external_id": testCCV2ReqUnknown, "trust_policy_document": testCCV2ReqUnknown,
-		"policies": testCCV2ReqUnknown, "export": testCCV2ReqUnknown, "prerequisites": testCCV2ReqUnknown,
-	}
-	unknownTimeouts := timeouts.Value{Object: types.ObjectValueMust(
-		map[string]attr.Type{"read": types.StringType},
-		map[string]attr.Value{"read": types.StringUnknown()})}
-	for _, tc := range []struct {
-		name   string
-		config map[string]attr.Value
-		inputs map[string]any
-	}{
-		{
-			name:   "unknown account_id",
-			config: map[string]attr.Value{"account_id": types.StringUnknown(), "s3_bucket": types.StringValue("example-cur-bucket")},
-			inputs: map[string]any{"account_id": testCCV2ReqUnknown, "s3_bucket": "example-cur-bucket", "timeouts": nil},
-		},
-		{
-			name:   "unknown s3_bucket",
-			config: map[string]attr.Value{"account_id": types.StringValue("123456789012"), "s3_bucket": types.StringUnknown()},
-			inputs: map[string]any{"account_id": "123456789012", "s3_bucket": testCCV2ReqUnknown, "timeouts": nil},
-		},
-		{
-			name: "only timeouts unknown",
-			config: map[string]attr.Value{
-				"account_id": types.StringValue("123456789012"),
-				"s3_bucket":  types.StringValue("example-cur-bucket"),
-				"timeouts":   unknownTimeouts,
-			},
-			inputs: map[string]any{"account_id": "123456789012", "s3_bucket": "example-cur-bucket", "timeouts": map[string]any{"read": testCCV2ReqUnknown}},
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			server := newTestBillingV2AwsReqServer(t, http.StatusOK, "application/json", testBillingV2AwsReqResponse)
-			resp := testBillingV2AwsReqRead(t, server.Server, testCCV2ReqConfig(t, s, tc.config))
-			if resp.Diagnostics.HasError() {
-				t.Fatal(resp.Diagnostics)
-			}
-			if got := server.calls.Load(); got != 0 {
-				t.Fatalf("requests = %d, want 0", got)
-			}
-			want := map[string]any{}
-			maps.Copy(want, results)
-			maps.Copy(want, tc.inputs)
-			assertCCV2ReqEqualJSON(t, "state", testCCV2ReqJSON(t, resp.State.Raw), want)
 		})
 	}
 }

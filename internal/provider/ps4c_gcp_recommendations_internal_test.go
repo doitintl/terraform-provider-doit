@@ -248,53 +248,6 @@ func TestPs4cGcpRecommendationsRead_NotFound(t *testing.T) {
 	}
 }
 
-func TestPs4cGcpRecommendationsRead_UnknownInput(t *testing.T) {
-	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		t.Error("API should not be called when billing_account_id is unknown")
-		http.Error(w, "unexpected request", http.StatusInternalServerError)
-	}))
-
-	overrides := map[string]tftypes.Value{
-		"billing_account_id": tftypes.NewValue(tftypes.String, tftypes.UnknownValue),
-	}
-
-	resp := readPs4cGcpRecommendations(t, server, overrides)
-	if resp.Diagnostics.HasError() {
-		t.Fatalf("unexpected diagnostics: %v", resp.Diagnostics)
-	}
-
-	var state ps4cGcpRecommendationsDataSourceModel
-	if diags := resp.State.Get(t.Context(), &state); diags.HasError() {
-		t.Fatal(diags)
-	}
-
-	if !state.Items.IsUnknown() {
-		t.Errorf("items should be unknown")
-	}
-	if !state.RowCount.IsUnknown() {
-		t.Errorf("row_count should be unknown")
-	}
-	if !state.PageToken.IsUnknown() {
-		t.Errorf("page_token should be unknown")
-	}
-}
-
-func TestPs4cGcpRecommendationsRead_ServerError(t *testing.T) {
-	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusInternalServerError)
-		_, _ = w.Write([]byte(`{"code":"internal_error","message":"backend failure"}`))
-	}))
-
-	resp := readPs4cGcpRecommendations(t, server, nil)
-	if !resp.Diagnostics.HasError() {
-		t.Fatal("expected error for 500, got none")
-	}
-	if !strings.Contains(resp.Diagnostics.Errors()[0].Detail(), "500") {
-		t.Errorf("expected error containing '500', got: %v", resp.Diagnostics)
-	}
-}
-
 func readPs4cGcpRecommendations(t *testing.T, server *httptest.Server, overrides map[string]tftypes.Value) datasource.ReadResponse {
 	t.Helper()
 	ctx := t.Context()

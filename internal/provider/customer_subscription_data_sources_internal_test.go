@@ -102,26 +102,6 @@ func subscriptionEntries(t *testing.T, set types.Set) map[string]datasource_cust
 	return byType
 }
 
-func TestCustomerSubscriptionDataSourceUnknownID(t *testing.T) {
-	server := newRecordingServer(t, func(w http.ResponseWriter, _ url.Values) { writeJSON(w, 500, "{}") })
-	config := map[string]tftypes.Value{"id": tftypes.NewValue(tftypes.String, tftypes.UnknownValue)}
-	resp := readCustomerSubscriptionDataSourceForTest(t, server, false, config)
-	if resp.Diagnostics.HasError() {
-		t.Fatal(resp.Diagnostics)
-	}
-	if n := len(server.calls()); n != 0 {
-		t.Fatalf("made %d API requests for unknown input", n)
-	}
-	var data customerSubscriptionDataSourceModel
-	if diags := resp.State.Get(t.Context(), &data); diags.HasError() {
-		t.Fatal(diags)
-	}
-	if !data.Name.IsUnknown() || !data.Etag.IsUnknown() || !data.CreatedBy.IsUnknown() ||
-		!data.Recipients.IsUnknown() || !data.Subscriptions.IsUnknown() {
-		t.Fatalf("outputs must remain unknown: %+v", data)
-	}
-}
-
 func TestCustomerSubscriptionDataSourceRead(t *testing.T) {
 	server := newRecordingServer(t, func(w http.ResponseWriter, _ url.Values) { writeJSON(w, 200, customerSubscriptionScheduledJSON) })
 	resp := readCustomerSubscriptionDataSourceForTest(t, server, false, subscriptionIDConfig("sub-1"))
@@ -224,8 +204,6 @@ func TestCustomerSubscriptionDataSourceReadErrors(t *testing.T) {
 		body    string
 		wantErr string
 	}{
-		{"not found", 404, `{"error":"not found"}`, "status 404"},
-		{"server error", 500, `{}`, "status 500"},
 		{"empty body", 200, `null`, `API returned ID ""`},
 		{"id mismatch", 200, customerSubscriptionAlertJSON, `API returned ID "alert-1"`},
 	}

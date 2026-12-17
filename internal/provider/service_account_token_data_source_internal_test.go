@@ -10,62 +10,14 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
-func TestServiceAccountTokenDataSourceUnknownInputs(t *testing.T) {
-	unknown := tftypes.NewValue(tftypes.String, tftypes.UnknownValue)
-	known := tftypes.NewValue(tftypes.String, "known")
-	for _, tc := range []struct {
-		name             string
-		serviceAccountID tftypes.Value
-		id               tftypes.Value
-	}{
-		{"unknown id", known, unknown},
-		{"unknown service_account_id", unknown, known},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			var calls atomic.Int32
-			server := httptest.NewTestServer(t, http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) { calls.Add(1) }))
-			resp := readServiceAccountTokenDataSourceForTest(t, server, &tc.serviceAccountID, &tc.id)
-			if resp.Diagnostics.HasError() {
-				t.Fatal(resp.Diagnostics)
-			}
-			if calls.Load() != 0 {
-				t.Fatalf("made %d API requests for unknown input", calls.Load())
-			}
-			var data serviceAccountTokenDataSourceModel
-			if diags := resp.State.Get(t.Context(), &data); diags.HasError() {
-				t.Fatal(diags)
-			}
-			if !data.Name.IsUnknown() || !data.State.IsUnknown() || !data.ExpiresTime.IsUnknown() || !data.LastUsedTime.IsUnknown() {
-				t.Fatalf("outputs must remain unknown: %+v", data)
-			}
-		})
-	}
-}
-
-func TestServiceAccountTokenDataSourceReadErrors(t *testing.T) {
-	for _, tc := range []struct {
-		name        string
-		status      int
-		contentType string
-		body        string
-		want        string
-	}{
-		{"missing", 404, "application/json", `{"error":"missing"}`, "status 404"},
-		{"non-JSON", 200, "text/plain", "wrong content type", "status 200"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				w.Header().Set("Content-Type", tc.contentType)
-				w.WriteHeader(tc.status)
-				_, _ = w.Write([]byte(tc.body))
-			}))
-			serviceAccountID := tftypes.NewValue(tftypes.String, "sa-1")
-			id := tftypes.NewValue(tftypes.String, "tok-1")
-			resp := readServiceAccountTokenDataSourceForTest(t, server, &serviceAccountID, &id)
-			if !resp.Diagnostics.HasError() || !strings.Contains(resp.Diagnostics.Errors()[0].Detail(), tc.want) {
-				t.Fatalf("diagnostics = %v, want %q", resp.Diagnostics, tc.want)
-			}
-		})
+func TestServiceAccountTokenDataSourceNonJSONResponse(t *testing.T) {
+	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/plain")
+		_, _ = w.Write([]byte("wrong content type"))
+	}))
+	_, diags := readTestDataSource(t, NewServiceAccountTokenDataSource(), server, map[string]tftypes.Value{"service_account_id": tfString("sa-1"), "id": tfString("tok-1")})
+	if !diags.HasError() || !strings.Contains(diags.Errors()[0].Detail(), "status 200") {
+		t.Fatalf("diagnostics = %v, want error with status 200", diags)
 	}
 }
 

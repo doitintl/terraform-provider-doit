@@ -9,6 +9,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
 var _ datasource.DataSource = (*datahubDatasetsDataSource)(nil)
@@ -76,6 +77,12 @@ func (d *datahubDatasetsDataSource) Read(ctx context.Context, req datasource.Rea
 	}
 	ctx, cancel := context.WithTimeout(ctx, readTimeout)
 	defer cancel()
+
+	if !req.Config.Raw.IsFullyKnown() {
+		data.Datasets = types.ListUnknown(datasource_datahub_datasets.DatasetsValue{}.Type(ctx))
+		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+		return
+	}
 
 	// The list endpoint has no parameters — no pagination, no filters.
 	apiResp, err := d.client.ListDatahubDatasetsWithResponse(ctx)

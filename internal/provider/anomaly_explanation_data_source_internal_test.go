@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"sync/atomic"
 	"testing"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_anomaly_explanation"
@@ -66,39 +65,6 @@ func readAnomalyExplanationHelper(t *testing.T, server *httptest.Server, overrid
 	}
 
 	return data, readResp.State, readResp.Diagnostics
-}
-
-func TestAnomalyExplanationDataSource_UnknownID(t *testing.T) {
-	t.Parallel()
-
-	var requestCount atomic.Int32
-	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		requestCount.Add(1)
-		w.WriteHeader(http.StatusOK)
-	}))
-
-	overrides := map[string]tftypes.Value{
-		"id": tftypes.NewValue(tftypes.String, tftypes.UnknownValue),
-	}
-
-	data, _, diags := readAnomalyExplanationHelper(t, server, overrides)
-	if diags.HasError() {
-		t.Fatalf("Read() returned unexpected diagnostics: %v", diags)
-	}
-
-	if reqs := requestCount.Load(); reqs != 0 {
-		t.Errorf("expected 0 API requests when id is unknown, got %d", reqs)
-	}
-
-	if !data.Facts.IsUnknown() {
-		t.Errorf("expected Facts to be unknown, got %v", data.Facts)
-	}
-	if !data.Explanation.IsUnknown() {
-		t.Errorf("expected Explanation to be unknown, got %v", data.Explanation)
-	}
-	if !data.Evidence.IsUnknown() {
-		t.Errorf("expected Evidence to be unknown, got %v", data.Evidence)
-	}
 }
 
 func TestAnomalyExplanationDataSource_FactsMapping(t *testing.T) {

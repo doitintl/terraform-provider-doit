@@ -95,29 +95,6 @@ func TestInvoicePdfDataSource_Read_Success(t *testing.T) {
 	}
 }
 
-func TestInvoicePdfDataSource_Read_UnknownID(t *testing.T) {
-	t.Parallel()
-
-	ds := &invoicePdfDataSource{}
-	req, resp := newInvoicePdfReadRequest(t, tftypes.NewValue(tftypes.String, tftypes.UnknownValue))
-	ds.Read(t.Context(), req, &resp)
-
-	if resp.Diagnostics.HasError() {
-		t.Fatalf("unexpected diagnostics: %v", resp.Diagnostics)
-	}
-
-	var state invoicePdfDataSourceModel
-	if diags := resp.State.Get(t.Context(), &state); diags.HasError() {
-		t.Fatalf("State.Get() error: %v", diags)
-	}
-	if !state.ContentBase64.IsUnknown() {
-		t.Errorf("expected state.ContentBase64 to be unknown, got %v", state.ContentBase64)
-	}
-	if !state.Filename.IsUnknown() {
-		t.Errorf("expected state.Filename to be unknown, got %v", state.Filename)
-	}
-}
-
 func TestInvoicePdfDataSource_Read_NotFound(t *testing.T) {
 	t.Parallel()
 

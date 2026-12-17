@@ -58,26 +58,6 @@ func TestMapServiceAccountTokensToModel_EmptyAndMissingID(t *testing.T) {
 	}
 }
 
-func TestServiceAccountTokensDataSourceUnknownServiceAccountID(t *testing.T) {
-	var calls atomic.Int32
-	server := httptest.NewTestServer(t, http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) { calls.Add(1) }))
-	serviceAccountID := tftypes.NewValue(tftypes.String, tftypes.UnknownValue)
-	resp := readServiceAccountTokenDataSourceForTest(t, server, &serviceAccountID, nil)
-	if resp.Diagnostics.HasError() {
-		t.Fatal(resp.Diagnostics)
-	}
-	if calls.Load() != 0 {
-		t.Fatalf("made %d API requests for unknown service_account_id", calls.Load())
-	}
-	var data serviceAccountTokensDataSourceModel
-	if diags := resp.State.Get(t.Context(), &data); diags.HasError() {
-		t.Fatal(diags)
-	}
-	if !data.Items.IsUnknown() {
-		t.Fatalf("items must remain unknown: %v", data.Items)
-	}
-}
-
 func TestServiceAccountTokensDataSourceReadErrors(t *testing.T) {
 	for _, tc := range []struct {
 		name        string

@@ -65,6 +65,13 @@ func (d *rolesDataSource) Read(ctx context.Context, req datasource.ReadRequest, 
 	ctx, cancel := context.WithTimeout(ctx, readTimeout)
 	defer cancel()
 
+	if !req.Config.Raw.IsFullyKnown() {
+		data.Roles = types.ListUnknown(datasource_roles.RolesValue{}.Type(ctx))
+		data.RowCount = types.Int64Unknown()
+		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+		return
+	}
+
 	// Call the API to list all roles
 	apiResp, err := d.client.ListRolesWithResponse(ctx)
 	if err != nil {

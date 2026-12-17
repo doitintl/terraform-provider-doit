@@ -65,6 +65,12 @@ func (d *platformsDataSource) Read(ctx context.Context, req datasource.ReadReque
 	ctx, cancel := context.WithTimeout(ctx, readTimeout)
 	defer cancel()
 
+	if !req.Config.Raw.IsFullyKnown() {
+		data.Platforms = types.ListUnknown(datasource_platforms.PlatformsValue{}.Type(ctx))
+		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+		return
+	}
+
 	apiResp, err := d.client.ListPlatformsWithResponse(ctx)
 	if err != nil {
 		resp.Diagnostics.AddError(

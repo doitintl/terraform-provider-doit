@@ -68,6 +68,13 @@ func (d *customThemesDataSource) Read(ctx context.Context, req datasource.ReadRe
 	ctx, cancel := context.WithTimeout(ctx, readTimeout)
 	defer cancel()
 
+	if !req.Config.Raw.IsFullyKnown() {
+		data.RowCount = types.Int64Unknown()
+		data.Themes = types.ListUnknown(datasource_custom_themes.ThemesValue{}.Type(ctx))
+		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+		return
+	}
+
 	// List API has no inputs to check for unknown — no pagination params.
 
 	apiResp, err := d.client.ListCustomThemesWithResponse(ctx)

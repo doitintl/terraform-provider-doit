@@ -66,6 +66,12 @@ func (d *rbacCountriesDataSource) Read(ctx context.Context, req datasource.ReadR
 	ctx, cancel := context.WithTimeout(ctx, readTimeout)
 	defer cancel()
 
+	if !req.Config.Raw.IsFullyKnown() {
+		data.Countries = types.ListUnknown(datasource_rbac_countries.CountriesValue{}.Type(ctx))
+		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+		return
+	}
+
 	apiResp, err := d.client.ListGeographicAccessCountriesWithResponse(ctx, nil)
 	if err != nil {
 		resp.Diagnostics.AddError(

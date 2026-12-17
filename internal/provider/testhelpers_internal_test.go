@@ -9,12 +9,14 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
+	dsschema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -260,6 +262,84 @@ func newTestAPIClients(t *testing.T, server *httptest.Server) *apiClients {
 	return clients
 }
 
+func dataSourceNameForTest(t *testing.T, ds datasource.DataSource) string {
+	t.Helper()
+	var meta datasource.MetadataResponse
+	ds.Metadata(t.Context(), datasource.MetadataRequest{ProviderTypeName: "doit"}, &meta)
+	return strings.TrimPrefix(meta.TypeName, "doit_")
+}
+
+func registeredDataSources(t *testing.T) map[string]func() datasource.DataSource {
+	t.Helper()
+	registered := map[string]func() datasource.DataSource{}
+	for _, factory := range (&doitProvider{}).DataSources(t.Context()) {
+		name := dataSourceNameForTest(t, factory())
+		if _, ok := registered[name]; ok {
+			t.Errorf("duplicate data source registration: doit_%s", name)
+		}
+		registered[name] = factory
+	}
+	return registered
+}
+
+func dataSourceSchemaForTest(ctx context.Context, t *testing.T, ds datasource.DataSource) dsschema.Schema {
+	t.Helper()
+	var resp datasource.SchemaResponse
+	ds.Schema(ctx, datasource.SchemaRequest{}, &resp)
+	if resp.Diagnostics.HasError() {
+		t.Fatal(resp.Diagnostics)
+	}
+	return resp.Schema
+}
+
+// Decode against the actual schema so omitted fields, including nested
+// attributes in report queries, get typed nulls.
+func dataSourceConfigFromJSON(t *testing.T, typ tftypes.Type, raw string) map[string]tftypes.Value {
+	t.Helper()
+	config, err := tfprotov6.DynamicValue{JSON: []byte(raw)}.Unmarshal(typ)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var input map[string]tftypes.Value
+	if inputErr := config.As(&input); inputErr != nil {
+		t.Fatal(inputErr)
+	}
+	return input
+}
+
+func dataSourceStateValues(t *testing.T, state tfsdk.State) map[string]tftypes.Value {
+	t.Helper()
+	var values map[string]tftypes.Value
+	if err := state.Raw.As(&values); err != nil {
+		t.Fatal(err)
+	}
+	if values == nil {
+		t.Fatal("read did not populate state")
+	}
+	return values
+}
+
+// A read replaces results even when configured (e.g. page_token). Echoed
+// inputs take their API value only when omitted. Other inputs stay intact.
+func assertDeferredDataSourceState(t *testing.T, s dsschema.Schema, state, config map[string]tftypes.Value, results, echoes []string) {
+	t.Helper()
+	for _, name := range slices.Sorted(maps.Keys(s.Attributes)) {
+		a := s.Attributes[name]
+		typ := a.GetType().TerraformType(t.Context())
+		want, configured := config[name]
+		if !configured {
+			want = tftypes.NewValue(typ, nil)
+		}
+		if (a.IsComputed() && !a.IsOptional() && !a.IsRequired()) ||
+			slices.Contains(results, name) || (want.IsNull() && slices.Contains(echoes, name)) {
+			want = tftypes.NewValue(typ, tftypes.UnknownValue)
+		}
+		if got, ok := state[name]; !ok || !got.Equal(want) {
+			t.Errorf("%s = %v, want %v", name, got, want)
+		}
+	}
+}
+
 // readTestDataSource configures ds with both API clients that reach server
 // through the provider's retry client and reads it with config on top of an
 // all-null configuration.
@@ -277,7 +357,7 @@ func readTestDataSource(t *testing.T, ds datasource.DataSource, server *httptest
 		t.Fatal(configureResp.Diagnostics)
 	}
 
-	s := listDataSourceSchema(ctx, t, ds)
+	s := dataSourceSchemaForTest(ctx, t, ds)
 	objectType, ok := s.Type().TerraformType(ctx).(tftypes.Object)
 	if !ok {
 		t.Fatalf("schema type is %T", s.Type().TerraformType(ctx))

@@ -7,10 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_billing_v2_aws_account"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
@@ -84,7 +82,7 @@ func TestBillingV2AwsAccountDataSourceSchemaComputed(t *testing.T) {
 		"doit_billing_v2_aws_account":  NewBillingV2AwsAccountDataSource(),
 		"doit_billing_v2_aws_accounts": NewBillingV2AwsAccountsDataSource(),
 	} {
-		s := listDataSourceSchema(ctx, t, ds)
+		s := dataSourceSchemaForTest(ctx, t, ds)
 		attrs := s.Attributes
 		if items, ok := attrs["items"].(schema.ListNestedAttribute); ok {
 			attrs = items.NestedObject.Attributes
@@ -245,66 +243,6 @@ func TestBillingV2AwsAccountDataSourceReadErrors(t *testing.T) {
 				if !strings.Contains(errs[0].Detail(), want) {
 					t.Errorf("detail does not contain %q:\n%s", want, errs[0].Detail())
 				}
-			}
-		})
-	}
-}
-
-// TestBillingV2AwsAccountDataSourceUnknownConfig: with unknown configuration
-// the read makes no request, marks everything it would take from the API
-// unknown and keeps id as configured.
-func TestBillingV2AwsAccountDataSourceUnknownConfig(t *testing.T) {
-	t.Parallel()
-
-	timeoutsType := tftypes.Object{AttributeTypes: map[string]tftypes.Type{"read": tftypes.String}}
-	for _, tt := range []struct {
-		name   string
-		config map[string]tftypes.Value
-		wantID string
-	}{
-		{
-			name:   "unknown id",
-			config: map[string]tftypes.Value{"id": tftypes.NewValue(tftypes.String, tftypes.UnknownValue)},
-			wantID: "<unknown>",
-		},
-		{
-			name: "known id, unknown timeouts",
-			config: map[string]tftypes.Value{
-				"id":       tftypes.NewValue(tftypes.String, testBillingAwsAccountID),
-				"timeouts": tftypes.NewValue(timeoutsType, tftypes.UnknownValue),
-			},
-			wantID: testBillingAwsAccountID,
-		},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			server, requests := testCCV2JSONServer(t, http.StatusOK, "application/json", testBillingAwsActiveJSON(`"b1.a"`, false))
-			state, diags := readTestDataSource(t, NewBillingV2AwsAccountDataSource(), server, tt.config)
-			if diags.HasError() {
-				t.Fatalf("read: %v", diags)
-			}
-			if n := requests.Load(); n != 0 {
-				t.Errorf("made %d requests, want none", n)
-			}
-			if got := stateString(t, state, path.Root("id")); got != tt.wantID {
-				t.Errorf("id = %q, want %q", got, tt.wantID)
-			}
-			var attrs map[string]tftypes.Value
-			if err := state.Raw.As(&attrs); err != nil {
-				t.Fatal(err)
-			}
-			checked := 0
-			for name, v := range attrs {
-				if name == "id" || name == "timeouts" {
-					continue
-				}
-				checked++
-				if v.IsKnown() {
-					t.Errorf("%s = %v, want unknown", name, v)
-				}
-			}
-			if want := len(datasource_billing_v2_aws_account.BillingV2AwsAccountDataSourceSchema(t.Context()).Attributes) - 1; checked != want {
-				t.Errorf("checked %d attributes, want %d", checked, want)
 			}
 		})
 	}

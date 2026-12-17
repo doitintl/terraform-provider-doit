@@ -64,6 +64,14 @@ func (d *currentUserDataSource) Read(ctx context.Context, req datasource.ReadReq
 	ctx, cancel := context.WithTimeout(ctx, readTimeout)
 	defer cancel()
 
+	if !req.Config.Raw.IsFullyKnown() {
+		data.Domain = types.StringUnknown()
+		data.Email = types.StringUnknown()
+		data.Permissions = types.ListUnknown(types.StringType)
+		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+		return
+	}
+
 	// Call the API to validate the token and get current user info
 	apiResp, err := d.client.ValidateWithResponse(ctx)
 	if err != nil {

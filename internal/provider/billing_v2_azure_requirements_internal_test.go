@@ -1,17 +1,13 @@
 package provider
 
 import (
-	"maps"
 	"net/http"
 	"strings"
 	"testing"
 
-	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
-	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
 // The JSON-form helpers (testCCV2ReqConfig, testCCV2ReqJSON, testCCV2ReqDecode,
@@ -253,32 +249,6 @@ func TestBillingV2AzureRequirementsRead_Errors(t *testing.T) {
 			}
 		})
 	}
-}
-
-// TestBillingV2AzureRequirementsRead_UnknownConfig checks the defensive guard:
-// timeouts is the only input, so an unknown timeout is the only way the
-// configuration can be not fully known. No request, every result unknown,
-// timeouts as configured.
-func TestBillingV2AzureRequirementsRead_UnknownConfig(t *testing.T) {
-	s := testBillingV2AzureReqSchema(t)
-	server := newTestBillingV2AzureReqServer(t, http.StatusOK, "application/json", testBillingV2AzureReqResponse)
-	unknownTimeouts := timeouts.Value{Object: types.ObjectValueMust(
-		map[string]attr.Type{"read": types.StringType},
-		map[string]attr.Value{"read": types.StringUnknown()})}
-	resp := testBillingV2AzureReqRead(t, server, testCCV2ReqConfig(t, s, map[string]attr.Value{"timeouts": unknownTimeouts}))
-	if resp.Diagnostics.HasError() {
-		t.Fatal(resp.Diagnostics)
-	}
-	if got := server.calls.Load(); got != 0 {
-		t.Fatalf("requests = %d, want 0", got)
-	}
-	want := map[string]any{"timeouts": map[string]any{"read": testCCV2ReqUnknown}}
-	maps.Copy(want, map[string]any{
-		"storage_account_name": testCCV2ReqUnknown, "required_storage_account_tags": testCCV2ReqUnknown,
-		"lighthouse": testCCV2ReqUnknown, "defaults": testCCV2ReqUnknown, "export_settings": testCCV2ReqUnknown,
-		"prerequisites": testCCV2ReqUnknown,
-	})
-	assertCCV2ReqEqualJSON(t, "state", testCCV2ReqJSON(t, resp.State.Raw), want)
 }
 
 func TestBillingV2AzureRequirementsSchema_Attributes(t *testing.T) {

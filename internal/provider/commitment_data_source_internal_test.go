@@ -160,32 +160,6 @@ func TestMapCommitmentPeriods(t *testing.T) {
 	})
 }
 
-func TestCommitmentDataSource_UnknownGuard(t *testing.T) {
-	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		t.Fatalf("API should not have been called when id is unknown, received %s %s", r.Method, r.URL)
-	}))
-
-	resp := readCommitment(t, server, tftypes.NewValue(tftypes.String, tftypes.UnknownValue))
-	if resp.Diagnostics.HasError() {
-		t.Fatalf("unexpected diagnostics: %v", resp.Diagnostics)
-	}
-
-	var state commitmentDataSourceModel
-	if diags := resp.State.Get(t.Context(), &state); diags.HasError() {
-		t.Fatal(diags)
-	}
-
-	if !state.Name.IsUnknown() {
-		t.Errorf("expected Name to be unknown, got %v", state.Name)
-	}
-	if !state.TotalCurrentAttainment.IsUnknown() {
-		t.Errorf("expected TotalCurrentAttainment to be unknown, got %v", state.TotalCurrentAttainment)
-	}
-	if !state.Periods.IsUnknown() {
-		t.Errorf("expected Periods to be unknown, got %v", state.Periods)
-	}
-}
-
 func TestCommitmentDataSource_Read(t *testing.T) {
 	for _, tc := range []struct {
 		name         string

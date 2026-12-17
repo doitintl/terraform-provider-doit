@@ -360,6 +360,47 @@ must report an error and preserve prior state. Delete must accept 200, 204 and
 Run the guard and contract locally with
 `env -u TF_ACC -u TF_ACC_SWEEP go test ./internal/provider -run '^TestResourceLifecycle'`.
 
+## Data Source Contract Test
+
+Every registered data source belongs to exactly one shared suite. Use its
+Terraform type name without `doit_` as the key.
+
+- For a schema with both `max_results` and `page_token`, add a
+  [pagination case](#shared-pagination-tests) to `listDataSourceCases`.
+- For every other schema, including unpaged collections, add a case to
+  `dataSourceContractCases` in `internal/provider/data_source_contract_internal_test.go`.
+  Use `idDataSourceCase("/analytics/v1/alerts/test-id")` for a GET with
+  `id = "test-id"`. Otherwise supply the request `path`, the `method` if
+  different from GET and the minimal known Terraform `config` as JSON.
+  Omitted fields decode as typed nulls. Omit `config` for an empty configuration.
+
+`TestDataSourceContractCoverage` compares both tables with `DataSources()`.
+It rejects missing, stale and overlapping cases, duplicate registrations
+and pagination constructors that disagree with their keys.
+`TestListDataSourcePaginationCoverage` verifies the schema-based split.
+
+`TestDataSourceContract` calls the registered constructor for each read and
+configures the real retry client against an in-memory test server. With known
+inputs, both 404 and 500 must reach the expected method and path exactly once,
+produce one error identifying the failure and leave state null. For asynchronous
+reports the tested request is the initial submission.
+
+The test makes each lookup or filter input unknown independently and also
+tests unknown elements of string lists. When only `timeouts` is configurable,
+it exercises an unknown object and an unknown `timeouts.read`. Set
+`checkTimeouts: true` to cover both alongside known lookup inputs for a read
+that guards the whole configuration.
+
+A deferred read must make no requests, return no errors and set every
+computed-only attribute unknown. Inputs stay as configured. For
+`Optional+Computed` attributes, list fields the API always replaces in
+`results` and fields that take an API value only when omitted in `echoes`.
+Keep specialized tests for nested unknowns, mapping, invalid responses,
+specific diagnostic wording and Terraform Core planning behavior.
+
+Run both suites locally with
+`env -u TF_ACC -u TF_ACC_SWEEP go test ./internal/provider -run '^(TestDataSourceContract|TestListDataSource)'`.
+
 ## List Data Sources
 
 ### Shared pagination tests

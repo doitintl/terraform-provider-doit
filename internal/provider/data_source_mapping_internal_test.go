@@ -10,7 +10,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
-	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 // The expected JSON describes complete Terraform state. Attributes omitted
@@ -23,15 +22,8 @@ type mappingFixture struct {
 func (f mappingFixture) check(t *testing.T) {
 	t.Helper()
 	ds := f.source()
-	typ := listDataSourceSchema(t.Context(), t, ds).Type().TerraformType(t.Context())
-	config, err := tfprotov6.DynamicValue{JSON: []byte(f.config)}.Unmarshal(typ)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var input map[string]tftypes.Value
-	if inputErr := config.As(&input); inputErr != nil {
-		t.Fatal(inputErr)
-	}
+	typ := dataSourceSchemaForTest(t.Context(), t, ds).Type().TerraformType(t.Context())
+	input := dataSourceConfigFromJSON(t, typ, f.config)
 	server := newRecordingServer(t, func(w http.ResponseWriter, _ url.Values) {
 		writeJSON(w, http.StatusOK, f.response)
 	})

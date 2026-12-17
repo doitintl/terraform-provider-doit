@@ -25,41 +25,6 @@ func TestWidgetDataSourceSchema_ValidateImplementation(t *testing.T) {
 	}
 }
 
-func TestWidgetDataSource_UnknownGuard(t *testing.T) {
-	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		t.Fatalf("API should not have been called when widget_id is unknown, received %s %s", r.Method, r.URL)
-	}))
-
-	resp := readWidget(t, server, tftypes.NewValue(tftypes.String, tftypes.UnknownValue))
-	if resp.Diagnostics.HasError() {
-		t.Fatalf("unexpected error diagnostics: %v", resp.Diagnostics)
-	}
-
-	var state widgetDataSourceModel
-	if diags := resp.State.Get(t.Context(), &state); diags.HasError() {
-		t.Fatal(diags)
-	}
-
-	if !state.Alias.IsUnknown() {
-		t.Errorf("expected Alias to be unknown, got %v", state.Alias)
-	}
-	if !state.GenerateTime.IsUnknown() {
-		t.Errorf("expected GenerateTime to be unknown, got %v", state.GenerateTime)
-	}
-	if !state.Id.IsUnknown() {
-		t.Errorf("expected Id to be unknown, got %v", state.Id)
-	}
-	if !state.Kind.IsUnknown() {
-		t.Errorf("expected Kind to be unknown, got %v", state.Kind)
-	}
-	if !state.Result.IsUnknown() {
-		t.Errorf("expected Result to be unknown, got %v", state.Result)
-	}
-	if !state.Type.IsUnknown() {
-		t.Errorf("expected Type to be unknown, got %v", state.Type)
-	}
-}
-
 func TestWidgetDataSource_Mapping(t *testing.T) {
 	ctx := t.Context()
 	now := time.Date(2026, 9, 25, 8, 30, 0, 0, time.UTC)

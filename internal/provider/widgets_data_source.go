@@ -64,6 +64,13 @@ func (d *widgetsDataSource) Read(ctx context.Context, req datasource.ReadRequest
 	ctx, cancel := context.WithTimeout(ctx, readTimeout)
 	defer cancel()
 
+	if !req.Config.Raw.IsFullyKnown() {
+		data.Items = types.ListUnknown(datasource_widgets.ItemsValue{}.Type(ctx))
+		data.RowCount = types.Int64Unknown()
+		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+		return
+	}
+
 	apiResp, err := d.client.ListWidgetsWithResponse(ctx, nil)
 	if err != nil {
 		resp.Diagnostics.AddError(

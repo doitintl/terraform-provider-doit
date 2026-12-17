@@ -1,7 +1,6 @@
 package provider
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"maps"
@@ -16,7 +15,6 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
@@ -205,57 +203,14 @@ func (s *listFakeServer) requestCount() int {
 	return len(s.requests)
 }
 
-// readListDataSource reads the data source with config on top of an all-null
-// configuration and returns the state's attributes.
-func readListDataSource(t *testing.T, c listDataSourceCase, server *listFakeServer, config map[string]tftypes.Value) (map[string]tftypes.Value, schema.Schema) {
+func readListDataSource(t *testing.T, c listDataSourceCase, server *listFakeServer, config map[string]tftypes.Value) (stateValues, input map[string]tftypes.Value) {
 	t.Helper()
-	ctx := t.Context()
-	httpClient := server.Client()
-	clients, err := newAPIClientsWithHTTPClient(server.URL, "token", "", "test", "test", httpClient)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ds := c.newDataSource()
-	configurable, ok := ds.(datasource.DataSourceWithConfigure)
-	if !ok {
-		t.Fatal("data source does not implement Configure")
-	}
-	var configureResp datasource.ConfigureResponse
-	configurable.Configure(ctx, datasource.ConfigureRequest{ProviderData: clients}, &configureResp)
-	if configureResp.Diagnostics.HasError() {
-		t.Fatal(configureResp.Diagnostics)
-	}
-
-	s := listDataSourceSchema(ctx, t, ds)
-	attrTypes := map[string]tftypes.Type{}
-	values := map[string]tftypes.Value{}
-	for name, attribute := range s.Attributes {
-		attrTypes[name] = attribute.GetType().TerraformType(ctx)
-		values[name] = tftypes.NewValue(attrTypes[name], nil)
-	}
-	maps.Copy(values, c.config)
-	maps.Copy(values, config)
-	objectType := tftypes.Object{AttributeTypes: attrTypes}
-	resp := datasource.ReadResponse{State: tfsdk.State{Schema: s, Raw: tftypes.NewValue(objectType, nil)}}
-	ds.Read(ctx, datasource.ReadRequest{Config: tfsdk.Config{Schema: s, Raw: tftypes.NewValue(objectType, values)}}, &resp)
-	if resp.Diagnostics.HasError() {
-		t.Fatalf("read failed: %v", resp.Diagnostics)
-	}
-	var state map[string]tftypes.Value
-	if err := resp.State.Raw.As(&state); err != nil {
-		t.Fatal(err)
-	}
-	return state, s
-}
-
-func listDataSourceSchema(ctx context.Context, t *testing.T, ds datasource.DataSource) schema.Schema {
-	t.Helper()
-	var resp datasource.SchemaResponse
-	ds.Schema(ctx, datasource.SchemaRequest{}, &resp)
-	if resp.Diagnostics.HasError() {
-		t.Fatal(resp.Diagnostics)
-	}
-	return resp.Schema
+	input = map[string]tftypes.Value{}
+	maps.Copy(input, c.config)
+	maps.Copy(input, config)
+	state, diags := readTestDataSource(t, c.newDataSource(), server.Server, input)
+	requireNoDiags(t, "read", diags)
+	return dataSourceStateValues(t, state), input
 }
 
 // listInt64 returns the number in v, or -1 when v is null.
@@ -292,21 +247,16 @@ func listRowCountJSON(c listDataSourceCase, pageItems int) string {
 }
 
 func TestListDataSourcePaginationCoverage(t *testing.T) {
-	ctx := t.Context()
-	p := &doitProvider{}
-	for _, newDataSource := range p.DataSources(ctx) {
-		ds := newDataSource()
-		var metadata datasource.MetadataResponse
-		ds.Metadata(ctx, datasource.MetadataRequest{ProviderTypeName: "doit"}, &metadata)
-		s := listDataSourceSchema(ctx, t, ds)
+	for name, factory := range registeredDataSources(t) {
+		s := dataSourceSchemaForTest(t.Context(), t, factory())
 		_, hasMaxResults := s.Attributes["max_results"]
 		_, hasPageToken := s.Attributes["page_token"]
-		name := strings.TrimPrefix(metadata.TypeName, "doit_")
-		if !hasMaxResults || !hasPageToken {
-			continue
+		_, listed := listDataSourceCases[name]
+		if hasMaxResults && hasPageToken && !listed {
+			t.Errorf("doit_%s has max_results and page_token but no entry in listDataSourceCases", name)
 		}
-		if _, ok := listDataSourceCases[name]; !ok {
-			t.Errorf("%s has max_results and page_token but no entry in listDataSourceCases", metadata.TypeName)
+		if listed && (!hasMaxResults || !hasPageToken) {
+			t.Errorf("doit_%s belongs in dataSourceContractCases because it lacks max_results or page_token", name)
 		}
 	}
 }
@@ -314,7 +264,7 @@ func TestListDataSourcePaginationCoverage(t *testing.T) {
 func TestListDataSourceSchemaDescriptions(t *testing.T) {
 	for name, c := range listDataSourceCases {
 		t.Run(name, func(t *testing.T) {
-			s := listDataSourceSchema(t.Context(), t, c.newDataSource())
+			s := dataSourceSchemaForTest(t.Context(), t, c.newDataSource())
 			generatedMaxResults, ok := s.Attributes["max_results"].(schema.Int64Attribute)
 			if !ok {
 				t.Fatal("max_results is not a number attribute")
@@ -368,7 +318,7 @@ func TestListDataSourceUnknownConfig(t *testing.T) {
 					// count rather than on the response.
 					server := newListFakeServer(t, c, []listPage{{items: 1}, {items: 1}})
 					ctx := t.Context()
-					s := listDataSourceSchema(ctx, t, c.newDataSource())
+					s := dataSourceSchemaForTest(ctx, t, c.newDataSource())
 					timeoutsType := s.Attributes["timeouts"].GetType().TerraformType(ctx)
 					config := map[string]tftypes.Value{"timeouts": tftypes.NewValue(timeoutsType, tftypes.UnknownValue)}
 					if maxResults != nil {
@@ -378,30 +328,12 @@ func TestListDataSourceUnknownConfig(t *testing.T) {
 						config["page_token"] = *pageToken
 					}
 
-					state, _ := readListDataSource(t, c, server, config)
+					state, input := readListDataSource(t, c, server, config)
 
 					if n := server.requestCount(); n != 0 {
 						t.Errorf("made %d requests, want none", n)
 					}
-					expected := map[string]tftypes.Value{}
-					for attrName, attribute := range s.Attributes {
-						attrType := attribute.GetType().TerraformType(ctx)
-						switch {
-						case attrName == "page_token" || !attribute.IsOptional() && !attribute.IsRequired():
-							expected[attrName] = tftypes.NewValue(attrType, tftypes.UnknownValue)
-						case config[attrName].Type() != nil:
-							expected[attrName] = config[attrName]
-						case c.config[attrName].Type() != nil:
-							expected[attrName] = c.config[attrName]
-						default:
-							expected[attrName] = tftypes.NewValue(attrType, nil)
-						}
-					}
-					for _, attrName := range slices.Sorted(maps.Keys(expected)) {
-						if !state[attrName].Equal(expected[attrName]) {
-							t.Errorf("%s = %v, want %v", attrName, state[attrName], expected[attrName])
-						}
-					}
+					assertDeferredDataSourceState(t, s, state, input, []string{"page_token"}, nil)
 				})
 			}
 		}

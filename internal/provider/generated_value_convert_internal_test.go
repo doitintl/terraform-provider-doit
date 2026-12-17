@@ -480,7 +480,7 @@ func TestDataSourceSchemasMatchResource(t *testing.T) {
 			extraItems:   map[string]attr.Type{"description": types.StringType, "name": types.StringType},
 		},
 		"cloud_diagrams_snapshot": {
-			source:       schemaAttrTypes(listDataSourceSchema(ctx, t, NewCloudDiagramsSnapshotDataSource()).Attributes),
+			source:       schemaAttrTypes(dataSourceSchemaForTest(ctx, t, NewCloudDiagramsSnapshotDataSource()).Attributes),
 			items:        datasource_cloud_diagrams_snapshots.CloudDiagramsSnapshotsValue{}.Type(ctx),
 			withoutItems: []string{"id", "snapshot_id", "timeouts"},
 			extraItems:   map[string]attr.Type{"_id": types.StringType},
