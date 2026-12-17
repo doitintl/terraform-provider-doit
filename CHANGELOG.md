@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### BREAKING CHANGES
+
+- **data-source/doit_allocation**: Allocation rule components of the legacy type `attribution` are now returned as `allocation_rule`, in `rule.components[*].type` and `rules[*].components[*].type`, as the report, budget and alert data sources already do. The output no longer depends on which spelling the API returns, which changes during the migration to the new names, and a value read from the data source can be used in a `doit_allocation` configuration, which rejects `attribution`. Configurations that compare these attributes with `"attribution"` must compare with `"allocation_rule"`. A group rule's `name` and `description` now fall back to those of the rule's single allocation when the group response leaves them out ([#629](https://github.com/doitintl/terraform-provider-doit/issues/629))
+
+### BUG FIXES
+
+- **resource/doit_allocation**: Import, and a refresh that finds a component added outside Terraform, now store `allocation_rule` for a component the API returns as `attribution`. Before, the stored value, and the configuration generated on import, failed the resource's validation of `type` ([#629](https://github.com/doitintl/terraform-provider-doit/issues/629))
+
 ## v1.14.0 (2026-12-15)
 
 ### BREAKING CHANGES

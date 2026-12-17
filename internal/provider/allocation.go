@@ -685,7 +685,8 @@ func mapAllocationToModelFor(ctx context.Context, client *models.ClientWithRespo
 			// Preserve existing component values from state for alias-type normalization.
 			// - includeNull, inverse, caseInsensitive: use API value (reliably echoed),
 			//   falling back to state only when API returns nil.
-			// - type: use normalizeDimensionsType to preserve user's alias (e.g. allocation_rule).
+			// - type: normalizeDimensionsType keeps the configured spelling; without
+			//   a prior component (import, data sources) it stores the current one.
 			var existingComponents []resource_allocation.ComponentsValue
 			if !state.Rule.IsNull() && !state.Rule.IsUnknown() &&
 				!state.Rule.Components.IsNull() && !state.Rule.Components.IsUnknown() {
@@ -773,8 +774,14 @@ func mapAllocationToModelFor(ctx context.Context, client *models.ClientWithRespo
 
 			detailFailed := false
 			detailSucceeded := false
-			// Imports and selected resource rules skip detail reads. Data sources
-			// fill missing rule fields even for select, but keep group metadata.
+			// The group response carries each rule's id, name and description, but
+			// not its formula, components, validity periods or value extraction
+			// (measured on the API), so those come from the rule's single allocation.
+			// Data sources read them for every rule. Resource rules with action
+			// "select" (and imports, which default to "select") skip the read: those
+			// values belong to the single allocation, which is managed on its own,
+			// and storing them in the group's state too would manage one object
+			// from two places.
 			missingFormula := rule.Formula == nil
 			missingDetails := rule.Components == nil || !rule.ValidityPeriods.IsSpecified() || !rule.ValueExtraction.IsSpecified()
 			if target == resourceMapping {
@@ -798,10 +805,10 @@ func mapAllocationToModelFor(ctx context.Context, client *models.ClientWithRespo
 					)
 				} else {
 					fullAlloc := respHTTPFullAlloc.JSON200
-					if target == resourceMapping && rule.Name == nil {
+					if rule.Name == nil {
 						rule.Name = fullAlloc.Name
 					}
-					if target == resourceMapping && rule.Description == nil {
+					if rule.Description == nil {
 						rule.Description = fullAlloc.Description
 					}
 					if rulePtr := nullableToPointer(fullAlloc.Rule); rulePtr != nil {
@@ -964,11 +971,14 @@ func toAllocationRuleComponentsListValue(ctx context.Context, components []model
 		if priorIndices[i] >= 0 {
 			prior = &existingComponents[priorIndices[i]]
 		}
-		// Normalize alias types to preserve user's configured value
-		compType := string(component.Type)
+		// Keep the configured spelling of an alias type. Without a prior
+		// component (import, a component added outside Terraform, data sources)
+		// the type takes its current spelling.
+		priorType := ""
 		if prior != nil {
-			compType = normalizeDimensionsType(compType, prior.ComponentsType.ValueString())
+			priorType = prior.ComponentsType.ValueString()
 		}
+		compType := normalizeDimensionsType(string(component.Type), priorType)
 
 		// Field echo behavior (verified via API probe): includeNull, inverse and
 		// caseInsensitive are echoed correctly by the API. We use the API value as

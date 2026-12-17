@@ -22,22 +22,28 @@ func TestAllocationDataSource_ChildDetails(t *testing.T) {
         {"id":"child","name":"from group"},
         {"id":"complete","formula":"","components":[],"validityPeriods":null,"valueExtraction":null}
     ]}`
-	const child = `{
+	// The child's description fills the one the group rule leaves out, while
+	// the group's name wins. The component type reads back in the current
+	// spelling whichever spelling the API returns.
+	child := func(componentType string) string {
+		return `{
         "name":"from child","description":"child only",
         "rule":{
             "formula":"A",
-            "components":[{"type":"attribution","key":"k","values":["v"]}],
+            "components":[{"type":"` + componentType + `","key":"k","values":["v"]}],
             "validityPeriods":[{"startDate":"2026-01-01"}],
             "valueExtraction":{"sources":[{"key":"k","type":"label"}]}
         }
     }`
+	}
 	for _, tt := range []struct {
 		name      string
 		status    int
 		body      string
 		wantError string
 	}{
-		{"fill missing fields", http.StatusOK, child, ""},
+		{"fill missing fields, API attribution", http.StatusOK, child("attribution"), ""},
+		{"fill missing fields, API allocation_rule", http.StatusOK, child("allocation_rule"), ""},
 		{"missing child", http.StatusNotFound, `{"error":"not found"}`, "status: 404"},
 		{"server error", http.StatusInternalServerError, `{"message":"boom"}`, "500"},
 		{"malformed extraction", http.StatusOK, `{"rule":{"formula":"A","components":[],"valueExtraction":{"sources":"invalid-not-an-array"}}}`, "cannot unmarshal"},
@@ -59,6 +65,8 @@ func TestAllocationDataSource_ChildDetails(t *testing.T) {
 			}))
 			ctx := t.Context()
 			state, diags := readTestDataSource(t, NewAllocationDataSource(), server, map[string]tftypes.Value{"id": tftypes.NewValue(tftypes.String, "group")})
+			// Only "child" is read: "complete" has every rule detail in the group
+			// response, and a missing description alone does not trigger a read.
 			if calls.Load() != 1 {
 				t.Fatalf("child GETs = %d, want 1", calls.Load())
 			}
@@ -74,7 +82,7 @@ func TestAllocationDataSource_ChildDetails(t *testing.T) {
 			var rules []datasource_allocation.RulesValue
 			requireNoDiags(t, "rules", data.Rules.ElementsAs(ctx, &rules, false))
 			if len(rules) != 2 || rules[0].Action.ValueString() != "select" || rules[0].Formula.ValueString() != "A" || rules[0].Name.ValueString() != "from group" ||
-				!rules[0].Description.IsNull() || !rules[1].Formula.Equal(types.StringValue("")) || !rules[1].ValueExtraction.IsNull() {
+				rules[0].Description.ValueString() != "child only" || !rules[1].Description.IsNull() || !rules[1].Formula.Equal(types.StringValue("")) || !rules[1].ValueExtraction.IsNull() {
 				t.Fatalf("unexpected rules: %s", data.Rules)
 			}
 			var periods []datasource_allocation.ValidityPeriodsValue
@@ -89,7 +97,7 @@ func TestAllocationDataSource_ChildDetails(t *testing.T) {
 			}
 			var components []datasource_allocation.ComponentsValue
 			requireNoDiags(t, "components", rules[0].Components.ElementsAs(ctx, &components, false))
-			if len(components) != 1 || components[0].ComponentsType.ValueString() != "attribution" || !components[0].IncludeNull.IsNull() ||
+			if len(components) != 1 || components[0].ComponentsType.ValueString() != "allocation_rule" || !components[0].IncludeNull.IsNull() ||
 				!components[0].CaseInsensitive.IsNull() || !components[0].Inverse.IsNull() || !components[0].Values.Equal(testStrings(t, "v")) {
 				t.Errorf("components = %s", rules[0].Components)
 			}

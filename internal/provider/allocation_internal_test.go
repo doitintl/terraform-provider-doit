@@ -1236,8 +1236,9 @@ func TestAllocationComponents_DuplicateIdentityMatching(t *testing.T) {
 			[]componentSpec{apiSentinelA}, []componentSpec{sentinelA}},
 		{"removed duplicate with different value order stays ambiguous", []componentSpec{sentinelA, reversedSentinelA},
 			[]componentSpec{apiSentinelA}, []componentSpec{apiSentinelA}},
+		// The inserted component has no prior component, so it takes the current spelling.
 		{"inserted duplicate retains only the prior alias", []componentSpec{aliasA},
-			[]componentSpec{apiAliasB, apiAliasA}, []componentSpec{apiAliasB, aliasA}},
+			[]componentSpec{apiAliasB, apiAliasA}, []componentSpec{aliasB, aliasA}},
 		{
 			"flags distinguish stripped values",
 			[]componentSpec{{key: "service_description", componentType: "fixed", values: []string{"[Service N/A]"}, includeNull: true},
