@@ -427,10 +427,43 @@ func TestCustomMetricWindowModifiers(t *testing.T) {
 			dataWindow: testNullString, windowLength: testNullNumber, windowUnit: testConfigString("day"),
 			wantDataWindow: types.StringValue("rollingWindow"), wantLength: types.Int64Value(7), wantUnit: types.StringValue("day"),
 		},
+		// An unknown pair attribute may resolve to null, so the window is not
+		// decided yet: planning rollingWindow/7/day now could contradict the
+		// applied value.
 		{
-			name:       "pair configured with an unknown value still selects the rolling window",
+			name:       "window_length unknown: the window is deferred",
 			dataWindow: testNullString, windowLength: testUnknownNumber, windowUnit: testNullString,
+			wantDataWindow: types.StringUnknown(), wantLength: types.Int64Unknown(), wantUnit: types.StringUnknown(),
+		},
+		{
+			name:       "window_unit unknown: the window is deferred",
+			dataWindow: testNullString, windowLength: testNullNumber, windowUnit: testUnknownString,
+			wantDataWindow: types.StringUnknown(), wantLength: types.Int64Unknown(), wantUnit: types.StringUnknown(),
+		},
+		{
+			name:       "both pair attributes unknown: the window is deferred",
+			dataWindow: testNullString, windowLength: testUnknownNumber, windowUnit: testUnknownString,
+			wantDataWindow: types.StringUnknown(), wantLength: types.Int64Unknown(), wantUnit: types.StringUnknown(),
+		},
+		{
+			name:       "window_length known, window_unit unknown: the known value selects the rolling window",
+			dataWindow: testNullString, windowLength: testConfigNumber(7), windowUnit: testUnknownString,
+			wantDataWindow: types.StringValue("rollingWindow"), wantLength: types.Int64Value(7), wantUnit: types.StringUnknown(),
+		},
+		{
+			name:       "window_unit known, window_length unknown: the known value selects the rolling window",
+			dataWindow: testNullString, windowLength: testUnknownNumber, windowUnit: testConfigString("day"),
 			wantDataWindow: types.StringValue("rollingWindow"), wantLength: types.Int64Unknown(), wantUnit: types.StringValue("day"),
+		},
+		{
+			name:       "rolling window configured, window_length unknown: the rolling window stands",
+			dataWindow: testConfigString("rollingWindow"), windowLength: testUnknownNumber, windowUnit: testNullString,
+			wantDataWindow: types.StringValue("rollingWindow"), wantLength: types.Int64Unknown(), wantUnit: types.StringValue("day"),
+		},
+		{
+			name:       "report interval configured, window_length unknown: the pair is deferred",
+			dataWindow: testConfigString("reportInterval"), windowLength: testUnknownNumber, windowUnit: testNullString,
+			wantDataWindow: types.StringValue("reportInterval"), wantLength: types.Int64Unknown(), wantUnit: types.StringUnknown(),
 		},
 		{
 			name:       "data_window unknown: the pair is deferred",

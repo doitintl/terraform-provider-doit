@@ -144,13 +144,15 @@ func customMetricVariableWindowFromConfig(ctx context.Context, config tfsdk.Conf
 		return customMetricWindowReportInterval, diags
 	}
 
+	// Only a known, non-null selector decides the window: an unknown one may
+	// still resolve to null, which would contradict a planned rolling window.
 	switch {
-	case !windowLength.IsNull() || !windowUnit.IsNull():
+	case (!windowLength.IsNull() && !windowLength.IsUnknown()) || (!windowUnit.IsNull() && !windowUnit.IsUnknown()):
 		return customMetricWindowRolling, diags
-	case dataWindow.IsUnknown():
+	case !dataWindow.IsNull() && !dataWindow.IsUnknown() && dataWindow.ValueString() == customMetricRollingWindow:
+		return customMetricWindowRolling, diags
+	case dataWindow.IsUnknown() || windowLength.IsUnknown() || windowUnit.IsUnknown():
 		return customMetricWindowUnknown, diags
-	case !dataWindow.IsNull() && dataWindow.ValueString() == customMetricRollingWindow:
-		return customMetricWindowRolling, diags
 	default:
 		return customMetricWindowReportInterval, diags
 	}
@@ -163,7 +165,8 @@ const (
 )
 
 // customMetricDataWindowFromWindowPair plans data_window = "rollingWindow" when
-// the configuration sets window_length or window_unit and omits data_window.
+// the configuration sets window_length or window_unit and omits data_window,
+// and unknown while that depends on an unknown window_length or window_unit.
 // The schema default "reportInterval" would otherwise be planned and sent next
 // to the pair, which the API rejects (conflicting_data_window). A configured
 // data_window is left alone, so an explicit "reportInterval" next to the pair
@@ -191,8 +194,11 @@ func (m customMetricDataWindowFromWindowPairModifier) PlanModifyString(ctx conte
 	if diags.HasError() {
 		return
 	}
-	if window == customMetricWindowRolling {
+	switch window {
+	case customMetricWindowRolling:
 		resp.PlanValue = types.StringValue(customMetricRollingWindow)
+	case customMetricWindowUnknown:
+		resp.PlanValue = types.StringUnknown()
 	}
 }
 
