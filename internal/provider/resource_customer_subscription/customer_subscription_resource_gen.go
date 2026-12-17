@@ -52,6 +52,9 @@ func CustomerSubscriptionResourceSchema(ctx context.Context) schema.Schema {
 						MarkdownDescription: "Email destinations in stored order. Reads return each address trimmed and lowercase. Addresses must belong to the organization's approved domains and must be a user or a pending invite. `doit.com` and `doit-intl.com` pass the domain check. A blank email, an email with no domain, or a domain the tenant does not allow is refused with `422` and code `DOMAIN_NOT_APPROVED`. An email that is not a user or a pending invite is refused with `422` and code `NOT_INVITED_USER`. The same email twice, ignoring case, is refused with `422` and code `customers.duplicate_recipient`. An address already stored, and still present, is not checked again.",
 						Validators: []validator.List{
 							listvalidator.SizeAtLeast(0),
+							listvalidator.ValueStringsAre(
+								stringvalidator.UTF8LengthAtLeast(1),
+							),
 						},
 					},
 					"slack_channels": schema.ListAttribute{
@@ -61,6 +64,9 @@ func CustomerSubscriptionResourceSchema(ctx context.Context) schema.Schema {
 						MarkdownDescription: "Slack channel ids in stored order. Reads return the public id. Ids are compared exactly after trim. A duplicate id is refused with `422` and code `customers.duplicate_recipient`. A blank or unconnected id is refused with `422` and code `SLACK_CHANNEL_NOT_CONNECTED`. This API does not list eligible channels.",
 						Validators: []validator.List{
 							listvalidator.SizeAtLeast(0),
+							listvalidator.ValueStringsAre(
+								stringvalidator.UTF8LengthAtLeast(1),
+							),
 						},
 					},
 				},
@@ -80,10 +86,16 @@ func CustomerSubscriptionResourceSchema(ctx context.Context) schema.Schema {
 							ElementType:         types.StringType,
 							Optional:            true,
 							Computed:            true,
-							Description:         "Files to attach to the report email. Report only. Omitted stores an empty list.",
-							MarkdownDescription: "Files to attach to the report email. Report only. Omitted stores an empty list.",
+							Description:         "Files to attach to the report email. Report only. Omitted stores an empty list.\nPossible values: `pdf`, `csv`",
+							MarkdownDescription: "Files to attach to the report email. Report only. Omitted stores an empty list.\nPossible values: `pdf`, `csv`",
 							Validators: []validator.List{
 								listvalidator.UniqueValues(),
+								listvalidator.ValueStringsAre(
+									stringvalidator.OneOf(
+										"pdf",
+										"csv",
+									),
+								),
 							},
 						},
 						"pdf_settings": schema.SingleNestedAttribute{

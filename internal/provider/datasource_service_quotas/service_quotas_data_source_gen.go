@@ -5,6 +5,7 @@ package datasource_service_quotas
 import (
 	"context"
 	"fmt"
+	"github.com/hashicorp/terraform-plugin-framework-validators/float64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -131,6 +132,9 @@ func ServiceQuotasDataSourceSchema(ctx context.Context) schema.Schema {
 				Computed:            true,
 				Description:         "Return quotas whose utilization percentage is greater than or equal to this value.",
 				MarkdownDescription: "Return quotas whose utilization percentage is greater than or equal to this value.",
+				Validators: []validator.Float64{
+					float64validator.Between(0, 100),
+				},
 			},
 			"page_token": schema.StringAttribute{
 				Optional:            true,

@@ -2448,6 +2448,22 @@
 													],
 													"schema_definition": "listvalidator.SizeBetween(1, 32)"
 												}
+											},
+											{
+												"custom": {
+													"imports": [
+														{
+															"path": "github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+														},
+														{
+															"path": "regexp"
+														},
+														{
+															"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+														}
+													],
+													"schema_definition": "listvalidator.ValueStringsAre(\nstringvalidator.RegexMatches(regexp.MustCompile(\"^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$\"), \"\"),\n)"
+												}
 											}
 										]
 									}
@@ -2469,6 +2485,22 @@
 														}
 													],
 													"schema_definition": "listvalidator.SizeBetween(1, 32)"
+												}
+											},
+											{
+												"custom": {
+													"imports": [
+														{
+															"path": "github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+														},
+														{
+															"path": "regexp"
+														},
+														{
+															"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+														}
+													],
+													"schema_definition": "listvalidator.ValueStringsAre(\nstringvalidator.RegexMatches(regexp.MustCompile(\"^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$\"), \"\"),\n)"
 												}
 											}
 										]
@@ -2690,6 +2722,19 @@
 													],
 													"schema_definition": "listvalidator.SizeAtLeast(0)"
 												}
+											},
+											{
+												"custom": {
+													"imports": [
+														{
+															"path": "github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+														},
+														{
+															"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+														}
+													],
+													"schema_definition": "listvalidator.ValueStringsAre(\nstringvalidator.UTF8LengthAtLeast(1),\n)"
+												}
 											}
 										]
 									}
@@ -2712,6 +2757,19 @@
 													],
 													"schema_definition": "listvalidator.SizeAtLeast(0)"
 												}
+											},
+											{
+												"custom": {
+													"imports": [
+														{
+															"path": "github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+														},
+														{
+															"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+														}
+													],
+													"schema_definition": "listvalidator.ValueStringsAre(\nstringvalidator.UTF8LengthAtLeast(1),\n)"
+												}
 											}
 										]
 									}
@@ -2733,6 +2791,19 @@
 														}
 													],
 													"schema_definition": "listvalidator.SizeAtLeast(0)"
+												}
+											},
+											{
+												"custom": {
+													"imports": [
+														{
+															"path": "github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+														},
+														{
+															"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+														}
+													],
+													"schema_definition": "listvalidator.ValueStringsAre(\nstringvalidator.UTF8LengthAtLeast(1),\n)"
 												}
 											}
 										]
@@ -2778,7 +2849,22 @@
 													"element_type": {
 														"string": {}
 													},
-													"description": "Billing-profile ids in this tenant, shaped like `ent_01HEXAMPLEBILLING0001`. This API does not list billing profiles, and `GET /billing/v1/invoices` does not return these ids. Empty or omitted means every billing profile in the tenant. A read of an omitted or empty list returns the field absent. An explicit list is returned in the order sent. A duplicate id is rejected with `422`."
+													"description": "Billing-profile ids in this tenant, shaped like `ent_01HEXAMPLEBILLING0001`. This API does not list billing profiles, and `GET /billing/v1/invoices` does not return these ids. Empty or omitted means every billing profile in the tenant. A read of an omitted or empty list returns the field absent. An explicit list is returned in the order sent. A duplicate id is rejected with `422`.",
+													"validators": [
+														{
+															"custom": {
+																"imports": [
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+																	},
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+																	}
+																],
+																"schema_definition": "listvalidator.ValueStringsAre(\nstringvalidator.UTF8LengthAtLeast(1),\n)"
+															}
+														}
+													]
 												}
 											}
 										],
@@ -2809,7 +2895,22 @@
 																"element_type": {
 																	"string": {}
 																},
-																"description": "Allocation ids, in the order sent. A read returns that same order. A duplicate id is rejected\nwith `422`. Empty when `mode` is `all`. Non-empty when `mode` is `include` or `exclude`.\n"
+																"description": "Allocation ids, in the order sent. A read returns that same order. A duplicate id is rejected\nwith `422`. Empty when `mode` is `all`. Non-empty when `mode` is `include` or `exclude`.\n",
+																"validators": [
+																	{
+																		"custom": {
+																			"imports": [
+																				{
+																					"path": "github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+																				},
+																				{
+																					"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+																				}
+																			],
+																			"schema_definition": "listvalidator.ValueStringsAre(\nstringvalidator.UTF8LengthAtLeast(1),\n)"
+																		}
+																	}
+																]
 															}
 														},
 														{
@@ -3102,6 +3203,19 @@
 																],
 																"schema_definition": "listvalidator.SizeAtLeast(1)"
 															}
+														},
+														{
+															"custom": {
+																"imports": [
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+																	},
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+																	}
+																],
+																"schema_definition": "listvalidator.ValueStringsAre(\nstringvalidator.UTF8LengthAtLeast(1),\n)"
+															}
 														}
 													]
 												}
@@ -3136,7 +3250,22 @@
 													"element_type": {
 														"string": {}
 													},
-													"description": "Insight pillars. Empty or omitted means all pillars."
+													"description": "Insight pillars. Empty or omitted means all pillars.",
+													"validators": [
+														{
+															"custom": {
+																"imports": [
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+																	},
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+																	}
+																],
+																"schema_definition": "listvalidator.ValueStringsAre(\nstringvalidator.OneOf(\n\"cost\",\n\"operations\",\n\"performance\",\n\"security\",\n\"compliance\",\n),\n)"
+															}
+														}
+													]
 												}
 											},
 											{
@@ -3146,7 +3275,22 @@
 													"element_type": {
 														"string": {}
 													},
-													"description": "Insights provider ids such as `aws`, `gcp`, `azure`, `azure-ad`, `general`, `google-cloud-source`, `google-workspace`, `k8s`, `oci`, and `vmware`. These are the ids Insights resources use, not invoice platform ids such as `amazon-web-services`. Empty or omitted means all providers. Available ids depend on the tenant's connected accounts. Each value is a non-empty string."
+													"description": "Insights provider ids such as `aws`, `gcp`, `azure`, `azure-ad`, `general`, `google-cloud-source`, `google-workspace`, `k8s`, `oci`, and `vmware`. These are the ids Insights resources use, not invoice platform ids such as `amazon-web-services`. Empty or omitted means all providers. Available ids depend on the tenant's connected accounts. Each value is a non-empty string.",
+													"validators": [
+														{
+															"custom": {
+																"imports": [
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+																	},
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+																	}
+																],
+																"schema_definition": "listvalidator.ValueStringsAre(\nstringvalidator.UTF8LengthAtLeast(1),\n)"
+															}
+														}
+													]
 												}
 											},
 											{
@@ -3156,7 +3300,22 @@
 													"element_type": {
 														"string": {}
 													},
-													"description": "Insight severities. Empty or omitted means all severities."
+													"description": "Insight severities. Empty or omitted means all severities.",
+													"validators": [
+														{
+															"custom": {
+																"imports": [
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+																	},
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+																	}
+																],
+																"schema_definition": "listvalidator.ValueStringsAre(\nstringvalidator.OneOf(\n\"critical\",\n\"high\",\n\"medium\",\n\"low\",\n),\n)"
+															}
+														}
+													]
 												}
 											}
 										],
@@ -3182,7 +3341,22 @@
 													"element_type": {
 														"string": {}
 													},
-													"description": "Billing-profile ids in this tenant, shaped like `ent_01HEXAMPLEBILLING0001`. This API does not list billing profiles, and `GET /billing/v1/invoices` does not return these ids. Empty or omitted means every billing profile in the tenant. A read of an omitted or empty list returns the field absent. An explicit list is returned in the order sent. A duplicate id is rejected with `422`."
+													"description": "Billing-profile ids in this tenant, shaped like `ent_01HEXAMPLEBILLING0001`. This API does not list billing profiles, and `GET /billing/v1/invoices` does not return these ids. Empty or omitted means every billing profile in the tenant. A read of an omitted or empty list returns the field absent. An explicit list is returned in the order sent. A duplicate id is rejected with `422`.",
+													"validators": [
+														{
+															"custom": {
+																"imports": [
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+																	},
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+																	}
+																],
+																"schema_definition": "listvalidator.ValueStringsAre(\nstringvalidator.UTF8LengthAtLeast(1),\n)"
+															}
+														}
+													]
 												}
 											}
 										],
@@ -3201,7 +3375,22 @@
 													"element_type": {
 														"string": {}
 													},
-													"description": "Billing-profile ids in this tenant, shaped like `ent_01HEXAMPLEBILLING0001`. This API does not list billing profiles, and `GET /billing/v1/invoices` does not return these ids. Empty or omitted means every billing profile in the tenant. A read of an omitted or empty list returns the field absent. An explicit list is returned in the order sent. A duplicate id is rejected with `422`."
+													"description": "Billing-profile ids in this tenant, shaped like `ent_01HEXAMPLEBILLING0001`. This API does not list billing profiles, and `GET /billing/v1/invoices` does not return these ids. Empty or omitted means every billing profile in the tenant. A read of an omitted or empty list returns the field absent. An explicit list is returned in the order sent. A duplicate id is rejected with `422`.",
+													"validators": [
+														{
+															"custom": {
+																"imports": [
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+																	},
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+																	}
+																],
+																"schema_definition": "listvalidator.ValueStringsAre(\nstringvalidator.UTF8LengthAtLeast(1),\n)"
+															}
+														}
+													]
 												}
 											}
 										],
@@ -3227,7 +3416,22 @@
 													"element_type": {
 														"string": {}
 													},
-													"description": "Billing-profile ids in this tenant, shaped like `ent_01HEXAMPLEBILLING0001`. This API does not list billing profiles, and `GET /billing/v1/invoices` does not return these ids. Empty or omitted means every billing profile in the tenant. A read of an omitted or empty list returns the field absent. An explicit list is returned in the order sent. A duplicate id is rejected with `422`."
+													"description": "Billing-profile ids in this tenant, shaped like `ent_01HEXAMPLEBILLING0001`. This API does not list billing profiles, and `GET /billing/v1/invoices` does not return these ids. Empty or omitted means every billing profile in the tenant. A read of an omitted or empty list returns the field absent. An explicit list is returned in the order sent. A duplicate id is rejected with `422`.",
+													"validators": [
+														{
+															"custom": {
+																"imports": [
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+																	},
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+																	}
+																],
+																"schema_definition": "listvalidator.ValueStringsAre(\nstringvalidator.UTF8LengthAtLeast(1),\n)"
+															}
+														}
+													]
 												}
 											}
 										],
@@ -3277,6 +3481,19 @@
 																	}
 																],
 																"schema_definition": "listvalidator.SizeAtLeast(1)"
+															}
+														},
+														{
+															"custom": {
+																"imports": [
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+																	},
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+																	}
+																],
+																"schema_definition": "listvalidator.ValueStringsAre(\nstringvalidator.UTF8LengthAtLeast(1),\n)"
 															}
 														}
 													]
@@ -3350,6 +3567,19 @@
 													],
 													"schema_definition": "listvalidator.SizeAtLeast(0)"
 												}
+											},
+											{
+												"custom": {
+													"imports": [
+														{
+															"path": "github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+														},
+														{
+															"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+														}
+													],
+													"schema_definition": "listvalidator.ValueStringsAre(\nstringvalidator.UTF8LengthAtLeast(1),\n)"
+												}
 											}
 										]
 									}
@@ -3371,6 +3601,19 @@
 														}
 													],
 													"schema_definition": "listvalidator.SizeAtLeast(0)"
+												}
+											},
+											{
+												"custom": {
+													"imports": [
+														{
+															"path": "github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+														},
+														{
+															"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+														}
+													],
+													"schema_definition": "listvalidator.ValueStringsAre(\nstringvalidator.UTF8LengthAtLeast(1),\n)"
 												}
 											}
 										]
@@ -3403,6 +3646,19 @@
 															}
 														],
 														"schema_definition": "listvalidator.UniqueValues()"
+													}
+												},
+												{
+													"custom": {
+														"imports": [
+															{
+																"path": "github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+															},
+															{
+																"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+															}
+														],
+														"schema_definition": "listvalidator.ValueStringsAre(\nstringvalidator.OneOf(\n\"pdf\",\n\"csv\",\n),\n)"
 													}
 												}
 											]
@@ -5820,6 +6076,19 @@
 										],
 										"schema_definition": "listvalidator.SizeBetween(1, 50)"
 									}
+								},
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+											},
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+											}
+										],
+										"schema_definition": "listvalidator.ValueStringsAre(\nstringvalidator.UTF8LengthBetween(1, 80),\n)"
+									}
 								}
 							]
 						}
@@ -6193,7 +6462,22 @@
 																"element_type": {
 																	"string": {}
 																},
-																"description": "Allocation ids, in the order sent. A read returns that same order. A duplicate id is rejected\nwith `422`. Empty when `mode` is `all`. Non-empty when `mode` is `include` or `exclude`.\n"
+																"description": "Allocation ids, in the order sent. A read returns that same order. A duplicate id is rejected\nwith `422`. Empty when `mode` is `all`. Non-empty when `mode` is `include` or `exclude`.\n",
+																"validators": [
+																	{
+																		"custom": {
+																			"imports": [
+																				{
+																					"path": "github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+																				},
+																				{
+																					"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+																				}
+																			],
+																			"schema_definition": "listvalidator.ValueStringsAre(\nstringvalidator.UTF8LengthAtLeast(1),\n)"
+																		}
+																	}
+																]
 															}
 														},
 														{
@@ -6486,6 +6770,19 @@
 																],
 																"schema_definition": "listvalidator.SizeAtLeast(1)"
 															}
+														},
+														{
+															"custom": {
+																"imports": [
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+																	},
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+																	}
+																],
+																"schema_definition": "listvalidator.ValueStringsAre(\nstringvalidator.UTF8LengthAtLeast(1),\n)"
+															}
 														}
 													]
 												}
@@ -6520,7 +6817,22 @@
 													"element_type": {
 														"string": {}
 													},
-													"description": "Insight pillars. Empty or omitted means all pillars."
+													"description": "Insight pillars. Empty or omitted means all pillars.",
+													"validators": [
+														{
+															"custom": {
+																"imports": [
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+																	},
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+																	}
+																],
+																"schema_definition": "listvalidator.ValueStringsAre(\nstringvalidator.OneOf(\n\"cost\",\n\"operations\",\n\"performance\",\n\"security\",\n\"compliance\",\n),\n)"
+															}
+														}
+													]
 												}
 											},
 											{
@@ -6530,7 +6842,22 @@
 													"element_type": {
 														"string": {}
 													},
-													"description": "Insights provider ids such as `aws`, `gcp`, `azure`, `azure-ad`, `general`, `google-cloud-source`, `google-workspace`, `k8s`, `oci`, and `vmware`. These are the ids Insights resources use, not invoice platform ids such as `amazon-web-services`. Empty or omitted means all providers. Available ids depend on the tenant's connected accounts. Each value is a non-empty string."
+													"description": "Insights provider ids such as `aws`, `gcp`, `azure`, `azure-ad`, `general`, `google-cloud-source`, `google-workspace`, `k8s`, `oci`, and `vmware`. These are the ids Insights resources use, not invoice platform ids such as `amazon-web-services`. Empty or omitted means all providers. Available ids depend on the tenant's connected accounts. Each value is a non-empty string.",
+													"validators": [
+														{
+															"custom": {
+																"imports": [
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+																	},
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+																	}
+																],
+																"schema_definition": "listvalidator.ValueStringsAre(\nstringvalidator.UTF8LengthAtLeast(1),\n)"
+															}
+														}
+													]
 												}
 											},
 											{
@@ -6540,7 +6867,22 @@
 													"element_type": {
 														"string": {}
 													},
-													"description": "Insight severities. Empty or omitted means all severities."
+													"description": "Insight severities. Empty or omitted means all severities.",
+													"validators": [
+														{
+															"custom": {
+																"imports": [
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+																	},
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+																	}
+																],
+																"schema_definition": "listvalidator.ValueStringsAre(\nstringvalidator.OneOf(\n\"critical\",\n\"high\",\n\"medium\",\n\"low\",\n),\n)"
+															}
+														}
+													]
 												}
 											}
 										],
@@ -6566,7 +6908,22 @@
 													"element_type": {
 														"string": {}
 													},
-													"description": "Billing-profile ids in this tenant, shaped like `ent_01HEXAMPLEBILLING0001`. This API does not list billing profiles, and `GET /billing/v1/invoices` does not return these ids. Empty or omitted means every billing profile in the tenant. A read of an omitted or empty list returns the field absent. An explicit list is returned in the order sent. A duplicate id is rejected with `422`."
+													"description": "Billing-profile ids in this tenant, shaped like `ent_01HEXAMPLEBILLING0001`. This API does not list billing profiles, and `GET /billing/v1/invoices` does not return these ids. Empty or omitted means every billing profile in the tenant. A read of an omitted or empty list returns the field absent. An explicit list is returned in the order sent. A duplicate id is rejected with `422`.",
+													"validators": [
+														{
+															"custom": {
+																"imports": [
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+																	},
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+																	}
+																],
+																"schema_definition": "listvalidator.ValueStringsAre(\nstringvalidator.UTF8LengthAtLeast(1),\n)"
+															}
+														}
+													]
 												}
 											}
 										],
@@ -6585,7 +6942,22 @@
 													"element_type": {
 														"string": {}
 													},
-													"description": "Billing-profile ids in this tenant, shaped like `ent_01HEXAMPLEBILLING0001`. This API does not list billing profiles, and `GET /billing/v1/invoices` does not return these ids. Empty or omitted means every billing profile in the tenant. A read of an omitted or empty list returns the field absent. An explicit list is returned in the order sent. A duplicate id is rejected with `422`."
+													"description": "Billing-profile ids in this tenant, shaped like `ent_01HEXAMPLEBILLING0001`. This API does not list billing profiles, and `GET /billing/v1/invoices` does not return these ids. Empty or omitted means every billing profile in the tenant. A read of an omitted or empty list returns the field absent. An explicit list is returned in the order sent. A duplicate id is rejected with `422`.",
+													"validators": [
+														{
+															"custom": {
+																"imports": [
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+																	},
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+																	}
+																],
+																"schema_definition": "listvalidator.ValueStringsAre(\nstringvalidator.UTF8LengthAtLeast(1),\n)"
+															}
+														}
+													]
 												}
 											}
 										],
@@ -6611,7 +6983,22 @@
 													"element_type": {
 														"string": {}
 													},
-													"description": "Billing-profile ids in this tenant, shaped like `ent_01HEXAMPLEBILLING0001`. This API does not list billing profiles, and `GET /billing/v1/invoices` does not return these ids. Empty or omitted means every billing profile in the tenant. A read of an omitted or empty list returns the field absent. An explicit list is returned in the order sent. A duplicate id is rejected with `422`."
+													"description": "Billing-profile ids in this tenant, shaped like `ent_01HEXAMPLEBILLING0001`. This API does not list billing profiles, and `GET /billing/v1/invoices` does not return these ids. Empty or omitted means every billing profile in the tenant. A read of an omitted or empty list returns the field absent. An explicit list is returned in the order sent. A duplicate id is rejected with `422`.",
+													"validators": [
+														{
+															"custom": {
+																"imports": [
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+																	},
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+																	}
+																],
+																"schema_definition": "listvalidator.ValueStringsAre(\nstringvalidator.UTF8LengthAtLeast(1),\n)"
+															}
+														}
+													]
 												}
 											}
 										],
@@ -6661,6 +7048,19 @@
 																	}
 																],
 																"schema_definition": "listvalidator.SizeAtLeast(1)"
+															}
+														},
+														{
+															"custom": {
+																"imports": [
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+																	},
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+																	}
+																],
+																"schema_definition": "listvalidator.ValueStringsAre(\nstringvalidator.UTF8LengthAtLeast(1),\n)"
 															}
 														}
 													]

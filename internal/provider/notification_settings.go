@@ -10,7 +10,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 )
@@ -133,13 +132,6 @@ func customerNotificationTypeDescription(t notificationType) string {
 	return t.description
 }
 
-// Values of the insight filters. The API spec lists them as enums of an
-// array schema, which the generated models do not turn into constants.
-var (
-	notificationInsightPillars    = []string{"cost", "operations", "performance", "security", "compliance"}
-	notificationInsightSeverities = []string{"critical", "high", "medium", "low"}
-)
-
 const (
 	notificationBillingProfileIDsDescription   = "IDs of the billing profiles to notify about, such as `ent_01HEXAMPLEBILLING0001`. Omit it or set `[]` for every billing profile."
 	notificationDigestAllocationIDsDescription = "IDs of custom single allocations to include in the digest, kept in the configured order. At least one; preset and group allocations are rejected."
@@ -149,12 +141,10 @@ const (
 )
 
 // withNotificationListRules requires the elements of a settings list to be
-// non-null, unique and valid, and sets its description.
-func withNotificationListRules(list schema.ListAttribute, description string, elementValidator validator.String) schema.ListAttribute {
-	list.Validators = append(list.Validators,
-		listvalidator.UniqueValues(),
-		listvalidator.ValueStringsAre(elementValidator),
-	)
+// unique and sets its description. The generated schema already validates
+// each element against the spec.
+func withNotificationListRules(list schema.ListAttribute, description string) schema.ListAttribute {
+	list.Validators = append(list.Validators, listvalidator.UniqueValues())
 	list.Description = description
 	list.MarkdownDescription = description
 	return list

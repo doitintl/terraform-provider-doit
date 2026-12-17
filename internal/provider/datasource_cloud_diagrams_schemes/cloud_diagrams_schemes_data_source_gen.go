@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"github.com/hashicorp/terraform-plugin-framework-jsontypes/jsontypes"
+	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -1019,8 +1020,18 @@ func CloudDiagramsSchemesDataSourceSchema(ctx context.Context) schema.Schema {
 				ElementType:         types.StringType,
 				Optional:            true,
 				Computed:            true,
-				Description:         "Filter diagrams by type.",
-				MarkdownDescription: "Filter diagrams by type.",
+				Description:         "Filter diagrams by type.\nPossible values: `application`, `infrastructure`, `network`, `template`",
+				MarkdownDescription: "Filter diagrams by type.\nPossible values: `application`, `infrastructure`, `network`, `template`",
+				Validators: []validator.List{
+					listvalidator.ValueStringsAre(
+						stringvalidator.OneOf(
+							"application",
+							"infrastructure",
+							"network",
+							"template",
+						),
+					),
+				},
 			},
 		},
 		Description:         "Cloud Diagrams visualize your cloud infrastructure and resource relationships.",

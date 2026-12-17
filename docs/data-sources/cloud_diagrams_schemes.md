@@ -129,6 +129,7 @@ Possible values: `app_component`, `app_group`, `app_link`, `attachment`, `group`
 - `skip_empty` (Boolean) Omit diagrams that have no components.
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))
 - `type` (List of String) Filter diagrams by type.
+Possible values: `application`, `infrastructure`, `network`, `template`
 
 ### Read-Only
 

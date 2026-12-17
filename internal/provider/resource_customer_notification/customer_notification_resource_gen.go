@@ -37,6 +37,9 @@ func CustomerNotificationResourceSchema(ctx context.Context) schema.Schema {
 						MarkdownDescription: "Email addresses that receive the notification, in the order sent. The array is required; an empty array means email is unused. Omitting the array is rejected. At least one of `emails`, `slackChannels`, or `teamsChannels` must be non-empty. Addresses are stored and returned lowercase. A duplicate or an invalid email is `422`.",
 						Validators: []validator.List{
 							listvalidator.SizeAtLeast(0),
+							listvalidator.ValueStringsAre(
+								stringvalidator.UTF8LengthAtLeast(1),
+							),
 						},
 					},
 					"slack_channels": schema.ListAttribute{
@@ -46,6 +49,9 @@ func CustomerNotificationResourceSchema(ctx context.Context) schema.Schema {
 						MarkdownDescription: "Slack channel ids for Slack channels that receive the notification, in the order sent. The array is required; an empty array means Slack is unused. Omitting the array is rejected. At least one of `emails`, `slackChannels`, or `teamsChannels` must be non-empty. Accepts a public channel, a shared channel, or a private channel the caller is a member of when the DoiT app is also in that channel. A service account cannot add a private channel and receives the same `422` as an id outside the tenant. The caller supplies the id; this API does not look channels up. A duplicate or an id outside the tenant is `422` without saying whether it exists elsewhere. After a channel is accepted, get and list keep returning that id even if the channel is later deleted, archived, or disconnected. That does not mean delivery still works.",
 						Validators: []validator.List{
 							listvalidator.SizeAtLeast(0),
+							listvalidator.ValueStringsAre(
+								stringvalidator.UTF8LengthAtLeast(1),
+							),
 						},
 					},
 					"teams_channels": schema.ListAttribute{
@@ -55,6 +61,9 @@ func CustomerNotificationResourceSchema(ctx context.Context) schema.Schema {
 						MarkdownDescription: "Microsoft Teams conversation ids for Microsoft Teams channels that receive the notification, in the order sent. The array is required; an empty array means Teams is unused. Omitting the array is rejected. At least one of `emails`, `slackChannels`, or `teamsChannels` must be non-empty. A duplicate or an id outside the tenant is `422` without saying whether it exists elsewhere. A Teams id is also `422` when the tenant has no Teams entitlement. After a channel is accepted, get and list keep returning that id even if the channel is later deleted, archived, or disconnected, or the tenant loses Teams entitlement. That does not mean delivery still works.",
 						Validators: []validator.List{
 							listvalidator.SizeAtLeast(0),
+							listvalidator.ValueStringsAre(
+								stringvalidator.UTF8LengthAtLeast(1),
+							),
 						},
 					},
 				},
@@ -95,6 +104,11 @@ func CustomerNotificationResourceSchema(ctx context.Context) schema.Schema {
 								Computed:            true,
 								Description:         "Billing-profile ids in this tenant, shaped like `ent_01HEXAMPLEBILLING0001`. This API does not list billing profiles, and `GET /billing/v1/invoices` does not return these ids. Empty or omitted means every billing profile in the tenant. A read of an omitted or empty list returns the field absent. An explicit list is returned in the order sent. A duplicate id is rejected with `422`.",
 								MarkdownDescription: "Billing-profile ids in this tenant, shaped like `ent_01HEXAMPLEBILLING0001`. This API does not list billing profiles, and `GET /billing/v1/invoices` does not return these ids. Empty or omitted means every billing profile in the tenant. A read of an omitted or empty list returns the field absent. An explicit list is returned in the order sent. A duplicate id is rejected with `422`.",
+								Validators: []validator.List{
+									listvalidator.ValueStringsAre(
+										stringvalidator.UTF8LengthAtLeast(1),
+									),
+								},
 							},
 						},
 						CustomType: AwsBillingDataImportType{
@@ -128,6 +142,11 @@ func CustomerNotificationResourceSchema(ctx context.Context) schema.Schema {
 										Required:            true,
 										Description:         "Allocation ids, in the order sent. A read returns that same order. A duplicate id is rejected\nwith `422`. Empty when `mode` is `all`. Non-empty when `mode` is `include` or `exclude`.\n",
 										MarkdownDescription: "Allocation ids, in the order sent. A read returns that same order. A duplicate id is rejected\nwith `422`. Empty when `mode` is `all`. Non-empty when `mode` is `include` or `exclude`.\n",
+										Validators: []validator.List{
+											listvalidator.ValueStringsAre(
+												stringvalidator.UTF8LengthAtLeast(1),
+											),
+										},
 									},
 									"mode": schema.StringAttribute{
 										Required:            true,
@@ -340,6 +359,9 @@ func CustomerNotificationResourceSchema(ctx context.Context) schema.Schema {
 								MarkdownDescription: "Allocation rule ids from `GET /analytics/v1/allocations`. At least one id is required. A read returns the ids in the order sent. A duplicate, or an id outside the tenant, is rejected with `422`.",
 								Validators: []validator.List{
 									listvalidator.SizeAtLeast(1),
+									listvalidator.ValueStringsAre(
+										stringvalidator.UTF8LengthAtLeast(1),
+									),
 								},
 							},
 						},
@@ -383,8 +405,19 @@ func CustomerNotificationResourceSchema(ctx context.Context) schema.Schema {
 								ElementType:         types.StringType,
 								Optional:            true,
 								Computed:            true,
-								Description:         "Insight pillars. Empty or omitted means all pillars.",
-								MarkdownDescription: "Insight pillars. Empty or omitted means all pillars.",
+								Description:         "Insight pillars. Empty or omitted means all pillars.\nPossible values: `cost`, `operations`, `performance`, `security`, `compliance`",
+								MarkdownDescription: "Insight pillars. Empty or omitted means all pillars.\nPossible values: `cost`, `operations`, `performance`, `security`, `compliance`",
+								Validators: []validator.List{
+									listvalidator.ValueStringsAre(
+										stringvalidator.OneOf(
+											"cost",
+											"operations",
+											"performance",
+											"security",
+											"compliance",
+										),
+									),
+								},
 							},
 							"providers": schema.ListAttribute{
 								ElementType:         types.StringType,
@@ -392,13 +425,28 @@ func CustomerNotificationResourceSchema(ctx context.Context) schema.Schema {
 								Computed:            true,
 								Description:         "Insights provider ids such as `aws`, `gcp`, `azure`, `azure-ad`, `general`, `google-cloud-source`, `google-workspace`, `k8s`, `oci`, and `vmware`. These are the ids Insights resources use, not invoice platform ids such as `amazon-web-services`. Empty or omitted means all providers. Available ids depend on the tenant's connected accounts. Each value is a non-empty string.",
 								MarkdownDescription: "Insights provider ids such as `aws`, `gcp`, `azure`, `azure-ad`, `general`, `google-cloud-source`, `google-workspace`, `k8s`, `oci`, and `vmware`. These are the ids Insights resources use, not invoice platform ids such as `amazon-web-services`. Empty or omitted means all providers. Available ids depend on the tenant's connected accounts. Each value is a non-empty string.",
+								Validators: []validator.List{
+									listvalidator.ValueStringsAre(
+										stringvalidator.UTF8LengthAtLeast(1),
+									),
+								},
 							},
 							"severities": schema.ListAttribute{
 								ElementType:         types.StringType,
 								Optional:            true,
 								Computed:            true,
-								Description:         "Insight severities. Empty or omitted means all severities.",
-								MarkdownDescription: "Insight severities. Empty or omitted means all severities.",
+								Description:         "Insight severities. Empty or omitted means all severities.\nPossible values: `critical`, `high`, `medium`, `low`",
+								MarkdownDescription: "Insight severities. Empty or omitted means all severities.\nPossible values: `critical`, `high`, `medium`, `low`",
+								Validators: []validator.List{
+									listvalidator.ValueStringsAre(
+										stringvalidator.OneOf(
+											"critical",
+											"high",
+											"medium",
+											"low",
+										),
+									),
+								},
 							},
 						},
 						CustomType: InsightsType{
@@ -431,6 +479,11 @@ func CustomerNotificationResourceSchema(ctx context.Context) schema.Schema {
 								Computed:            true,
 								Description:         "Billing-profile ids in this tenant, shaped like `ent_01HEXAMPLEBILLING0001`. This API does not list billing profiles, and `GET /billing/v1/invoices` does not return these ids. Empty or omitted means every billing profile in the tenant. A read of an omitted or empty list returns the field absent. An explicit list is returned in the order sent. A duplicate id is rejected with `422`.",
 								MarkdownDescription: "Billing-profile ids in this tenant, shaped like `ent_01HEXAMPLEBILLING0001`. This API does not list billing profiles, and `GET /billing/v1/invoices` does not return these ids. Empty or omitted means every billing profile in the tenant. A read of an omitted or empty list returns the field absent. An explicit list is returned in the order sent. A duplicate id is rejected with `422`.",
+								Validators: []validator.List{
+									listvalidator.ValueStringsAre(
+										stringvalidator.UTF8LengthAtLeast(1),
+									),
+								},
 							},
 						},
 						CustomType: NewInvoicesType{
@@ -451,6 +504,11 @@ func CustomerNotificationResourceSchema(ctx context.Context) schema.Schema {
 								Computed:            true,
 								Description:         "Billing-profile ids in this tenant, shaped like `ent_01HEXAMPLEBILLING0001`. This API does not list billing profiles, and `GET /billing/v1/invoices` does not return these ids. Empty or omitted means every billing profile in the tenant. A read of an omitted or empty list returns the field absent. An explicit list is returned in the order sent. A duplicate id is rejected with `422`.",
 								MarkdownDescription: "Billing-profile ids in this tenant, shaped like `ent_01HEXAMPLEBILLING0001`. This API does not list billing profiles, and `GET /billing/v1/invoices` does not return these ids. Empty or omitted means every billing profile in the tenant. A read of an omitted or empty list returns the field absent. An explicit list is returned in the order sent. A duplicate id is rejected with `422`.",
+								Validators: []validator.List{
+									listvalidator.ValueStringsAre(
+										stringvalidator.UTF8LengthAtLeast(1),
+									),
+								},
 							},
 						},
 						CustomType: NewProformaInvoicesType{
@@ -483,6 +541,11 @@ func CustomerNotificationResourceSchema(ctx context.Context) schema.Schema {
 								Computed:            true,
 								Description:         "Billing-profile ids in this tenant, shaped like `ent_01HEXAMPLEBILLING0001`. This API does not list billing profiles, and `GET /billing/v1/invoices` does not return these ids. Empty or omitted means every billing profile in the tenant. A read of an omitted or empty list returns the field absent. An explicit list is returned in the order sent. A duplicate id is rejected with `422`.",
 								MarkdownDescription: "Billing-profile ids in this tenant, shaped like `ent_01HEXAMPLEBILLING0001`. This API does not list billing profiles, and `GET /billing/v1/invoices` does not return these ids. Empty or omitted means every billing profile in the tenant. A read of an omitted or empty list returns the field absent. An explicit list is returned in the order sent. A duplicate id is rejected with `422`.",
+								Validators: []validator.List{
+									listvalidator.ValueStringsAre(
+										stringvalidator.UTF8LengthAtLeast(1),
+									),
+								},
 							},
 						},
 						CustomType: PaymentRemindersType{
@@ -540,6 +603,9 @@ func CustomerNotificationResourceSchema(ctx context.Context) schema.Schema {
 								MarkdownDescription: "Allocation rule ids from `GET /analytics/v1/allocations`. At least one id is required. A read returns the ids in the order sent. A duplicate, or an id outside the tenant, is rejected with `422`.",
 								Validators: []validator.List{
 									listvalidator.SizeAtLeast(1),
+									listvalidator.ValueStringsAre(
+										stringvalidator.UTF8LengthAtLeast(1),
+									),
 								},
 							},
 						},

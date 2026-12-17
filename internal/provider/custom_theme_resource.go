@@ -3,13 +3,10 @@ package provider
 import (
 	"context"
 	"fmt"
-	"regexp"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_custom_theme"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
-	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
-	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -56,10 +53,6 @@ func (r *customThemeResource) ImportState(ctx context.Context, req resource.Impo
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }
 
-// hexColorPattern is the regex from the OpenAPI HexColor type.
-// Accepts #RGB, #RRGGBB, or #RRGGBBAA.
-var hexColorPattern = regexp.MustCompile(`^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$`)
-
 func (r *customThemeResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	s := resource_custom_theme.CustomThemeResourceSchema(ctx)
 
@@ -72,25 +65,6 @@ func (r *customThemeResource) Schema(ctx context.Context, _ resource.SchemaReque
 	if attr, ok := s.Attributes["create_time"].(schema.StringAttribute); ok {
 		attr.PlanModifiers = append(attr.PlanModifiers, stringplanmodifier.UseStateForUnknown())
 		s.Attributes["create_time"] = attr
-	}
-
-	// Add hex color element validation to the colors.light and colors.dark
-	// lists. The codegen validates list size but not element format; the
-	// OpenAPI spec defines HexColor with a pattern that we replicate here.
-	if colorsAttr, ok := s.Attributes["colors"].(schema.SingleNestedAttribute); ok {
-		hexElementValidator := listvalidator.ValueStringsAre(
-			stringvalidator.RegexMatches(hexColorPattern, "must be a hex color (#RGB, #RRGGBB, or #RRGGBBAA)"),
-		)
-
-		if dark, ok := colorsAttr.Attributes["dark"].(schema.ListAttribute); ok {
-			dark.Validators = append(dark.Validators, hexElementValidator)
-			colorsAttr.Attributes["dark"] = dark
-		}
-		if light, ok := colorsAttr.Attributes["light"].(schema.ListAttribute); ok {
-			light.Validators = append(light.Validators, hexElementValidator)
-			colorsAttr.Attributes["light"] = light
-		}
-		s.Attributes["colors"] = colorsAttr
 	}
 
 	s.Description = "Manages a custom color theme for Cloud Analytics reports. " +

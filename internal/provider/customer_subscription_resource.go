@@ -9,7 +9,6 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_customer_subscription"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
-	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -420,13 +419,6 @@ func customizeCustomerSubscriptionRecipientsSchema(recipients schema.SingleNeste
 // descriptions to the subscriptions set and its nested objects.
 func customizeCustomerSubscriptionEntriesSchema(subscriptions schema.SetNestedAttribute) schema.SetNestedAttribute {
 	entry := subscriptions.NestedObject.Attributes
-
-	if attachments, ok := entry["attachments"].(schema.ListAttribute); ok {
-		attachments.Validators = append(attachments.Validators, listvalidator.ValueStringsAre(
-			stringvalidator.OneOf(customerSubscriptionAttachmentValues...),
-		))
-		entry["attachments"] = attachments
-	}
 
 	if schedule, ok := entry["schedule"].(schema.SingleNestedAttribute); ok {
 		for _, name := range []string{"time", "start_date"} {
