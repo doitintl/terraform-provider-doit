@@ -33,7 +33,9 @@ type listDataSourceCase struct {
 	item func(i int) string
 	// config holds the required inputs.
 	config map[string]tftypes.Value
-	kind   listRowCountKind
+	// filters are configured for an additional run of the deferral checks.
+	filters map[string]tftypes.Value
+	kind    listRowCountKind
 	// countRequired is true when the response's rowCount is a required field,
 	// so the API never omits it.
 	countRequired bool
@@ -50,7 +52,11 @@ var listDataSourceCases = map[string]listDataSourceCase{
 		path: "/analytics/v1/alerts/slack-channels", itemsKey: "items", itemsAttr: "items", item: listItemWithID,
 		kind: listRowCountTotalUnlessPaged,
 	},
-	"alerts":      {path: "/analytics/v1/alerts", itemsKey: "alerts", itemsAttr: "alerts", item: listItemWithID, kind: listRowCountPage},
+	"alerts": {
+		path: "/analytics/v1/alerts", itemsKey: "alerts", itemsAttr: "alerts", item: listItemWithID,
+		filters: map[string]tftypes.Value{"filter": tfString("name:[budget]"), "name_contains": tfString("bud")},
+		kind:    listRowCountPage,
+	},
 	"allocations": {path: "/analytics/v1/allocations", itemsKey: "allocations", itemsAttr: "allocations", item: listItemWithID, kind: listRowCountPage},
 	"annotations": {path: "/analytics/v1/annotations", itemsKey: "annotations", itemsAttr: "annotations", item: listItemWithID, kind: listRowCountPage},
 	"anomalies":   {path: "/anomalies/v1", itemsKey: "anomalies", itemsAttr: "anomalies", item: listItemWithID, kind: listRowCountPage, countRequired: true},
@@ -321,8 +327,16 @@ func TestListDataSourceUnknownInputs(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			s := dataSourceSchemaForTest(t.Context(), t, factory())
 			config := dataSourceConfigFromJSON(t, s.Type().TerraformType(t.Context()), `{"max_results":2,"page_token":"t1"}`)
-			maps.Copy(config, listDataSourceCases[name].config)
+			c := listDataSourceCases[name]
+			maps.Copy(config, c.config)
 			contract.testUnknownInputs(t, factory, s, config)
+			if len(c.filters) > 0 {
+				t.Run("with_filters", func(t *testing.T) {
+					filtered := maps.Clone(config)
+					maps.Copy(filtered, c.filters)
+					contract.testUnknownInputs(t, factory, s, filtered)
+				})
+			}
 		})
 	}
 }

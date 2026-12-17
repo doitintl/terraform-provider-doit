@@ -140,6 +140,7 @@ var dataSourceContractCases = map[string]dataSourceContractCase{
 		checkTimeouts: true,
 		path:          "/analytics/v1/reports/actions/run", method: http.MethodPost,
 		config: `{"config":{"metrics":[{"type":"basic","value":"cost"}],"aggregation":"total",
+			"dimensions":[{"id":"month","type":"datetime"}],
 			"filters":[{"id":"cloud_provider","type":"fixed","inverse":true,"values":["amazon-web-services"]}],
 			"time_interval":"month","time_range":{"mode":"last","amount":3,"include_current":true,"unit":"month"}}}`,
 	},

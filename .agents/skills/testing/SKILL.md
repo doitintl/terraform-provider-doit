@@ -390,7 +390,8 @@ is the initial submission.
 
 The test makes each lookup or filter input unknown independently. It also
 walks every populated descendant in the fixture, including list elements
-and nested fields such as `config.metrics[0].value`. Each case leaves the
+and nested fields such as `config.metrics[0].value` and
+`config.dimensions[0].id`. Each case leaves the
 parent containers and sibling values intact. String lists get an additional
 case with one known and one unknown element even when omitted in the fixture.
 Every source with a lookup or filter input repeats one case with a known
@@ -427,6 +428,9 @@ Run both suites locally with
 - **Auto mode**: pages of 2, 1 and 1 items with `rowCount` omitted, null, and present. The present value differs from the number of items served (10 against 4), so a test can tell an API total from a fetched count. It also grows by one on every later response, so a data source that takes the count from a later page fails. Rows that expect no next page require `page_token` to be null, not `""`, because a chained read guarded by `page_token != null` would treat `""` as a token. One row starts from a configured `page_token`, and one row serves empty, empty, then non-empty pages.
 - **Single page**: the next token and the row count; the last page returns no token; and a page without `rowCount`.
 
+Set `filters` in a pagination case to repeat the unknown-input checks with
+known filters, as in `alerts`. This checks that deferral preserves the
+configured values while retaining the cases where filters are omitted.
 Keep endpoint-specific mapping and filter behavior in the data source’s own `_internal_test.go`.
 
 ### Acceptance tests
