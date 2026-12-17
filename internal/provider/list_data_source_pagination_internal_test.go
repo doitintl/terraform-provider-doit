@@ -258,8 +258,6 @@ func listDataSourceSchema(ctx context.Context, t *testing.T, ds datasource.DataS
 	return resp.Schema
 }
 
-func tfNumber(n int64) tftypes.Value { return tftypes.NewValue(tftypes.Number, n) }
-
 // listInt64 returns the number in v, or -1 when v is null.
 func listInt64(t *testing.T, v tftypes.Value) int64 {
 	t.Helper()

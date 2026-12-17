@@ -18,6 +18,7 @@ func TestSingularDataSource_Read(t *testing.T) {
 		notFound, nonJSON string
 	}{
 		{"report", NewReportDataSource, "status: 404", "empty response body"},
+		{"annotation", NewAnnotationDataSource, "status: 404", "empty response body"},
 		{"alert", NewAlertDataSource, "not found", "Unexpected status: 200"},
 		{"budget", NewBudgetDataSource, "status: 404", "empty response body"},
 		{"allocation", NewAllocationDataSource, "status: 404", "empty response body"},
@@ -52,6 +53,8 @@ func TestSingularDataSource_Read(t *testing.T) {
 			contentType, body, wantDetail string
 		}{
 			{"not found", http.StatusNotFound, "application/json", `{"error":"missing"}`, ds.notFound},
+			{"server error", http.StatusInternalServerError, "application/json", `{"message":"failed"}`, "500"},
+			{"empty body", http.StatusOK, "application/json", "", "unexpected end of JSON input"},
 			{"non-JSON", http.StatusOK, "text/html", "<html/>", ds.nonJSON},
 		} {
 			t.Run(ds.name+"/"+tc.name, func(t *testing.T) {

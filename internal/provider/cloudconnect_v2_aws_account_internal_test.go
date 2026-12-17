@@ -471,7 +471,7 @@ func TestCloudconnectV2AwsAccountCreate_RetriesRetryableRefusals(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				ctx := t.Context()
-				rec := &testCCV2Server{}
+				rec := &testRequestRecorder{}
 				server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					rec.record(r)
 					if r.Method == http.MethodGet {
@@ -495,7 +495,7 @@ func TestCloudconnectV2AwsAccountCreate_RetriesRetryableRefusals(t *testing.T) {
 				if resp.Diagnostics.HasError() != tt.wantError {
 					t.Fatalf("diagnostics = %v, want error %v", resp.Diagnostics, tt.wantError)
 				}
-				var requests []testCCV2Request
+				var requests []recordedRequest
 				for _, req := range rec.all() {
 					if req.method == http.MethodPost {
 						requests = append(requests, req)
@@ -568,7 +568,7 @@ func TestCloudconnectV2AwsAccount_RetriesConnectionBusy(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				ctx := t.Context()
-				rec := &testCCV2Server{}
+				rec := &testRequestRecorder{}
 				server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					rec.record(r)
 					if len(rec.all()) == 1 {
@@ -645,7 +645,7 @@ func TestCloudconnectV2AwsAccountCreate_FailedFollowUpWarns(t *testing.T) {
 
 func TestCloudconnectV2AwsAccountCreate_ConnectionExistsHint(t *testing.T) {
 	ctx := t.Context()
-	rec := &testCCV2Server{}
+	rec := &testRequestRecorder{}
 	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		req := rec.record(r)
 		if req.method == http.MethodPost {
@@ -688,7 +688,7 @@ func TestCloudconnectV2AwsAccountUpdate(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx := t.Context()
-			rec := &testCCV2Server{}
+			rec := &testRequestRecorder{}
 			server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				rec.record(r)
 				if tt.status != http.StatusOK {
@@ -762,7 +762,7 @@ func TestCloudconnectV2AwsAccountUpdate(t *testing.T) {
 // Both paths must issue a fresh key for each new request.
 func TestCloudconnectV2AwsAccountDelete_BusyAndStale(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		rec := &testCCV2Server{}
+		rec := &testRequestRecorder{}
 		server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			rec.record(r)
 			switch len(rec.all()) {
@@ -816,7 +816,6 @@ func TestCloudconnectV2AwsAccountDelete(t *testing.T) {
 		wantError string
 	}{
 		{"deleted", stored, "", []int{204}, []string{oldDelete}, ""},
-		{"already gone", stored, "", []int{404}, []string{oldDelete}, ""},
 		{"no stored ETag", "", account, []int{204}, []string{"GET", newDelete}, ""},
 		{"gone before delete", "", "", nil, []string{"GET"}, ""},
 		{"missing ETag", "", `{}`, nil, []string{"GET"}, "Received no ETag"},
@@ -829,7 +828,7 @@ func TestCloudconnectV2AwsAccountDelete(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			rec := &testCCV2Server{}
+			rec := &testRequestRecorder{}
 			var deletes atomic.Int32
 			server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				req := rec.record(r)
@@ -885,23 +884,5 @@ func TestCloudconnectV2AwsAccountDelete(t *testing.T) {
 			}
 			assertDistinctKeys(t, keys, len(tt.deletes))
 		})
-	}
-}
-
-func TestCloudconnectV2AwsAccountRead_NotFoundRemovesResource(t *testing.T) {
-	ctx := t.Context()
-	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		writeCCV2Response(w, http.StatusNotFound, "application/problem+json", `{"title": "not found", "status": 404, "code": "not_found"}`)
-	}))
-	r := newTestCCV2Resource(t, server)
-
-	stored := testCCV2State(t, testCCV2StoredModel(t, `"1.a"`))
-	resp := &resource.ReadResponse{State: stored}
-	r.Read(ctx, resource.ReadRequest{State: stored}, resp)
-	if resp.Diagnostics.HasError() {
-		t.Fatalf("diagnostics: %v", resp.Diagnostics)
-	}
-	if !resp.State.Raw.IsNull() {
-		t.Error("resource not removed from state")
 	}
 }

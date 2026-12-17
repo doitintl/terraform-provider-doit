@@ -301,39 +301,27 @@ func equalStrings(a, b []string) bool {
 
 // TestSupportRequestTagsPopulateState_Normalization verifies that populateState
 // preserves the user's tag representation when the mocked GET /tags endpoint
-// returns the trim+lowercased form, so no false drift is produced. It also
-// covers the 404 (resource removed) path.
+// returns the trim+lowercased form, so no false drift is produced.
 func TestSupportRequestTagsPopulateState_Normalization(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
 		name         string
-		statusCode   int
 		responseBody string
 		priorTags    []string
-		wantIDNull   bool
 		wantTags     []string
 	}{
 		{
 			name:         "API normalization preserved against prior state",
-			statusCode:   http.StatusOK,
 			responseBody: `{"tags":["billing","review"]}`,
 			priorTags:    []string{"Billing", "review"},
 			wantTags:     []string{"Billing", "review"},
 		},
 		{
 			name:         "import with no prior state takes API values",
-			statusCode:   http.StatusOK,
 			responseBody: `{"tags":["billing"]}`,
 			priorTags:    nil,
 			wantTags:     []string{"billing"},
-		},
-		{
-			name:         "404 removes resource from state",
-			statusCode:   http.StatusNotFound,
-			responseBody: `{"error":"Ticket not found"}`,
-			priorTags:    []string{"Billing"},
-			wantIDNull:   true,
 		},
 	}
 
@@ -343,16 +331,10 @@ func TestSupportRequestTagsPopulateState_Normalization(t *testing.T) {
 
 			server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
-				w.WriteHeader(tt.statusCode)
 				_, _ = w.Write([]byte(tt.responseBody))
 			}))
 
-			client, err := models.NewClientWithResponses(server.URL, models.WithHTTPClient(server.Client()))
-			if err != nil {
-				t.Fatalf("Failed to create client: %v", err)
-			}
-
-			r := &supportRequestTagsResource{client: client}
+			r := &supportRequestTagsResource{client: newTestAPIClient(t, server)}
 
 			ctx := t.Context()
 
@@ -374,13 +356,6 @@ func TestSupportRequestTagsPopulateState_Normalization(t *testing.T) {
 			diags := r.populateState(ctx, &state)
 			if diags.HasError() {
 				t.Fatalf("populateState returned errors: %v", diags)
-			}
-
-			if tt.wantIDNull {
-				if !state.Id.IsNull() {
-					t.Errorf("expected Id to be null (resource removed), got %q", state.Id.ValueString())
-				}
-				return
 			}
 
 			var gotTags []string

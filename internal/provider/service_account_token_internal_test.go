@@ -1,8 +1,6 @@
 package provider
 
 import (
-	"net/http"
-	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -221,29 +219,6 @@ func TestServiceAccountTokenImportState_InvalidID(t *testing.T) {
 		if !resp.Diagnostics.HasError() {
 			t.Errorf("import ID %q: expected an error", id)
 		}
-	}
-}
-
-func TestServiceAccountToken_PopulateState_NotFound(t *testing.T) {
-	srv := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/iam/v1/service-accounts/sa-1/api-tokens/missing" {
-			w.WriteHeader(http.StatusNotFound)
-			_, _ = w.Write([]byte(`{"message": "Not Found"}`))
-			return
-		}
-		w.WriteHeader(http.StatusInternalServerError)
-	}))
-
-	res := &serviceAccountTokenResource{client: newTestAPIClient(t, srv)}
-	state := serviceAccountTokenResourceModel{
-		ServiceAccountId: types.StringValue("sa-1"),
-		Id:               types.StringValue("missing")}
-
-	if diags := res.populateState(t.Context(), &state); diags.HasError() {
-		t.Fatalf("populateState should not return error on 404, got: %v", diags)
-	}
-	if !state.Id.IsNull() {
-		t.Errorf("expected state.Id to be null on 404, got %q", state.Id.ValueString())
 	}
 }
 

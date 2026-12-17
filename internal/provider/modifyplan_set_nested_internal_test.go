@@ -75,8 +75,6 @@ var (
 	tfNullObj       = tftypes.NewValue(setNestedTestSettingsType, nil)
 )
 
-func tfString(s string) tftypes.Value { return tftypes.NewValue(tftypes.String, s) }
-
 func tfTags(tags ...string) tftypes.Value {
 	values := make([]tftypes.Value, len(tags))
 	for i, tag := range tags {

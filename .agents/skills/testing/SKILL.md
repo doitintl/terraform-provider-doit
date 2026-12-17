@@ -329,6 +329,37 @@ When an API bug causes legitimate drift, skip the drift step with a TODO:
 
 ---
 
+## Resource Lifecycle Contract Test
+
+Add every registered resource to `resourceLifecycleCases` in
+`internal/provider/resource_lifecycle_contract_internal_test.go`, keyed by its
+Terraform type without `doit_`. `TestResourceLifecycleCoverage` compares the
+table against `Resources()` and rejects missing or stale cases, duplicate
+registrations and undocumented exceptions.
+
+`TestResourceLifecycleContract` configures fresh resources through the real
+retry client on an in-memory server. It checks the request sequence and starts
+Read with populated prior state. A 404 must remove the entire resource. A 500
+must report an error and preserve prior state. Delete must accept 200, 204 and
+404 and report errors for 403 and 500.
+
+- For a simple resource, supply `path` for GET and DELETE with `id = "test-id"`.
+  Supply `state` for other identifiers or non-empty sets needed to trigger a
+  request. `newTypedTestState` fills omitted attributes with typed nulls.
+- Use `etagLifecycleCase` for a stored ETag. For a mandatory lookup, supply
+  `prefetch` JSON so the mutation receives the tested status. Specify
+  `deleteMethod` or `deletePath` when the mutation uses another route. Use
+  `deleteBody` when the payload distinguishes a reset or removal from an update.
+- Explain special API behavior in `exception`. Use `emptyList` for list-based
+  absence, `stateOnlyWarning` for local removal with no API request or
+  `reject204` for a reset endpoint that requires 200.
+- Keep resource-specific assertions such as stale ETag retries, payload
+  variations and permission errors in the resource's own unit tests. Avoid duplicating
+  the shared status cases.
+
+Run the guard and contract locally with
+`env -u TF_ACC -u TF_ACC_SWEEP go test ./internal/provider -run '^TestResourceLifecycle'`.
+
 ## List Data Sources
 
 ### Shared pagination tests
@@ -638,6 +669,7 @@ func getAlertCount(t *testing.T) int {
 - [ ] Use unique resource names
 - [ ] Cache expensive helpers with `sync.Once`
 - [ ] Error-status handling: test through `newClientWithHTTPClient` (v1) or `newAPIClientsWithHTTPClient` (`.v2`), not only a plain generated client
+- [ ] Add each new resource to [the lifecycle contract](#resource-lifecycle-contract-test)
 - [ ] New paged list data source: add it to `listDataSourceCases` with its measured row-count kind
 - [ ] `row_count` assertions in acceptance tests: one branch per kind, covered by a table test
 - [ ] Before changing a rate-limit `t.Skip`, measure the endpoint cold

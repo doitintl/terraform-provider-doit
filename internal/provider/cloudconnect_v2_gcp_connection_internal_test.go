@@ -862,7 +862,7 @@ func TestCloudconnectV2GcpConnectionUpdate_TimeoutsOnly(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx := t.Context()
-			rec := &testCCV2Server{}
+			rec := &testRequestRecorder{}
 			server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				rec.record(r)
 				contentType := "application/json"
@@ -919,7 +919,7 @@ func TestCloudconnectV2GcpConnectionUpdate_FeatureInputsOnly(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			rec := &testCCV2Server{}
+			rec := &testRequestRecorder{}
 			server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				rec.record(r)
 				writeCCV2Response(w, http.StatusOK, "application/json", testGcpConnectionJSON)
@@ -964,7 +964,7 @@ func TestCloudconnectV2GcpConnectionUpdate_FeatureInputsOnly(t *testing.T) {
 // A connection that is deleted between the refresh and the PATCH is reported
 // as gone, with what to do next.
 func TestCloudconnectV2GcpConnectionUpdate_NotFound(t *testing.T) {
-	rec := &testCCV2Server{}
+	rec := &testRequestRecorder{}
 	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rec.record(r)
 		writeCCV2Response(w, http.StatusNotFound, "application/problem+json", testCCV2Problem(http.StatusNotFound, "not_found", false))
@@ -996,7 +996,7 @@ func TestCloudconnectV2GcpConnectionUpdate_NotFound(t *testing.T) {
 func TestCloudconnectV2GcpConnectionDelete_NoEtag(t *testing.T) {
 	for name, etag := range map[string]string{"etag missing": `"revision":"2",`, "etag empty": `"etag":"","revision":"2",`} {
 		t.Run(name, func(t *testing.T) {
-			rec := &testCCV2Server{}
+			rec := &testRequestRecorder{}
 			server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				rec.record(r)
 				writeCCV2Response(w, http.StatusOK, "application/json",

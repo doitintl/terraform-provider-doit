@@ -398,29 +398,6 @@ func TestUserNotificationImportState_InvalidID(t *testing.T) {
 	}
 }
 
-func TestUserNotification_PopulateState_NotFound(t *testing.T) {
-	srv := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/iam/v1/users/user-1/notifications/missing" {
-			w.WriteHeader(http.StatusNotFound)
-			_, _ = w.Write([]byte(`{"message": "Not Found"}`))
-			return
-		}
-		w.WriteHeader(http.StatusInternalServerError)
-	}))
-
-	res := &userNotificationResource{client: newTestAPIClient(t, srv)}
-	state := userNotificationResourceModel{
-		UserId: types.StringValue("user-1"),
-		Id:     types.StringValue("missing")}
-
-	if diags := res.populateState(t.Context(), &state); diags.HasError() {
-		t.Fatalf("populateState should not return error on 404, got: %v", diags)
-	}
-	if !state.Id.IsNull() {
-		t.Errorf("expected state.Id to be null on 404, got %q", state.Id.ValueString())
-	}
-}
-
 // TestUserNotificationResourceDelete runs every case through the plain test
 // client and through DCIRetryClient, which production uses: a status the retry
 // client turns into an error never reaches the resource's status handling.
@@ -447,7 +424,6 @@ func TestUserNotificationResourceDelete(t *testing.T) {
 		{name: "etag from state", stateEtag: "e1", currentEtag: "e1", getStatus: 200, deleteFinal: 204, wantDeletes: 1, wantGets: 0},
 		{name: "stale etag retried once", stateEtag: "old", currentEtag: "e2", getStatus: 200, deleteFinal: 204, wantDeletes: 2, wantGets: 1},
 		{name: "no etag in state fetched first", stateEtag: "", currentEtag: "e3", getStatus: 200, deleteFinal: 204, wantDeletes: 1, wantGets: 1},
-		{name: "already gone", stateEtag: "e1", currentEtag: "e1", getStatus: 404, deleteFinal: 404, wantDeletes: 1, wantGets: 0},
 		{name: "gone before retry", stateEtag: "old", currentEtag: "e2", getStatus: 404, deleteFinal: 204, wantDeletes: 1, wantGets: 1},
 		{name: "server error", stateEtag: "e1", currentEtag: "e1", getStatus: 200, deleteFinal: 500, wantDeletes: 1, wantGets: 0, expectError: true},
 	}
