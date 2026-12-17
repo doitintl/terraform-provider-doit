@@ -1,22 +1,14 @@
-// Package errformat ensures that error messages for HTTP response errors
-// include both the status code and response body for debugging.
-// Enforces error message formatting conventions.
-//
-// Scope: Only flags AddError calls inside HTTP status code conditionals
-// (e.g. `if resp.StatusCode() != 200`). Non-HTTP errors (e.g., connection
-// failures) are excluded.
-//
-// For generic error paths (`StatusCode() != NNN`), both StatusCode() and Body
-// must appear in the error message arguments.
-//
-// For specific status checks (`StatusCode() == 404`), no check is performed —
-// the status is already contextual, so a semantic message is acceptable.
+// Package errformat ensures generic HTTP errors include the checked response's
+// status and body. Specific statuses (==), lookup misses and transport failures
+// may use semantic messages.
 package errformat
 
 import (
 	"go/ast"
 	"go/token"
+	"go/types"
 
+	"github.com/doitintl/terraform-provider-doit/tools/linters/internal/httpresponse"
 	"golang.org/x/tools/go/analysis"
 	"golang.org/x/tools/go/analysis/passes/inspect"
 	"golang.org/x/tools/go/ast/inspector"
@@ -25,199 +17,89 @@ import (
 // Analyzer is the go/analysis Analyzer for errformat.
 var Analyzer = &analysis.Analyzer{
 	Name:     "errformat",
-	Doc:      "Ensures HTTP error messages include status code and response body.",
+	Doc:      "Ensures generic HTTP errors include status and body for direct and shared responses.",
 	Run:      run,
 	Requires: []*analysis.Analyzer{inspect.Analyzer},
 }
 
 func run(pass *analysis.Pass) (any, error) {
 	insp := pass.ResultOf[inspect.Analyzer].(*inspector.Inspector)
-
-	nodeFilter := []ast.Node{(*ast.IfStmt)(nil)}
-	insp.Preorder(nodeFilter, func(n ast.Node) {
-		ifStmt := n.(*ast.IfStmt)
-
-		// Check if the if-condition contains a StatusCode() comparison.
-		cmpInfo := findStatusCodeComparison(ifStmt.Cond)
-		if cmpInfo == nil {
-			return
+	for cursor := range insp.Root().Preorder((*ast.CallExpr)(nil)) {
+		call := cursor.Node().(*ast.CallExpr)
+		sel, ok := call.Fun.(*ast.SelectorExpr)
+		if !ok || sel.Sel.Name != "AddError" || len(call.Args) < 2 {
+			continue
 		}
-
-		// Find AddError calls in the if body.
-		for _, addErr := range findAddErrorCalls(ifStmt.Body) {
-			checkAddErrorArgs(pass, addErr, cmpInfo)
+		if cmp := enclosingStatus(pass, cursor); cmp.Var != nil && cmp.Op != token.EQL {
+			checkAddErrorArgs(pass, call, cmp.Response)
 		}
-	})
-
+	}
 	return nil, nil
 }
 
-// comparisonInfo describes a StatusCode() comparison.
-type comparisonInfo struct {
-	op token.Token // NEQ or EQL
-	// receiverName is the object whose StatusCode() is called (e.g., "deleteResp").
-	receiverName string
-}
-
-// findStatusCodeComparison inspects an if-condition for a StatusCode() comparison.
-// For compound conditions (e.g., `a != 200 && a != 404`), returns info about
-// the first comparison found.
-func findStatusCodeComparison(expr ast.Expr) *comparisonInfo {
-	var result *comparisonInfo
-	ast.Inspect(expr, func(n ast.Node) bool {
-		if result != nil {
-			return false
-		}
-		binExpr, ok := n.(*ast.BinaryExpr)
+// The nearest status condition whose then-branch contains the call wins.
+// A specific status overrides an outer generic check, even for the same response.
+func enclosingStatus(pass *analysis.Pass, call inspector.Cursor) httpresponse.Comparison {
+	for parent := range call.Enclosing((*ast.IfStmt)(nil), (*ast.FuncLit)(nil)) {
+		stmt, ok := parent.Node().(*ast.IfStmt)
 		if !ok {
-			return true
+			break // A callback does not inherit its caller's status condition.
 		}
-		if binExpr.Op != token.NEQ && binExpr.Op != token.EQL {
-			return true
+		if !parent.Child(stmt.Body).Contains(call) {
+			continue
 		}
-
-		// Check if either side is a StatusCode() call.
-		recvName := statusCodeReceiver(binExpr.X)
-		if recvName == "" {
-			recvName = statusCodeReceiver(binExpr.Y)
+		if transportError(pass, stmt.Cond) {
+			break
 		}
-		if recvName != "" {
-			result = &comparisonInfo{op: binExpr.Op, receiverName: recvName}
-			return false
-		}
-		return true
-	})
-	return result
-}
-
-// statusCodeReceiver returns the receiver name from a xxx.StatusCode() call,
-// or "" if the expression is not such a call.
-func statusCodeReceiver(expr ast.Expr) string {
-	call, ok := expr.(*ast.CallExpr)
-	if !ok {
-		return ""
-	}
-	sel, ok := call.Fun.(*ast.SelectorExpr)
-	if !ok || sel.Sel.Name != "StatusCode" {
-		return ""
-	}
-	ident, ok := sel.X.(*ast.Ident)
-	if !ok {
-		return ""
-	}
-	return ident.Name
-}
-
-// findAddErrorCalls returns all AddError call expressions in a block.
-func findAddErrorCalls(body *ast.BlockStmt) []*ast.CallExpr {
-	var calls []*ast.CallExpr
-	ast.Inspect(body, func(n ast.Node) bool {
-		call, ok := n.(*ast.CallExpr)
-		if !ok {
-			return true
-		}
-		sel, ok := call.Fun.(*ast.SelectorExpr)
-		if !ok {
-			return true
-		}
-		if sel.Sel.Name == "AddError" {
-			calls = append(calls, call)
-		}
-		return true
-	})
-	return calls
-}
-
-// checkAddErrorArgs checks whether an AddError call's arguments reference
-// StatusCode() and Body for the HTTP response variable.
-func checkAddErrorArgs(pass *analysis.Pass, call *ast.CallExpr, cmp *comparisonInfo) {
-	// AddError takes 2 args: summary and detail. The detail (2nd arg)
-	// should contain the status and body references.
-	if len(call.Args) < 2 {
-		return
-	}
-
-	detail := call.Args[1]
-	hasStatus := containsMethodCall(detail, cmp.receiverName, "StatusCode")
-	hasBody := containsFieldAccess(detail, cmp.receiverName, "Body")
-
-	if cmp.op == token.NEQ {
-		// Generic error path: MUST include both status and body.
-		if !hasStatus && !hasBody {
-			pass.Reportf(call.Pos(),
-				"HTTP error message must include both %s.StatusCode() and %s.Body "+
-					"(include both status code and body)",
-				cmp.receiverName, cmp.receiverName)
-		} else if !hasStatus {
-			pass.Reportf(call.Pos(),
-				"HTTP error message includes body but is missing %s.StatusCode() "+
-					"(include both status code and body)",
-				cmp.receiverName)
-		} else if !hasBody {
-			pass.Reportf(call.Pos(),
-				"HTTP error message includes status but is missing %s.Body "+
-					"(include both status code and body)",
-				cmp.receiverName)
+		if cmp := httpresponse.FindComparison(pass, stmt.Cond); cmp.Var != nil {
+			return cmp
 		}
 	}
-	// For EQL (e.g., == 404): we don't flag — the status is already known
-	// context from the if-condition. A semantic message is acceptable.
+	return httpresponse.Comparison{}
 }
 
-// containsMethodCall checks if an expression tree contains receiver.method().
-func containsMethodCall(expr ast.Expr, receiver, method string) bool {
-	found := false
-	ast.Inspect(expr, func(n ast.Node) bool {
-		if found {
-			return false
-		}
-		call, ok := n.(*ast.CallExpr)
-		if !ok {
-			return true
-		}
-		sel, ok := call.Fun.(*ast.SelectorExpr)
-		if !ok {
-			return true
-		}
-		if sel.Sel.Name != method {
-			return true
-		}
-		ident, ok := sel.X.(*ast.Ident)
-		if !ok {
-			return true
-		}
-		if ident.Name == receiver {
-			found = true
-			return false
-		}
-		return true
-	})
-	return found
+// A retry can fail before it has a response. Only an error value checked
+// against nil interrupts the enclosing status check, not e.g. resp.body != nil.
+func transportError(pass *analysis.Pass, cond ast.Expr) bool {
+	bin, ok := ast.Unparen(cond).(*ast.BinaryExpr)
+	if !ok || bin.Op != token.NEQ {
+		return false
+	}
+	value, other := bin.X, bin.Y
+	if pass.TypesInfo.Types[value].IsNil() {
+		value, other = other, value
+	}
+	return pass.TypesInfo.Types[other].IsNil() &&
+		types.Identical(pass.TypesInfo.TypeOf(value), types.Universe.Lookup("error").Type())
 }
 
-// containsFieldAccess checks if an expression tree contains receiver.field.
-func containsFieldAccess(expr ast.Expr, receiver, field string) bool {
-	found := false
-	ast.Inspect(expr, func(n ast.Node) bool {
-		if found {
-			return false
+func checkAddErrorArgs(pass *analysis.Pass, call *ast.CallExpr, resp httpresponse.Response) {
+	status, body := "StatusCode()", "Body"
+	if resp.Shared {
+		status, body = "status", "body"
+	}
+
+	// Only the detail argument counts, including references inside formatters.
+	var hasStatus, hasBody bool
+	for n := range ast.Preorder(call.Args[1]) {
+		if expr, ok := n.(ast.Expr); ok && httpresponse.Status(pass, expr) == resp {
+			hasStatus = true
 		}
-		sel, ok := n.(*ast.SelectorExpr)
-		if !ok {
-			return true
+		if sel, ok := n.(*ast.SelectorExpr); ok && sel.Sel.Name == body {
+			id, ok := ast.Unparen(sel.X).(*ast.Ident)
+			if ok && pass.TypesInfo.Uses[id] == resp.Var {
+				hasBody = true
+			}
 		}
-		if sel.Sel.Name != field {
-			return true
-		}
-		ident, ok := sel.X.(*ast.Ident)
-		if !ok {
-			return true
-		}
-		if ident.Name == receiver {
-			found = true
-			return false
-		}
-		return true
-	})
-	return found
+	}
+
+	name := resp.Var.Name()
+	switch {
+	case !hasStatus && !hasBody:
+		pass.Reportf(call.Pos(), "HTTP error message must include both %s.%s and %s.%s (include both status code and body)", name, status, name, body)
+	case !hasStatus:
+		pass.Reportf(call.Pos(), "HTTP error message includes body but is missing %s.%s (include both status code and body)", name, status)
+	case !hasBody:
+		pass.Reportf(call.Pos(), "HTTP error message includes status but is missing %s.%s (include both status code and body)", name, body)
+	}
 }

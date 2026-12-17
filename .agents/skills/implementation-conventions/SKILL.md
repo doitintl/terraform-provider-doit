@@ -211,7 +211,7 @@ if resp.StatusCode() != 201 {
 }
 ```
 
-> **Linter:** `errformat` — flags `AddError` calls missing status code or body.
+> **Linter:** `errformat` checks the detail argument of `AddError` in generic HTTP error branches (`!=` or status ranges). Include the checked response's `StatusCode()` and `Body`, or `status` and `body` for an `etagDeleteResponse`. Specific status checks (`==`) can use a semantic message. A retry that fails with `err != nil` has no new response to report. Missing-resource lookups also need no response body.
 
 ### Statuses resource code can see
 
@@ -233,7 +233,7 @@ if deleteResp.StatusCode() != 200 && deleteResp.StatusCode() != 204 && deleteRes
 }
 ```
 
-> **Linter:** `delete404` — flags Delete methods that don't accept 404.
+> **Linter:** `delete404` checks direct `Delete` methods and the shared ETag DELETE handler. Exclude `404` or `http.StatusNotFound` from the error condition, or return successfully on that status first. A 404 from an ETag lookup does not cover the DELETE response.
 
 ## Read 404 Handling (Externally Deleted Resources)
 
@@ -308,6 +308,7 @@ Every new endpoint is in the v2 spec (`OpenAPI/openapi_spec_v2.yml`, api-specs `
   - Set `etagDelete.currentEtag` to the resource's lookup method. Return `found=false` without errors for 404. Report missing or empty ETags and other lookup failures as diagnostics. The helper also rejects an empty ETag before issuing a DELETE, including after a 412.
   - In `deleteWith(ifMatch)`, build the endpoint's generated params with the supplied ETag and return the response status and body or the client error. Mint a fresh key inside the callback with `newIdempotencyKey()` or use the key supplied by the endpoint's problem-code retry helper. A busy retry keeps the same ETag.
   - Supply `summary` and `detail` for the resource. Use `errorDetail` for special API errors such as blocked AWS billing deletes. This formatter also handles context cancellation. The helper accepts 200, 204 and 404, refetches once on 412, and reports the final status and body if the retry also fails.
+  - `delete404` and `errformat` check the final `etagDeleteResponse` in `deleteWithETagRetry`. Keep the 404 exemption and the `resp.status` and `resp.body` error detail in the helper. Callers only need to pass through the response and propagate the diagnostics.
 - **PATCH** bodies are `application/merge-patch+json`: use the generated `...WithApplicationMergePatchPlusJSONBody` method. An omitted key is untouched and `null` removes it (nullable fields are `nullable.Nullable`).
 
 ## Interface Satisfaction Style
