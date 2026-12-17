@@ -520,7 +520,7 @@ the generated config.
   precision, and a Read that keeps the binary float64 (`types.Float64Value`)
   makes the import plan an update that only these values show (#528). See
   `TestAccAlert_FractionalValues` (`alert_resource_test.go`),
-  `TestAccBudget_FractionalValues` (`budget_resource_test.go`), and
+  `TestAccBudget_FractionalValues` (`budget_fractional_values_test.go`), and
   `TestAccReport_FractionalValues` (`report_edge_cases_test.go`).
 - Use the test whose config sets the most Optional attributes (a group, not a
   minimal single), and run the step on a minimal configuration too. Omitted lists
