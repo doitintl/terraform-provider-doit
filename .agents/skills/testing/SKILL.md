@@ -405,8 +405,9 @@ computed-only attribute unknown. Inputs stay as configured. For
 `Optional+Computed` attributes, list fields the API always replaces in
 `results` and fields the read fills in only when omitted in `echoes`.
 Include explicit values for defaulted inputs such as recommendation
-`region` and `granularity`. The suite also omits the fields in `echoes`
-while each required input is unknown.
+`region` and `granularity`. While each required input is unknown, the suite
+omits configured fields in `echoes` together and one at a time. Only the
+omitted fields should become unknown. Configured siblings must stay intact.
 Give each `results` field a known value in the fixture so the test can catch
 a read that incorrectly preserves it. The timeout cases also check the
 behavior when these fields are omitted.

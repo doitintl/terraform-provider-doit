@@ -246,6 +246,13 @@ func (c dataSourceContractCase) testUnknownInputs(t *testing.T, factory func() d
 		return input
 	}
 
+	var configuredEchoes []string
+	for _, echo := range c.echoes {
+		if !config[echo].IsNull() {
+			configuredEchoes = append(configuredEchoes, echo)
+		}
+	}
+
 	// Change one input at a time. An unknown sibling could hide a missing guard.
 	timeouts, ok := config["timeouts"]
 	if !ok {
@@ -269,10 +276,16 @@ func (c dataSourceContractCase) testUnknownInputs(t *testing.T, factory func() d
 			check(name+"_with_read_timeout", withTimeout)
 			hasInputs = true
 		}
-		if a.IsRequired() && len(c.echoes) > 0 {
+		if a.IsRequired() && len(configuredEchoes) > 0 {
 			omitted := maps.Clone(input)
-			for _, echo := range c.echoes {
+			for _, echo := range configuredEchoes {
 				delete(omitted, echo)
+				// Omit just this field as well when a sibling must stay configured.
+				if len(configuredEchoes) > 1 {
+					mixed := maps.Clone(input)
+					delete(mixed, echo)
+					check(name+"_omitted_"+echo, mixed)
+				}
 			}
 			check(name+"_omitted_echoes", omitted)
 		}
