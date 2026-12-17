@@ -1,0 +1,38 @@
+--- a/OpenAPI/v2/resources.yml
++++ b/OpenAPI/v2/resources.yml
+@@ -7,2 +7,15 @@
+ resources:
++  integration_connection:
++    create:
++      path: /integrations/v2/connections
++      method: POST
++    read:
++      path: /integrations/v2/connections/{id}
++      method: GET
++    update:
++      path: /integrations/v2/connections/{id}
++      method: PATCH
++    delete:
++      path: /integrations/v2/connections/{id}
++      method: DELETE
+   cloudconnect_v2_aws_account:
+--- a/OpenAPI/v2/extra_paths.yml
++++ b/OpenAPI/v2/extra_paths.yml
+@@ -3,2 +3,4 @@
+ # datasources.yml. Same format as OpenAPI/extra_paths.yml.
+-paths: []
++paths:
++  - path: /integrations/v2/providers/{id}/requirements
++    method: GET
+--- a/internal/provider/provider_registry.go
++++ b/internal/provider/provider_registry.go
+@@ -165,2 +165,3 @@
+        NewRoleResource,
++       NewIntegrationConnectionResource,
+        NewCustomMetricResource,
+--- a/internal/provider/resource_lifecycle_contract_internal_test.go
++++ b/internal/provider/resource_lifecycle_contract_internal_test.go
+@@ -110,2 +110,3 @@
+    "folder":                {path: "/analytics/v1/folders/test-id"},
++   "integration_connection": etagLifecycleCase("/integrations/v2/connections/test-id"),
+    "label": {
