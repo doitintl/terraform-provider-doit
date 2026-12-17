@@ -8,6 +8,8 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_custom_metric"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
+	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -51,9 +53,13 @@ func (r *customMetricResource) ImportState(ctx context.Context, req resource.Imp
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }
 
-// ModifyPlan marks etag and update_time unknown on updates that only clear
-// decimals; the framework leaves them known in that case.
+// ModifyPlan plans the stored state when only the unconfigured computed
+// attributes differ (a variable whose window the configuration spells as
+// window_length and window_unit while data_window plans its default first), and
+// marks etag and update_time unknown on updates that only clear decimals; the
+// framework leaves them known in that case.
 func (r *customMetricResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	planPriorStateWhenOnlyUnconfiguredUnknowns(req, resp)
 	planVolatileAttributesUnknownOnUpdate(ctx, req, resp, path.Root("etag"), path.Root("update_time"))
 }
 
@@ -94,6 +100,63 @@ func (r *customMetricResource) Schema(ctx context.Context, _ resource.SchemaRequ
 			allocationID.MarkdownDescription = allocationID.Description
 			attr.NestedObject.Attributes["allocation_id"] = allocationID
 		}
+		// combine_as and data_window keep their generated defaults: omitting them
+		// resets the variable to sum and the report interval, which is what an
+		// update that leaves the field out does.
+		if dataWindow, ok := attr.NestedObject.Attributes["data_window"].(schema.StringAttribute); ok {
+			dataWindow.PlanModifiers = append(dataWindow.PlanModifiers, customMetricDataWindowFromWindowPair())
+			dataWindow.Description = "The window the variable measures. `reportInterval` (the default) measures each report row's own interval. `rollingWindow` measures the last seven days ending on each row's day; it sets `window_length` to `7` and `window_unit` to `day`. Setting `window_length` or `window_unit` selects the rolling window when this is omitted, and `reportInterval` cannot be combined with them."
+			dataWindow.MarkdownDescription = dataWindow.Description
+			attr.NestedObject.Attributes["data_window"] = dataWindow
+		}
+		// window_length and window_unit mirror data_window: the API fills in 7
+		// and day for a rolling window, so omitting them cannot clear them. They
+		// plan from the window the configuration selects.
+		if windowLength, ok := attr.NestedObject.Attributes["window_length"].(schema.Int64Attribute); ok {
+			windowLength.PlanModifiers = append(windowLength.PlanModifiers, customMetricWindowLengthFromDataWindow())
+			windowLength.Description = "Length of the rolling window in `window_unit` units. The API currently supports `7` only. It is `7` for a rolling window and null for `reportInterval`, so there is no need to set it; setting it selects the rolling window."
+			windowLength.MarkdownDescription = windowLength.Description
+			attr.NestedObject.Attributes["window_length"] = windowLength
+		}
+		if windowUnit, ok := attr.NestedObject.Attributes["window_unit"].(schema.StringAttribute); ok {
+			windowUnit.PlanModifiers = append(windowUnit.PlanModifiers, customMetricWindowUnitFromDataWindow())
+			windowUnit.Description = "Unit of `window_length`. The API supports `day` only. It is `day` for a rolling window and null for `reportInterval`, so there is no need to set it; setting it selects the rolling window."
+			windowUnit.MarkdownDescription = windowUnit.Description
+			attr.NestedObject.Attributes["window_unit"] = windowUnit
+		}
+		if daysOfWeek, ok := attr.NestedObject.Attributes["days_of_week"].(schema.ListAttribute); ok {
+			daysOfWeek.PlanModifiers = append(daysOfWeek.PlanModifiers, useNullForUnknownCustomMetricDaysOfWeekWhenConfigNull())
+			daysOfWeek.Validators = append(daysOfWeek.Validators,
+				listvalidator.ValueStringsAre(stringvalidator.OneOf(customMetricDayNameValues...)),
+				listvalidator.UniqueValues(),
+				customMetricDaysOfWeekValidator{},
+			)
+			daysOfWeek.Description = "Days of the week a rolling window counts, as lowercase day names such as `saturday` and `sunday`, each at most once. Needs a rolling window (`data_window = \"rollingWindow\"`). Omit it to count every day: the API stores a selection of all seven days as a plain rolling window and reads it back without the days, so that selection is rejected. The order is kept as written."
+			daysOfWeek.MarkdownDescription = daysOfWeek.Description
+			attr.NestedObject.Attributes["days_of_week"] = daysOfWeek
+		}
+		if combineAs, ok := attr.NestedObject.Attributes["combine_as"].(schema.StringAttribute); ok {
+			combineAs.Description = "How the variable's values combine into one number per report row. `sum` (the default) adds them, `average` takes their mean, `countDistinct` counts distinct values, and `countAverageDaily` counts distinct values per day and averages over the window."
+			combineAs.MarkdownDescription = combineAs.Description
+			attr.NestedObject.Attributes["combine_as"] = combineAs
+		}
+		if countDimension, ok := attr.NestedObject.Attributes["count_dimension"].(schema.SingleNestedAttribute); ok {
+			countDimension.PlanModifiers = append(countDimension.PlanModifiers, useNullForUnknownObjectWhenConfigNull())
+			countDimension.Description = "The dimension a `countDistinct` or `countAverageDaily` variable counts instead of the report's count field. It is the same `type` and `key` pair a report uses for its groups and filters, with the key unencoded. The API rejects a pair that is not a countable column. Omitting it counts the report's count field; any other `combine_as` rejects it."
+			countDimension.MarkdownDescription = countDimension.Description
+			if key, ok := countDimension.Attributes["key"].(schema.StringAttribute); ok {
+				key.Description = "Key of the dimension, unencoded: `project_id` counts each project, `env` counts the label whose key is `env`. The API rejects a key that the type does not know."
+				key.MarkdownDescription = key.Description
+				countDimension.Attributes["key"] = key
+			}
+			if dimensionType, ok := countDimension.Attributes["type"].(schema.StringAttribute); ok {
+				dimensionType.Description = "Kind of metadata dimension the variable counts, such as `fixed`, `label` or `project_label`. The list is closed: `gke_label` and `tokenomics_attribute` cannot be counted.\nPossible values: `datetime`, `fixed`, `gke`, `label`, `tag`, `project_label`, `system_label`, `identifier`, `workload_label`, `attribution_tier_1`, `attribution_tier_2`, `attribution_tier_3`"
+				dimensionType.MarkdownDescription = dimensionType.Description
+				countDimension.Attributes["type"] = dimensionType
+			}
+			attr.NestedObject.Attributes["count_dimension"] = countDimension
+		}
+		attr.Validators = append(attr.Validators, customMetricVariablesValidator{})
 		if metric, ok := attr.NestedObject.Attributes["metric"].(schema.SingleNestedAttribute); ok {
 			if value, ok := metric.Attributes["value"].(schema.StringAttribute); ok {
 				value.Description = "For `basic`: `cost`, `usage` or `savings`. For `extended`: the key of an extended metric of the `billing` or `billing-datahub` data source, the same key a report uses with `type = \"extended\"`. The API rejects any other value."
@@ -107,6 +170,14 @@ func (r *customMetricResource) Schema(ctx context.Context, _ resource.SchemaRequ
 		s.Attributes["variables"] = attr
 	}
 
+	// window_length and window_unit are Category B: the API fills in 7 and day
+	// for a rolling window, so omitting them does not clear them. They plan from
+	// data_window (customMetricWindowLengthFromDataWindow and its unit twin).
+	acknowledgeNotClearable(s,
+		"variables[*].window_length", // 7 for a rolling window, null for the report interval
+		"variables[*].window_unit",   // day for a rolling window, null for the report interval
+	)
+
 	// The generated descriptions are written for API clients (If-Match,
 	// camelCase names); describe the Terraform behavior instead.
 	setAttributeDescriptions(s.Attributes, map[string]string{
@@ -118,7 +189,7 @@ func (r *customMetricResource) Schema(ctx context.Context, _ resource.SchemaRequ
 		"formula":     "Arithmetic over the variable letters: `A` for the first entry of `variables`, `B` for the second, up to `E`. Allowed are those letters, numbers such as `100` or `0.5`, the operators `+`, `-`, `*` and `/`, parentheses and spaces. The formula is stored exactly as written (`A / B` stays `A / B`). The API rejects a formula that does not parse, divides by a literal `0`, or uses a letter without a variable.",
 		"unit_type":   "How reports show the value: a plain `number`, a `percentage`, or a `currency` amount in the customer's currency. Defaults to `number`.",
 		"decimals":    "Number of decimal places reports show, from `min` to `max`. Omit it to use the reports' default formatting.",
-		"variables":   "The variables of the formula, 1 to 5. Their order sets their letters: the first is `A`, the second `B`, up to `E`. Reordering the list changes which variable a letter in `formula` refers to.",
+		"variables":   "The variables of the formula, 1 to 5. Their order sets their letters: the first is `A`, the second `B`, up to `E`. Reordering the list changes which variable a letter in `formula` refers to. Each variable is sent in full, so an omitted `combine_as`, `data_window`, `window_length`, `window_unit`, `days_of_week` or `count_dimension` resets it to its default.",
 	})
 
 	s.Description = "Manages a custom metric: a formula over the costs, usage, savings or extended metrics of single allocations, such as cost per ride. Reports, alerts and allocation splits can use it as a metric.\n\n" +

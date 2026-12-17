@@ -3,12 +3,12 @@
 page_title: "doit_custom_metric Data Source - terraform-provider-doit"
 subcategory: ""
 description: |-
-  A custom metric: a formula over the metrics of up to five single allocations. decimals is null when the metric has no display precision, and the letter of each variable (A to E) follows its position. The ID of a preset metric is not found. Requires the calculated metrics entitlement.
+  A custom metric: a formula over the metrics of up to five single allocations. decimals is null when the metric has no display precision, and the letter of each variable (A to E) follows its position. A variable also reports how it combines its values (combine_as), the window it measures (data_window, with window_length 7 and window_unit day for a rolling window and null otherwise), the days of a rolling window it is limited to (days_of_week, empty without a day filter) and the dimension it counts (count_dimension, null unless it counts one). The ID of a preset metric is not found. Requires the calculated metrics entitlement.
 ---
 
 # doit_custom_metric (Data Source)
 
-A custom metric: a formula over the metrics of up to five single allocations. `decimals` is null when the metric has no display precision, and the `letter` of each variable (`A` to `E`) follows its position. The ID of a preset metric is not found. Requires the calculated metrics entitlement.
+A custom metric: a formula over the metrics of up to five single allocations. `decimals` is null when the metric has no display precision, and the `letter` of each variable (`A` to `E`) follows its position. A variable also reports how it combines its values (`combine_as`), the window it measures (`data_window`, with `window_length` `7` and `window_unit` `day` for a rolling window and null otherwise), the days of a rolling window it is limited to (`days_of_week`, empty without a day filter) and the dimension it counts (`count_dimension`, null unless it counts one). The ID of a preset metric is not found. Requires the calculated metrics entitlement.
 
 ## Example Usage
 
@@ -103,8 +103,23 @@ Read-Only:
 Read-Only:
 
 - `allocation_id` (String) Identifier of the single allocation the variable measures.
+- `combine_as` (String) How the variable's values combine into one number per report row. `sum` adds them, `average` takes their mean, `countDistinct` counts distinct values and `countAverageDaily` counts distinct values per day and averages over the window. Optional; omitting it keeps `sum`. Any other value returns `issue: value_not_in_enum`.
+- `count_dimension` (Attributes) The dimension a variable counts instead of the report's count field. Only valid on a `countDistinct` or `countAverageDaily` variable: sending it with any other `combineAs` returns `issue: invalid_count_dimension`. The dimension is a metadata dimension, the same `type` and `key` pair a report uses for its rows, columns and filters, with the key unencoded. A `type`/`key` pair that does not resolve to a countable column also returns `issue: invalid_count_dimension`. (see [below for nested schema](#nestedatt--variables--count_dimension))
+- `data_window` (String) The window the variable measures. `reportInterval` measures each report row's own interval. `rollingWindow` measures the last seven days ending on each row's day — the same as sending `windowLength: 7` with `windowUnit: day`. Optional; omitting it keeps `reportInterval`. Any other value returns `issue: value_not_in_enum`.
+- `days_of_week` (List of String) Days of the week the variable counts over, when its rolling window is day-filtered. Present only on a partial-week selection: a selection covering all seven days is stored as a plain rolling window and read back without `daysOfWeek`. Sent days must be unique day names: a value that is not a day name fails the `CustomMetricVariableDayName` enum with `issue: value_not_in_enum`, and repeated days return `issue: invalid_day_set`.
 - `letter` (String) Letter of the variable in the formula, from its position: `A` for the first, up to `E`.
 - `metric` (Attributes) The metric a variable measures, the same in requests and responses. Same shape as a report's `metric`, without `custom`: a custom metric cannot be a variable of another. (see [below for nested schema](#nestedatt--variables--metric))
+- `window_length` (Number) Length of the rolling window in `windowUnit` units. Only valid with `windowUnit: day`, and currently only `7` is supported — values below `1` return `issue: out_of_range`, and any other value than `7` returns `issue: unsupported_window_length`. Sending it together with `dataWindow: reportInterval` returns `issue: conflicting_data_window`. Omit `windowLength` and `windowUnit` entirely and `dataWindow` decides the window.
+- `window_unit` (String) Unit of `windowLength`. Only `day` is supported — any other value returns `issue: value_not_in_enum`. Only valid together with `windowLength`.
+
+<a id="nestedatt--variables--count_dimension"></a>
+### Nested Schema for `variables.count_dimension`
+
+Read-Only:
+
+- `key` (String) Key of the dimension, unencoded: `project_id` counts each project, `env` counts the label whose key is `env`. An empty key returns `issue: required`; a key the type does not know returns `issue: invalid_count_dimension`.
+- `type` (String) Kind of metadata dimension the variable counts. The list is closed: any kind not listed — including `gke_label` and `tokenomics_attribute`, whose columns cannot be counted — fails this enum with `issue: value_not_in_enum`.
+
 
 <a id="nestedatt--variables--metric"></a>
 ### Nested Schema for `variables.metric`

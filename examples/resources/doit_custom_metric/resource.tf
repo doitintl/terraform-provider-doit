@@ -58,6 +58,39 @@ resource "doit_custom_metric" "aws_amortized_ratio" {
   formula = "A / B"
 }
 
+# A variable can count distinct values of a dimension instead of summing the
+# cost: the number of projects with Google Cloud cost.
+resource "doit_custom_metric" "gcp_projects" {
+  name = "Google Cloud projects with cost"
+  variables = [
+    {
+      metric          = { type = "basic", value = "cost" }
+      allocation_id   = doit_allocation.gcp.id
+      combine_as      = "countDistinct"
+      count_dimension = { type = "fixed", key = "project_id" }
+    },
+  ]
+  formula = "A"
+}
+
+# A variable can also measure a rolling seven-day window, limited to some days
+# of the week: the average Google Cloud cost on weekend days. window_length and
+# window_unit are filled in as 7 and day.
+resource "doit_custom_metric" "gcp_weekend_cost" {
+  name = "Google Cloud weekend cost"
+  variables = [
+    {
+      metric        = { type = "basic", value = "cost" }
+      allocation_id = doit_allocation.gcp.id
+      combine_as    = "average"
+      data_window   = "rollingWindow"
+      days_of_week  = ["saturday", "sunday"]
+    },
+  ]
+  formula   = "A"
+  unit_type = "currency"
+}
+
 # Reports use a custom metric by its ID.
 resource "doit_report" "gcp_share" {
   name = "Google Cloud share"

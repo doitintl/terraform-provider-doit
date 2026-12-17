@@ -61,6 +61,72 @@ data "doit_custom_metric" "without_decimals" {
 	})
 }
 
+// TestAccCustomMetricDataSource_WindowAndCountFields reads a metric whose
+// variables use the rolling window, the day filter, a count dimension and the
+// defaults.
+func TestAccCustomMetricDataSource_WindowAndCountFields(t *testing.T) {
+	rName := acctest.RandomWithPrefix("tfacc-cm-dswin")
+
+	config := testAccCustomMetricConfig(rName, "A + B",
+		[]customMetricVariable{
+			testCustomMetricCostA.with(`      combine_as   = "average"
+      data_window  = "rollingWindow"
+      days_of_week = ["saturday", "sunday"]
+`),
+			testCustomMetricUsageB.with(`      combine_as      = "countDistinct"
+      count_dimension = { type = "fixed", key = "project_id" }
+`),
+		}, "") + `
+data "doit_custom_metric" "this" {
+  id = doit_custom_metric.this.id
+}
+
+data "doit_custom_metrics" "all" {
+  name_contains = doit_custom_metric.this.name
+}
+`
+
+	variableAttr := func(index int, name string, check knownvalue.Check) statecheck.StateCheck {
+		return statecheck.ExpectKnownValue("data.doit_custom_metric.this",
+			tfjsonpath.New("variables").AtSliceIndex(index).AtMapKey(name), check)
+	}
+
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			{
+				Config: config,
+				ConfigStateChecks: []statecheck.StateCheck{
+					variableAttr(0, "combine_as", knownvalue.StringExact("average")),
+					variableAttr(0, "data_window", knownvalue.StringExact("rollingWindow")),
+					variableAttr(0, "window_length", knownvalue.Int64Exact(7)),
+					variableAttr(0, "window_unit", knownvalue.StringExact("day")),
+					variableAttr(0, "days_of_week", knownvalue.ListExact([]knownvalue.Check{
+						knownvalue.StringExact("saturday"), knownvalue.StringExact("sunday"),
+					})),
+					variableAttr(0, "count_dimension", knownvalue.Null()),
+					variableAttr(1, "combine_as", knownvalue.StringExact("countDistinct")),
+					variableAttr(1, "data_window", knownvalue.StringExact("reportInterval")),
+					variableAttr(1, "window_length", knownvalue.Null()),
+					variableAttr(1, "window_unit", knownvalue.Null()),
+					variableAttr(1, "days_of_week", knownvalue.ListExact([]knownvalue.Check{})),
+					variableAttr(1, "count_dimension", knownvalue.ObjectExact(map[string]knownvalue.Check{
+						"type": knownvalue.StringExact("fixed"),
+						"key":  knownvalue.StringExact("project_id"),
+					})),
+					// The list data source maps the same fields.
+					statecheck.ExpectKnownValue("data.doit_custom_metrics.all",
+						tfjsonpath.New("items").AtSliceIndex(0).AtMapKey("variables").AtSliceIndex(0).AtMapKey("data_window"),
+						knownvalue.StringExact("rollingWindow")),
+				},
+			},
+			expectEmptyPlanStep(config),
+		},
+	})
+}
+
 // TestAccCustomMetricDataSource_NotFound reads an ID that no custom metric has.
 func TestAccCustomMetricDataSource_NotFound(t *testing.T) {
 	resource.ParallelTest(t, resource.TestCase{
