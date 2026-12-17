@@ -31,6 +31,9 @@ func CustomThemeResourceSchema(ctx context.Context) schema.Schema {
 						MarkdownDescription: "Colors used when the report is displayed in dark mode.",
 						Validators: []validator.List{
 							listvalidator.SizeBetween(1, 32),
+							listvalidator.ValueStringsAre(
+								stringvalidator.RegexMatches(regexp.MustCompile("^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"), ""),
+							),
 						},
 					},
 					"light": schema.ListAttribute{
@@ -40,6 +43,9 @@ func CustomThemeResourceSchema(ctx context.Context) schema.Schema {
 						MarkdownDescription: "Colors used when the report is displayed in light mode.",
 						Validators: []validator.List{
 							listvalidator.SizeBetween(1, 32),
+							listvalidator.ValueStringsAre(
+								stringvalidator.RegexMatches(regexp.MustCompile("^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"), ""),
+							),
 						},
 					},
 				},

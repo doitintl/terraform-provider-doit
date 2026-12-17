@@ -87,11 +87,6 @@ func TestAttributionTierTypesMatchModelsEnum(t *testing.T) {
 	}
 }
 
-func TestCustomerSubscriptionAttachmentValuesMatchModelsEnum(t *testing.T) {
-	assertSameValues(t, "customerSubscriptionAttachmentValues", customerSubscriptionAttachmentValues,
-		modelsEnumValues(t, "CustomerSubscriptionAttachment"))
-}
-
 // The label assignment object_type list is written out in the schema, so every
 // value of the spec enum has to pass its validator.
 func TestLabelAssignmentObjectTypesAcceptModelsEnum(t *testing.T) {

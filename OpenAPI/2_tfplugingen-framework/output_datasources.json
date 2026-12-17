@@ -7330,7 +7330,22 @@
 							"element_type": {
 								"string": {}
 							},
-							"description": "Filter diagrams by type."
+							"description": "Filter diagrams by type.",
+							"validators": [
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+											},
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+											}
+										],
+										"schema_definition": "listvalidator.ValueStringsAre(\nstringvalidator.OneOf(\n\"application\",\n\"infrastructure\",\n\"network\",\n\"template\",\n),\n)"
+									}
+								}
+							]
 						}
 					},
 					{
@@ -19846,7 +19861,19 @@
 						"name": "min_utilization_percent",
 						"float64": {
 							"computed_optional_required": "computed_optional",
-							"description": "Return quotas whose utilization percentage is greater than or equal to this value."
+							"description": "Return quotas whose utilization percentage is greater than or equal to this value.",
+							"validators": [
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/float64validator"
+											}
+										],
+										"schema_definition": "float64validator.Between(0, 100)"
+									}
+								}
+							]
 						}
 					},
 					{

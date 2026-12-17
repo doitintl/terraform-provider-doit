@@ -9,7 +9,6 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_user_notification"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
-	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -192,7 +191,7 @@ func (r *userNotificationResource) Schema(ctx context.Context, _ resource.Schema
 			newInvoices.PlanModifiers = append(newInvoices.PlanModifiers, useNullForOmittedNotificationSetting())
 			if ids, ok := newInvoices.Attributes["billing_profile_ids"].(schema.ListAttribute); ok {
 				ids.PlanModifiers = append(ids.PlanModifiers, useNullForUnknownListWhenConfigNull())
-				newInvoices.Attributes["billing_profile_ids"] = withNotificationListRules(ids, notificationBillingProfileIDsDescription, stringvalidator.LengthAtLeast(1))
+				newInvoices.Attributes["billing_profile_ids"] = withNotificationListRules(ids, notificationBillingProfileIDsDescription)
 			}
 			settings.Attributes["new_invoices"] = newInvoices
 		}
@@ -200,7 +199,7 @@ func (r *userNotificationResource) Schema(ctx context.Context, _ resource.Schema
 			newProformaInvoices.PlanModifiers = append(newProformaInvoices.PlanModifiers, useNullForOmittedNotificationSetting())
 			if ids, ok := newProformaInvoices.Attributes["billing_profile_ids"].(schema.ListAttribute); ok {
 				ids.PlanModifiers = append(ids.PlanModifiers, useNullForUnknownListWhenConfigNull())
-				newProformaInvoices.Attributes["billing_profile_ids"] = withNotificationListRules(ids, notificationBillingProfileIDsDescription, stringvalidator.LengthAtLeast(1))
+				newProformaInvoices.Attributes["billing_profile_ids"] = withNotificationListRules(ids, notificationBillingProfileIDsDescription)
 			}
 			settings.Attributes["new_proforma_invoices"] = newProformaInvoices
 		}
@@ -208,21 +207,21 @@ func (r *userNotificationResource) Schema(ctx context.Context, _ resource.Schema
 			paymentReminders.PlanModifiers = append(paymentReminders.PlanModifiers, useNullForOmittedNotificationSetting())
 			if ids, ok := paymentReminders.Attributes["billing_profile_ids"].(schema.ListAttribute); ok {
 				ids.PlanModifiers = append(ids.PlanModifiers, useNullForUnknownListWhenConfigNull())
-				paymentReminders.Attributes["billing_profile_ids"] = withNotificationListRules(ids, notificationBillingProfileIDsDescription, stringvalidator.LengthAtLeast(1))
+				paymentReminders.Attributes["billing_profile_ids"] = withNotificationListRules(ids, notificationBillingProfileIDsDescription)
 			}
 			settings.Attributes["payment_reminders"] = paymentReminders
 		}
 		if dailyDigest, ok := settings.Attributes["daily_digest"].(schema.SingleNestedAttribute); ok {
 			dailyDigest.PlanModifiers = append(dailyDigest.PlanModifiers, useNullForOmittedNotificationSetting())
 			if ids, ok := dailyDigest.Attributes["allocation_ids"].(schema.ListAttribute); ok {
-				dailyDigest.Attributes["allocation_ids"] = withNotificationListRules(ids, notificationDigestAllocationIDsDescription, stringvalidator.LengthAtLeast(1))
+				dailyDigest.Attributes["allocation_ids"] = withNotificationListRules(ids, notificationDigestAllocationIDsDescription)
 			}
 			settings.Attributes["daily_digest"] = dailyDigest
 		}
 		if weeklyDigest, ok := settings.Attributes["weekly_digest"].(schema.SingleNestedAttribute); ok {
 			weeklyDigest.PlanModifiers = append(weeklyDigest.PlanModifiers, useNullForOmittedNotificationSetting())
 			if ids, ok := weeklyDigest.Attributes["allocation_ids"].(schema.ListAttribute); ok {
-				weeklyDigest.Attributes["allocation_ids"] = withNotificationListRules(ids, notificationDigestAllocationIDsDescription, stringvalidator.LengthAtLeast(1))
+				weeklyDigest.Attributes["allocation_ids"] = withNotificationListRules(ids, notificationDigestAllocationIDsDescription)
 			}
 			settings.Attributes["weekly_digest"] = weeklyDigest
 		}
@@ -230,15 +229,15 @@ func (r *userNotificationResource) Schema(ctx context.Context, _ resource.Schema
 			insights.PlanModifiers = append(insights.PlanModifiers, useNullForOmittedNotificationSetting())
 			if pillars, ok := insights.Attributes["pillars"].(schema.ListAttribute); ok {
 				pillars.PlanModifiers = append(pillars.PlanModifiers, useNullForUnknownListWhenConfigNull())
-				insights.Attributes["pillars"] = withNotificationListRules(pillars, notificationInsightPillarsDescription, stringvalidator.OneOf(notificationInsightPillars...))
+				insights.Attributes["pillars"] = withNotificationListRules(pillars, notificationInsightPillarsDescription)
 			}
 			if severities, ok := insights.Attributes["severities"].(schema.ListAttribute); ok {
 				severities.PlanModifiers = append(severities.PlanModifiers, useNullForUnknownListWhenConfigNull())
-				insights.Attributes["severities"] = withNotificationListRules(severities, notificationInsightSeveritiesDescription, stringvalidator.OneOf(notificationInsightSeverities...))
+				insights.Attributes["severities"] = withNotificationListRules(severities, notificationInsightSeveritiesDescription)
 			}
 			if providers, ok := insights.Attributes["providers"].(schema.ListAttribute); ok {
 				providers.PlanModifiers = append(providers.PlanModifiers, useNullForUnknownListWhenConfigNull())
-				insights.Attributes["providers"] = withNotificationListRules(providers, notificationInsightProvidersDescription, stringvalidator.LengthAtLeast(1))
+				insights.Attributes["providers"] = withNotificationListRules(providers, notificationInsightProvidersDescription)
 			}
 			settings.Attributes["insights"] = insights
 		}

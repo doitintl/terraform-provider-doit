@@ -47,10 +47,10 @@ github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc h1:U9qPSI2PIWSS1
 github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/dlclark/regexp2 v1.11.4 h1:rPYF9/LECdNymJufQKmri9gV604RvvABwgOA8un7yAo=
 github.com/dlclark/regexp2 v1.11.4/go.mod h1:DHkYz0B9wPfa6wondMfaivmHpzrQ3v9q8cnmRbL6yW8=
-github.com/doitintl/terraform-plugin-codegen-framework v0.0.0-20261214135057-af05965bd270 h1:uxcWdHtlcjWeJLwtp1ms2LGdf94DX5FS2pjAWJTkf/I=
-github.com/doitintl/terraform-plugin-codegen-framework v0.0.0-20261214135057-af05965bd270/go.mod h1:n9nBZdYPNNKaWn/9rU0CuGxz9P9OMapUVitq9S7soQ4=
-github.com/doitintl/terraform-plugin-codegen-openapi v0.0.0-20261214135043-0a46a232aa01 h1:QLe5JMxR73W2VYHR0eBwNJaHsWqtxFoFHtYiWaIr85E=
-github.com/doitintl/terraform-plugin-codegen-openapi v0.0.0-20261214135043-0a46a232aa01/go.mod h1:AkTrNB6J56TDr6XN4ltqIR62TznNLNy53gan8rPQ4mk=
+github.com/doitintl/terraform-plugin-codegen-framework v0.0.0-20261217120244-79a5de6080ff h1:8Zq53eyvSv41E2PUI0uDhwyFGCWuwuX1xPzZIg6LiNs=
+github.com/doitintl/terraform-plugin-codegen-framework v0.0.0-20261217120244-79a5de6080ff/go.mod h1:n9nBZdYPNNKaWn/9rU0CuGxz9P9OMapUVitq9S7soQ4=
+github.com/doitintl/terraform-plugin-codegen-openapi v0.0.0-20261217120239-533acd7ff064 h1:3XqLqlTuVyjbyesN594IGcO4m2dsSMI5ePwawUtNJ4Y=
+github.com/doitintl/terraform-plugin-codegen-openapi v0.0.0-20261217120239-533acd7ff064/go.mod h1:AkTrNB6J56TDr6XN4ltqIR62TznNLNy53gan8rPQ4mk=
 github.com/emirpasic/gods v1.18.1 h1:FXtiHYKDGKCW2KzwZKx0iC0PQmdlorYgdFG9jPXJ1Bc=
 github.com/emirpasic/gods v1.18.1/go.mod h1:8tpGGwCnJ5H4r6BWwaV6OrWmMoPhUl5jm/FMNAnJvWQ=
 github.com/fatih/color v1.13.0/go.mod h1:kLAiJbzzSOZDVNGyDpeOxJ47H46qBXwg5ILebYFFOfk=
