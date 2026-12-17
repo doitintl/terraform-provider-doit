@@ -10,7 +10,10 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
-// customMetricDayNameValues are the values of days_of_week, in the API's spelling.
+// customMetricDayNameValues are the days of the week, in the API's spelling.
+// The generated schema validates each element against the enum; this list lets
+// customMetricDaysOfWeekValidator tell that all seven days are selected, and
+// TestCustomMetricDayNamesMatchSpec keeps it equal to the spec's enum.
 var customMetricDayNameValues = []string{"monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"}
 
 var _ validator.Object = customMetricDecimalsRangeValidator{}

@@ -20,11 +20,6 @@ type customerSubscriptionResourceModel struct {
 	Timeouts timeouts.Value `tfsdk:"timeouts"`
 }
 
-var customerSubscriptionAttachmentValues = []string{
-	string(models.CustomerSubscriptionAttachmentPdf),
-	string(models.CustomerSubscriptionAttachmentCsv),
-}
-
 // populateState fetches the subscription from the API and populates the Terraform state.
 // On 404, state.Id is set to null to signal Terraform to remove the resource from state.
 func (r *customerSubscriptionResource) populateState(ctx context.Context, state *customerSubscriptionResourceModel) diag.Diagnostics {

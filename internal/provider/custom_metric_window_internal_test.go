@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"math/big"
+	"slices"
 	"testing"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/models"
@@ -802,4 +803,12 @@ func TestCustomMetricDaysOfWeekValidator(t *testing.T) {
 			assertValidatorDiagnostics(t, resp.Diagnostics, tc.want)
 		})
 	}
+}
+
+// TestCustomMetricDayNamesMatchSpec keeps the day list of the all-seven-days
+// validator equal to the CustomMetricVariableDayName enum of the spec.
+func TestCustomMetricDayNamesMatchSpec(t *testing.T) {
+	t.Parallel()
+	got := slices.Sorted(slices.Values(customMetricDayNameValues))
+	assertSameValues(t, "customMetricDayNameValues", got, modelsEnumValues(t, "CustomMetricVariableDayName"))
 }

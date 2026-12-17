@@ -9,7 +9,6 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_custom_metric"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
-	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -127,7 +126,6 @@ func (r *customMetricResource) Schema(ctx context.Context, _ resource.SchemaRequ
 		if daysOfWeek, ok := attr.NestedObject.Attributes["days_of_week"].(schema.ListAttribute); ok {
 			daysOfWeek.PlanModifiers = append(daysOfWeek.PlanModifiers, useNullForUnknownCustomMetricDaysOfWeekWhenConfigNull())
 			daysOfWeek.Validators = append(daysOfWeek.Validators,
-				listvalidator.ValueStringsAre(stringvalidator.OneOf(customMetricDayNameValues...)),
 				listvalidator.UniqueValues(),
 				customMetricDaysOfWeekValidator{},
 			)

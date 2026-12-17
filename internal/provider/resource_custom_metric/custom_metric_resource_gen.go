@@ -205,8 +205,21 @@ func CustomMetricResourceSchema(ctx context.Context) schema.Schema {
 							ElementType:         types.StringType,
 							Optional:            true,
 							Computed:            true,
-							Description:         "Days of the week the variable counts over, when its rolling window is day-filtered. Optional; only valid with a rolling window — `dataWindow: rollingWindow` or the equivalent `windowLength`/`windowUnit` pair. Sending it without a rolling window returns `issue: day_filter_conflict`. Days must be unique day names: a value that is not a day name fails the `CustomMetricVariableDayName` enum with `issue: value_not_in_enum`, and repeated days return `issue: invalid_day_set`. A selection covering all seven days is stored as a plain rolling window and read back without `daysOfWeek`.",
-							MarkdownDescription: "Days of the week the variable counts over, when its rolling window is day-filtered. Optional; only valid with a rolling window — `dataWindow: rollingWindow` or the equivalent `windowLength`/`windowUnit` pair. Sending it without a rolling window returns `issue: day_filter_conflict`. Days must be unique day names: a value that is not a day name fails the `CustomMetricVariableDayName` enum with `issue: value_not_in_enum`, and repeated days return `issue: invalid_day_set`. A selection covering all seven days is stored as a plain rolling window and read back without `daysOfWeek`.",
+							Description:         "Days of the week the variable counts over, when its rolling window is day-filtered. Optional; only valid with a rolling window — `dataWindow: rollingWindow` or the equivalent `windowLength`/`windowUnit` pair. Sending it without a rolling window returns `issue: day_filter_conflict`. Days must be unique day names: a value that is not a day name fails the `CustomMetricVariableDayName` enum with `issue: value_not_in_enum`, and repeated days return `issue: invalid_day_set`. A selection covering all seven days is stored as a plain rolling window and read back without `daysOfWeek`.\nPossible values: `monday`, `tuesday`, `wednesday`, `thursday`, `friday`, `saturday`, `sunday`",
+							MarkdownDescription: "Days of the week the variable counts over, when its rolling window is day-filtered. Optional; only valid with a rolling window — `dataWindow: rollingWindow` or the equivalent `windowLength`/`windowUnit` pair. Sending it without a rolling window returns `issue: day_filter_conflict`. Days must be unique day names: a value that is not a day name fails the `CustomMetricVariableDayName` enum with `issue: value_not_in_enum`, and repeated days return `issue: invalid_day_set`. A selection covering all seven days is stored as a plain rolling window and read back without `daysOfWeek`.\nPossible values: `monday`, `tuesday`, `wednesday`, `thursday`, `friday`, `saturday`, `sunday`",
+							Validators: []validator.List{
+								listvalidator.ValueStringsAre(
+									stringvalidator.OneOf(
+										"monday",
+										"tuesday",
+										"wednesday",
+										"thursday",
+										"friday",
+										"saturday",
+										"sunday",
+									),
+								),
+							},
 						},
 						"letter": schema.StringAttribute{
 							Computed:            true,

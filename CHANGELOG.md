@@ -10,10 +10,16 @@
 
 - **resource/doit_custom_metric, data-source/doit_custom_metric, data-source/doit_custom_metrics**: Each variable has new attributes. `combine_as` (`sum`, `average`, `countDistinct` or `countAverageDaily`; default `sum`) sets how its values combine, and `count_dimension` (`type` and `key`) sets the dimension a `countDistinct` or `countAverageDaily` variable counts instead of the report's count field. `data_window` (`reportInterval`, the default, or `rollingWindow`) selects a rolling seven-day window; the API reports it as `window_length = 7` and `window_unit = "day"`, which follow `data_window` and are filled in on their own (setting either one selects the rolling window), and `days_of_week` limits a rolling window to some days of the week. An update replaces a variable in full, so omitting an attribute resets it: `days_of_week` and `count_dimension` are removed, `combine_as` and `data_window` return to their defaults. The configuration is checked at plan time for a day filter without a rolling window, `reportInterval` next to `window_length` or `window_unit`, a `count_dimension` on a variable that does not count, and a selection of all seven days, which the API stores as a plain rolling window and reads back without `days_of_week` ([#640](https://github.com/doitintl/terraform-provider-doit/pull/640))
 - **resource/doit_custom_metric**: A variable that sets `window_length` and `window_unit` instead of `data_window` plans no change on later runs ([#640](https://github.com/doitintl/terraform-provider-doit/pull/640))
+- **data-source/doit_cloud_diagrams_schemes**: Each `type` element is validated at plan time against `application`, `infrastructure`, `network` and `template`; the API rejects any other value with `400` ([#641](https://github.com/doitintl/terraform-provider-doit/pull/641))
+- **resource/doit_customer_notification, resource/doit_customer_subscription**: An empty string in `emails`, `slack_channels` or `teams_channels` is rejected at plan time instead of by the API with `422` ([#641](https://github.com/doitintl/terraform-provider-doit/pull/641))
 
 ### BUG FIXES
 
 - **resource/doit_allocation**: Import, and a refresh that finds a component added outside Terraform, now store `allocation_rule` for a component the API returns as `attribution`. Before, the stored value, and the configuration generated on import, failed the resource's validation of `type` ([#629](https://github.com/doitintl/terraform-provider-doit/issues/629))
+
+### INTERNAL
+
+- Upgraded the DoiT forks of `terraform-plugin-codegen-openapi` and `terraform-plugin-codegen-framework`, which now generate element validators for constrained array items, float64 bounds and `Possible values` for list enums. Removed the hand-written validators they replace in `doit_custom_theme`, `doit_customer_notification`, `doit_user_notification`, `doit_customer_subscription` and `data.doit_service_quotas` ([#641](https://github.com/doitintl/terraform-provider-doit/pull/641))
 
 ## v1.14.0 (2026-12-15)
 

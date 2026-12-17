@@ -5,6 +5,7 @@ package resource_support_request_tags
 import (
 	"context"
 	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
@@ -27,6 +28,9 @@ func SupportRequestTagsResourceSchema(ctx context.Context) schema.Schema {
 				MarkdownDescription: "List of tags to add or remove. Customer-submitted tags are auto-prefixed with `customer_tag/`.",
 				Validators: []validator.List{
 					listvalidator.SizeBetween(1, 50),
+					listvalidator.ValueStringsAre(
+						stringvalidator.UTF8LengthBetween(1, 80),
+					),
 				},
 			},
 			"ticket_id": schema.Int64Attribute{

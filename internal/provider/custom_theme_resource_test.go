@@ -218,7 +218,7 @@ resource "doit_custom_theme" "invalid" {
   }
 }
 `, rName),
-				ExpectError: regexp.MustCompile(`must be a hex color`),
+				ExpectError: regexp.MustCompile(`value must match regular expression`),
 			},
 		},
 	})
