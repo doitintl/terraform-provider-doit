@@ -393,6 +393,8 @@ walks every populated descendant in the fixture, including list elements
 and nested fields such as `config.metrics[0].value`. Each case leaves the
 parent containers and sibling values intact. String lists get an additional
 case with one known and one unknown element even when omitted in the fixture.
+Every source with a lookup or filter input repeats one case with a known
+`timeouts.read` to check that deferral preserves it.
 When only `timeouts` is configurable, the suite exercises an unknown object
 and an unknown `timeouts.read` automatically. For every read that guards the
 whole configuration and has other inputs, set `checkTimeouts: true` to cover
@@ -401,7 +403,10 @@ both cases with known lookup inputs.
 A deferred read must make no requests, return no errors and set every
 computed-only attribute unknown. Inputs stay as configured. For
 `Optional+Computed` attributes, list fields the API always replaces in
-`results` and fields that take an API value only when omitted in `echoes`.
+`results` and fields the read fills in only when omitted in `echoes`.
+Include explicit values for defaulted inputs such as recommendation
+`region` and `granularity`. The suite also omits the fields in `echoes`
+while each required input is unknown.
 Give each `results` field a known value in the fixture so the test can catch
 a read that incorrectly preserves it. The timeout cases also check the
 behavior when these fields are omitted.

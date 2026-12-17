@@ -204,6 +204,7 @@ If the defensive fallback writes state, it must predict what a real read of the 
 
 - Every value the read takes from the API is `Unknown`, not `Null`. `Null` means "this value does not exist" while `Unknown` means "not yet determined." That includes every computed-only attribute, not just the main list.
 - Every value the read leaves as configured stays as configured, known, unknown or null. An omitted Optional+Computed filter that the API never echoes stays null, because a real read leaves it null.
+- If a successful read fills an omitted Optional+Computed input from the response or a default, mark it unknown on deferral and preserve explicit values. For example, a GCP recommendation read fills in omitted `region` and `granularity`.
 
 Decide each attribute from what this data source's own read writes, not from its schema class. `Optional+Computed` covers both cases: a filter is an input the read keeps, while `page_token` in a list data source is a result, because every read replaces it (see [Unknown guard](#unknown-guard)).
 

@@ -74,6 +74,13 @@ func (d *ps4cGcpRecommendationDataSource) Read(ctx context.Context, req datasour
 	defer cancel()
 
 	if data.BillingAccountId.IsUnknown() || data.GcpService.IsUnknown() || data.Region.IsUnknown() || data.Granularity.IsUnknown() {
+		// A successful read fills in these values only when the caller omits them.
+		if data.Region.IsNull() {
+			data.Region = types.StringUnknown()
+		}
+		if data.Granularity.IsNull() {
+			data.Granularity = types.StringUnknown()
+		}
 		data.EligibleUsage = types.ListUnknown(datasource_ps4c_gcp_recommendation.EligibleUsageValue{}.Type(ctx))
 		data.EstimatedEquivalentRecommendedCommitment = types.Float64Unknown()
 		data.Recommendation = datasource_ps4c_gcp_recommendation.NewRecommendationValueUnknown()

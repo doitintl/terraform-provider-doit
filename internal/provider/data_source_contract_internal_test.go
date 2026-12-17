@@ -130,7 +130,8 @@ var dataSourceContractCases = map[string]dataSourceContractCase{
 	"ps4c_gcp_billing_account": {path: "/ps4commitments/v1/gcp/billing-accounts/ba1", config: `{"billing_account_id":"ba1"}`},
 	"ps4c_gcp_recommendation": {
 		path:   "/ps4commitments/v1/gcp/billing-accounts/ba1/recommendations/compute",
-		config: `{"billing_account_id":"ba1","gcp_service":"compute","region":"us-central1"}`,
+		config: `{"billing_account_id":"ba1","gcp_service":"compute","region":"global","granularity":"hour"}`,
+		echoes: []string{"region", "granularity"},
 	},
 	"ps4c_gcp_recommendations": {path: "/ps4commitments/v1/gcp/billing-accounts/ba1/recommendations", config: `{"billing_account_id":"ba1","gcp_service":"compute"}`},
 	"rbac_countries":           {path: "/rbac/v1/countries"},
@@ -139,6 +140,7 @@ var dataSourceContractCases = map[string]dataSourceContractCase{
 		checkTimeouts: true,
 		path:          "/analytics/v1/reports/actions/run", method: http.MethodPost,
 		config: `{"config":{"metrics":[{"type":"basic","value":"cost"}],"aggregation":"total",
+			"filters":[{"id":"cloud_provider","type":"fixed","inverse":true,"values":["amazon-web-services"]}],
 			"time_interval":"month","time_range":{"mode":"last","amount":3,"include_current":true,"unit":"month"}}}`,
 	},
 	"report_result":            {path: "/analytics/v1/reports/test-id/actions/run", method: http.MethodPost, config: `{"id":"test-id"}`},
@@ -245,15 +247,35 @@ func (c dataSourceContractCase) testUnknownInputs(t *testing.T, factory func() d
 	}
 
 	// Change one input at a time. An unknown sibling could hide a missing guard.
+	timeouts, ok := config["timeouts"]
+	if !ok {
+		t.Fatal("missing timeouts input for deferral test")
+	}
 	hasInputs := false
 	for _, name := range slices.Sorted(maps.Keys(s.Attributes)) {
 		a := s.Attributes[name]
 		if name == "timeouts" || (!a.IsRequired() && !a.IsOptional()) {
 			continue
 		}
-		hasInputs = true
 		typ := a.GetType().TerraformType(t.Context())
-		check(name, withInput(name, tftypes.NewValue(typ, tftypes.UnknownValue)))
+		input := withInput(name, tftypes.NewValue(typ, tftypes.UnknownValue))
+		check(name, input)
+		if !hasInputs {
+			// A deferred read must also preserve an explicit read timeout.
+			withTimeout := maps.Clone(input)
+			withTimeout["timeouts"] = tftypes.NewValue(timeouts.Type(), map[string]tftypes.Value{
+				"read": tfString("45s"),
+			})
+			check(name+"_with_read_timeout", withTimeout)
+			hasInputs = true
+		}
+		if a.IsRequired() && len(c.echoes) > 0 {
+			omitted := maps.Clone(input)
+			for _, echo := range c.echoes {
+				delete(omitted, echo)
+			}
+			check(name+"_omitted_echoes", omitted)
+		}
 		partial := unknownDescendants(t, name, config[name])
 		for _, path := range slices.Sorted(maps.Keys(partial)) {
 			check(path, withInput(name, partial[path]))
@@ -265,10 +287,7 @@ func (c dataSourceContractCase) testUnknownInputs(t *testing.T, factory func() d
 		}
 	}
 	if !hasInputs || c.checkTimeouts {
-		if _, ok := config["timeouts"]; !ok {
-			t.Fatal("missing timeouts input for deferral test")
-		}
-		typ := config["timeouts"].Type()
+		typ := timeouts.Type()
 		unknownTimeouts := tftypes.NewValue(typ, tftypes.UnknownValue)
 		check("timeouts", withInput("timeouts", unknownTimeouts))
 		check("timeouts.read", withInput("timeouts", tftypes.NewValue(typ, map[string]tftypes.Value{
