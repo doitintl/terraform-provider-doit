@@ -375,21 +375,26 @@ Terraform type name without `doit_` as the key.
   Omitted fields decode as typed nulls. Omit `config` for an empty configuration.
 
 `TestDataSourceContractCoverage` compares both tables with `DataSources()`.
-It rejects missing, stale and overlapping cases, duplicate registrations
-and pagination constructors that disagree with their keys.
+It requires a nonempty name after the `doit_` prefix and rejects missing,
+stale and overlapping cases, duplicate registrations and pagination
+constructors that disagree with their keys.
 `TestListDataSourcePaginationCoverage` verifies the schema-based split.
 
 `TestDataSourceContract` calls the registered constructor for each read and
 configures the real retry client against an in-memory test server. With known
 inputs, both 404 and 500 must reach the expected method and path exactly once,
-produce one error identifying the failure and leave state null. For asynchronous
-reports the tested request is the initial submission.
+produce one error identifying the failure and leave state null. The server and
+read run inside `synctest.Test` so an unexpected retry fails on the request
+count and elapsed virtual time. For asynchronous reports the tested request
+is the initial submission.
 
-The test makes each lookup or filter input unknown independently and also
-tests unknown elements of string lists. When only `timeouts` is configurable,
-it exercises an unknown object and an unknown `timeouts.read`. Set
-`checkTimeouts: true` to cover both alongside known lookup inputs for a read
-that guards the whole configuration.
+The test makes each lookup or filter input unknown independently. It also
+tests unknown elements of string lists and each populated field of an object
+input, such as `report_query`'s `config.aggregation`, with its siblings intact.
+When only `timeouts` is configurable, the suite exercises an unknown object
+and an unknown `timeouts.read` automatically. For every read that guards the
+whole configuration and has other inputs, set `checkTimeouts: true` to cover
+both cases with known lookup inputs.
 
 A deferred read must make no requests, return no errors and set every
 computed-only attribute unknown. Inputs stay as configured. For

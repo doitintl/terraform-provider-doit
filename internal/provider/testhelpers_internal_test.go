@@ -266,7 +266,11 @@ func dataSourceNameForTest(t *testing.T, ds datasource.DataSource) string {
 	t.Helper()
 	var meta datasource.MetadataResponse
 	ds.Metadata(t.Context(), datasource.MetadataRequest{ProviderTypeName: "doit"}, &meta)
-	return strings.TrimPrefix(meta.TypeName, "doit_")
+	name, ok := strings.CutPrefix(meta.TypeName, "doit_")
+	if !ok || name == "" {
+		t.Fatalf("%T returned invalid data source type %q, want doit_<name>", ds, meta.TypeName)
+	}
+	return name
 }
 
 func registeredDataSources(t *testing.T) map[string]func() datasource.DataSource {

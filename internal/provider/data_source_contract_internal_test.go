@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -42,57 +44,64 @@ var dataSourceContractCases = map[string]dataSourceContractCase{
 	"ava":                    {path: "/ava/v1/askSync", method: http.MethodPost, config: `{"question":"What did I spend yesterday?"}`},
 	"billing_explainer":      {path: "/billing/v1/billing-explainers/2025-12", config: `{"invoice_month":"2025-12"}`},
 	"billing_v2_aws_account": {checkTimeouts: true, path: "/onboarding/v2/billing/aws/accounts/123456789012", config: `{"id":"123456789012"}`},
-	"billing_v2_aws_requirements": {checkTimeouts: true,
-		path: "/onboarding/v2/billing/aws/requirements", method: http.MethodPost,
+	"billing_v2_aws_requirements": {
+		checkTimeouts: true,
+		path:          "/onboarding/v2/billing/aws/requirements", method: http.MethodPost,
 		config: `{"account_id":"123456789012","s3_bucket":"test-bucket"}`,
 	},
 	"billing_v2_azure_requirements": {path: "/onboarding/v2/billing/azure/requirements", method: http.MethodPost},
-	"billing_v2_azure_subscription": {checkTimeouts: true,
-		path:   "/onboarding/v2/billing/azure/subscriptions/AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA",
-		config: `{"id":"AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA"}`,
+	"billing_v2_azure_subscription": {
+		checkTimeouts: true,
+		path:          "/onboarding/v2/billing/azure/subscriptions/AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA",
+		config:        `{"id":"AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA"}`,
 	},
 	"billing_v2_gcp_account":         {checkTimeouts: true, path: "/onboarding/v2/billing/gcp/accounts/012345-6789AB-CDEF01", config: `{"id":"012345-6789AB-CDEF01"}`},
 	"billing_v2_gcp_requirements":    {path: "/onboarding/v2/billing/gcp/requirements", method: http.MethodPost},
 	"budget":                         idDataSourceCase("/analytics/v1/budgets/test-id"),
 	"budget_suggestions":             {path: "/analytics/v1/budget-suggestions"},
-	"cloud_diagrams":                 {path: "/clouddiagrams/v1/scheme/find", method: http.MethodPost, config: `{"resources":["resource-1"]}`},
-	"cloud_diagrams_activity_groups": {path: "/clouddiagrams/v1/activity", config: `{"ss_id":"layer","limit":10}`},
+	"cloud_diagrams":                 {checkTimeouts: true, path: "/clouddiagrams/v1/scheme/find", method: http.MethodPost, config: `{"resources":["resource-1"]}`},
+	"cloud_diagrams_activity_groups": {checkTimeouts: true, path: "/clouddiagrams/v1/activity", config: `{"ss_id":"layer","limit":10}`},
 	"cloud_diagrams_cost_snapshot": {
-		path:    "/clouddiagrams/v1/statussheet/layer/costs",
-		config:  `{"id":"layer","start_date":"2026-01-01","end_date":"2026-01-31","interval":"week"}`,
-		results: []string{"interval"},
+		checkTimeouts: true,
+		path:          "/clouddiagrams/v1/statussheet/layer/costs",
+		config:        `{"id":"layer","start_date":"2026-01-01","end_date":"2026-01-31","interval":"week"}`,
+		results:       []string{"interval"},
 	},
-	"cloud_diagrams_export":          idDataSourceCase("/clouddiagrams/v1/statussheet/test-id/export-json"),
-	"cloud_diagrams_node_activities": {path: "/clouddiagrams/v1/activity/node-activities", config: `{"ss_id":"layer","node_id":"node"}`},
+	"cloud_diagrams_export":          {checkTimeouts: true, path: "/clouddiagrams/v1/statussheet/test-id/export-json", config: `{"id":"test-id"}`},
+	"cloud_diagrams_node_activities": {checkTimeouts: true, path: "/clouddiagrams/v1/activity/node-activities", config: `{"ss_id":"layer","node_id":"node"}`},
 	"cloud_diagrams_relationships": {
-		path:    "/clouddiagrams/v1/statussheet/layer/resources/node/relationships",
-		config:  `{"id":"layer","rid":"node","direction":"upstream"}`,
-		results: []string{"direction", "depth", "kind"},
+		checkTimeouts: true,
+		path:          "/clouddiagrams/v1/statussheet/layer/resources/node/relationships",
+		config:        `{"id":"layer","rid":"node","direction":"upstream"}`,
+		results:       []string{"direction", "depth", "kind"},
 	},
-	"cloud_diagrams_schemes":          {path: "/clouddiagrams/v1/scheme/get", method: http.MethodPost, config: `{"scheme_ids":["scheme"]}`},
-	"cloud_diagrams_search":           {path: "/clouddiagrams/v1/scheme/search", method: http.MethodPost, config: `{"query":"node","size":10}`},
-	"cloud_diagrams_snapshot":         {path: "/clouddiagrams/v1/statussheet/layer/snapshot", config: `{"id":"layer","snapshot_id":"snapshot"}`},
+	"cloud_diagrams_schemes":          {checkTimeouts: true, path: "/clouddiagrams/v1/scheme/get", method: http.MethodPost, config: `{"scheme_ids":["scheme"]}`},
+	"cloud_diagrams_search":           {checkTimeouts: true, path: "/clouddiagrams/v1/scheme/search", method: http.MethodPost, config: `{"query":"node","size":10}`},
+	"cloud_diagrams_snapshot":         {checkTimeouts: true, path: "/clouddiagrams/v1/statussheet/layer/snapshot", config: `{"id":"layer","snapshot_id":"snapshot"}`},
 	"cloud_diagrams_snapshots":        idDataSourceCase("/clouddiagrams/v1/statussheet/test-id/snapshots"),
-	"cloud_diagrams_stats":            {path: "/clouddiagrams/v1/scheme/stats", config: `{"start":"2026-01-01T00:00:00Z","end":"2026-01-02T00:00:00Z"}`},
-	"cloud_diagrams_statussheet":      {path: "/clouddiagrams/v1/statussheet/layer/get", method: http.MethodPost, config: `{"id":"layer","node_ids":["node"]}`},
+	"cloud_diagrams_stats":            {checkTimeouts: true, path: "/clouddiagrams/v1/scheme/stats", config: `{"start":"2026-01-01T00:00:00Z","end":"2026-01-02T00:00:00Z"}`},
+	"cloud_diagrams_statussheet":      {checkTimeouts: true, path: "/clouddiagrams/v1/statussheet/layer/get", method: http.MethodPost, config: `{"id":"layer","node_ids":["node"]}`},
 	"cloud_incident":                  idDataSourceCase("/core/v1/cloudincidents/test-id"),
 	"cloudconnect_aws_account":        {path: "/core/v1/cloudconnect/aws/accounts/123456789012", config: `{"account_id":"123456789012"}`},
 	"cloudconnect_supported_features": {path: "/core/v1/cloudconnect/supportedFeatures/123456789012", config: `{"account_id":"123456789012"}`},
 	"cloudconnect_v2_aws_account":     {checkTimeouts: true, path: "/onboarding/v2/cloud-connect/aws/accounts/test-id", config: `{"id":"test-id"}`},
 	"cloudconnect_v2_aws_requirements": {
-		path: "/onboarding/v2/cloud-connect/aws/requirements", method: http.MethodPost,
+		checkTimeouts: true,
+		path:          "/onboarding/v2/cloud-connect/aws/requirements", method: http.MethodPost,
 		config: `{"scope_kind":"aws_account","account_id":"123456789012"}`,
 		echoes: []string{"account_id", "management_account_id", "target_id", "policy_version"},
 	},
 	"cloudconnect_v2_azure_management_group": {checkTimeouts: true, path: "/onboarding/v2/cloud-connect/azure/management-groups/test-id", config: `{"id":"test-id"}`},
 	"cloudconnect_v2_azure_requirements": {
-		path: "/onboarding/v2/cloud-connect/azure/requirements", method: http.MethodPost,
+		checkTimeouts: true,
+		path:          "/onboarding/v2/cloud-connect/azure/requirements", method: http.MethodPost,
 		config: `{"tenant_id":"11111111-1111-4111-8111-111111111111"}`,
 		echoes: []string{"tenant_id", "management_group_id", "policy_version"},
 	},
 	"cloudconnect_v2_gcp_connection": {checkTimeouts: true, path: "/onboarding/v2/cloud-connect/gcp/connections/test-id", config: `{"id":"test-id"}`},
 	"cloudconnect_v2_gcp_requirements": {
-		path: "/onboarding/v2/cloud-connect/gcp/requirements", method: http.MethodPost,
+		checkTimeouts: true,
+		path:          "/onboarding/v2/cloud-connect/gcp/requirements", method: http.MethodPost,
 		config: `{"scope_kind":"gcp_project","project_id":"example-project"}`,
 		echoes: []string{"organization_id", "project_id", "dataset_id", "policy_version"},
 	},
@@ -116,7 +125,7 @@ var dataSourceContractCases = map[string]dataSourceContractCase{
 	"organizations":            {path: "/iam/v1/organizations"},
 	"platforms":                {path: "/support/v1/metadata/platforms"},
 	"products":                 {path: "/support/v1/metadata/products", config: `{"platform":"aws"}`},
-	"ps4c_aws_organization":    {path: "/ps4commitments/v1/aws/organizations/123456789012", config: `{"management_account_id":"123456789012"}`},
+	"ps4c_aws_organization":    {checkTimeouts: true, path: "/ps4commitments/v1/aws/organizations/123456789012", config: `{"management_account_id":"123456789012"}`},
 	"ps4c_commitment_policy":   {path: "/ps4commitments/v1/general/policies/policy", config: `{"policy_id":"policy"}`},
 	"ps4c_gcp_billing_account": {path: "/ps4commitments/v1/gcp/billing-accounts/ba1", config: `{"billing_account_id":"ba1"}`},
 	"ps4c_gcp_recommendation": {
@@ -127,7 +136,8 @@ var dataSourceContractCases = map[string]dataSourceContractCase{
 	"rbac_countries":           {path: "/rbac/v1/countries"},
 	"report":                   idDataSourceCase("/analytics/v1/reports/test-id/config"),
 	"report_query": {
-		path: "/analytics/v1/reports/actions/run", method: http.MethodPost,
+		checkTimeouts: true,
+		path:          "/analytics/v1/reports/actions/run", method: http.MethodPost,
 		config: `{"config":{"metrics":[{"type":"basic","value":"cost"}],"aggregation":"total",
 			"time_interval":"month","time_range":{"mode":"last","amount":3,"include_current":true,"unit":"month"}}}`,
 	},
@@ -201,7 +211,11 @@ func TestDataSourceContract(t *testing.T) {
 			c.testUnknownInputs(t, factory, s, config)
 			for _, status := range []int{http.StatusNotFound, http.StatusInternalServerError} {
 				t.Run(strconv.Itoa(status), func(t *testing.T) {
-					c.testHTTPError(t, factory(), config, status)
+					// If a permanent status starts retrying, let the read deadline
+					// expire in virtual time so the request count still gets checked.
+					synctest.Test(t, func(t *testing.T) {
+						c.testHTTPError(t, factory(), config, status)
+					})
 				})
 			}
 		})
@@ -234,6 +248,22 @@ func (c dataSourceContractCase) testUnknownInputs(t *testing.T, factory func() d
 		hasInputs = true
 		typ := a.GetType().TerraformType(t.Context())
 		check(name, name, tftypes.NewValue(typ, tftypes.UnknownValue))
+		// A known object can still contain unknown fields. Keep the rest
+		// of the fixture intact, e.g. when only config.aggregation is unknown.
+		if _, ok := typ.(tftypes.Object); ok && !config[name].IsNull() {
+			var fields map[string]tftypes.Value
+			if err := config[name].As(&fields); err != nil {
+				t.Fatal(err)
+			}
+			for _, field := range slices.Sorted(maps.Keys(fields)) {
+				if fields[field].IsNull() {
+					continue
+				}
+				partial := maps.Clone(fields)
+				partial[field] = tftypes.NewValue(fields[field].Type(), tftypes.UnknownValue)
+				check(name+"."+field, name, tftypes.NewValue(typ, partial))
+			}
+		}
 		if list, ok := typ.(tftypes.List); ok && list.ElementType.Is(tftypes.String) {
 			check(name+"_element", name, tftypes.NewValue(typ, []tftypes.Value{
 				tfString("known"), tftypes.NewValue(tftypes.String, tftypes.UnknownValue),
@@ -268,7 +298,11 @@ func dataSourceContractServer(t *testing.T, status int) (*httptest.Server, *test
 func (c dataSourceContractCase) testHTTPError(t *testing.T, ds datasource.DataSource, config map[string]tftypes.Value, status int) {
 	t.Helper()
 	server, rec := dataSourceContractServer(t, status)
+	start := time.Now()
 	state, diags := readTestDataSource(t, ds, server, config)
+	if elapsed := time.Since(start); elapsed != 0 {
+		t.Errorf("HTTP %d waited %v, want no retry delay", status, elapsed)
+	}
 	if !state.Raw.IsNull() {
 		t.Errorf("HTTP %d wrote state: %v", status, state.Raw)
 	}
