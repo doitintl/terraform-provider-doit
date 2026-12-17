@@ -9,7 +9,6 @@
 ### ENHANCEMENTS
 
 - **data-source/doit_cloud_diagrams_schemes**: Each `type` element is validated at plan time against `application`, `infrastructure`, `network` and `template`; the API rejects any other value with `400` ([#641](https://github.com/doitintl/terraform-provider-doit/pull/641))
-- **data-source/doit_service_quotas**: `min_utilization_percent` must be between 0 and 100 at plan time; the API rejects other values with `400` ([#641](https://github.com/doitintl/terraform-provider-doit/pull/641))
 - **resource/doit_customer_notification, resource/doit_customer_subscription**: An empty string in `emails`, `slack_channels` or `teams_channels` is rejected at plan time instead of by the API with `422` ([#641](https://github.com/doitintl/terraform-provider-doit/pull/641))
 
 ### BUG FIXES
@@ -18,7 +17,7 @@
 
 ### INTERNAL
 
-- Upgraded the DoiT forks of `terraform-plugin-codegen-openapi` and `terraform-plugin-codegen-framework`, which now generate element validators for constrained array items, float64 bounds and `Possible values` for list enums. Removed the hand-written validators they replace in `doit_custom_theme`, `doit_customer_notification`, `doit_user_notification` and `doit_customer_subscription` ([#641](https://github.com/doitintl/terraform-provider-doit/pull/641))
+- Upgraded the DoiT forks of `terraform-plugin-codegen-openapi` and `terraform-plugin-codegen-framework`, which now generate element validators for constrained array items, float64 bounds and `Possible values` for list enums. Removed the hand-written validators they replace in `doit_custom_theme`, `doit_customer_notification`, `doit_user_notification`, `doit_customer_subscription` and `data.doit_service_quotas` ([#641](https://github.com/doitintl/terraform-provider-doit/pull/641))
 
 ## v1.14.0 (2026-12-15)
 
