@@ -301,7 +301,7 @@ func TestAccUserNotification_SettingsValidation(t *testing.T) {
 		},
 		"empty_provider": {
 			settings: `insights = { providers = [""] }`,
-			err:      `length\s+must\s+be\s+at\s+least\s+1`,
+			err:      `character\s+count\s+must\s+be\s+at\s+least\s+1`,
 		},
 		"duplicate_billing_profile": {
 			settings: `new_invoices = { billing_profile_ids = ["ent_1", "ent_1"] }`,
