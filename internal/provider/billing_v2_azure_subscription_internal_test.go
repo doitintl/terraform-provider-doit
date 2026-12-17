@@ -464,7 +464,7 @@ func TestBillingV2AzureSubscriptionToUpdateRequest(t *testing.T) {
 
 func TestBillingV2AzureSubscriptionCreate(t *testing.T) {
 	ctx := t.Context()
-	rec := &testCCV2Server{}
+	rec := &testRequestRecorder{}
 	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rec.record(r)
 		writeCCV2Response(w, http.StatusCreated, "application/json", testBillingAzureDefaultJSON(`"a"`))
@@ -551,7 +551,7 @@ func TestBillingV2AzureSubscriptionCreate_Retries(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				ctx := t.Context()
-				rec := &testCCV2Server{}
+				rec := &testRequestRecorder{}
 				server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					rec.record(r)
 					if n := len(rec.all()); n <= len(tt.refusals) {
@@ -654,49 +654,28 @@ func TestBillingV2AzureCreateHint(t *testing.T) {
 }
 
 func TestBillingV2AzureSubscriptionRead(t *testing.T) {
-	for _, tt := range []struct {
-		name        string
-		status      int
-		wantRemoved bool
-	}{
-		{"found", http.StatusOK, false},
-		{"gone", http.StatusNotFound, true},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			ctx := t.Context()
-			server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.URL.Path != testBillingAzurePath+"/"+testBillingAzureSubscriptionID {
-					t.Errorf("path = %s", r.URL.Path)
-				}
-				if tt.status == http.StatusNotFound {
-					writeCCV2Response(w, http.StatusNotFound, "application/problem+json", `{"title": "x", "status": 404, "code": "not_found", "retryable": false}`)
-					return
-				}
-				// Moved outside Terraform.
-				writeCCV2Response(w, http.StatusOK, "application/json",
-					testBillingAzureJSON(`"b"`, "doit-billing-data-export", "exportfiles2", "null"))
-			}))
-			r := newTestBillingAzureResource(t, server)
+	ctx := t.Context()
+	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != testBillingAzurePath+"/"+testBillingAzureSubscriptionID {
+			t.Errorf("path = %s", r.URL.Path)
+		}
+		// Moved outside Terraform.
+		writeCCV2Response(w, http.StatusOK, "application/json",
+			testBillingAzureJSON(`"b"`, "doit-billing-data-export", "exportfiles2", "null"))
+	}))
+	r := newTestBillingAzureResource(t, server)
 
-			stored := testBillingAzureStoredModel(t, testBillingAzureDefaultJSON(`"a"`))
-			resp := &resource.ReadResponse{State: testBillingAzureState(t, stored)}
-			r.Read(ctx, resource.ReadRequest{State: testBillingAzureState(t, stored)}, resp)
-			if resp.Diagnostics.HasError() {
-				t.Fatalf("diagnostics: %v", resp.Diagnostics)
-			}
-			if resp.State.Raw.IsNull() != tt.wantRemoved {
-				t.Fatalf("removed = %v, want %v", resp.State.Raw.IsNull(), tt.wantRemoved)
-			}
-			if tt.wantRemoved {
-				return
-			}
-			want := testBillingAzureExpected(testBillingAzureSubscriptionIDUpper, "doit-billing-data-export", "exportfiles2",
-				types.StringNull(), false)
-			want.Etag = types.StringValue(`"b"`)
-			if got, want := testBillingAzureStateJSON(t, resp.State), testBillingAzureJSONOf(t, want); got != want {
-				t.Errorf("state =\n%s\nwant\n%s", got, want)
-			}
-		})
+	stored := testBillingAzureStoredModel(t, testBillingAzureDefaultJSON(`"a"`))
+	resp := &resource.ReadResponse{State: testBillingAzureState(t, stored)}
+	r.Read(ctx, resource.ReadRequest{State: testBillingAzureState(t, stored)}, resp)
+	if resp.Diagnostics.HasError() {
+		t.Fatalf("diagnostics: %v", resp.Diagnostics)
+	}
+	want := testBillingAzureExpected(testBillingAzureSubscriptionIDUpper, "doit-billing-data-export", "exportfiles2",
+		types.StringNull(), false)
+	want.Etag = types.StringValue(`"b"`)
+	if got, want := testBillingAzureStateJSON(t, resp.State), testBillingAzureJSONOf(t, want); got != want {
+		t.Errorf("state =\n%s\nwant\n%s", got, want)
 	}
 }
 
@@ -780,7 +759,7 @@ func TestBillingV2AzureSubscriptionUpdate(t *testing.T) {
 			// A retried refusal waits in virtual time.
 			synctest.Test(t, func(t *testing.T) {
 				ctx := t.Context()
-				rec := &testCCV2Server{}
+				rec := &testRequestRecorder{}
 				server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					req := rec.record(r)
 					if req.path != testBillingAzurePath+"/"+testBillingAzureSubscriptionID {
@@ -871,7 +850,7 @@ func TestBillingV2AzureSubscriptionUpdate(t *testing.T) {
 func TestBillingV2AzureSubscriptionUpdate_Retries(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx := t.Context()
-		rec := &testCCV2Server{}
+		rec := &testRequestRecorder{}
 		server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			rec.record(r)
 			if len(rec.all()) == 1 {
@@ -917,7 +896,7 @@ func TestBillingV2AzureSubscriptionUpdate_Retries(t *testing.T) {
 func TestBillingV2AzureSubscriptionUpdate_PropagationOutlastsTimeout(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx := t.Context()
-		rec := &testCCV2Server{}
+		rec := &testRequestRecorder{}
 		server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			rec.record(r)
 			writeCCV2Response(w, http.StatusUnprocessableEntity, "application/problem+json",
@@ -971,7 +950,6 @@ func TestBillingV2AzureSubscriptionDelete(t *testing.T) {
 		wantSummary  []string
 	}{
 		{"deleted", []int{http.StatusNoContent}, false, 0, []string{`"a"`}, nil},
-		{"already gone", []int{http.StatusNotFound}, false, 0, []string{`"a"`}, nil},
 		{"stale etag, retried once with the current one", []int{http.StatusPreconditionFailed, http.StatusNoContent}, false, 0,
 			[]string{`"a"`, `"b"`}, nil},
 		{"stale etag twice", []int{http.StatusPreconditionFailed, http.StatusPreconditionFailed}, false, 0,
@@ -983,7 +961,7 @@ func TestBillingV2AzureSubscriptionDelete(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx := t.Context()
-			rec := &testCCV2Server{}
+			rec := &testRequestRecorder{}
 			var deletes int
 			var mu sync.Mutex
 			server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

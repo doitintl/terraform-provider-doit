@@ -126,32 +126,6 @@ func jsonString(s string) string {
 	return string(b)
 }
 
-// testCCV2Server records the requests a test server receives.
-type testCCV2Server struct {
-	mu       sync.Mutex
-	requests []testCCV2Request
-}
-
-type testCCV2Request struct {
-	method, path, query, body string
-	header                    http.Header
-}
-
-func (s *testCCV2Server) record(r *http.Request) testCCV2Request {
-	body, _ := io.ReadAll(r.Body)
-	req := testCCV2Request{method: r.Method, path: r.URL.Path, query: r.URL.RawQuery, body: string(body), header: r.Header.Clone()}
-	s.mu.Lock()
-	s.requests = append(s.requests, req)
-	s.mu.Unlock()
-	return req
-}
-
-func (s *testCCV2Server) all() []testCCV2Request {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return append([]testCCV2Request(nil), s.requests...)
-}
-
 func writeCCV2Response(w http.ResponseWriter, status int, contentType, body string) {
 	w.Header().Set("Content-Type", contentType)
 	w.WriteHeader(status)

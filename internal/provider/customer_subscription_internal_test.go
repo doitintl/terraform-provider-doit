@@ -247,21 +247,16 @@ func TestMapCustomerSubscriptionToModel_PreservesConfiguredSpelling(t *testing.T
 func TestCustomerSubscriptionPopulateState(t *testing.T) {
 	tests := []struct {
 		name      string
-		status    int
 		body      string
-		wantNull  bool
 		wantError string
 	}{
-		{name: "not found", status: 404, body: `{"message":"Not Found"}`, wantNull: true},
 		{
 			name:      "alert",
-			status:    200,
 			body:      `{"id":"alert-1","name":"Spend","createdBy":"a@example.com","etag":"e","recipients":{"emails":[],"slackChannels":[]},"subscriptions":[{"type":"alert","source":{"id":"alert-1","name":"Spend"},"permissions":{"canDelete":false,"canEditRecipients":true,"canUnsubscribe":false}}]}`,
 			wantError: "Unsupported Subscription Type",
 		},
 		{
 			name:      "budget",
-			status:    200,
 			body:      `{"id":"budget-1","name":"Budget","createdBy":"a@example.com","etag":"e","recipients":{"emails":[],"slackChannels":[]},"subscriptions":[{"type":"budget","source":{"id":"budget-1","name":"Budget"},"permissions":{"canDelete":false,"canEditRecipients":true,"canUnsubscribe":false}}]}`,
 			wantError: "Unsupported Subscription Type",
 		},
@@ -275,7 +270,6 @@ func TestCustomerSubscriptionPopulateState(t *testing.T) {
 					return
 				}
 				w.Header().Set("Content-Type", "application/json")
-				w.WriteHeader(tt.status)
 				_, _ = w.Write([]byte(tt.body))
 			}))
 
@@ -284,17 +278,8 @@ func TestCustomerSubscriptionPopulateState(t *testing.T) {
 			state.Id = types.StringValue("id-1")
 
 			diags := res.populateState(t.Context(), &state)
-			if tt.wantError != "" {
-				if diags.ErrorsCount() != 1 || diags.Errors()[0].Summary() != tt.wantError {
-					t.Fatalf("diagnostics = %v, want one %q error", diags, tt.wantError)
-				}
-				return
-			}
-			if diags.HasError() {
-				t.Fatalf("unexpected diagnostics: %v", diags)
-			}
-			if got := state.Id.IsNull(); got != tt.wantNull {
-				t.Errorf("id null = %v, want %v", got, tt.wantNull)
+			if diags.ErrorsCount() != 1 || diags.Errors()[0].Summary() != tt.wantError {
+				t.Fatalf("diagnostics = %v, want one %q error", diags, tt.wantError)
 			}
 		})
 	}

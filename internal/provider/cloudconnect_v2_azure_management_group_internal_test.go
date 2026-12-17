@@ -297,7 +297,7 @@ func TestCloudconnectV2AzureManagementGroupCreate(t *testing.T) {
 	ctx := t.Context()
 	followUps := `[{"bindingId": "b", "featureId": "advisor", "kind": "enable_feature_consumers", "status": "failed",
 	  "lastError": {"code": "access_denied", "message": "denied"}}]`
-	rec := &testCCV2Server{}
+	rec := &testRequestRecorder{}
 	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rec.record(r)
 		writeCCV2Response(w, http.StatusCreated, "application/json", testCCV2AzureJSON(`"1.a"`, `["advisor"]`, followUps))
@@ -354,7 +354,7 @@ func TestCloudconnectV2AzureManagementGroupCreate_Retries(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				ctx := t.Context()
-				rec := &testCCV2Server{}
+				rec := &testRequestRecorder{}
 				server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					rec.record(r)
 					if len(rec.all()) == 1 {
@@ -429,7 +429,7 @@ func TestCloudconnectV2AzureManagementGroupCreate_ConnectionExistsHint(t *testin
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx := t.Context()
-			rec := &testCCV2Server{}
+			rec := &testRequestRecorder{}
 			server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				req := rec.record(r)
 				if req.method == http.MethodPost {
@@ -490,7 +490,7 @@ func TestCloudconnectV2AzureManagementGroupUpdate(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx := t.Context()
-			rec := &testCCV2Server{}
+			rec := &testRequestRecorder{}
 			server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				req := rec.record(r)
 				if tt.status != http.StatusOK {
@@ -583,7 +583,6 @@ func TestCloudconnectV2AzureManagementGroupDelete(t *testing.T) {
 		wantSummary      []string
 	}{
 		{"deleted", []int{http.StatusNoContent}, false, 0, false, []string{`"1.a"`}, nil},
-		{"already gone", []int{http.StatusNotFound}, false, 0, false, []string{`"1.a"`}, nil},
 		{"stale etag, retried once with the current one", []int{http.StatusPreconditionFailed, http.StatusNoContent}, false, 0, false,
 			[]string{`"1.a"`, `"5.a"`}, nil},
 		{"refused", []int{http.StatusForbidden}, false, 0, false, []string{`"1.a"`}, []string{"Error: Error Deleting Cloud Connect Azure Management Group"}},
@@ -602,7 +601,7 @@ func TestCloudconnectV2AzureManagementGroupDelete(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx := t.Context()
-			rec := &testCCV2Server{}
+			rec := &testRequestRecorder{}
 			var deletes int
 			var mu sync.Mutex
 			server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -671,44 +670,22 @@ func TestCloudconnectV2AzureManagementGroupDelete(t *testing.T) {
 }
 
 func TestCloudconnectV2AzureManagementGroupRead(t *testing.T) {
-	tests := []struct {
-		name        string
-		status      int
-		wantRemoved bool
-	}{
-		{"found", http.StatusOK, false},
-		{"not found removes the resource", http.StatusNotFound, true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			ctx := t.Context()
-			server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if tt.status == http.StatusNotFound {
-					writeCCV2Response(w, http.StatusNotFound, "application/problem+json", `{"title": "not found", "status": 404, "code": "not_found"}`)
-					return
-				}
-				writeCCV2Response(w, http.StatusOK, "application/json", testCCV2AzureJSON(`"1.a"`, `["advisor"]`, "[]"))
-			}))
-			r := newTestCCV2AzureResource(t, server)
+	ctx := t.Context()
+	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeCCV2Response(w, http.StatusOK, "application/json", testCCV2AzureJSON(`"1.a"`, `["advisor"]`, "[]"))
+	}))
+	r := newTestCCV2AzureResource(t, server)
 
-			// Stored with the configured, mixed-case spelling.
-			stored := testCCV2AzureState(t, testCCV2AzureStoredModel(t, `"1.a"`, `["advisor"]`,
-				strings.ToUpper(testCCV2AzureTenantID), "Example-Platform"))
-			resp := &resource.ReadResponse{State: stored}
-			r.Read(ctx, resource.ReadRequest{State: stored}, resp)
-			if resp.Diagnostics.HasError() {
-				t.Fatalf("diagnostics: %v", resp.Diagnostics)
-			}
-			if resp.State.Raw.IsNull() != tt.wantRemoved {
-				t.Fatalf("removed = %v, want %v", resp.State.Raw.IsNull(), tt.wantRemoved)
-			}
-			if tt.wantRemoved {
-				return
-			}
-			if !resp.State.Raw.Equal(stored.Raw) {
-				t.Errorf("state changed on a refresh that returns the same connection in lower case")
-			}
-		})
+	// Stored with the configured, mixed-case spelling.
+	stored := testCCV2AzureState(t, testCCV2AzureStoredModel(t, `"1.a"`, `["advisor"]`,
+		strings.ToUpper(testCCV2AzureTenantID), "Example-Platform"))
+	resp := &resource.ReadResponse{State: stored}
+	r.Read(ctx, resource.ReadRequest{State: stored}, resp)
+	if resp.Diagnostics.HasError() {
+		t.Fatalf("diagnostics: %v", resp.Diagnostics)
+	}
+	if !resp.State.Raw.Equal(stored.Raw) {
+		t.Errorf("state changed on a refresh that returns the same connection in lower case")
 	}
 }
 
@@ -719,7 +696,7 @@ func TestCloudconnectV2AzureManagementGroupRead(t *testing.T) {
 // saving the planned feature_ids next to the new etag.
 func TestCloudconnectV2AzureManagementGroupUpdate_NoWriteExternalChange(t *testing.T) {
 	ctx := t.Context()
-	rec := &testCCV2Server{}
+	rec := &testRequestRecorder{}
 	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rec.record(r)
 		// Someone added composer after the last refresh.
@@ -754,7 +731,7 @@ func TestCloudconnectV2AzureManagementGroupUpdate_NoWriteExternalChange(t *testi
 // next plan is empty).
 func TestCloudconnectV2AzureManagementGroupUpdate_TimeoutsOnly(t *testing.T) {
 	ctx := t.Context()
-	rec := &testCCV2Server{}
+	rec := &testRequestRecorder{}
 	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rec.record(r)
 		writeCCV2Response(w, http.StatusOK, "application/json", testCCV2AzureJSON(`"1.a"`, `["advisor"]`, "[]"))
@@ -857,7 +834,7 @@ func TestCloudconnectV2AzureManagementGroupUpdate_Retries(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				rec := &testCCV2Server{}
+				rec := &testRequestRecorder{}
 				server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					rec.record(r)
 					if len(rec.all()) == 1 {
@@ -906,7 +883,7 @@ func TestCloudconnectV2AzureManagementGroupUpdate_Retries(t *testing.T) {
 func TestCloudconnectV2AzureManagementGroupDelete_RetriesConnectionBusy(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx := t.Context()
-		rec := &testCCV2Server{}
+		rec := &testRequestRecorder{}
 		server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			rec.record(r)
 			if len(rec.all()) == 1 {

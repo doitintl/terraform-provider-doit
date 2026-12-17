@@ -1,8 +1,8 @@
 package provider
 
 import (
+	"context"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -318,34 +318,6 @@ func TestRoleToUpdateRequest(t *testing.T) {
 	}
 }
 
-func TestRole_PopulateState_NotFound(t *testing.T) {
-	ctx := t.Context()
-
-	srv := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/iam/v1/roles/missing-id" {
-			w.WriteHeader(http.StatusNotFound)
-			_, _ = w.Write([]byte(`{"error": "Not Found"}`))
-			return
-		}
-		w.WriteHeader(http.StatusInternalServerError)
-	}))
-
-	client := newTestAPIClient(t, srv)
-
-	res := &roleResource{client: client}
-	state := roleResourceModel{
-		Id: types.StringValue("missing-id"),
-	}
-
-	diags := res.populateState(ctx, &state)
-	if diags.HasError() {
-		t.Fatalf("populateState should not return error on 404, got: %v", diags)
-	}
-	if !state.Id.IsNull() {
-		t.Errorf("expected state.Id to be set to null on 404, got '%s'", state.Id.ValueString())
-	}
-}
-
 func TestRoleNamePattern(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -488,6 +460,65 @@ func TestRoleResource_NameValidators(t *testing.T) {
 			}
 			if !found {
 				t.Errorf("diagnostics for %q = %v, want an error containing %q", tt.input, diags, tt.wantError)
+			}
+		})
+	}
+}
+
+func TestRoleResourceRead(t *testing.T) {
+	for _, tc := range []struct {
+		name            string
+		status          int
+		body, wantError string
+	}{
+		{"server error", http.StatusInternalServerError, `{"error":"Internal server error"}`, "Error Reading Role"},
+		{"preset", http.StatusOK, `{"id":"test-role-id","name":"View Only","description":"","permissions":["p1"],"type":"preset","customer":"","childTenantEligible":false}`, "Preset Role Cannot Be Managed"},
+		{"custom", http.StatusOK, `{"id":"test-role-id","name":"FinOps Analyst","description":"","permissions":[],"type":"custom","customer":"cust-1","childTenantEligible":false}`, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), retryTestTimeout)
+			defer cancel()
+			r := lifecycleResource(ctx, t, NewRoleResource, lifecycleExchange{
+				method: http.MethodGet, path: "/iam/v1/roles/test-role-id", status: tc.status, body: tc.body,
+			})
+			state := newTestState(ctx, t, r, map[string]string{"id": "test-role-id"})
+			resp := resource.ReadResponse{State: state}
+			r.Read(ctx, resource.ReadRequest{State: state}, &resp)
+			if tc.wantError != "" {
+				if errs := resp.Diagnostics.Errors(); len(errs) != 1 || errs[0].Summary() != tc.wantError {
+					t.Fatalf("want %q, got %v", tc.wantError, resp.Diagnostics)
+				}
+				return
+			}
+			requireNoDiags(t, "read", resp.Diagnostics)
+			var result roleResourceModel
+			requireNoDiags(t, "state", resp.State.Get(ctx, &result))
+			if result.Id.ValueString() != "test-role-id" || result.Name.ValueString() != "FinOps Analyst" || result.Type.ValueString() != "custom" {
+				t.Errorf("unexpected custom role: %+v", result)
+			}
+		})
+	}
+}
+
+func TestRoleResourceDelete_APIError(t *testing.T) {
+	for _, tc := range []struct {
+		status int
+		body   string
+	}{
+		{http.StatusConflict, `{"error":"role is assigned to 2 users and 1 group"}`},
+		{http.StatusInternalServerError, `{"error":"Internal server error"}`},
+	} {
+		t.Run(http.StatusText(tc.status), func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), retryTestTimeout)
+			defer cancel()
+			r := lifecycleResource(ctx, t, NewRoleResource, lifecycleExchange{
+				method: http.MethodDelete, path: "/iam/v1/roles/test-role-id", status: tc.status, body: tc.body,
+			})
+			state := newTestState(ctx, t, r, map[string]string{"id": "test-role-id"})
+			var resp resource.DeleteResponse
+			r.Delete(ctx, resource.DeleteRequest{State: state}, &resp)
+			if errs := resp.Diagnostics.Errors(); len(errs) != 1 || !strings.Contains(errs[0].Detail(), tc.body) {
+				t.Errorf("want API error containing %q, got %v", tc.body, resp.Diagnostics)
 			}
 		})
 	}

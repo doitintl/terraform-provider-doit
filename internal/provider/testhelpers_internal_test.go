@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -100,6 +101,34 @@ func assertSingleError(t *testing.T, diags diag.Diagnostics, summary, pathSuffix
 	}
 }
 
+// testRequestRecorder records the requests a test server receives.
+type testRequestRecorder struct {
+	mu       sync.Mutex
+	requests []recordedRequest
+}
+
+type recordedRequest struct {
+	index                     int
+	method, path, query, body string
+	header                    http.Header
+}
+
+func (s *testRequestRecorder) record(r *http.Request) recordedRequest {
+	body, _ := io.ReadAll(r.Body)
+	req := recordedRequest{method: r.Method, path: r.URL.Path, query: r.URL.RawQuery, body: string(body), header: r.Header.Clone()}
+	s.mu.Lock()
+	req.index = len(s.requests)
+	s.requests = append(s.requests, req)
+	s.mu.Unlock()
+	return req
+}
+
+func (s *testRequestRecorder) all() []recordedRequest {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]recordedRequest(nil), s.requests...)
+}
+
 // recordingServer answers every request through handler and records the query
 // of each one. It uses the in-memory test network: only a client built from
 // server.Client() can reach it, so the recorded calls are complete.
@@ -135,6 +164,10 @@ func writeJSON(w http.ResponseWriter, status int, body string) {
 	_, _ = w.Write([]byte(body))
 }
 
+func tfString(s string) tftypes.Value { return tftypes.NewValue(tftypes.String, s) }
+
+func tfNumber(n int64) tftypes.Value { return tftypes.NewValue(tftypes.Number, n) }
+
 // getAttributeTypes returns attribute types from schema attributes.
 func getAttributeTypes(ctx context.Context, attrs map[string]schema.Attribute) map[string]tftypes.Type {
 	result := make(map[string]tftypes.Type)
@@ -149,32 +182,36 @@ func getAttributeTypes(ctx context.Context, attrs map[string]schema.Attribute) m
 func newTestState(ctx context.Context, t *testing.T, r resource.Resource, values map[string]string) tfsdk.State {
 	t.Helper()
 
-	schemaResp := &resource.SchemaResponse{}
-	r.Schema(ctx, resource.SchemaRequest{}, schemaResp)
-	if schemaResp.Diagnostics.HasError() {
-		t.Fatalf("Failed to get schema: %v", schemaResp.Diagnostics)
+	fields := make(map[string]tftypes.Value, len(values))
+	for name, value := range values {
+		fields[name] = tfString(value)
 	}
+	return newTypedTestState(ctx, t, r, fields)
+}
 
-	stateValues := map[string]tftypes.Value{}
-	for name, attr := range schemaResp.Schema.Attributes {
-		if v, ok := values[name]; ok {
-			stateValues[name] = tftypes.NewValue(tftypes.String, v)
-			continue
-		}
-		stateValues[name] = tftypes.NewValue(attr.GetType().TerraformType(ctx), nil)
+// newTypedTestState fills unspecified attributes with typed nulls, as in stored state.
+func newTypedTestState(ctx context.Context, t *testing.T, r resource.Resource, values map[string]tftypes.Value) tfsdk.State {
+	t.Helper()
+	var resp resource.SchemaResponse
+	r.Schema(ctx, resource.SchemaRequest{}, &resp)
+	requireNoDiags(t, "resource schema", resp.Diagnostics)
+
+	attrs := getAttributeTypes(ctx, resp.Schema.Attributes)
+	fields := make(map[string]tftypes.Value, len(attrs))
+	for name, typ := range attrs {
+		fields[name] = tftypes.NewValue(typ, nil)
 	}
-	for name := range values {
-		if _, ok := schemaResp.Schema.Attributes[name]; !ok {
+	for name, value := range values {
+		typ, ok := attrs[name]
+		if !ok {
 			t.Fatalf("attribute %q is not in the schema", name)
 		}
+		if !typ.Equal(value.Type()) {
+			t.Fatalf("%s: got %s, want %s", name, value.Type(), typ)
+		}
+		fields[name] = value
 	}
-
-	return tfsdk.State{
-		Schema: schemaResp.Schema,
-		Raw: tftypes.NewValue(tftypes.Object{
-			AttributeTypes: getAttributeTypes(ctx, schemaResp.Schema.Attributes),
-		}, stateValues),
-	}
+	return tfsdk.State{Schema: resp.Schema, Raw: tftypes.NewValue(tftypes.Object{AttributeTypes: attrs}, fields)}
 }
 
 func derefBool(b *bool) any {
@@ -212,17 +249,24 @@ func requireNoDiags(t *testing.T, what string, diags diag.Diagnostics) {
 	}
 }
 
+// newTestAPIClients uses the production retry client for both API versions.
+func newTestAPIClients(t *testing.T, server *httptest.Server) *apiClients {
+	t.Helper()
+	httpClient := server.Client() // starts the server and sets server.URL
+	clients, err := newAPIClientsWithHTTPClient(server.URL, "token", "", "test", "dev", httpClient)
+	if err != nil {
+		t.Fatalf("client: %v", err)
+	}
+	return clients
+}
+
 // readTestDataSource configures ds with both API clients that reach server
 // through the provider's retry client and reads it with config on top of an
 // all-null configuration.
 func readTestDataSource(t *testing.T, ds datasource.DataSource, server *httptest.Server, config map[string]tftypes.Value) (tfsdk.State, diag.Diagnostics) {
 	t.Helper()
 	ctx := t.Context()
-	httpClient := server.Client() // starts the server and sets server.URL
-	clients, err := newAPIClientsWithHTTPClient(server.URL, "token", "", "test", "dev", httpClient)
-	if err != nil {
-		t.Fatalf("client: %v", err)
-	}
+	clients := newTestAPIClients(t, server)
 	configurable, ok := ds.(datasource.DataSourceWithConfigure)
 	if !ok {
 		t.Fatal("data source does not implement Configure")

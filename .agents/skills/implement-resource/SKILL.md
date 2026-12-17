@@ -82,6 +82,14 @@ Every resource must implement these in `<name>.go`:
 
 Add to `provider_registry.go` in the `Resources()` method.
 
+Add the matching entry to `resourceLifecycleCases` in
+`resource_lifecycle_contract_internal_test.go`. Use the resource name without
+`doit_` and supply enough prior state to exercise both Read and Delete.
+Document any exceptional API semantics in the entry. The
+[Resource Lifecycle Contract Test](../testing/SKILL.md#resource-lifecycle-contract-test)
+checks registration and covers the common success and failure statuses.
+Keep specialized cases such as stale ETag retries in the resource's own unit tests.
+
 ## Step 6: Add Tests and Examples
 
 - Test file: `internal/provider/<name>_resource_test.go`; its import test needs the `GenerateConfig` step (see [testing](../testing/SKILL.md#generated-import-configuration))

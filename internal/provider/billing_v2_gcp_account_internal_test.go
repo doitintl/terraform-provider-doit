@@ -391,25 +391,6 @@ func TestBillingV2GcpAccountRead_WarnsWhileFailed(t *testing.T) {
 	}
 }
 
-func TestBillingV2GcpAccountRead_NotFoundRemovesTheResource(t *testing.T) {
-	server, _ := newOnboardingTestServer(t, map[string][]func(http.ResponseWriter){
-		http.MethodGet: {problemResponse(http.StatusNotFound, "not_found", false)},
-	})
-	r := &billingV2GcpAccountResource{client: newTestV2Client(t, server)}
-	s := billingTestSchema(t)
-	state := tfsdk.State{Schema: s, Raw: onboardingTestRaw(t, s, billingTestStoredValues())}
-
-	resp := &resource.ReadResponse{State: state}
-	r.Read(t.Context(), resource.ReadRequest{State: state}, resp)
-
-	if len(resp.Diagnostics) != 0 {
-		t.Fatalf("diagnostics: %v", resp.Diagnostics)
-	}
-	if !resp.State.Raw.IsNull() {
-		t.Error("resource not removed from state")
-	}
-}
-
 // Update runs only for a change of timeouts: it refreshes the computed
 // attributes with a GET and writes nothing.
 func TestBillingV2GcpAccountUpdate(t *testing.T) {
@@ -423,7 +404,7 @@ func TestBillingV2GcpAccountUpdate(t *testing.T) {
 	plan := tfsdk.Plan{Schema: s, Raw: onboardingTestRaw(t, s, planned)}
 
 	t.Run("refreshes from a GET", func(t *testing.T) {
-		rec := &testCCV2Server{}
+		rec := &testRequestRecorder{}
 		server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			rec.record(r)
 			writeCCV2Response(w, http.StatusOK, "application/json", strings.Replace(testBillingAccountJSON, "pending", "active", 1))

@@ -269,34 +269,6 @@ func TestServiceAccountUpdatePermissions(t *testing.T) {
 	}
 }
 
-func TestServiceAccount_PopulateState_NotFound(t *testing.T) {
-	ctx := t.Context()
-
-	srv := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/iam/v1/service-accounts/missing-id" {
-			w.WriteHeader(http.StatusNotFound)
-			_, _ = w.Write([]byte(`{"message": "Not Found"}`))
-			return
-		}
-		w.WriteHeader(http.StatusInternalServerError)
-	}))
-
-	client := newTestAPIClient(t, srv)
-
-	res := &serviceAccountResource{client: client}
-	state := serviceAccountResourceModel{
-		Id: types.StringValue("missing-id"),
-	}
-
-	diags := res.populateState(ctx, &state)
-	if diags.HasError() {
-		t.Fatalf("populateState should not return error on 404, got: %v", diags)
-	}
-	if !state.Id.IsNull() {
-		t.Errorf("expected state.Id to be set to null on 404, got '%s'", state.Id.ValueString())
-	}
-}
-
 // TestServiceAccountResourceDelete covers the ETag handling of Delete. Every
 // case runs through the plain test client and through DCIRetryClient, which
 // production uses: a status the retry client turns into an error never reaches
@@ -325,7 +297,6 @@ func TestServiceAccountResourceDelete(t *testing.T) {
 		{name: "stale etag retried once", stateEtag: "old", currentEtag: "e2", getStatus: 200, deleteFinal: 204, wantDeletes: 2, wantGets: 1},
 		{name: "no etag in state fetched first", currentEtag: "e3", getStatus: 200, deleteFinal: 204, wantDeletes: 1, wantGets: 1},
 		{name: "no etag in state and already gone", currentEtag: "e3", getStatus: 404, deleteFinal: 204, wantGets: 1},
-		{name: "already gone", stateEtag: "e1", currentEtag: "e1", getStatus: 200, deleteFinal: 404, wantDeletes: 1},
 		{name: "gone before retry", stateEtag: "old", currentEtag: "e2", getStatus: 404, deleteFinal: 204, wantDeletes: 1, wantGets: 1},
 		{name: "refetch after 412 fails", stateEtag: "old", currentEtag: "e2", getStatus: 500, deleteFinal: 204, wantDeletes: 1, wantGets: 1, expectError: true},
 		{name: "server error", stateEtag: "e1", currentEtag: "e1", getStatus: 200, deleteFinal: 500, wantDeletes: 1, expectError: true},

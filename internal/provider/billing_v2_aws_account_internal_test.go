@@ -650,7 +650,7 @@ func TestBillingV2AwsAccountModifyPlan(t *testing.T) {
 
 func TestBillingV2AwsAccountCreate(t *testing.T) {
 	ctx := t.Context()
-	rec := &testCCV2Server{}
+	rec := &testRequestRecorder{}
 	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rec.record(r)
 		writeCCV2Response(w, http.StatusCreated, "application/json", testBillingAwsActiveJSON(`"b1.a"`, true))
@@ -699,7 +699,7 @@ func TestBillingV2AwsAccountCreate_ActivationFailedSavesNoState(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx := t.Context()
-			rec := &testCCV2Server{}
+			rec := &testRequestRecorder{}
 			server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				rec.record(r)
 				if len(rec.all()) == 1 {
@@ -811,7 +811,7 @@ func TestBillingV2AwsAccount_RetriesBusy(t *testing.T) {
 		t.Run(op, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				ctx := t.Context()
-				rec := &testCCV2Server{}
+				rec := &testRequestRecorder{}
 				server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					req := rec.record(r)
 					if req.method == http.MethodGet {
@@ -892,8 +892,6 @@ func TestBillingV2AwsAccountDelete(t *testing.T) {
 		wantDetail  []string
 	}{
 		{"deletes with the current ETag", []string{`"b1.now"`}, []answer{done}, []string{`"b1.now"`}, nil, nil},
-		{"already gone before the delete", []string{""}, nil, nil, nil, nil},
-		{"gone at the delete", []string{`"b1.now"`}, []answer{notFound}, []string{`"b1.now"`}, nil, nil},
 		{"stale ETag is retried once with the current one", []string{`"b1.now"`, `"b1.newer"`}, []answer{stale, done},
 			[]string{`"b1.now"`, `"b1.newer"`}, nil, nil},
 		{"stale ETag, then gone at the re-read", []string{`"b1.now"`, ""}, []answer{stale}, []string{`"b1.now"`}, nil, nil},
@@ -905,7 +903,7 @@ func TestBillingV2AwsAccountDelete(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx := t.Context()
-			rec := &testCCV2Server{}
+			rec := &testRequestRecorder{}
 			gets, deletes := 0, 0
 			server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				req := rec.record(r)
@@ -963,51 +961,33 @@ func TestBillingV2AwsAccountDelete(t *testing.T) {
 	}
 }
 
-func TestBillingV2AwsAccountRead(t *testing.T) {
+func TestBillingV2AwsAccountRead_Import(t *testing.T) {
 	ctx := t.Context()
 
-	t.Run("404 removes the resource", func(t *testing.T) {
-		server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			writeCCV2Response(w, http.StatusNotFound, "application/problem+json", `{"title":"not found","status":404,"code":"not_found"}`)
-		}))
-		r := newTestBillingAwsResource(t, server)
-		stored := testBillingAwsState(t, testBillingAwsMapped(t, testBillingAwsActiveJSON(`"b1.a"`, true)))
-		resp := &resource.ReadResponse{State: stored}
-		r.Read(ctx, resource.ReadRequest{State: stored}, resp)
-		if resp.Diagnostics.HasError() {
-			t.Fatalf("diagnostics: %v", resp.Diagnostics)
-		}
-		if !resp.State.Raw.IsNull() {
-			t.Error("resource not removed from state")
-		}
-	})
-
-	t.Run("import reads the account by its id", func(t *testing.T) {
-		rec := &testCCV2Server{}
-		server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			rec.record(r)
-			writeCCV2Response(w, http.StatusOK, "application/json", testBillingAwsActiveJSON(`"b1.a"`, false))
-		}))
-		r := newTestBillingAwsResource(t, server)
-		imported := testBillingAwsModel(ctx)
-		imported.Id = types.StringValue(testBillingAwsAccountID)
-		resp := &resource.ReadResponse{State: testBillingAwsState(t, imported)}
-		r.Read(ctx, resource.ReadRequest{State: testBillingAwsState(t, imported)}, resp)
-		if resp.Diagnostics.HasError() {
-			t.Fatalf("diagnostics: %v", resp.Diagnostics)
-		}
-		if requests := rec.all(); len(requests) != 1 || requests[0].path != "/onboarding/v2/billing/aws/accounts/"+testBillingAwsAccountID {
-			t.Errorf("requests = %+v", requests)
-		}
-		var state billingV2AwsAccountResourceModel
-		resp.Diagnostics.Append(resp.State.Get(ctx, &state)...)
-		if got, want := testBillingAwsStateJSON(t, state), testBillingAwsStateJSON(t, testBillingAwsMapped(t, testBillingAwsActiveJSON(`"b1.a"`, false))); got != want {
-			t.Errorf("state =\n%s\nwant\n%s", got, want)
-		}
-		if !state.Activation.IsNull() {
-			t.Errorf("activation = %v, want null after an import", state.Activation)
-		}
-	})
+	rec := &testRequestRecorder{}
+	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rec.record(r)
+		writeCCV2Response(w, http.StatusOK, "application/json", testBillingAwsActiveJSON(`"b1.a"`, false))
+	}))
+	r := newTestBillingAwsResource(t, server)
+	imported := testBillingAwsModel(ctx)
+	imported.Id = types.StringValue(testBillingAwsAccountID)
+	resp := &resource.ReadResponse{State: testBillingAwsState(t, imported)}
+	r.Read(ctx, resource.ReadRequest{State: testBillingAwsState(t, imported)}, resp)
+	if resp.Diagnostics.HasError() {
+		t.Fatalf("diagnostics: %v", resp.Diagnostics)
+	}
+	if requests := rec.all(); len(requests) != 1 || requests[0].path != "/onboarding/v2/billing/aws/accounts/"+testBillingAwsAccountID {
+		t.Errorf("requests = %+v", requests)
+	}
+	var state billingV2AwsAccountResourceModel
+	resp.Diagnostics.Append(resp.State.Get(ctx, &state)...)
+	if got, want := testBillingAwsStateJSON(t, state), testBillingAwsStateJSON(t, testBillingAwsMapped(t, testBillingAwsActiveJSON(`"b1.a"`, false))); got != want {
+		t.Errorf("state =\n%s\nwant\n%s", got, want)
+	}
+	if !state.Activation.IsNull() {
+		t.Errorf("activation = %v, want null after an import", state.Activation)
+	}
 }
 
 // Update runs only for a change of timeouts: it refreshes the computed
@@ -1021,7 +1001,7 @@ func TestBillingV2AwsAccountUpdate(t *testing.T) {
 	planned.ExportVersion = types.StringUnknown()
 
 	t.Run("refreshes from a GET", func(t *testing.T) {
-		rec := &testCCV2Server{}
+		rec := &testRequestRecorder{}
 		server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			rec.record(r)
 			writeCCV2Response(w, http.StatusOK, "application/json", testBillingAwsActiveJSON(`"b1.newer"`, false))
