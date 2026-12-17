@@ -6,9 +6,19 @@
 
 - **data-source/doit_allocation**: Allocation rule components of the legacy type `attribution` are now returned as `allocation_rule`, in `rule.components[*].type` and `rules[*].components[*].type`, as the report, budget and alert data sources already do. The output no longer depends on which spelling the API returns, which changes during the migration to the new names, and a value read from the data source can be used in a `doit_allocation` configuration, which rejects `attribution`. Configurations that compare these attributes with `"attribution"` must compare with `"allocation_rule"`. A group rule's `name` and `description` now fall back to those of the rule's single allocation when the group response leaves them out ([#629](https://github.com/doitintl/terraform-provider-doit/issues/629))
 
+### ENHANCEMENTS
+
+- **data-source/doit_cloud_diagrams_schemes**: Each `type` element is validated at plan time against `application`, `infrastructure`, `network` and `template`; the API rejects any other value with `400` ([#641](https://github.com/doitintl/terraform-provider-doit/pull/641))
+- **data-source/doit_service_quotas**: `min_utilization_percent` must be between 0 and 100 at plan time; the API rejects other values with `400` ([#641](https://github.com/doitintl/terraform-provider-doit/pull/641))
+- **resource/doit_customer_notification, resource/doit_customer_subscription**: An empty string in `emails`, `slack_channels` or `teams_channels` is rejected at plan time instead of by the API with `422` ([#641](https://github.com/doitintl/terraform-provider-doit/pull/641))
+
 ### BUG FIXES
 
 - **resource/doit_allocation**: Import, and a refresh that finds a component added outside Terraform, now store `allocation_rule` for a component the API returns as `attribution`. Before, the stored value, and the configuration generated on import, failed the resource's validation of `type` ([#629](https://github.com/doitintl/terraform-provider-doit/issues/629))
+
+### INTERNAL
+
+- Upgraded the DoiT forks of `terraform-plugin-codegen-openapi` and `terraform-plugin-codegen-framework`, which now generate element validators for constrained array items, float64 bounds and `Possible values` for list enums. Removed the hand-written validators they replace in `doit_custom_theme`, `doit_customer_notification`, `doit_user_notification` and `doit_customer_subscription` ([#641](https://github.com/doitintl/terraform-provider-doit/pull/641))
 
 ## v1.14.0 (2026-12-15)
 
