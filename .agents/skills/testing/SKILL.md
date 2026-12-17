@@ -376,8 +376,8 @@ Terraform type name without `doit_` as the key.
 
 `TestDataSourceContractCoverage` compares both tables with `DataSources()`.
 It requires a nonempty name after the `doit_` prefix and rejects missing,
-stale and overlapping cases, duplicate registrations and pagination
-constructors that disagree with their keys.
+stale and overlapping cases and duplicate registrations. Both suites use
+the registered constructor for every read.
 `TestListDataSourcePaginationCoverage` verifies the schema-based split.
 
 `TestDataSourceContract` calls the registered constructor for each read and
@@ -415,13 +415,13 @@ Run both suites locally with
 
 ### Shared pagination tests
 
-`list_data_source_pagination_internal_test.go` tests every paged list data source from one table, `listDataSourceCases`. A new data source with `max_results` and `page_token` gets an entry there (`TestListDataSourcePaginationCoverage` fails without one). The entry holds the constructor, the list path, the JSON key and the attribute of the items, a minimal item, the required inputs and the [row-count kind](../implement-datasource/SKILL.md#row-count). The rows:
+`list_data_source_pagination_internal_test.go` tests every paged list data source from one table, `listDataSourceCases`. A new data source with `max_results` and `page_token` gets an entry there (`TestListDataSourcePaginationCoverage` fails without one). The entry holds the list path, the JSON key and the attribute of the items, a minimal item, the required inputs and the [row-count kind](../implement-datasource/SKILL.md#row-count). The rows:
 
-- **Unknown guard**: `max_results` omitted, known and unknown, × `page_token` omitted and known, with `timeouts` unknown. No request is made; every computed-only attribute and `page_token` are unknown; every input is as configured.
+- **Unknown inputs** use the shared contract to vary each input independently, including filters, `max_results`, `page_token` and `timeouts.read`. A separate matrix combines unknown `timeouts` with omitted, known and unknown `max_results` and omitted or known `page_token`. Deferred reads make no requests. Every computed-only attribute and `page_token` must be unknown and all other inputs must stay as configured.
 - **Auto mode**: pages of 2, 1 and 1 items with `rowCount` omitted, null, and present. The present value differs from the number of items served (10 against 4), so a test can tell an API total from a fetched count. It also grows by one on every later response, so a data source that takes the count from a later page fails. Rows that expect no next page require `page_token` to be null, not `""`, because a chained read guarded by `page_token != null` would treat `""` as a token. One row starts from a configured `page_token`, and one row serves empty, empty, then non-empty pages.
 - **Single page**: the next token and the row count; the last page returns no token; and a page without `rowCount`.
 
-The shared rows check pagination only. Mapping, filters and anything specific to one data source stay in its own `_internal_test.go`.
+Keep endpoint-specific mapping and filter behavior in the data source’s own `_internal_test.go`.
 
 ### Acceptance tests
 

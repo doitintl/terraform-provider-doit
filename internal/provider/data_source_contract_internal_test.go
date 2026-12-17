@@ -175,12 +175,9 @@ func TestDataSourceContractCoverage(t *testing.T) {
 			t.Errorf("dataSourceContractCases contains unregistered data source %q", name)
 		}
 	}
-	for name, c := range listDataSourceCases {
+	for name := range listDataSourceCases {
 		if _, ok := registered[name]; !ok {
 			t.Errorf("listDataSourceCases contains unregistered data source %q", name)
-		}
-		if got := dataSourceNameForTest(t, c.newDataSource()); got != name {
-			t.Errorf("listDataSourceCases[%q] constructs doit_%s", name, got)
 		}
 	}
 }
