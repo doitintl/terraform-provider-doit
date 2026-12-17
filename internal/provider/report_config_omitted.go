@@ -8,7 +8,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
-	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_report"
 )
@@ -81,29 +80,6 @@ func planStoredReportConfigWhenOmitted(ctx context.Context, req resource.ModifyP
 	if unchanged {
 		resp.Plan.Raw = req.State.Raw.Copy()
 	}
-}
-
-// planUnchangedExceptUnconfiguredUnknowns reports whether every top-level attribute
-// of plan equals the state, apart from unknowns on attributes the configuration
-// omits. Those are the computed attributes the framework marked unknown because the
-// plan differed from the state, which the stored config now explains away. An
-// unknown the configuration sets (a reference not yet known) is a change.
-func planUnchangedExceptUnconfiguredUnknowns(config, plan, state tftypes.Value) (bool, error) {
-	var configured, planned, stored map[string]tftypes.Value
-	if err := asAll(config, &configured, plan, &planned, state, &stored); err != nil {
-		return false, err
-	}
-	for name, p := range planned {
-		s, c := stored[name], configured[name]
-		if p.Equal(s) {
-			continue
-		}
-		if !p.IsKnown() && c.IsNull() {
-			continue
-		}
-		return false, nil
-	}
-	return true, nil
 }
 
 // reportConfigOmitted reports whether the configuration declares the report without

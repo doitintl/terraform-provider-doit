@@ -114,6 +114,14 @@ func buildCustomMetricDecimals(ctx context.Context, decimals *models.CustomMetri
 }
 
 // buildCustomMetricVariables maps the variables list, in letter order.
+//
+// Read-back shapes, probed on the CI tenant (2026-12-17): the API returns
+// combineAs and dataWindow for every variable. A rolling window comes back as
+// dataWindow "rollingWindow" with windowLength 7 and windowUnit "day", whether
+// it was sent as dataWindow, as the pair, or as both, so one spelling needs no
+// preservation. daysOfWeek keeps the order it was sent in and is absent for no
+// filter and for a selection of all seven days. countDimension is echoed as
+// sent, key case included.
 func buildCustomMetricVariables(ctx context.Context, variables []models.CustomMetricVariable) (types.List, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
@@ -132,12 +140,30 @@ func buildCustomMetricVariables(ctx context.Context, variables []models.CustomMe
 			return types.ListNull(elemType), diags
 		}
 
+		countDimension, d := buildCustomMetricCountDimension(ctx, v.CountDimension)
+		diags.Append(d...)
+		if d.HasError() {
+			return types.ListNull(elemType), diags
+		}
+
+		daysOfWeek, d := mapStringList(ctx, customMetricDayNames(v.DaysOfWeek))
+		diags.Append(d...)
+		if d.HasError() {
+			return types.ListNull(elemType), diags
+		}
+
 		variable, d := resource_custom_metric.NewVariablesValue(
 			resource_custom_metric.VariablesValue{}.AttributeTypes(ctx),
 			map[string]attr.Value{
-				"allocation_id": types.StringValue(v.AllocationId),
-				"letter":        types.StringPointerValue(v.Letter),
-				"metric":        metric,
+				"allocation_id":   types.StringValue(v.AllocationId),
+				"combine_as":      customMetricCombineAs(v.CombineAs),
+				"count_dimension": countDimension,
+				"data_window":     customMetricDataWindow(v.DataWindow),
+				"days_of_week":    daysOfWeek,
+				"letter":          types.StringPointerValue(v.Letter),
+				"metric":          metric,
+				"window_length":   intPointerToInt64(v.WindowLength),
+				"window_unit":     customMetricWindowUnit(v.WindowUnit),
 			},
 		)
 		diags.Append(d...)
@@ -150,6 +176,62 @@ func buildCustomMetricVariables(ctx context.Context, variables []models.CustomMe
 	list, d := types.ListValueFrom(ctx, elemType, values)
 	diags.Append(d...)
 	return list, diags
+}
+
+// customMetricCombineAs maps combineAs. The API always returns it (probed on
+// the CI tenant); the fallback is the schema default so a missing value cannot
+// drift against it.
+func customMetricCombineAs(v *models.CustomMetricVariableCombineAs) types.String {
+	if v == nil {
+		return types.StringValue(string(models.CustomMetricVariableCombineAsSum))
+	}
+	return types.StringValue(string(*v))
+}
+
+// customMetricDataWindow maps dataWindow. The API always returns it; the
+// fallback is the schema default.
+func customMetricDataWindow(v *models.CustomMetricVariableDataWindow) types.String {
+	if v == nil {
+		return types.StringValue(string(models.CustomMetricVariableDataWindowReportInterval))
+	}
+	return types.StringValue(string(*v))
+}
+
+// customMetricWindowUnit maps windowUnit: null when the API leaves it out.
+func customMetricWindowUnit(v *models.CustomMetricVariableWindowUnit) types.String {
+	if v == nil {
+		return types.StringNull()
+	}
+	return types.StringValue(string(*v))
+}
+
+// customMetricDayNames converts the day names to strings. The API echoes them
+// in the order they were sent, so the order is kept. It omits the array for a
+// variable without a day filter, and for a selection of all seven days.
+func customMetricDayNames(days *[]models.CustomMetricVariableDayName) *[]string {
+	if days == nil {
+		return nil
+	}
+	names := make([]string, 0, len(*days))
+	for _, day := range *days {
+		names = append(names, string(day))
+	}
+	return &names
+}
+
+// buildCustomMetricCountDimension maps countDimension, echoed as sent (the
+// key keeps its case): null when the API leaves it out.
+func buildCustomMetricCountDimension(ctx context.Context, dimension *models.CustomMetricVariableCountDimension) (resource_custom_metric.CountDimensionValue, diag.Diagnostics) {
+	if dimension == nil {
+		return resource_custom_metric.NewCountDimensionValueNull(), nil
+	}
+	return resource_custom_metric.NewCountDimensionValue(
+		resource_custom_metric.CountDimensionValue{}.AttributeTypes(ctx),
+		map[string]attr.Value{
+			"type": types.StringValue(string(dimension.Type)),
+			"key":  types.StringValue(dimension.Key),
+		},
+	)
 }
 
 // overlayCustomMetricComputedFields uses the two-phase overlay pattern to reconcile
@@ -204,8 +286,27 @@ func overlayCustomMetricComputedFields(ctx context.Context, apiResp *models.Cust
 
 // overlayCustomMetricVariable copies the API-assigned letter into a planned
 // variable. The plan modifier already plans it from the position, so both agree.
+//
+// window_length and window_unit are Optional+Computed: the API fills in 7 and
+// day for every rolling window, and they are only unknown when the window
+// depends on a value that is unknown at plan time. days_of_week and
+// count_dimension plan null or [] when omitted, so only an unknown configured
+// reference reaches the overlay. combine_as and data_window have schema
+// defaults and are always known.
 func overlayCustomMetricVariable(_ context.Context, resolved, plan *resource_custom_metric.VariablesValue) diag.Diagnostics {
 	plan.Letter = resolved.Letter
+	if plan.WindowLength.IsUnknown() {
+		plan.WindowLength = resolved.WindowLength
+	}
+	if plan.WindowUnit.IsUnknown() {
+		plan.WindowUnit = resolved.WindowUnit
+	}
+	if plan.DaysOfWeek.IsUnknown() {
+		plan.DaysOfWeek = resolved.DaysOfWeek
+	}
+	if plan.CountDimension.IsUnknown() {
+		plan.CountDimension = resolved.CountDimension
+	}
 	return nil
 }
 
@@ -283,6 +384,10 @@ func toCustomMetricDecimals(decimals resource_custom_metric.DecimalsValue) model
 
 // toCustomMetricVariableInputs converts the variables list to the API model.
 // The letters are not sent: the API assigns them from the order.
+//
+// An update replaces the variable in full, and a field that is left out resets
+// to its default, so every field is sent from the plan: what the plan holds as
+// null or empty is what the request leaves out.
 func toCustomMetricVariableInputs(ctx context.Context, list types.List) ([]models.CustomMetricVariableInput, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
@@ -294,13 +399,43 @@ func toCustomMetricVariableInputs(ctx context.Context, list types.List) ([]model
 
 	inputs := make([]models.CustomMetricVariableInput, 0, len(variables))
 	for _, v := range variables {
-		inputs = append(inputs, models.CustomMetricVariableInput{
+		input := models.CustomMetricVariableInput{
 			AllocationId: v.AllocationId.ValueString(),
 			Metric: models.CustomMetricVariableMetric{
 				Type:  models.CustomMetricVariableMetricType(v.Metric.MetricType.ValueString()),
 				Value: v.Metric.Value.ValueString(),
 			},
-		})
+			CombineAs:  new(models.CustomMetricVariableCombineAs(v.CombineAs.ValueString())),
+			DataWindow: new(models.CustomMetricVariableDataWindow(v.DataWindow.ValueString())),
+		}
+
+		// The pair is planned from data_window (7 and day for a rolling window,
+		// null otherwise). An unknown one is left out: the API derives it.
+		input.WindowLength = int64ToIntPointer(v.WindowLength)
+		if !v.WindowUnit.IsNull() && !v.WindowUnit.IsUnknown() {
+			input.WindowUnit = new(models.CustomMetricVariableWindowUnit(v.WindowUnit.ValueString()))
+		}
+
+		// An empty selection is rejected (invalid_day_set): "no day filter" is
+		// the field left out.
+		days, d := stringListPointer(ctx, v.DaysOfWeek)
+		diags.Append(d...)
+		if days != nil && len(*days) > 0 {
+			names := make([]models.CustomMetricVariableDayName, 0, len(*days))
+			for _, day := range *days {
+				names = append(names, models.CustomMetricVariableDayName(day))
+			}
+			input.DaysOfWeek = &names
+		}
+
+		if !v.CountDimension.IsNull() && !v.CountDimension.IsUnknown() {
+			input.CountDimension = &models.CustomMetricVariableCountDimension{
+				Type: models.CustomMetricVariableCountDimensionType(v.CountDimension.CountDimensionType.ValueString()),
+				Key:  v.CountDimension.Key.ValueString(),
+			}
+		}
+
+		inputs = append(inputs, input)
 	}
 
 	return inputs, diags

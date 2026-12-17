@@ -1877,6 +1877,16 @@ paths:
           - `extended_metric_not_found`: an `extended` metric key that
             `GET /analytics/v1/extended-metrics` does not list with data
             source `billing` or `billing-datahub`.
+          - `invalid_count_dimension`: a `countDimension` on a variable
+            whose `combineAs` is not `countDistinct` or
+            `countAverageDaily`, or a dimension that does not resolve to
+            a countable column.
+          - `invalid_day_set`: an empty or repeated `daysOfWeek` selection.
+          - `day_filter_conflict`: `daysOfWeek` on a variable without a
+            rolling window; reported on `variables[i].dataWindow`.
+          - `unsupported_window_length`: a `windowLength` other than `7`.
+          - `conflicting_data_window`: `windowLength`/`windowUnit` sent
+            together with `dataWindow: reportInterval`.
         - `400 idempotency_key_required`: no `Idempotency-Key` header.
         - `400 tenant_id_required`: a caller with access to more than one
           customer sent no `X-Tenant-Id`.
@@ -1929,6 +1939,17 @@ paths:
                   formula: A/B
                   unitType: currency
                   decimals: {min: 2, max: 2}
+              countDimension:
+                summary: Count distinct projects instead of counted records
+                value:
+                  name: Projects with cost
+                  variables:
+                    - metric: {type: basic, value: cost}
+                      allocationId: aL1oC9tR2iDe5Kq7Zw3x
+                      combineAs: countDistinct
+                      countDimension: {type: fixed, key: project_id}
+                  formula: A
+                  unitType: number
       responses:
         "201":
           description: The metric was created.
@@ -2114,8 +2135,8 @@ paths:
           send `formula` too when the number or order of variables changes.
         - `decimals` sets both bounds: send `min` and `max` together.
           `decimals: null` removes the display precision.
-        - Every other field rejects `null`. Send `description: ""` to clear
-          the description.
+        - Every other field rejects `null` with `issue: invalid_type`. Send
+          `description: ""` to clear the description.
 
         With `dryRun=true`, the response is the metric as it would be after
         the update, and nothing is written.
@@ -13984,7 +14005,7 @@ components:
       additionalProperties: false
       minProperties: 1
       description: >-
-        Request body to update a metric (JSON Merge Patch). Send at least one field. Only `decimals` accepts `null`.
+        Request body to update a metric (JSON Merge Patch). Send at least one field. Only `decimals` accepts `null`. The `variables` array is replaced in full: each variable sent must be the complete desired state, and a variable sent without `combineAs`, `countDimension`, `dataWindow`, `windowLength`, `windowUnit` or `daysOfWeek` resets those fields to their defaults (`sum`, no count dimension, report interval, no day filter).
       properties:
         name:
           $ref: "#/components/schemas/CustomMetricName"
@@ -14028,6 +14049,88 @@ components:
           type: string
           description: Identifier of the single allocation the variable measures.
           example: aL1oC9tR2iDe5Kq7Zw3x
+        combineAs:
+          $ref: "#/components/schemas/CustomMetricVariableCombineAs"
+        countDimension:
+          $ref: "#/components/schemas/CustomMetricVariableCountDimension"
+        dataWindow:
+          $ref: "#/components/schemas/CustomMetricVariableDataWindow"
+        windowLength:
+          $ref: "#/components/schemas/CustomMetricVariableWindowLength"
+        windowUnit:
+          $ref: "#/components/schemas/CustomMetricVariableWindowUnit"
+        daysOfWeek:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomMetricVariableDayName"
+          description: >-
+            Days of the week the variable counts over, when its rolling window is day-filtered. Present only on a partial-week selection: a selection covering all seven days is stored as a plain rolling window and read back without `daysOfWeek`. Sent days must be unique day names: a value that is not a day name fails the `CustomMetricVariableDayName` enum with `issue: value_not_in_enum`, and repeated days return `issue: invalid_day_set`.
+          example: [saturday, sunday]
+    CustomMetricVariableCombineAs:
+      type: string
+      enum:
+        - sum
+        - average
+        - countDistinct
+        - countAverageDaily
+      default: sum
+      description: >-
+        How the variable's values combine into one number per report row. `sum` adds them, `average` takes their mean, `countDistinct` counts distinct values and `countAverageDaily` counts distinct values per day and averages over the window. Optional; omitting it keeps `sum`. Any other value returns `issue: value_not_in_enum`.
+      example: average
+    CustomMetricVariableCountDimension:
+      type: object
+      additionalProperties: false
+      description: >-
+        The dimension a variable counts instead of the report's count field. Only valid on a `countDistinct` or `countAverageDaily` variable: sending it with any other `combineAs` returns `issue: invalid_count_dimension`. The dimension is a metadata dimension, the same `type` and `key` pair a report uses for its rows, columns and filters, with the key unencoded. A `type`/`key` pair that does not resolve to a countable column also returns `issue: invalid_count_dimension`.
+      required:
+        - type
+        - key
+      properties:
+        type:
+          type: string
+          enum:
+            - datetime
+            - fixed
+            - gke
+            - label
+            - tag
+            - project_label
+            - system_label
+            - identifier
+            - workload_label
+            - attribution_tier_1
+            - attribution_tier_2
+            - attribution_tier_3
+          description: >-
+            Kind of metadata dimension the variable counts. The list is closed: any kind not listed — including `gke_label` and `tokenomics_attribute`, whose columns cannot be counted — fails this enum with `issue: value_not_in_enum`.
+          example: fixed
+        key:
+          type: string
+          minLength: 1
+          description: >-
+            Key of the dimension, unencoded: `project_id` counts each project, `env` counts the label whose key is `env`. An empty key returns `issue: required`; a key the type does not know returns `issue: invalid_count_dimension`.
+          example: project_id
+    CustomMetricVariableDataWindow:
+      type: string
+      enum:
+        - reportInterval
+        - rollingWindow
+      default: reportInterval
+      description: >-
+        The window the variable measures. `reportInterval` measures each report row's own interval. `rollingWindow` measures the last seven days ending on each row's day — the same as sending `windowLength: 7` with `windowUnit: day`. Optional; omitting it keeps `reportInterval`. Any other value returns `issue: value_not_in_enum`.
+      example: rollingWindow
+    CustomMetricVariableDayName:
+      type: string
+      enum:
+        - monday
+        - tuesday
+        - wednesday
+        - thursday
+        - friday
+        - saturday
+        - sunday
+      description: One day of the week, in a variable's `daysOfWeek` selection.
+      example: monday
     CustomMetricVariableInput:
       type: object
       additionalProperties: false
@@ -14044,6 +14147,23 @@ components:
           description: >-
             Identifier of a single allocation (`allocationType: single` in `GET /analytics/v1/allocations`). A group allocation is rejected. A preset allocation needs the preset allocations entitlement.
           example: aL1oC9tR2iDe5Kq7Zw3x
+        combineAs:
+          $ref: "#/components/schemas/CustomMetricVariableCombineAs"
+        countDimension:
+          $ref: "#/components/schemas/CustomMetricVariableCountDimension"
+        dataWindow:
+          $ref: "#/components/schemas/CustomMetricVariableDataWindow"
+        windowLength:
+          $ref: "#/components/schemas/CustomMetricVariableWindowLength"
+        windowUnit:
+          $ref: "#/components/schemas/CustomMetricVariableWindowUnit"
+        daysOfWeek:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomMetricVariableDayName"
+          description: >-
+            Days of the week the variable counts over, when its rolling window is day-filtered. Optional; only valid with a rolling window — `dataWindow: rollingWindow` or the equivalent `windowLength`/`windowUnit` pair. Sending it without a rolling window returns `issue: day_filter_conflict`. Days must be unique day names: a value that is not a day name fails the `CustomMetricVariableDayName` enum with `issue: value_not_in_enum`, and repeated days return `issue: invalid_day_set`. A selection covering all seven days is stored as a plain rolling window and read back without `daysOfWeek`.
+          example: [saturday, sunday]
     CustomMetricVariableInputList:
       type: array
       description: >-
@@ -14080,6 +14200,19 @@ components:
           description: >-
             For `basic`: `cost`, `usage` or `savings` (any other value returns `issue: value_not_in_enum`). For `extended`: the `key` of an item that `GET /analytics/v1/extended-metrics?filter=dataSource:billing,billing-datahub` lists, the same key a report uses in `metric: {type: extended, value: <key>}`. Any other key returns `issue: extended_metric_not_found`.
           example: cost
+    CustomMetricVariableWindowLength:
+      type: integer
+      minimum: 1
+      description: >-
+        Length of the rolling window in `windowUnit` units. Only valid with `windowUnit: day`, and currently only `7` is supported — values below `1` return `issue: out_of_range`, and any other value than `7` returns `issue: unsupported_window_length`. Sending it together with `dataWindow: reportInterval` returns `issue: conflicting_data_window`. Omit `windowLength` and `windowUnit` entirely and `dataWindow` decides the window.
+      example: 7
+    CustomMetricVariableWindowUnit:
+      type: string
+      enum:
+        - day
+      description: >-
+        Unit of `windowLength`. Only `day` is supported — any other value returns `issue: value_not_in_enum`. Only valid together with `windowLength`.
+      example: day
     CustomTheme:
       required:
         - id

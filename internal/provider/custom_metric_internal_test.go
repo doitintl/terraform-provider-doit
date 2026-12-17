@@ -165,9 +165,15 @@ func newTestCustomMetricVariables(ctx context.Context, t *testing.T, letters []a
 		values = append(values, resource_custom_metric.NewVariablesValueMust(
 			resource_custom_metric.VariablesValue{}.AttributeTypes(ctx),
 			map[string]attr.Value{
-				"allocation_id": types.StringValue("alloc-" + string(rune('a'+i))),
-				"letter":        letters[i],
-				"metric":        metric,
+				"allocation_id":   types.StringValue("alloc-" + string(rune('a'+i))),
+				"combine_as":      types.StringValue("sum"),
+				"count_dimension": resource_custom_metric.NewCountDimensionValueNull(),
+				"data_window":     types.StringValue("reportInterval"),
+				"days_of_week":    types.ListValueMust(types.StringType, []attr.Value{}),
+				"letter":          letters[i],
+				"metric":          metric,
+				"window_length":   types.Int64Null(),
+				"window_unit":     types.StringNull(),
 			},
 		))
 	}
@@ -226,7 +232,9 @@ func TestCustomMetricRequests(t *testing.T) {
 			[]attr.Value{types.StringValue("A"), types.StringUnknown()}, "basic", "extended"),
 	}
 
-	const wantVariables = `[{"allocationId":"alloc-a","metric":{"type":"basic","value":"cost"}},{"allocationId":"alloc-b","metric":{"type":"extended","value":"cost"}}]`
+	// combineAs and dataWindow carry schema defaults and are always sent: an
+	// update replaces the variable in full, and a field left out resets.
+	const wantVariables = `[{"allocationId":"alloc-a","combineAs":"sum","dataWindow":"reportInterval","metric":{"type":"basic","value":"cost"}},{"allocationId":"alloc-b","combineAs":"sum","dataWindow":"reportInterval","metric":{"type":"extended","value":"cost"}}]`
 
 	createReq, d := plan.toCreateRequest(ctx)
 	if d.HasError() {

@@ -41,7 +41,7 @@ func (d *customMetricDataSource) Configure(_ context.Context, req datasource.Con
 func (d *customMetricDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	s := datasource_custom_metric.CustomMetricDataSourceSchema(ctx)
 
-	s.Description = "A custom metric: a formula over the metrics of up to five single allocations. `decimals` is null when the metric has no display precision, and the `letter` of each variable (`A` to `E`) follows its position. The ID of a preset metric is not found. Requires the calculated metrics entitlement."
+	s.Description = "A custom metric: a formula over the metrics of up to five single allocations. `decimals` is null when the metric has no display precision, and the `letter` of each variable (`A` to `E`) follows its position. A variable also reports how it combines its values (`combine_as`), the window it measures (`data_window`, with `window_length` `7` and `window_unit` `day` for a rolling window and null otherwise), the days of a rolling window it is limited to (`days_of_week`, empty without a day filter) and the dimension it counts (`count_dimension`, null unless it counts one). The ID of a preset metric is not found. Requires the calculated metrics entitlement."
 	s.MarkdownDescription = s.Description
 
 	s.Attributes["timeouts"] = timeouts.Attributes(ctx)

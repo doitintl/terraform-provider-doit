@@ -76,6 +76,39 @@ resource "doit_custom_metric" "aws_amortized_ratio" {
   formula = "A / B"
 }
 
+# A variable can count distinct values of a dimension instead of summing the
+# cost: the number of projects with Google Cloud cost.
+resource "doit_custom_metric" "gcp_projects" {
+  name = "Google Cloud projects with cost"
+  variables = [
+    {
+      metric          = { type = "basic", value = "cost" }
+      allocation_id   = doit_allocation.gcp.id
+      combine_as      = "countDistinct"
+      count_dimension = { type = "fixed", key = "project_id" }
+    },
+  ]
+  formula = "A"
+}
+
+# A variable can also measure a rolling seven-day window, limited to some days
+# of the week: the average Google Cloud cost on weekend days. window_length and
+# window_unit are filled in as 7 and day.
+resource "doit_custom_metric" "gcp_weekend_cost" {
+  name = "Google Cloud weekend cost"
+  variables = [
+    {
+      metric        = { type = "basic", value = "cost" }
+      allocation_id = doit_allocation.gcp.id
+      combine_as    = "average"
+      data_window   = "rollingWindow"
+      days_of_week  = ["saturday", "sunday"]
+    },
+  ]
+  formula   = "A"
+  unit_type = "currency"
+}
+
 # Reports use a custom metric by its ID.
 resource "doit_report" "gcp_share" {
   name = "Google Cloud share"
@@ -120,7 +153,7 @@ resource "doit_alert" "gcp_share" {
 
 - `formula` (String) Arithmetic over the variable letters: `A` for the first entry of `variables`, `B` for the second, up to `E`. Allowed are those letters, numbers such as `100` or `0.5`, the operators `+`, `-`, `*` and `/`, parentheses and spaces. The formula is stored exactly as written (`A / B` stays `A / B`). The API rejects a formula that does not parse, divides by a literal `0`, or uses a letter without a variable.
 - `name` (String) Name of the custom metric. It must contain a character other than a space and is stored exactly as written.
-- `variables` (Attributes List) The variables of the formula, 1 to 5. Their order sets their letters: the first is `A`, the second `B`, up to `E`. Reordering the list changes which variable a letter in `formula` refers to. (see [below for nested schema](#nestedatt--variables))
+- `variables` (Attributes List) The variables of the formula, 1 to 5. Their order sets their letters: the first is `A`, the second `B`, up to `E`. Reordering the list changes which variable a letter in `formula` refers to. Each variable is sent in full, so an omitted `combine_as`, `data_window`, `window_length`, `window_unit`, `days_of_week` or `count_dimension` resets it to its default. (see [below for nested schema](#nestedatt--variables))
 
 ### Optional
 
@@ -145,6 +178,15 @@ Required:
 - `allocation_id` (String) ID of the single allocation the variable measures, such as `doit_allocation.example.id`. A group allocation is rejected, and a preset allocation needs the preset allocations entitlement.
 - `metric` (Attributes) The metric the variable measures. A custom metric cannot be a variable of another custom metric. (see [below for nested schema](#nestedatt--variables--metric))
 
+Optional:
+
+- `combine_as` (String) How the variable's values combine into one number per report row. `sum` (the default) adds them, `average` takes their mean, `countDistinct` counts distinct values, and `countAverageDaily` counts distinct values per day and averages over the window.
+- `count_dimension` (Attributes) The dimension a `countDistinct` or `countAverageDaily` variable counts instead of the report's count field. It is the same `type` and `key` pair a report uses for its groups and filters, with the key unencoded. The API rejects a pair that is not a countable column. Omitting it counts the report's count field; any other `combine_as` rejects it. (see [below for nested schema](#nestedatt--variables--count_dimension))
+- `data_window` (String) The window the variable measures. `reportInterval` (the default) measures each report row's own interval. `rollingWindow` measures the last seven days ending on each row's day; it sets `window_length` to `7` and `window_unit` to `day`. Setting `window_length` or `window_unit` selects the rolling window when this is omitted, and `reportInterval` cannot be combined with them.
+- `days_of_week` (List of String) Days of the week a rolling window counts, as lowercase day names such as `saturday` and `sunday`, each at most once. Needs a rolling window (`data_window = "rollingWindow"`). Omit it to count every day: the API stores a selection of all seven days as a plain rolling window and reads it back without the days, so that selection is rejected. The order is kept as written.
+- `window_length` (Number) Length of the rolling window in `window_unit` units. The API currently supports `7` only. It is `7` for a rolling window and null for `reportInterval`, so there is no need to set it; setting it selects the rolling window.
+- `window_unit` (String) Unit of `window_length`. The API supports `day` only. It is `day` for a rolling window and null for `reportInterval`, so there is no need to set it; setting it selects the rolling window.
+
 Read-Only:
 
 - `letter` (String) Letter of the variable in the formula, from its position: `A` for the first, up to `E`.
@@ -157,6 +199,16 @@ Required:
 - `type` (String) `basic` for a cost, usage or savings metric. `extended` for an extended metric, such as a DataHub or GenAI metric.
 Possible values: `basic`, `extended`
 - `value` (String) For `basic`: `cost`, `usage` or `savings`. For `extended`: the key of an extended metric of the `billing` or `billing-datahub` data source, the same key a report uses with `type = "extended"`. The API rejects any other value.
+
+
+<a id="nestedatt--variables--count_dimension"></a>
+### Nested Schema for `variables.count_dimension`
+
+Required:
+
+- `key` (String) Key of the dimension, unencoded: `project_id` counts each project, `env` counts the label whose key is `env`. The API rejects a key that the type does not know.
+- `type` (String) Kind of metadata dimension the variable counts, such as `fixed`, `label` or `project_label`. The list is closed: `gke_label` and `tokenomics_attribute` cannot be counted.
+Possible values: `datetime`, `fixed`, `gke`, `label`, `tag`, `project_label`, `system_label`, `identifier`, `workload_label`, `attribution_tier_1`, `attribution_tier_2`, `attribution_tier_3`
 
 
 

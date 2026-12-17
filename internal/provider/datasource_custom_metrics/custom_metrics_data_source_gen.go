@@ -104,6 +104,44 @@ func CustomMetricsDataSourceSchema(ctx context.Context) schema.Schema {
 										Description:         "Identifier of the single allocation the variable measures.",
 										MarkdownDescription: "Identifier of the single allocation the variable measures.",
 									},
+									"combine_as": schema.StringAttribute{
+										Computed:            true,
+										Description:         "How the variable's values combine into one number per report row. `sum` adds them, `average` takes their mean, `countDistinct` counts distinct values and `countAverageDaily` counts distinct values per day and averages over the window. Optional; omitting it keeps `sum`. Any other value returns `issue: value_not_in_enum`.",
+										MarkdownDescription: "How the variable's values combine into one number per report row. `sum` adds them, `average` takes their mean, `countDistinct` counts distinct values and `countAverageDaily` counts distinct values per day and averages over the window. Optional; omitting it keeps `sum`. Any other value returns `issue: value_not_in_enum`.",
+									},
+									"count_dimension": schema.SingleNestedAttribute{
+										Attributes: map[string]schema.Attribute{
+											"key": schema.StringAttribute{
+												Computed:            true,
+												Description:         "Key of the dimension, unencoded: `project_id` counts each project, `env` counts the label whose key is `env`. An empty key returns `issue: required`; a key the type does not know returns `issue: invalid_count_dimension`.",
+												MarkdownDescription: "Key of the dimension, unencoded: `project_id` counts each project, `env` counts the label whose key is `env`. An empty key returns `issue: required`; a key the type does not know returns `issue: invalid_count_dimension`.",
+											},
+											"type": schema.StringAttribute{
+												Computed:            true,
+												Description:         "Kind of metadata dimension the variable counts. The list is closed: any kind not listed — including `gke_label` and `tokenomics_attribute`, whose columns cannot be counted — fails this enum with `issue: value_not_in_enum`.",
+												MarkdownDescription: "Kind of metadata dimension the variable counts. The list is closed: any kind not listed — including `gke_label` and `tokenomics_attribute`, whose columns cannot be counted — fails this enum with `issue: value_not_in_enum`.",
+											},
+										},
+										CustomType: CountDimensionType{
+											ObjectType: types.ObjectType{
+												AttrTypes: CountDimensionValue{}.AttributeTypes(ctx),
+											},
+										},
+										Computed:            true,
+										Description:         "The dimension a variable counts instead of the report's count field. Only valid on a `countDistinct` or `countAverageDaily` variable: sending it with any other `combineAs` returns `issue: invalid_count_dimension`. The dimension is a metadata dimension, the same `type` and `key` pair a report uses for its rows, columns and filters, with the key unencoded. A `type`/`key` pair that does not resolve to a countable column also returns `issue: invalid_count_dimension`.",
+										MarkdownDescription: "The dimension a variable counts instead of the report's count field. Only valid on a `countDistinct` or `countAverageDaily` variable: sending it with any other `combineAs` returns `issue: invalid_count_dimension`. The dimension is a metadata dimension, the same `type` and `key` pair a report uses for its rows, columns and filters, with the key unencoded. A `type`/`key` pair that does not resolve to a countable column also returns `issue: invalid_count_dimension`.",
+									},
+									"data_window": schema.StringAttribute{
+										Computed:            true,
+										Description:         "The window the variable measures. `reportInterval` measures each report row's own interval. `rollingWindow` measures the last seven days ending on each row's day — the same as sending `windowLength: 7` with `windowUnit: day`. Optional; omitting it keeps `reportInterval`. Any other value returns `issue: value_not_in_enum`.",
+										MarkdownDescription: "The window the variable measures. `reportInterval` measures each report row's own interval. `rollingWindow` measures the last seven days ending on each row's day — the same as sending `windowLength: 7` with `windowUnit: day`. Optional; omitting it keeps `reportInterval`. Any other value returns `issue: value_not_in_enum`.",
+									},
+									"days_of_week": schema.ListAttribute{
+										ElementType:         types.StringType,
+										Computed:            true,
+										Description:         "Days of the week the variable counts over, when its rolling window is day-filtered. Present only on a partial-week selection: a selection covering all seven days is stored as a plain rolling window and read back without `daysOfWeek`. Sent days must be unique day names: a value that is not a day name fails the `CustomMetricVariableDayName` enum with `issue: value_not_in_enum`, and repeated days return `issue: invalid_day_set`.",
+										MarkdownDescription: "Days of the week the variable counts over, when its rolling window is day-filtered. Present only on a partial-week selection: a selection covering all seven days is stored as a plain rolling window and read back without `daysOfWeek`. Sent days must be unique day names: a value that is not a day name fails the `CustomMetricVariableDayName` enum with `issue: value_not_in_enum`, and repeated days return `issue: invalid_day_set`.",
+									},
 									"letter": schema.StringAttribute{
 										Computed:            true,
 										Description:         "Letter of the variable in the formula, from its position: `A` for the first, up to `E`.",
@@ -130,6 +168,16 @@ func CustomMetricsDataSourceSchema(ctx context.Context) schema.Schema {
 										Computed:            true,
 										Description:         "The metric a variable measures, the same in requests and responses. Same shape as a report's `metric`, without `custom`: a custom metric cannot be a variable of another.",
 										MarkdownDescription: "The metric a variable measures, the same in requests and responses. Same shape as a report's `metric`, without `custom`: a custom metric cannot be a variable of another.",
+									},
+									"window_length": schema.Int64Attribute{
+										Computed:            true,
+										Description:         "Length of the rolling window in `windowUnit` units. Only valid with `windowUnit: day`, and currently only `7` is supported — values below `1` return `issue: out_of_range`, and any other value than `7` returns `issue: unsupported_window_length`. Sending it together with `dataWindow: reportInterval` returns `issue: conflicting_data_window`. Omit `windowLength` and `windowUnit` entirely and `dataWindow` decides the window.",
+										MarkdownDescription: "Length of the rolling window in `windowUnit` units. Only valid with `windowUnit: day`, and currently only `7` is supported — values below `1` return `issue: out_of_range`, and any other value than `7` returns `issue: unsupported_window_length`. Sending it together with `dataWindow: reportInterval` returns `issue: conflicting_data_window`. Omit `windowLength` and `windowUnit` entirely and `dataWindow` decides the window.",
+									},
+									"window_unit": schema.StringAttribute{
+										Computed:            true,
+										Description:         "Unit of `windowLength`. Only `day` is supported — any other value returns `issue: value_not_in_enum`. Only valid together with `windowLength`.",
+										MarkdownDescription: "Unit of `windowLength`. Only `day` is supported — any other value returns `issue: value_not_in_enum`. Only valid together with `windowLength`.",
 									},
 								},
 								CustomType: VariablesType{
@@ -1592,6 +1640,104 @@ func (t VariablesType) ValueFromObject(ctx context.Context, in basetypes.ObjectV
 			fmt.Sprintf(`allocation_id expected to be basetypes.StringValue, was: %T`, allocationIdAttribute))
 	}
 
+	combineAsAttribute, ok := attributes["combine_as"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`combine_as is missing from object`)
+
+		return nil, diags
+	}
+
+	combineAsVal, ok := combineAsAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`combine_as expected to be basetypes.StringValue, was: %T`, combineAsAttribute))
+	}
+
+	countDimensionAttribute, ok := attributes["count_dimension"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`count_dimension is missing from object`)
+
+		return nil, diags
+	}
+
+	countDimensionValuable, ok := countDimensionAttribute.(basetypes.ObjectValuable)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`count_dimension expected to be basetypes.ObjectValuable, was: %T`, countDimensionAttribute))
+
+		return nil, diags
+	}
+
+	countDimensionObjVal, countDimensionObjValDiags := countDimensionValuable.ToObjectValue(ctx)
+	diags.Append(countDimensionObjValDiags...)
+
+	countDimensionTypable, ok := t.AttrTypes["count_dimension"].(basetypes.ObjectTypable)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`count_dimension expected type to be basetypes.ObjectTypable, was: %T`, t.AttrTypes["count_dimension"]))
+
+		return nil, diags
+	}
+
+	countDimensionConverted, countDimensionConvertedDiags := countDimensionTypable.ValueFromObject(ctx, countDimensionObjVal)
+	diags.Append(countDimensionConvertedDiags...)
+
+	countDimensionVal, ok := countDimensionConverted.(CountDimensionValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`count_dimension expected to be CountDimensionValue, was: %T`, countDimensionConverted))
+	}
+
+	dataWindowAttribute, ok := attributes["data_window"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`data_window is missing from object`)
+
+		return nil, diags
+	}
+
+	dataWindowVal, ok := dataWindowAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`data_window expected to be basetypes.StringValue, was: %T`, dataWindowAttribute))
+	}
+
+	daysOfWeekAttribute, ok := attributes["days_of_week"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`days_of_week is missing from object`)
+
+		return nil, diags
+	}
+
+	daysOfWeekVal, ok := daysOfWeekAttribute.(basetypes.ListValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`days_of_week expected to be basetypes.ListValue, was: %T`, daysOfWeekAttribute))
+	}
+
 	letterAttribute, ok := attributes["letter"]
 
 	if !ok {
@@ -1654,15 +1800,57 @@ func (t VariablesType) ValueFromObject(ctx context.Context, in basetypes.ObjectV
 			fmt.Sprintf(`metric expected to be MetricValue, was: %T`, metricConverted))
 	}
 
+	windowLengthAttribute, ok := attributes["window_length"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`window_length is missing from object`)
+
+		return nil, diags
+	}
+
+	windowLengthVal, ok := windowLengthAttribute.(basetypes.Int64Value)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`window_length expected to be basetypes.Int64Value, was: %T`, windowLengthAttribute))
+	}
+
+	windowUnitAttribute, ok := attributes["window_unit"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`window_unit is missing from object`)
+
+		return nil, diags
+	}
+
+	windowUnitVal, ok := windowUnitAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`window_unit expected to be basetypes.StringValue, was: %T`, windowUnitAttribute))
+	}
+
 	if diags.HasError() {
 		return nil, diags
 	}
 
 	return VariablesValue{
-		AllocationId: allocationIdVal,
-		Letter:       letterVal,
-		Metric:       metricVal,
-		state:        attr.ValueStateKnown,
+		AllocationId:   allocationIdVal,
+		CombineAs:      combineAsVal,
+		CountDimension: countDimensionVal,
+		DataWindow:     dataWindowVal,
+		DaysOfWeek:     daysOfWeekVal,
+		Letter:         letterVal,
+		Metric:         metricVal,
+		WindowLength:   windowLengthVal,
+		WindowUnit:     windowUnitVal,
+		state:          attr.ValueStateKnown,
 	}, diags
 }
 
@@ -1747,6 +1935,78 @@ func NewVariablesValue(attributeTypes map[string]attr.Type, attributes map[strin
 			fmt.Sprintf(`allocation_id expected to be basetypes.StringValue, was: %T`, allocationIdAttribute))
 	}
 
+	combineAsAttribute, ok := attributes["combine_as"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`combine_as is missing from object`)
+
+		return NewVariablesValueUnknown(), diags
+	}
+
+	combineAsVal, ok := combineAsAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`combine_as expected to be basetypes.StringValue, was: %T`, combineAsAttribute))
+	}
+
+	countDimensionAttribute, ok := attributes["count_dimension"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`count_dimension is missing from object`)
+
+		return NewVariablesValueUnknown(), diags
+	}
+
+	countDimensionVal, ok := countDimensionAttribute.(CountDimensionValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`count_dimension expected to be CountDimensionValue, was: %T`, countDimensionAttribute))
+	}
+
+	dataWindowAttribute, ok := attributes["data_window"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`data_window is missing from object`)
+
+		return NewVariablesValueUnknown(), diags
+	}
+
+	dataWindowVal, ok := dataWindowAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`data_window expected to be basetypes.StringValue, was: %T`, dataWindowAttribute))
+	}
+
+	daysOfWeekAttribute, ok := attributes["days_of_week"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`days_of_week is missing from object`)
+
+		return NewVariablesValueUnknown(), diags
+	}
+
+	daysOfWeekVal, ok := daysOfWeekAttribute.(basetypes.ListValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`days_of_week expected to be basetypes.ListValue, was: %T`, daysOfWeekAttribute))
+	}
+
 	letterAttribute, ok := attributes["letter"]
 
 	if !ok {
@@ -1783,15 +2043,57 @@ func NewVariablesValue(attributeTypes map[string]attr.Type, attributes map[strin
 			fmt.Sprintf(`metric expected to be MetricValue, was: %T`, metricAttribute))
 	}
 
+	windowLengthAttribute, ok := attributes["window_length"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`window_length is missing from object`)
+
+		return NewVariablesValueUnknown(), diags
+	}
+
+	windowLengthVal, ok := windowLengthAttribute.(basetypes.Int64Value)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`window_length expected to be basetypes.Int64Value, was: %T`, windowLengthAttribute))
+	}
+
+	windowUnitAttribute, ok := attributes["window_unit"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`window_unit is missing from object`)
+
+		return NewVariablesValueUnknown(), diags
+	}
+
+	windowUnitVal, ok := windowUnitAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`window_unit expected to be basetypes.StringValue, was: %T`, windowUnitAttribute))
+	}
+
 	if diags.HasError() {
 		return NewVariablesValueUnknown(), diags
 	}
 
 	return VariablesValue{
-		AllocationId: allocationIdVal,
-		Letter:       letterVal,
-		Metric:       metricVal,
-		state:        attr.ValueStateKnown,
+		AllocationId:   allocationIdVal,
+		CombineAs:      combineAsVal,
+		CountDimension: countDimensionVal,
+		DataWindow:     dataWindowVal,
+		DaysOfWeek:     daysOfWeekVal,
+		Letter:         letterVal,
+		Metric:         metricVal,
+		WindowLength:   windowLengthVal,
+		WindowUnit:     windowUnitVal,
+		state:          attr.ValueStateKnown,
 	}, diags
 }
 
@@ -1863,31 +2165,49 @@ func (t VariablesType) ValueType(ctx context.Context) attr.Value {
 var _ basetypes.ObjectValuable = VariablesValue{}
 
 type VariablesValue struct {
-	AllocationId basetypes.StringValue `tfsdk:"allocation_id"`
-	Letter       basetypes.StringValue `tfsdk:"letter"`
-	Metric       MetricValue           `tfsdk:"metric"`
-	state        attr.ValueState
+	AllocationId   basetypes.StringValue `tfsdk:"allocation_id"`
+	CombineAs      basetypes.StringValue `tfsdk:"combine_as"`
+	CountDimension CountDimensionValue   `tfsdk:"count_dimension"`
+	DataWindow     basetypes.StringValue `tfsdk:"data_window"`
+	DaysOfWeek     basetypes.ListValue   `tfsdk:"days_of_week"`
+	Letter         basetypes.StringValue `tfsdk:"letter"`
+	Metric         MetricValue           `tfsdk:"metric"`
+	WindowLength   basetypes.Int64Value  `tfsdk:"window_length"`
+	WindowUnit     basetypes.StringValue `tfsdk:"window_unit"`
+	state          attr.ValueState
 }
 
 func (v VariablesValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
-	attrTypes := make(map[string]tftypes.Type, 3)
+	attrTypes := make(map[string]tftypes.Type, 9)
 
 	var val tftypes.Value
 	var err error
 
 	attrTypes["allocation_id"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["combine_as"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["count_dimension"] = CountDimensionType{
+		basetypes.ObjectType{
+			AttrTypes: CountDimensionValue{}.AttributeTypes(ctx),
+		},
+	}.TerraformType(ctx)
+	attrTypes["data_window"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["days_of_week"] = basetypes.ListType{
+		ElemType: types.StringType,
+	}.TerraformType(ctx)
 	attrTypes["letter"] = basetypes.StringType{}.TerraformType(ctx)
 	attrTypes["metric"] = MetricType{
 		basetypes.ObjectType{
 			AttrTypes: MetricValue{}.AttributeTypes(ctx),
 		},
 	}.TerraformType(ctx)
+	attrTypes["window_length"] = basetypes.Int64Type{}.TerraformType(ctx)
+	attrTypes["window_unit"] = basetypes.StringType{}.TerraformType(ctx)
 
 	objectType := tftypes.Object{AttributeTypes: attrTypes}
 
 	switch v.state {
 	case attr.ValueStateKnown:
-		vals := make(map[string]tftypes.Value, 3)
+		vals := make(map[string]tftypes.Value, 9)
 
 		val, err = v.AllocationId.ToTerraformValue(ctx)
 
@@ -1896,6 +2216,38 @@ func (v VariablesValue) ToTerraformValue(ctx context.Context) (tftypes.Value, er
 		}
 
 		vals["allocation_id"] = val
+
+		val, err = v.CombineAs.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["combine_as"] = val
+
+		val, err = v.CountDimension.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["count_dimension"] = val
+
+		val, err = v.DataWindow.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["data_window"] = val
+
+		val, err = v.DaysOfWeek.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["days_of_week"] = val
 
 		val, err = v.Letter.ToTerraformValue(ctx)
 
@@ -1912,6 +2264,22 @@ func (v VariablesValue) ToTerraformValue(ctx context.Context) (tftypes.Value, er
 		}
 
 		vals["metric"] = val
+
+		val, err = v.WindowLength.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["window_length"] = val
+
+		val, err = v.WindowUnit.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["window_unit"] = val
 
 		if err := tftypes.ValidateValue(objectType, vals); err != nil {
 			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
@@ -1942,20 +2310,74 @@ func (v VariablesValue) String() string {
 func (v VariablesValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
+	var countDimension attr.Value
+
+	{
+		countDimension = v.CountDimension
+	}
+
 	var metric attr.Value
 
 	{
 		metric = v.Metric
 	}
 
+	var daysOfWeekVal basetypes.ListValue
+	switch {
+	case v.DaysOfWeek.IsUnknown():
+		daysOfWeekVal = types.ListUnknown(types.StringType)
+	case v.DaysOfWeek.IsNull():
+		daysOfWeekVal = types.ListNull(types.StringType)
+	default:
+		var d diag.Diagnostics
+		daysOfWeekVal, d = types.ListValue(types.StringType, v.DaysOfWeek.Elements())
+		diags.Append(d...)
+	}
+
+	if diags.HasError() {
+		return types.ObjectUnknown(map[string]attr.Type{
+			"allocation_id": basetypes.StringType{},
+			"combine_as":    basetypes.StringType{},
+			"count_dimension": CountDimensionType{
+				basetypes.ObjectType{
+					AttrTypes: CountDimensionValue{}.AttributeTypes(ctx),
+				},
+			},
+			"data_window": basetypes.StringType{},
+			"days_of_week": basetypes.ListType{
+				ElemType: types.StringType,
+			},
+			"letter": basetypes.StringType{},
+			"metric": MetricType{
+				basetypes.ObjectType{
+					AttrTypes: MetricValue{}.AttributeTypes(ctx),
+				},
+			},
+			"window_length": basetypes.Int64Type{},
+			"window_unit":   basetypes.StringType{},
+		}), diags
+	}
+
 	attributeTypes := map[string]attr.Type{
 		"allocation_id": basetypes.StringType{},
-		"letter":        basetypes.StringType{},
+		"combine_as":    basetypes.StringType{},
+		"count_dimension": CountDimensionType{
+			basetypes.ObjectType{
+				AttrTypes: CountDimensionValue{}.AttributeTypes(ctx),
+			},
+		},
+		"data_window": basetypes.StringType{},
+		"days_of_week": basetypes.ListType{
+			ElemType: types.StringType,
+		},
+		"letter": basetypes.StringType{},
 		"metric": MetricType{
 			basetypes.ObjectType{
 				AttrTypes: MetricValue{}.AttributeTypes(ctx),
 			},
 		},
+		"window_length": basetypes.Int64Type{},
+		"window_unit":   basetypes.StringType{},
 	}
 
 	if v.IsNull() {
@@ -1969,9 +2391,15 @@ func (v VariablesValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValu
 	objVal, diags := types.ObjectValue(
 		attributeTypes,
 		map[string]attr.Value{
-			"allocation_id": v.AllocationId,
-			"letter":        v.Letter,
-			"metric":        metric,
+			"allocation_id":   v.AllocationId,
+			"combine_as":      v.CombineAs,
+			"count_dimension": countDimension,
+			"data_window":     v.DataWindow,
+			"days_of_week":    daysOfWeekVal,
+			"letter":          v.Letter,
+			"metric":          metric,
+			"window_length":   v.WindowLength,
+			"window_unit":     v.WindowUnit,
 		})
 
 	return objVal, diags
@@ -1996,11 +2424,35 @@ func (v VariablesValue) Equal(o attr.Value) bool {
 		return false
 	}
 
+	if !v.CombineAs.Equal(other.CombineAs) {
+		return false
+	}
+
+	if !v.CountDimension.Equal(other.CountDimension) {
+		return false
+	}
+
+	if !v.DataWindow.Equal(other.DataWindow) {
+		return false
+	}
+
+	if !v.DaysOfWeek.Equal(other.DaysOfWeek) {
+		return false
+	}
+
 	if !v.Letter.Equal(other.Letter) {
 		return false
 	}
 
 	if !v.Metric.Equal(other.Metric) {
+		return false
+	}
+
+	if !v.WindowLength.Equal(other.WindowLength) {
+		return false
+	}
+
+	if !v.WindowUnit.Equal(other.WindowUnit) {
 		return false
 	}
 
@@ -2018,12 +2470,411 @@ func (v VariablesValue) Type(ctx context.Context) attr.Type {
 func (v VariablesValue) AttributeTypes(ctx context.Context) map[string]attr.Type {
 	return map[string]attr.Type{
 		"allocation_id": basetypes.StringType{},
-		"letter":        basetypes.StringType{},
+		"combine_as":    basetypes.StringType{},
+		"count_dimension": CountDimensionType{
+			basetypes.ObjectType{
+				AttrTypes: CountDimensionValue{}.AttributeTypes(ctx),
+			},
+		},
+		"data_window": basetypes.StringType{},
+		"days_of_week": basetypes.ListType{
+			ElemType: types.StringType,
+		},
+		"letter": basetypes.StringType{},
 		"metric": MetricType{
 			basetypes.ObjectType{
 				AttrTypes: MetricValue{}.AttributeTypes(ctx),
 			},
 		},
+		"window_length": basetypes.Int64Type{},
+		"window_unit":   basetypes.StringType{},
+	}
+}
+
+var _ basetypes.ObjectTypable = CountDimensionType{}
+
+type CountDimensionType struct {
+	basetypes.ObjectType
+}
+
+func (t CountDimensionType) Equal(o attr.Type) bool {
+	other, ok := o.(CountDimensionType)
+
+	if !ok {
+		return false
+	}
+
+	return t.ObjectType.Equal(other.ObjectType)
+}
+
+func (t CountDimensionType) String() string {
+	return "CountDimensionType"
+}
+
+func (t CountDimensionType) ValueFromObject(ctx context.Context, in basetypes.ObjectValue) (basetypes.ObjectValuable, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	if in.IsNull() {
+		return NewCountDimensionValueNull(), diags
+	}
+
+	if in.IsUnknown() {
+		return NewCountDimensionValueUnknown(), diags
+	}
+
+	attributes := in.Attributes()
+
+	keyAttribute, ok := attributes["key"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`key is missing from object`)
+
+		return nil, diags
+	}
+
+	keyVal, ok := keyAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`key expected to be basetypes.StringValue, was: %T`, keyAttribute))
+	}
+
+	typeAttribute, ok := attributes["type"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`type is missing from object`)
+
+		return nil, diags
+	}
+
+	typeVal, ok := typeAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`type expected to be basetypes.StringValue, was: %T`, typeAttribute))
+	}
+
+	if diags.HasError() {
+		return nil, diags
+	}
+
+	return CountDimensionValue{
+		Key:                keyVal,
+		CountDimensionType: typeVal,
+		state:              attr.ValueStateKnown,
+	}, diags
+}
+
+func NewCountDimensionValueNull() CountDimensionValue {
+	return CountDimensionValue{
+		state: attr.ValueStateNull,
+	}
+}
+
+func NewCountDimensionValueUnknown() CountDimensionValue {
+	return CountDimensionValue{
+		state: attr.ValueStateUnknown,
+	}
+}
+
+func NewCountDimensionValue(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) (CountDimensionValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	// Reference: https://github.com/hashicorp/terraform-plugin-framework/issues/521
+	ctx := context.Background()
+
+	for name, attributeType := range attributeTypes {
+		attribute, ok := attributes[name]
+
+		if !ok {
+			diags.AddError(
+				"Missing CountDimensionValue Attribute Value",
+				"While creating a CountDimensionValue value, a missing attribute value was detected. "+
+					"A CountDimensionValue must contain values for all attributes, even if null or unknown. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("CountDimensionValue Attribute Name (%s) Expected Type: %s", name, attributeType.String()),
+			)
+
+			continue
+		}
+
+		if !attributeType.Equal(attribute.Type(ctx)) {
+			diags.AddError(
+				"Invalid CountDimensionValue Attribute Type",
+				"While creating a CountDimensionValue value, an invalid attribute value was detected. "+
+					"A CountDimensionValue must use a matching attribute type for the value. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("CountDimensionValue Attribute Name (%s) Expected Type: %s\n", name, attributeType.String())+
+					fmt.Sprintf("CountDimensionValue Attribute Name (%s) Given Type: %s", name, attribute.Type(ctx)),
+			)
+		}
+	}
+
+	for name := range attributes {
+		_, ok := attributeTypes[name]
+
+		if !ok {
+			diags.AddError(
+				"Extra CountDimensionValue Attribute Value",
+				"While creating a CountDimensionValue value, an extra attribute value was detected. "+
+					"A CountDimensionValue must not contain values beyond the expected attribute types. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("Extra CountDimensionValue Attribute Name: %s", name),
+			)
+		}
+	}
+
+	if diags.HasError() {
+		return NewCountDimensionValueUnknown(), diags
+	}
+
+	keyAttribute, ok := attributes["key"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`key is missing from object`)
+
+		return NewCountDimensionValueUnknown(), diags
+	}
+
+	keyVal, ok := keyAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`key expected to be basetypes.StringValue, was: %T`, keyAttribute))
+	}
+
+	typeAttribute, ok := attributes["type"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`type is missing from object`)
+
+		return NewCountDimensionValueUnknown(), diags
+	}
+
+	typeVal, ok := typeAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`type expected to be basetypes.StringValue, was: %T`, typeAttribute))
+	}
+
+	if diags.HasError() {
+		return NewCountDimensionValueUnknown(), diags
+	}
+
+	return CountDimensionValue{
+		Key:                keyVal,
+		CountDimensionType: typeVal,
+		state:              attr.ValueStateKnown,
+	}, diags
+}
+
+func NewCountDimensionValueMust(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) CountDimensionValue {
+	object, diags := NewCountDimensionValue(attributeTypes, attributes)
+
+	if diags.HasError() {
+		// This could potentially be added to the diag package.
+		diagsStrings := make([]string, 0, len(diags))
+
+		for _, diagnostic := range diags {
+			diagsStrings = append(diagsStrings, fmt.Sprintf(
+				"%s | %s | %s",
+				diagnostic.Severity(),
+				diagnostic.Summary(),
+				diagnostic.Detail()))
+		}
+
+		panic("NewCountDimensionValueMust received error(s): " + strings.Join(diagsStrings, "\n"))
+	}
+
+	return object
+}
+
+func (t CountDimensionType) ValueFromTerraform(ctx context.Context, in tftypes.Value) (attr.Value, error) {
+	if in.Type() == nil {
+		return NewCountDimensionValueNull(), nil
+	}
+
+	if !in.Type().Equal(t.TerraformType(ctx)) {
+		return nil, fmt.Errorf("expected %s, got %s", t.TerraformType(ctx), in.Type())
+	}
+
+	if !in.IsKnown() {
+		return NewCountDimensionValueUnknown(), nil
+	}
+
+	if in.IsNull() {
+		return NewCountDimensionValueNull(), nil
+	}
+
+	attributes := map[string]attr.Value{}
+
+	val := map[string]tftypes.Value{}
+
+	err := in.As(&val)
+
+	if err != nil {
+		return nil, err
+	}
+
+	for k, v := range val {
+		a, err := t.AttrTypes[k].ValueFromTerraform(ctx, v)
+
+		if err != nil {
+			return nil, err
+		}
+
+		attributes[k] = a
+	}
+
+	return NewCountDimensionValueMust(CountDimensionValue{}.AttributeTypes(ctx), attributes), nil
+}
+
+func (t CountDimensionType) ValueType(ctx context.Context) attr.Value {
+	return CountDimensionValue{}
+}
+
+var _ basetypes.ObjectValuable = CountDimensionValue{}
+
+type CountDimensionValue struct {
+	Key                basetypes.StringValue `tfsdk:"key"`
+	CountDimensionType basetypes.StringValue `tfsdk:"type"`
+	state              attr.ValueState
+}
+
+func (v CountDimensionValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
+	attrTypes := make(map[string]tftypes.Type, 2)
+
+	var val tftypes.Value
+	var err error
+
+	attrTypes["key"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["type"] = basetypes.StringType{}.TerraformType(ctx)
+
+	objectType := tftypes.Object{AttributeTypes: attrTypes}
+
+	switch v.state {
+	case attr.ValueStateKnown:
+		vals := make(map[string]tftypes.Value, 2)
+
+		val, err = v.Key.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["key"] = val
+
+		val, err = v.CountDimensionType.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["type"] = val
+
+		if err := tftypes.ValidateValue(objectType, vals); err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		return tftypes.NewValue(objectType, vals), nil
+	case attr.ValueStateNull:
+		return tftypes.NewValue(objectType, nil), nil
+	case attr.ValueStateUnknown:
+		return tftypes.NewValue(objectType, tftypes.UnknownValue), nil
+	default:
+		panic(fmt.Sprintf("unhandled Object state in ToTerraformValue: %s", v.state))
+	}
+}
+
+func (v CountDimensionValue) IsNull() bool {
+	return v.state == attr.ValueStateNull
+}
+
+func (v CountDimensionValue) IsUnknown() bool {
+	return v.state == attr.ValueStateUnknown
+}
+
+func (v CountDimensionValue) String() string {
+	return "CountDimensionValue"
+}
+
+func (v CountDimensionValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	attributeTypes := map[string]attr.Type{
+		"key":  basetypes.StringType{},
+		"type": basetypes.StringType{},
+	}
+
+	if v.IsNull() {
+		return types.ObjectNull(attributeTypes), diags
+	}
+
+	if v.IsUnknown() {
+		return types.ObjectUnknown(attributeTypes), diags
+	}
+
+	objVal, diags := types.ObjectValue(
+		attributeTypes,
+		map[string]attr.Value{
+			"key":  v.Key,
+			"type": v.CountDimensionType,
+		})
+
+	return objVal, diags
+}
+
+func (v CountDimensionValue) Equal(o attr.Value) bool {
+	other, ok := o.(CountDimensionValue)
+
+	if !ok {
+		return false
+	}
+
+	if v.state != other.state {
+		return false
+	}
+
+	if v.state != attr.ValueStateKnown {
+		return true
+	}
+
+	if !v.Key.Equal(other.Key) {
+		return false
+	}
+
+	if !v.CountDimensionType.Equal(other.CountDimensionType) {
+		return false
+	}
+
+	return true
+}
+
+func (v CountDimensionValue) Type(ctx context.Context) attr.Type {
+	return CountDimensionType{
+		basetypes.ObjectType{
+			AttrTypes: v.AttributeTypes(ctx),
+		},
+	}
+}
+
+func (v CountDimensionValue) AttributeTypes(ctx context.Context) map[string]attr.Type {
+	return map[string]attr.Type{
+		"key":  basetypes.StringType{},
+		"type": basetypes.StringType{},
 	}
 }
 
