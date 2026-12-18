@@ -107,3 +107,14 @@ data_sources:
     read:
       path: /onboarding/v2/billing/gcp/accounts/{id}
       method: GET
+  datahub_warehouse_integration:
+    read:
+      path: /datahub/v2/warehouse-integrations/{id}
+      method: GET
+  datahub_warehouse_integrations:
+    read:
+      path: /datahub/v2/warehouse-integrations
+      method: GET
+    schema:
+      ignores:
+        - fields

@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"net/url"
 
 	modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_datahub_warehouse_integration"
@@ -122,7 +123,7 @@ func (r *datahubWarehouseIntegrationResource) Schema(ctx context.Context, _ reso
 		"String values in `bigquery` and `snowflake` must have no leading or trailing whitespace.\n\n" +
 		"Choose one source matching `warehouse_type`. BigQuery requires a healthy Cloud Connect connection for the source project and dataset with the `datahub-bigquery` feature. Snowflake requires a connected organization and account. Changing the source identity or target dataset replaces the integration. Omitted source names use the API defaults on creation and keep their stored values on update.\n\n" +
 		"Creation starts the first run asynchronously. Check `last_run_status` and `last_error` after refresh to see whether ingestion succeeded. Destroying the integration leaves previously ingested events in DataHub.\n\n" +
-		"If the source and target are already connected, find the integration ID with `GET /datahub/v2/warehouse-integrations` using the `dataset` filter and import it."
+		"If the source and target are already connected, use the `doit_datahub_warehouse_integrations` data source with the `dataset` filter to find the integration ID for import."
 	s.MarkdownDescription = s.Description
 	setAttributeDescriptions(s.Attributes, map[string]string{
 		"warehouse_type":    "Source engine, either `bigquery` or `snowflake`. Changing it replaces the integration.",
@@ -195,7 +196,7 @@ func (r *datahubWarehouseIntegrationResource) Create(ctx context.Context, req re
 	if err != nil {
 		detail := apiErrorDetail("Could not create DataHub warehouse integration", err)
 		if problem, ok := problemFromError(err); ok && problem.Code == "datahub.duplicate_integration" {
-			detail += fmt.Sprintf("\n\nFind the existing integration with GET /datahub/v2/warehouse-integrations using the filter %q, then run terraform import <resource address> <integration ID>.", "dataset:"+plan.Dataset.ValueString())
+			detail += fmt.Sprintf("\n\nFind the existing integration with the doit_datahub_warehouse_integrations data source using filter = %q, then run terraform import <resource address> <integration ID>.", "dataset:"+url.PathEscape(plan.Dataset.ValueString()))
 		}
 		resp.Diagnostics.AddError(summary, detail)
 		return

@@ -26,8 +26,12 @@ func newTestAccWarehouseFixture() testAccWarehouseFixture {
 }
 
 func (f testAccWarehouseFixture) config(schedule, overrides string) string {
+	return f.namedConfig("this", schedule, overrides)
+}
+
+func (f testAccWarehouseFixture) namedConfig(name, schedule, overrides string) string {
 	return fmt.Sprintf(`
-resource "doit_datahub_warehouse_integration" "this" {
+resource "doit_datahub_warehouse_integration" %q {
   warehouse_type = "bigquery"
   dataset        = %q
   %s
@@ -38,5 +42,5 @@ resource "doit_datahub_warehouse_integration" "this" {
     %s
   }
 }
-`, f.target, schedule, os.Getenv("TEST_DATAHUB_BIGQUERY_PROJECT_ID"), os.Getenv("TEST_DATAHUB_BIGQUERY_DATASET_ID"), f.view, overrides)
+`, name, f.target, schedule, os.Getenv("TEST_DATAHUB_BIGQUERY_PROJECT_ID"), os.Getenv("TEST_DATAHUB_BIGQUERY_DATASET_ID"), f.view, overrides)
 }

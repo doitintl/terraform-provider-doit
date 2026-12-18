@@ -216,7 +216,7 @@ func TestDatahubWarehouseIntegrationErrors(t *testing.T) {
 		status       int
 		body, detail string
 	}{
-		{"duplicate", "POST", 409, testCCV2Problem(409, "datahub.duplicate_integration", false), "dataset:Metrics"},
+		{"duplicate", "POST", 409, testCCV2Problem(409, "datahub.duplicate_integration", false), `doit_datahub_warehouse_integrations data source using filter = "dataset:Daily%20Metrics"`},
 		{"empty create", "POST", 201, "", "empty response"},
 		{"empty update", "PATCH", 200, "", "empty response"},
 		{"stale update", "PATCH", 412, "", "changed outside Terraform"},
@@ -244,6 +244,7 @@ func TestDatahubWarehouseIntegrationErrors(t *testing.T) {
 			plan := tfsdk.Plan{Schema: state.Schema, Raw: state.Raw.Copy()}
 			var errs diag.Diagnostics
 			if tc.method == "POST" {
+				requireNoDiags(t, "dataset", plan.SetAttribute(ctx, path.Root("dataset"), types.StringValue("Daily Metrics")))
 				var resp fwresource.CreateResponse
 				r.Create(ctx, fwresource.CreateRequest{Plan: plan}, &resp)
 				errs = resp.Diagnostics

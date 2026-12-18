@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 type datahubWarehouseIntegrationResourceModel struct {
@@ -104,6 +105,87 @@ func mapDatahubWarehouseIntegrationToModel(ctx context.Context, resp *modelsv2.W
 		state.Snowflake = v
 	}
 	return diags
+}
+
+func datahubWarehouseIntegrationAttrTypes(ctx context.Context) map[string]attr.Type {
+	return schemaAttrTypes(resource_datahub_warehouse_integration.DatahubWarehouseIntegrationResourceSchema(ctx).Attributes)
+}
+
+func datahubWarehouseIntegrationTerraformValue(ctx context.Context, api *modelsv2.WarehouseIntegration, attrTypes map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
+	var model datahubWarehouseIntegrationResourceModel
+	diags := mapDatahubWarehouseIntegrationToModel(ctx, api, &model)
+	if diags.HasError() {
+		return tftypes.Value{}, diags
+	}
+	tv, d := generatedModelTerraformValue(ctx, model.DatahubWarehouseIntegrationModel, attrTypes)
+	diags.Append(d...)
+	return tv, diags
+}
+
+// The list API allows sparse items when fields is set. We always request full
+// items, so missing values needed by the canonical model are a response error.
+func datahubWarehouseIntegrationItemTerraformValue(ctx context.Context, item *modelsv2.WarehouseIntegrationListItem, attrTypes map[string]attr.Type) (tftypes.Value, diag.Diagnostics) {
+	var diags diag.Diagnostics
+	const summary = "Incomplete DataHub Warehouse Integration"
+	if item.Id == nil || item.WarehouseType == nil || item.Dataset == nil || item.LookbackDays == nil || item.RunCadenceHours == nil {
+		diags.AddError(summary, "The list response is missing an integration ID, warehouse type, dataset or schedule.")
+		return tftypes.Value{}, diags
+	}
+	api := modelsv2.WarehouseIntegration{
+		Id:                item.Id,
+		Etag:              item.Etag,
+		WarehouseType:     *item.WarehouseType,
+		Dataset:           *item.Dataset,
+		LookbackDays:      *item.LookbackDays,
+		RunCadenceHours:   *item.RunCadenceHours,
+		Status:            item.Status,
+		CreateTime:        item.CreateTime,
+		UpdateTime:        item.UpdateTime,
+		CreatedBy:         item.CreatedBy,
+		LastRunStatus:     item.LastRunStatus,
+		LastRunTime:       item.LastRunTime,
+		LastDispatchTime:  item.LastDispatchTime,
+		LastSuccessTime:   item.LastSuccessTime,
+		LatestDataTime:    item.LatestDataTime,
+		LastBatchId:       item.LastBatchId,
+		LastError:         item.LastError,
+		LastErrorCode:     item.LastErrorCode,
+		LastRowsIngested:  item.LastRowsIngested,
+		LastRowsDuplicate: item.LastRowsDuplicate,
+		LastRowsSkipped:   item.LastRowsSkipped,
+	}
+	switch api.WarehouseType {
+	case modelsv2.WarehouseTypeBigquery:
+		bq := nullableToPointer(item.Bigquery)
+		if bq == nil || bq.ProjectId == nil || bq.Dataset == nil || bq.View == nil {
+			diags.AddError(summary, fmt.Sprintf("The list response is missing BigQuery source settings for integration %q.", *item.Id))
+			return tftypes.Value{}, diags
+		}
+		api.Bigquery.Set(modelsv2.BigQueryConfig{
+			ProjectId:        *bq.ProjectId,
+			Dataset:          *bq.Dataset,
+			View:             *bq.View,
+			BillingProjectId: bq.BillingProjectId,
+			ConnectionId:     bq.ConnectionId,
+			Location:         bq.Location,
+			MaxBytesBilled:   bq.MaxBytesBilled,
+		})
+	case modelsv2.WarehouseTypeSnowflake:
+		sf := nullableToPointer(item.Snowflake)
+		if sf == nil || sf.OrgId == nil || sf.AccountId == nil || sf.Database == nil || sf.Schema == nil || sf.View == nil || sf.Warehouse == nil {
+			diags.AddError(summary, fmt.Sprintf("The list response is missing Snowflake source settings for integration %q.", *item.Id))
+			return tftypes.Value{}, diags
+		}
+		api.Snowflake.Set(modelsv2.SnowflakeConfig{
+			OrgId:     *sf.OrgId,
+			AccountId: *sf.AccountId,
+			Database:  *sf.Database,
+			Schema:    *sf.Schema,
+			View:      *sf.View,
+			Warehouse: *sf.Warehouse,
+		})
+	}
+	return datahubWarehouseIntegrationTerraformValue(ctx, &api, attrTypes)
 }
 
 func overlayDatahubWarehouseIntegrationComputedFields(ctx context.Context, resp *modelsv2.WarehouseIntegration, plan *datahubWarehouseIntegrationResourceModel) diag.Diagnostics {

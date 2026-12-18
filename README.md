@@ -195,6 +195,7 @@ provider "doit" {
 | `doit_customer_subscription` / `doit_customer_subscriptions` | Get or list organization subscriptions         |
 | `doit_customer`                                              | Get customer settings                          |
 | `doit_datahub_dataset` / `doit_datahub_datasets`             | Get or list DataHub datasets                   |
+| `doit_datahub_warehouse_integration` / `doit_datahub_warehouse_integrations` | Get or list DataHub warehouse integrations |
 | `doit_label_assignments`                                     | List label assignments                         |
 | `doit_label` / `doit_labels`                                 | Get or list labels                             |
 | `doit_organizations`                                         | List organizations                             |

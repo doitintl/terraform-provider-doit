@@ -5,6 +5,7 @@
 ### FEATURES
 
 - **resource/doit_datahub_warehouse_integration** adds scheduled ingestion from a BigQuery or Snowflake view into a DataHub dataset through the beta v2 API. Changing the source identity or target dataset replaces the integration. Schedule and execution settings can change in place. Import an existing integration by its ID ([#624](https://github.com/doitintl/terraform-provider-doit/issues/624)).
+- **data-source/doit_datahub_warehouse_integration, data-source/doit_datahub_warehouse_integrations** read BigQuery and Snowflake integrations by ID or list them with filtering, sorting and pagination. Both expose the source configuration, schedule and latest run statistics. Filter by `dataset` to find an integration ID for import ([#624](https://github.com/doitintl/terraform-provider-doit/issues/624)).
 
 ### BREAKING CHANGES
 

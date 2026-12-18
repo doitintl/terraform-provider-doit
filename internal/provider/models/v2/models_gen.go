@@ -1664,6 +1664,78 @@ func (e CleanupScope) Valid() bool {
 	}
 }
 
+// Defines values for SortOrder.
+const (
+	SortOrderAsc  SortOrder = "asc"
+	SortOrderDesc SortOrder = "desc"
+)
+
+// Valid indicates whether the value is a known member of the SortOrder enum.
+func (e SortOrder) Valid() bool {
+	switch e {
+	case SortOrderAsc:
+		return true
+	case SortOrderDesc:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WarehouseIntegrationSortBy.
+const (
+	WarehouseIntegrationSortByCreateTime WarehouseIntegrationSortBy = "createTime"
+	WarehouseIntegrationSortByUpdateTime WarehouseIntegrationSortBy = "updateTime"
+)
+
+// Valid indicates whether the value is a known member of the WarehouseIntegrationSortBy enum.
+func (e WarehouseIntegrationSortBy) Valid() bool {
+	switch e {
+	case WarehouseIntegrationSortByCreateTime:
+		return true
+	case WarehouseIntegrationSortByUpdateTime:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListDatahubWarehouseIntegrationsParamsSortBy.
+const (
+	ListDatahubWarehouseIntegrationsParamsSortByCreateTime ListDatahubWarehouseIntegrationsParamsSortBy = "createTime"
+	ListDatahubWarehouseIntegrationsParamsSortByUpdateTime ListDatahubWarehouseIntegrationsParamsSortBy = "updateTime"
+)
+
+// Valid indicates whether the value is a known member of the ListDatahubWarehouseIntegrationsParamsSortBy enum.
+func (e ListDatahubWarehouseIntegrationsParamsSortBy) Valid() bool {
+	switch e {
+	case ListDatahubWarehouseIntegrationsParamsSortByCreateTime:
+		return true
+	case ListDatahubWarehouseIntegrationsParamsSortByUpdateTime:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListDatahubWarehouseIntegrationsParamsSortOrder.
+const (
+	ListDatahubWarehouseIntegrationsParamsSortOrderAsc  ListDatahubWarehouseIntegrationsParamsSortOrder = "asc"
+	ListDatahubWarehouseIntegrationsParamsSortOrderDesc ListDatahubWarehouseIntegrationsParamsSortOrder = "desc"
+)
+
+// Valid indicates whether the value is a known member of the ListDatahubWarehouseIntegrationsParamsSortOrder enum.
+func (e ListDatahubWarehouseIntegrationsParamsSortOrder) Valid() bool {
+	switch e {
+	case ListDatahubWarehouseIntegrationsParamsSortOrderAsc:
+		return true
+	case ListDatahubWarehouseIntegrationsParamsSortOrderDesc:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DeleteAwsCloudConnectAccountParamsCleanupScope.
 const (
 	DeleteAwsCloudConnectAccountParamsCleanupScopeDoitOnly DeleteAwsCloudConnectAccountParamsCleanupScope = "doit_only"
@@ -3842,6 +3914,44 @@ type BigQueryConfigCreate struct {
 	View *string `json:"view,omitempty"`
 }
 
+// BigQueryConfigListItem BigQuery configuration object in a list item. All fields are present unless narrowed with dotted `fields` selectors (for example `fields=bigquery.projectId`).
+type BigQueryConfigListItem struct {
+	// BillingProjectId Optional GCP project ID billed for BigQuery query jobs. `null` bills `projectId`.
+	//
+	// Examples: null
+	BillingProjectId nullable.Nullable[string] `json:"billingProjectId,omitempty"`
+
+	// ConnectionId Optional GCP Cloud Connect connection ID (`gcp_dataset` with `datahub-bigquery`), or `null` for automatic unique lookup at runtime.
+	//
+	// Examples: null
+	ConnectionId nullable.Nullable[string] `json:"connectionId,omitempty"`
+
+	// Dataset Case-sensitive BigQuery dataset name containing the view. Defaults to `doit_datahub`. Immutable after creation.
+	//
+	// Examples: doit_datahub
+	Dataset *string `json:"dataset,omitempty"`
+
+	// Location Optional BigQuery processing location (for example `US` or `EU`), or `null`.
+	//
+	// Examples: US
+	Location nullable.Nullable[string] `json:"location,omitempty"`
+
+	// MaxBytesBilled Optional query safety cap in bytes (`maximumBytesBilled`), or `null`.
+	//
+	// Examples: 10737418240
+	MaxBytesBilled nullable.Nullable[int64] `json:"maxBytesBilled,omitempty"`
+
+	// ProjectId GCP project ID hosting the BigQuery dataset and view. Immutable after creation.
+	//
+	// Examples: example-analytics-prod
+	ProjectId *string `json:"projectId,omitempty"`
+
+	// View Case-sensitive BigQuery view or table name adhering to the DataHub view contract. Defaults to `datahub_metrics`. Immutable after creation.
+	//
+	// Examples: datahub_metrics
+	View *string `json:"view,omitempty"`
+}
+
 // BigQueryConfigUpdate Mutable BigQuery execution overrides for RFC 7396 merge patch. Pass `null` to clear an optional override; omit to leave unchanged. `projectId`, `dataset`, and `view` are immutable and rejected if sent.
 type BigQueryConfigUpdate struct {
 	// BillingProjectId GCP project ID billed for query jobs, or `null` to reset to `projectId`.
@@ -5997,6 +6107,39 @@ type SnowflakeConfigCreate struct {
 	Warehouse *string `json:"warehouse,omitempty"`
 }
 
+// SnowflakeConfigListItem Snowflake configuration object in a list item. All fields are present unless narrowed with dotted `fields` selectors (for example `fields=snowflake.orgId`).
+type SnowflakeConfigListItem struct {
+	// AccountId Snowflake account identifier (`^[A-Za-z0-9_]{1,255}$`). Immutable after creation.
+	//
+	// Examples: PROD1
+	AccountId *string `json:"accountId,omitempty"`
+
+	// Database Snowflake database containing the metrics view. Defaults to `DOIT_DATAHUB`. Immutable after creation.
+	//
+	// Examples: DOIT_DATAHUB
+	Database *string `json:"database,omitempty"`
+
+	// OrgId Snowflake organization identifier (`^[A-Za-z0-9_]{1,255}$`). Immutable after creation.
+	//
+	// Examples: ACMEORG
+	OrgId *string `json:"orgId,omitempty"`
+
+	// Schema Snowflake schema containing the metrics view. Defaults to `PUBLIC`. Immutable after creation.
+	//
+	// Examples: PUBLIC
+	Schema *string `json:"schema,omitempty"`
+
+	// View Snowflake view or table name adhering to the DataHub view contract. Defaults to `DATAHUB_METRICS`. Immutable after creation.
+	//
+	// Examples: DATAHUB_METRICS
+	View *string `json:"view,omitempty"`
+
+	// Warehouse Snowflake virtual warehouse used to run ingestion queries. Defaults to `DOIT_WAREHOUSE`.
+	//
+	// Examples: DOIT_WAREHOUSE
+	Warehouse *string `json:"warehouse,omitempty"`
+}
+
 // SnowflakeConfigUpdate Mutable Snowflake execution overrides for RFC 7396 merge patch. Pass `null` to reset `warehouse` to the default (`DOIT_WAREHOUSE`); omit to leave unchanged. `orgId`, `accountId`, `database`, `schema`, and `view` are immutable and rejected if sent.
 type SnowflakeConfigUpdate struct {
 	// Warehouse Snowflake virtual warehouse name, or `null` to reset to `DOIT_WAREHOUSE`.
@@ -6216,6 +6359,139 @@ type WarehouseIntegrationCreatePreview struct {
 	WarehouseType WarehouseType `json:"warehouseType"`
 }
 
+// WarehouseIntegrationListItem Warehouse integration entry in a paginated list response. Without `fields`, every property of `WarehouseIntegration` is returned; with `fields`, only `id`, `etag`, and the requested field paths are returned.
+type WarehouseIntegrationListItem struct {
+	// Bigquery BigQuery view and execution configuration when `warehouseType` is `bigquery`; `null` otherwise.
+	Bigquery nullable.Nullable[BigQueryConfigListItem] `json:"bigquery,omitempty"`
+
+	// CreateTime When the integration was created (RFC 3339 UTC).
+	//
+	// Examples: 2026-12-01T08:00:00Z
+	CreateTime *time.Time `json:"createTime,omitempty"`
+
+	// CreatedBy Identifier or email of the caller who created the integration, or `null` when unknown.
+	//
+	// Examples: jane.doe@example.com
+	CreatedBy nullable.Nullable[string] `json:"createdBy,omitempty"`
+
+	// Dataset Target DataHub dataset name. Letters, digits, underscores, hyphens, and single spaces between tokens. Reserved cloud provider and system dataset names are rejected with `400 datahub.reserved_dataset`.
+	//
+	// Examples: business-metrics
+	Dataset *DatasetName `json:"dataset,omitempty"`
+
+	// Etag Strong entity tag representing the current resource version (matches the `ETag` response header).
+	//
+	// Examples: "7b1c8ff2a3e5"
+	Etag *string `json:"etag,omitempty"`
+
+	// Id Opaque stable integration ID.
+	//
+	// Examples: Lq3nO9rM5wS2tU0xY4zA
+	Id *string `json:"id,omitempty"`
+
+	// LastBatchId DataHub batch ID stamped on events from the most recent run, or `null`.
+	//
+	// Examples: wsi-Lq3nO9rM5wS2tU0xY4zA-1764576005
+	LastBatchId nullable.Nullable[string] `json:"lastBatchId,omitempty"`
+
+	// LastDispatchTime When a scheduled or initial run was last dispatched (RFC 3339 UTC), or `null` if never dispatched.
+	//
+	// Examples: 2026-12-01T08:00:02Z
+	LastDispatchTime nullable.Nullable[time.Time] `json:"lastDispatchTime,omitempty"`
+
+	// LastError Error message from the most recent failed run, or `null` when the latest run succeeded or has not run.
+	//
+	// Examples: null
+	LastError nullable.Nullable[string] `json:"lastError,omitempty"`
+
+	// LastErrorCode Machine-readable classification of the most recent failure, or `null`.
+	//
+	// Examples: null
+	LastErrorCode nullable.Nullable[string] `json:"lastErrorCode,omitempty"`
+
+	// LastRowsDuplicate Number of duplicate rows dropped in the most recent run.
+	//
+	// Examples: 0
+	LastRowsDuplicate *int `json:"lastRowsDuplicate,omitempty"`
+
+	// LastRowsIngested Number of DataHub events ingested in the most recent run.
+	//
+	// Examples: 1420
+	LastRowsIngested *int `json:"lastRowsIngested,omitempty"`
+
+	// LastRowsSkipped Number of rows skipped in the most recent run.
+	//
+	// Examples: 0
+	LastRowsSkipped *int `json:"lastRowsSkipped,omitempty"`
+
+	// LastRunStatus Outcome of the most recent scheduled or manual run, or `null` if never run.
+	LastRunStatus nullable.Nullable[WarehouseRunStatus] `json:"lastRunStatus,omitempty"`
+
+	// LastRunTime When the most recent scheduled or manual run started (RFC 3339 UTC), or `null` if never run.
+	//
+	// Examples: 2026-12-01T08:00:05Z
+	LastRunTime nullable.Nullable[time.Time] `json:"lastRunTime,omitempty"`
+
+	// LastSuccessTime When the most recent scheduled or manual run succeeded (RFC 3339 UTC).
+	//
+	// Examples: 2026-12-01T08:00:19Z
+	LastSuccessTime nullable.Nullable[time.Time] `json:"lastSuccessTime,omitempty"`
+
+	// LatestDataTime Run timestamp of the newest run that ingested at least one row (RFC 3339 UTC), or `null` if no rows have been ingested.
+	//
+	// Examples: 2026-12-01T08:00:19Z
+	LatestDataTime nullable.Nullable[time.Time] `json:"latestDataTime,omitempty"`
+
+	// LookbackDays Maximum UTC days before today scanned on a scheduled run.
+	//
+	// Examples: 3
+	LookbackDays *int `json:"lookbackDays,omitempty"`
+
+	// RunCadenceHours Minimum hours between scheduled dispatches.
+	//
+	// Examples: 8
+	RunCadenceHours *int `json:"runCadenceHours,omitempty"`
+
+	// Snowflake Snowflake account and view configuration when `warehouseType` is `snowflake`; `null` otherwise.
+	Snowflake nullable.Nullable[SnowflakeConfigListItem] `json:"snowflake,omitempty"`
+
+	// Status Lifecycle state (`active`, `paused`, or `disabled`). Mutated via `actions/pause` and `actions/resume`.
+	Status *WarehouseIntegrationStatus `json:"status,omitempty"`
+
+	// UpdateTime When the integration configuration or status was last modified (RFC 3339 UTC).
+	//
+	// Examples: 2026-12-01T08:00:00Z
+	UpdateTime *time.Time `json:"updateTime,omitempty"`
+
+	// WarehouseType Data warehouse engine backing this integration (`bigquery` or `snowflake`).
+	//
+	// Examples: bigquery
+	WarehouseType *WarehouseType `json:"warehouseType,omitempty"`
+}
+
+// WarehouseIntegrationListResponse Paginated list of warehouse integrations.
+type WarehouseIntegrationListResponse struct {
+	Items []WarehouseIntegrationListItem `json:"items"`
+
+	// PageToken Opaque continuation token. Present only when more results are available;
+	// absent on the final page. Clients pass this back verbatim as the
+	// `pageToken` query parameter to fetch the next page.
+	//
+	//
+	// Examples: eyJvZmZzZXQiOjUwLCJzb3J0IjoiY3JlYXRlVGltZSJ9
+	PageToken *string `json:"pageToken,omitempty"`
+
+	// RowCount Optional best-effort total-count hint. Servers include this when
+	// computing it is cheap (indexed count) and MAY return `null` or omit it
+	// for expensive-to-count endpoints. Clients MUST NOT assume this field
+	// is present or non-null. When present, it is the total across all
+	// pages, not just the current page.
+	//
+	//
+	// Examples: 137
+	RowCount nullable.Nullable[int64] `json:"rowCount,omitempty"`
+}
+
 // WarehouseIntegrationStatus Lifecycle state of the integration: - `active` — eligible for scheduled dispatches, manual runs, and backfills. - `paused` — temporarily paused via `actions/pause`; resume via `actions/resume`. - `disabled` — disabled by an operator; cannot be paused, resumed, or run.
 //
 // Examples: active
@@ -6262,6 +6538,9 @@ type CleanupScope string
 // DryRun Examples: true
 type DryRun = bool
 
+// Fields Examples: ["id","name","createTime","targetAmount.amount"]
+type Fields = []string
+
 // Filter Examples: status:active,pending|owner:alice
 type Filter = string
 
@@ -6286,11 +6565,17 @@ type PageToken = string
 // ResourceId defines model for ResourceId.
 type ResourceId = string
 
+// SortOrder Examples: desc
+type SortOrder string
+
 // XTenantIDOptional Examples: tenant_01H5X8Z2AB3CDEFGHJKMNP0QRS
 type XTenantIDOptional = string
 
 // WarehouseIntegrationId Examples: Lq3nO9rM5wS2tU0xY4zA
 type WarehouseIntegrationId = string
+
+// WarehouseIntegrationSortBy Examples: updateTime
+type WarehouseIntegrationSortBy string
 
 // AwsBillingCreateConflict defines model for AwsBillingCreateConflict.
 type AwsBillingCreateConflict struct {
@@ -6451,6 +6736,76 @@ type UnprocessableContent = ProblemDetails
 //
 // Examples: {"code":"validation_failed","detail":"sortBy: field not sortable on this endpoint","details":[{"allowed":["create_time","update_time","name","status"],"field":"sortBy","issue":"value_not_in_enum"}],"docsUrl":"https://developer.doit.com/docs/errors/validation_failed","instance":"https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS","retryable":false,"status":400,"title":"The request body or parameters failed validation","type":"https://developer.doit.com/errors/validation_failed"}
 type UnsupportedMediaType = ProblemDetails
+
+// ListDatahubWarehouseIntegrationsParams defines parameters for ListDatahubWarehouseIntegrations.
+type ListDatahubWarehouseIntegrationsParams struct {
+	// MaxResults Maximum number of items to return per page. The server MAY return fewer
+	// than requested (rate limiting, quota, partial availability). Default 50,
+	// ceiling 500 — values above 500 are rejected with `400 validation_failed`
+	// (never silently clipped).
+	//
+	// On the last page, `pageToken` is absent in the response.
+	MaxResults *MaxResults `form:"maxResults,omitempty" json:"maxResults,omitempty"`
+
+	// PageToken Opaque continuation token from a prior response's `pageToken` field.
+	// Clients pass it back verbatim to fetch the next page. Absent on the
+	// first request; absent on the final page of a paginated series.
+	//
+	// The token encodes the sort state — changing `sortBy` or `sortOrder` on a
+	// continuation returns `400 pagination_token_invalid`. Expired tokens
+	// return `400 pagination_token_expired`. In both cases the remedy is to
+	// restart pagination from the first page.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+
+	// Filter Filter as `key:value` pairs, `|` between keys. Use `,` for OR within a key. Supported keys (`eq` only): `warehouseType` (`bigquery`, `snowflake`), `status` (`active`, `paused`, `disabled`), and `dataset` (string). Example: `warehouseType:bigquery|status:active`. See [Filter](#/components/parameters/Filter) for grammar details.
+	Filter *Filter `form:"filter,omitempty" json:"filter,omitempty"`
+
+	// SortBy Field to sort results by. Default `updateTime`. Ties are broken stably by `id`. Locked into `pageToken`.
+	SortBy *ListDatahubWarehouseIntegrationsParamsSortBy `form:"sortBy,omitempty" json:"sortBy,omitempty"`
+
+	// SortOrder Direction for the sortBy field. Default `desc` (matches most user-facing
+	// UIs where "most recent first" is expected). Ties broken stably by resource
+	// `id`.
+	//
+	// Locked into the pagination token — changing the sort on a paginated
+	// continuation returns `400 pagination_token_invalid`.
+	SortOrder *ListDatahubWarehouseIntegrationsParamsSortOrder `form:"sortOrder,omitempty" json:"sortOrder,omitempty"`
+
+	// Fields Sparse fieldset selector. Typed array encoded as a **repeated key**
+	// (`?fields=id&fields=name&fields=updateTime`) — comma-separated
+	// single-string form is not used. Fields NOT in the list are omitted from
+	// the response bodies (both on collection responses and individual
+	// resources).
+	//
+	// Regardless of what is requested, the server ALWAYS returns:
+	// - `id` — needed for subsequent operations
+	// - `etag` — needed for optimistic concurrency
+	// - list-envelope fields (`items`, `pageToken`, `rowCount`) when the response
+	//   is a collection — clients can't paginate without them
+	//
+	// Unsupported field paths return `400 validation_failed` with one `details`
+	// entry per bad path: `{"field": "fields", "issue": "unknown_field",
+	// "value": "<the path>"}`. Nested field selection uses dotted notation:
+	// `targetAmount.amount`, `targetAmount.currency`.
+	Fields *Fields `form:"fields,omitempty" json:"fields,omitempty"`
+
+	// XTenantId Identifies which DoiT customer tenant a request applies to. Required when
+	// the caller's auth principal has access to multiple tenants (partners,
+	// resellers, DoiT-internal operators). Optional for single-customer
+	// principals — but harmless to include and matches the value the principal
+	// implicitly resolves to.
+	//
+	// Multi-tenant caller with header absent → `400 tenant_id_required`. Format
+	// is a stable, opaque customer identifier (the service documents its exact
+	// shape in the per-endpoint description).
+	XTenantId *XTenantIDOptional `json:"X-Tenant-Id,omitempty"`
+}
+
+// ListDatahubWarehouseIntegrationsParamsSortBy defines parameters for ListDatahubWarehouseIntegrations.
+type ListDatahubWarehouseIntegrationsParamsSortBy string
+
+// ListDatahubWarehouseIntegrationsParamsSortOrder defines parameters for ListDatahubWarehouseIntegrations.
+type ListDatahubWarehouseIntegrationsParamsSortOrder string
 
 // CreateDatahubWarehouseIntegrationParams defines parameters for CreateDatahubWarehouseIntegration.
 type CreateDatahubWarehouseIntegrationParams struct {
@@ -7031,9 +7386,7 @@ type ResolveGcpBillingRequirementsParams struct {
 // ListAwsCloudConnectAccountsParams defines parameters for ListAwsCloudConnectAccounts.
 type ListAwsCloudConnectAccountsParams struct {
 	// Filter Filter as `key:value` pairs, `|` between keys. Supported keys:
-	// `scopeKind`, `organizationId`, `projectId`, `datasetId`, `featureIds`.
-	// Scope identifier keys require `scopeKind`. Example:
-	// `scopeKind:gcp_project|projectId:my-project`.
+	// `accountId`, `featureIds`. Example: `accountId:123456789012|featureIds:core`.
 	// See [Filter](#/components/parameters/Filter) for the full grammar.
 	Filter *Filter `form:"filter,omitempty" json:"filter,omitempty"`
 
@@ -7239,9 +7592,8 @@ type ResolveAwsCloudConnectRequirementsParams struct {
 // ListAzureCloudConnectManagementGroupsParams defines parameters for ListAzureCloudConnectManagementGroups.
 type ListAzureCloudConnectManagementGroupsParams struct {
 	// Filter Filter as `key:value` pairs, `|` between keys. Supported keys:
-	// `scopeKind`, `organizationId`, `projectId`, `datasetId`, `featureIds`.
-	// Scope identifier keys require `scopeKind`. Example:
-	// `scopeKind:gcp_project|projectId:my-project`.
+	// `tenantId`, `managementGroupId`, `featureIds`. Example:
+	// `tenantId:11111111-1111-4111-8111-111111111111`.
 	// See [Filter](#/components/parameters/Filter) for the full grammar.
 	Filter *Filter `form:"filter,omitempty" json:"filter,omitempty"`
 
@@ -12190,6 +12542,20 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 // The interface specification for the client above.
 type ClientInterface interface {
 
+	// ListDatahubWarehouseIntegrations List warehouse integrations
+	//
+	// Returns the tenant's DataHub warehouse-sourced integrations, ordered by
+	// `sortBy` (`updateTime` descending by default) with `id` as the stable
+	// tie-breaker.
+	//
+	// Filterable keys (`eq` only, `,` for OR within a key): `warehouseType`
+	// (`bigquery`, `snowflake`), `status` (`active`, `paused`, `disabled`),
+	// and `dataset`. Any unsupported filter key returns
+	// `400 filter_key_not_supported`.
+	//
+	// Corresponds with GET /datahub/v2/warehouse-integrations (the `ListDatahubWarehouseIntegrations` operationId).
+	ListDatahubWarehouseIntegrations(ctx context.Context, params *ListDatahubWarehouseIntegrationsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// CreateDatahubWarehouseIntegrationWithBody Create a warehouse integration
 	//
 	// Creates a DataHub warehouse-sourced integration and dispatches an
@@ -13248,6 +13614,30 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /onboarding/v2/cloud-connect/gcp/requirements (the `ResolveGcpCloudConnectRequirements` operationId).
 	ResolveGcpCloudConnectRequirements(ctx context.Context, params *ResolveGcpCloudConnectRequirementsParams, body ResolveGcpCloudConnectRequirementsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// ListDatahubWarehouseIntegrations List warehouse integrations
+//
+// Returns the tenant's DataHub warehouse-sourced integrations, ordered by
+// `sortBy` (`updateTime` descending by default) with `id` as the stable
+// tie-breaker.
+//
+// Filterable keys (`eq` only, `,` for OR within a key): `warehouseType`
+// (`bigquery`, `snowflake`), `status` (`active`, `paused`, `disabled`),
+// and `dataset`. Any unsupported filter key returns
+// `400 filter_key_not_supported`.
+//
+// Corresponds with GET /datahub/v2/warehouse-integrations (the `ListDatahubWarehouseIntegrations` operationId).
+func (c *Client) ListDatahubWarehouseIntegrations(ctx context.Context, params *ListDatahubWarehouseIntegrationsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListDatahubWarehouseIntegrationsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 // CreateDatahubWarehouseIntegrationWithBody Create a warehouse integration
@@ -14837,6 +15227,135 @@ func (c *Client) ResolveGcpCloudConnectRequirements(ctx context.Context, params 
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewListDatahubWarehouseIntegrationsRequest constructs an http.Request for the ListDatahubWarehouseIntegrations method
+func NewListDatahubWarehouseIntegrationsRequest(server string, params *ListDatahubWarehouseIntegrationsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datahub/v2/warehouse-integrations"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.MaxResults != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "maxResults", *params.MaxResults, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Filter != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "filter", *params.Filter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SortBy != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "sortBy", *params.SortBy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SortOrder != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "sortOrder", *params.SortOrder, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.XTenantId != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Tenant-Id", *params.XTenantId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("X-Tenant-Id", headerParam0)
+		}
+
+	}
+
+	return req, nil
 }
 
 // NewCreateDatahubWarehouseIntegrationRequest calls the generic CreateDatahubWarehouseIntegration builder with application/json body
@@ -18044,6 +18563,22 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 
+	// ListDatahubWarehouseIntegrationsWithResponse List warehouse integrations
+	//
+	// Returns the tenant's DataHub warehouse-sourced integrations, ordered by
+	// `sortBy` (`updateTime` descending by default) with `id` as the stable
+	// tie-breaker.
+	//
+	// Filterable keys (`eq` only, `,` for OR within a key): `warehouseType`
+	// (`bigquery`, `snowflake`), `status` (`active`, `paused`, `disabled`),
+	// and `dataset`. Any unsupported filter key returns
+	// `400 filter_key_not_supported`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /datahub/v2/warehouse-integrations (the `ListDatahubWarehouseIntegrations` operationId).
+	ListDatahubWarehouseIntegrationsWithResponse(ctx context.Context, params *ListDatahubWarehouseIntegrationsParams, reqEditors ...RequestEditorFn) (*ListDatahubWarehouseIntegrationsResp, error)
+
 	// CreateDatahubWarehouseIntegrationWithBodyWithResponse Create a warehouse integration
 	//
 	// Creates a DataHub warehouse-sourced integration and dispatches an
@@ -19144,6 +19679,150 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /onboarding/v2/cloud-connect/gcp/requirements (the `ResolveGcpCloudConnectRequirements` operationId).
 	ResolveGcpCloudConnectRequirementsWithResponse(ctx context.Context, params *ResolveGcpCloudConnectRequirementsParams, body ResolveGcpCloudConnectRequirementsJSONRequestBody, reqEditors ...RequestEditorFn) (*ResolveGcpCloudConnectRequirementsResp, error)
+}
+
+// ListDatahubWarehouseIntegrationsResp200Headers the declared response headers of an HTTP 200 response for ListDatahubWarehouseIntegrations
+type ListDatahubWarehouseIntegrationsResp200Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ListDatahubWarehouseIntegrationsResp400Headers the declared response headers of an HTTP 400 response for ListDatahubWarehouseIntegrations
+type ListDatahubWarehouseIntegrationsResp400Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ListDatahubWarehouseIntegrationsResp401Headers the declared response headers of an HTTP 401 response for ListDatahubWarehouseIntegrations
+type ListDatahubWarehouseIntegrationsResp401Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	WWWAuthenticate     *string
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ListDatahubWarehouseIntegrationsResp403Headers the declared response headers of an HTTP 403 response for ListDatahubWarehouseIntegrations
+type ListDatahubWarehouseIntegrationsResp403Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ListDatahubWarehouseIntegrationsResp429Headers the declared response headers of an HTTP 429 response for ListDatahubWarehouseIntegrations
+type ListDatahubWarehouseIntegrationsResp429Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	RetryAfter          *int
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// ListDatahubWarehouseIntegrationsResp500Headers the declared response headers of an HTTP 500 response for ListDatahubWarehouseIntegrations
+type ListDatahubWarehouseIntegrationsResp500Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+type ListDatahubWarehouseIntegrationsResp struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WarehouseIntegrationListResponse
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthorized
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *DatahubForbiddenResponse
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *RateLimited
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *InternalServerError
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *ListDatahubWarehouseIntegrationsResp200Headers
+	// Headers400 the parsed response headers for an HTTP 400 response
+	Headers400 *ListDatahubWarehouseIntegrationsResp400Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *ListDatahubWarehouseIntegrationsResp401Headers
+	// Headers403 the parsed response headers for an HTTP 403 response
+	Headers403 *ListDatahubWarehouseIntegrationsResp403Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *ListDatahubWarehouseIntegrationsResp429Headers
+	// Headers500 the parsed response headers for an HTTP 500 response
+	Headers500 *ListDatahubWarehouseIntegrationsResp500Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListDatahubWarehouseIntegrationsResp) GetJSON200() *WarehouseIntegrationListResponse {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListDatahubWarehouseIntegrationsResp) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListDatahubWarehouseIntegrationsResp) GetApplicationproblemJSON401() *Unauthorized {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListDatahubWarehouseIntegrationsResp) GetApplicationproblemJSON403() *DatahubForbiddenResponse {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r ListDatahubWarehouseIntegrationsResp) GetApplicationproblemJSON429() *RateLimited {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r ListDatahubWarehouseIntegrationsResp) GetApplicationproblemJSON500() *InternalServerError {
+	return r.ApplicationproblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r ListDatahubWarehouseIntegrationsResp) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListDatahubWarehouseIntegrationsResp) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListDatahubWarehouseIntegrationsResp) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListDatahubWarehouseIntegrationsResp) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 // CreateDatahubWarehouseIntegrationResp200Headers the declared response headers of an HTTP 200 response for CreateDatahubWarehouseIntegration
@@ -27414,6 +28093,28 @@ func (r ResolveGcpCloudConnectRequirementsResp) ContentType() string {
 	return ""
 }
 
+// ListDatahubWarehouseIntegrationsWithResponse List warehouse integrations
+//
+// Returns the tenant's DataHub warehouse-sourced integrations, ordered by
+// `sortBy` (`updateTime` descending by default) with `id` as the stable
+// tie-breaker.
+//
+// Filterable keys (`eq` only, `,` for OR within a key): `warehouseType`
+// (`bigquery`, `snowflake`), `status` (`active`, `paused`, `disabled`),
+// and `dataset`. Any unsupported filter key returns
+// `400 filter_key_not_supported`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /datahub/v2/warehouse-integrations (the `ListDatahubWarehouseIntegrations` operationId).
+func (c *ClientWithResponses) ListDatahubWarehouseIntegrationsWithResponse(ctx context.Context, params *ListDatahubWarehouseIntegrationsParams, reqEditors ...RequestEditorFn) (*ListDatahubWarehouseIntegrationsResp, error) {
+	rsp, err := c.ListDatahubWarehouseIntegrations(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListDatahubWarehouseIntegrationsResp(rsp)
+}
+
 // CreateDatahubWarehouseIntegrationWithBodyWithResponse Create a warehouse integration
 //
 // Creates a DataHub warehouse-sourced integration and dispatches an
@@ -28831,6 +29532,312 @@ func (c *ClientWithResponses) ResolveGcpCloudConnectRequirementsWithResponse(ctx
 		return nil, err
 	}
 	return ParseResolveGcpCloudConnectRequirementsResp(rsp)
+}
+
+// ParseListDatahubWarehouseIntegrationsResp parses an HTTP response from a ListDatahubWarehouseIntegrationsWithResponse call
+func ParseListDatahubWarehouseIntegrationsResp(rsp *http.Response) (*ListDatahubWarehouseIntegrationsResp, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListDatahubWarehouseIntegrationsResp{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WarehouseIntegrationListResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest DatahubForbiddenResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimited
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers ListDatahubWarehouseIntegrationsResp200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 400:
+		var headers ListDatahubWarehouseIntegrationsResp400Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers400 = &headers
+	case rsp.StatusCode == 401:
+		var headers ListDatahubWarehouseIntegrationsResp401Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 403:
+		var headers ListDatahubWarehouseIntegrationsResp403Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers403 = &headers
+	case rsp.StatusCode == 429:
+		var headers ListDatahubWarehouseIntegrationsResp429Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 500:
+		var headers ListDatahubWarehouseIntegrationsResp500Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers500 = &headers
+	}
+
+	return response, nil
 }
 
 // ParseCreateDatahubWarehouseIntegrationResp parses an HTTP response from a CreateDatahubWarehouseIntegrationWithResponse call
