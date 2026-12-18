@@ -223,7 +223,7 @@
 													"name": "type",
 													"string": {
 														"computed_optional_required": "required",
-														"description": "Dimension type for alert and budget scopes and for the filters, group and dimensions of report create and update requests. See `DimensionsTypes` for per-value meanings. The `attribution_tier_1`, `attribution_tier_2` and `attribution_tier_3` types are not accepted here: they need `dataSource: attribution`, which is only available on `POST /analytics/v1/reports/query`.",
+														"description": "Dimension type for alert and budget scopes and for the filters, group and dimensions of report create and update requests. See `DimensionsTypes` for per-value meanings. The `attribution_tier_1`, `attribution_tier_2`, `attribution_tier_3` and `attribution_mapping` types are not accepted here: they need `dataSource: attribution`, which is only available on `POST /analytics/v1/reports/query`.",
 														"validators": [
 															{
 																"custom": {
@@ -1916,7 +1916,7 @@
 										"name": "type",
 										"string": {
 											"computed_optional_required": "required",
-											"description": "Dimension type for alert and budget scopes and for the filters, group and dimensions of report create and update requests. See `DimensionsTypes` for per-value meanings. The `attribution_tier_1`, `attribution_tier_2` and `attribution_tier_3` types are not accepted here: they need `dataSource: attribution`, which is only available on `POST /analytics/v1/reports/query`.",
+											"description": "Dimension type for alert and budget scopes and for the filters, group and dimensions of report create and update requests. See `DimensionsTypes` for per-value meanings. The `attribution_tier_1`, `attribution_tier_2`, `attribution_tier_3` and `attribution_mapping` types are not accepted here: they need `dataSource: attribution`, which is only available on `POST /analytics/v1/reports/query`.",
 											"validators": [
 												{
 													"custom": {
@@ -2062,7 +2062,7 @@
 							"element_type": {
 								"string": {}
 							},
-							"description": "Declares which supported AWS features the caller intends to enable. Values must match feature names configured in awsFeaturePermissions on app/cloud-connect. This endpoint rejects \"findings\" with 403, and also rejects any write to an account whose features are managed by the new AWS connect experience. The value is persisted and returned in account responses. When \"real-time-data\" is included, s3Bucket and s3BucketRegion are required; when it is not included, s3Bucket and s3BucketRegion are not allowed."
+							"description": "Declares which supported AWS features the caller intends to enable. Values must match feature names configured in awsFeaturePermissions on app/cloud-connect. This endpoint rejects any write to an account whose features are managed by the new AWS connect experience. The value is persisted and returned in account responses. When \"real-time-data\" is included, s3Bucket and s3BucketRegion are required; when it is not included, s3Bucket and s3BucketRegion are not allowed."
 						}
 					},
 					{
@@ -4634,7 +4634,7 @@
 													"name": "type",
 													"string": {
 														"computed_optional_required": "computed_optional",
-														"description": "Dimension type for alert and budget scopes and for the filters, group and dimensions of report create and update requests. See `DimensionsTypes` for per-value meanings. The `attribution_tier_1`, `attribution_tier_2` and `attribution_tier_3` types are not accepted here: they need `dataSource: attribution`, which is only available on `POST /analytics/v1/reports/query`.",
+														"description": "Dimension type for alert and budget scopes and for the filters, group and dimensions of report create and update requests. See `DimensionsTypes` for per-value meanings. The `attribution_tier_1`, `attribution_tier_2`, `attribution_tier_3` and `attribution_mapping` types are not accepted here: they need `dataSource: attribution`, which is only available on `POST /analytics/v1/reports/query`.",
 														"validators": [
 															{
 																"custom": {
@@ -4862,7 +4862,7 @@
 													"name": "type",
 													"string": {
 														"computed_optional_required": "required",
-														"description": "Dimension type for alert and budget scopes and for the filters, group and dimensions of report create and update requests. See `DimensionsTypes` for per-value meanings. The `attribution_tier_1`, `attribution_tier_2` and `attribution_tier_3` types are not accepted here: they need `dataSource: attribution`, which is only available on `POST /analytics/v1/reports/query`.",
+														"description": "Dimension type for alert and budget scopes and for the filters, group and dimensions of report create and update requests. See `DimensionsTypes` for per-value meanings. The `attribution_tier_1`, `attribution_tier_2`, `attribution_tier_3` and `attribution_mapping` types are not accepted here: they need `dataSource: attribution`, which is only available on `POST /analytics/v1/reports/query`.",
 														"validators": [
 															{
 																"custom": {
@@ -5070,7 +5070,7 @@
 													"name": "type",
 													"string": {
 														"computed_optional_required": "computed_optional",
-														"description": "Dimension type for alert and budget scopes and for the filters, group and dimensions of report create and update requests. See `DimensionsTypes` for per-value meanings. The `attribution_tier_1`, `attribution_tier_2` and `attribution_tier_3` types are not accepted here: they need `dataSource: attribution`, which is only available on `POST /analytics/v1/reports/query`.",
+														"description": "Dimension type for alert and budget scopes and for the filters, group and dimensions of report create and update requests. See `DimensionsTypes` for per-value meanings. The `attribution_tier_1`, `attribution_tier_2`, `attribution_tier_3` and `attribution_mapping` types are not accepted here: they need `dataSource: attribution`, which is only available on `POST /analytics/v1/reports/query`.",
 														"validators": [
 															{
 																"custom": {

@@ -398,13 +398,13 @@ func Ps4cGcpBillingAccountDataSourceSchema(ctx context.Context) schema.Schema {
 											},
 										},
 										Computed:            true,
-										Description:         "Actual cost after commitments for the month.",
-										MarkdownDescription: "Actual cost after commitments for the month.",
+										Description:         "Cost after commitments for the month, that is, `onDemandCost` less the savings delivered by active commitments. On accounts with negotiated pricing it also keeps the negotiated discount on usage no commitment covers, so it can be higher than the invoiced cost.",
+										MarkdownDescription: "Cost after commitments for the month, that is, `onDemandCost` less the savings delivered by active commitments. On accounts with negotiated pricing it also keeps the negotiated discount on usage no commitment covers, so it can be higher than the invoiced cost.",
 									},
 									"esr": schema.Float64Attribute{
 										Computed:            true,
-										Description:         "Effective Savings Rate (ESR) for the month, as a fraction from 0 to 1. Measures what share of eligible spend is saved through active commitments compared with equivalent on-demand cost.",
-										MarkdownDescription: "Effective Savings Rate (ESR) for the month, as a fraction from 0 to 1. Measures what share of eligible spend is saved through active commitments compared with equivalent on-demand cost.",
+										Description:         "Effective Savings Rate (ESR) for the month, as a fraction from 0 to 1. Measures what share of eligible spend is saved through active commitments compared with the same spend at list price.",
+										MarkdownDescription: "Effective Savings Rate (ESR) for the month, as a fraction from 0 to 1. Measures what share of eligible spend is saved through active commitments compared with the same spend at list price.",
 									},
 									"month": schema.StringAttribute{
 										Computed:            true,
@@ -430,8 +430,8 @@ func Ps4cGcpBillingAccountDataSourceSchema(ctx context.Context) schema.Schema {
 											},
 										},
 										Computed:            true,
-										Description:         "Eligible on-demand cost for the month. On-demand cost is eligible cloud spend priced at full on-demand rates, that is, not discounted by a commitment.",
-										MarkdownDescription: "Eligible on-demand cost for the month. On-demand cost is eligible cloud spend priced at full on-demand rates, that is, not discounted by a commitment.",
+										Description:         "Eligible on-demand cost for the month, at list price. On-demand cost is eligible cloud spend priced at Google Cloud's public list rates, before commitment discounts and before any negotiated or EDP discount, so it can be higher than the spend on your invoice.",
+										MarkdownDescription: "Eligible on-demand cost for the month, at list price. On-demand cost is eligible cloud spend priced at Google Cloud's public list rates, before commitment discounts and before any negotiated or EDP discount, so it can be higher than the spend on your invoice.",
 									},
 								},
 								CustomType: MonthsType{
