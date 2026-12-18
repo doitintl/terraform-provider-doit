@@ -4,24 +4,33 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"reflect"
 	"testing"
 )
 
-// Empty filter lists are valid inputs. The read must preserve the user's
-// spelling even when the API has no results.
+// The client omits null filters, sends an empty value for [] and repeats
+// the query key for multiple values. Read must also preserve the input in state.
 func TestCloudDiagramListInputs(t *testing.T) {
 	schemes := []string{"scheme_ids", "layer_ids", "type"}
+	tags := []string{"tags"}
 	for _, tc := range []struct {
 		name, config, response, body string
 		lists                        []string
+		query                        url.Values
 	}{
-		{"cloud_diagrams", `{"resources":[]}`, "[]", `{"resources":[]}`, []string{"resources"}},
-		{"cloud_diagrams_schemes", `{}`, "{}", "{}", schemes},
-		{"cloud_diagrams_schemes", `{"scheme_ids":[]}`, "{}", `{"scheme":[]}`, schemes},
-		{"cloud_diagrams_schemes", `{"layer_ids":[]}`, "{}", `{"statussheet":[]}`, schemes},
-		{"cloud_diagrams_schemes", `{"type":[]}`, "{}", "{}", schemes},
-		{"cloud_diagrams_activity_groups", `{"ss_id":"test","tags":[]}`, "[]", "", []string{"tags"}},
-		{"cloud_diagrams_activity_groups", `{"ss_id":"test"}`, "[]", "", []string{"tags"}},
+		{"cloud_diagrams", `{"resources":[]}`, "[]", `{"resources":[]}`, []string{"resources"}, url.Values{}},
+		{"cloud_diagrams_schemes", `{}`, "{}", "{}", schemes, url.Values{}},
+		{"cloud_diagrams_schemes", `{"scheme_ids":[]}`, "{}", `{"scheme":[]}`, schemes, url.Values{}},
+		{"cloud_diagrams_schemes", `{"layer_ids":[]}`, "{}", `{"statussheet":[]}`, schemes, url.Values{}},
+		{"cloud_diagrams_schemes", `{"type":[]}`, "{}", "{}", schemes, url.Values{"type": {""}}},
+		{"cloud_diagrams_schemes", `{"type":["network","application"]}`, "{}", "{}", schemes,
+			url.Values{"type": {"network", "application"}}},
+		{"cloud_diagrams_activity_groups", `{"ss_id":"test"}`, "[]", "", tags, url.Values{"ss_id": {"test"}}},
+		{"cloud_diagrams_activity_groups", `{"ss_id":"test","tags":[]}`, "[]", "", tags,
+			url.Values{"ss_id": {"test"}, "tags": {""}}},
+		{"cloud_diagrams_activity_groups", `{"ss_id":"test","tags":["team","prod"]}`, "[]", "", tags,
+			url.Values{"ss_id": {"test"}, "tags": {"team", "prod"}}},
 	} {
 		t.Run(tc.name+"/"+tc.config, func(t *testing.T) {
 			ds := registeredDataSources(t)[tc.name]()
@@ -38,6 +47,13 @@ func TestCloudDiagramListInputs(t *testing.T) {
 			calls := requests.all()
 			if len(calls) != 1 {
 				t.Fatalf("got %d requests, want 1", len(calls))
+			}
+			query, err := url.ParseQuery(calls[0].query)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(query, tc.query) {
+				t.Errorf("query = %q, want %q", query, tc.query)
 			}
 			got := dataSourceStateValues(t, state)
 			for _, list := range tc.lists {
