@@ -252,7 +252,7 @@ func TestSerialSplit(t *testing.T) {
 			},
 		},
 		{
-			name: "filter_subtest_part_ignored",
+			name: "filter_keeps_subtest_level",
 			run: func(t *testing.T, g *RepoGraph, _ map[string]string) *SelectionResult {
 				t.Helper()
 				res, err := selectByFilter(g, "^TestAccLabel_Shared$/step")
@@ -264,7 +264,23 @@ func TestSerialSplit(t *testing.T) {
 			want: want{
 				mode: ModeFilter, regex: "^TestAccLabel_Shared$/step", count: 1,
 				serialTests: []string{"TestAccLabel_Shared"},
-				serialRegex: "^(TestAccLabel_Shared)$", parallelCount: 0,
+				serialRegex: "^(TestAccLabel_Shared)$/step", parallelCount: 0,
+			},
+		},
+		{
+			name: "filter_alternatives_keep_their_levels",
+			run: func(t *testing.T, g *RepoGraph, _ map[string]string) *SelectionResult {
+				t.Helper()
+				res, err := selectByFilter(g, "^TestAccCustomer_Import$/x/[ab]|^TestAccAlert|_Basic$")
+				if err != nil {
+					t.Fatalf("selectByFilter: %v", err)
+				}
+				return res
+			},
+			want: want{
+				mode: ModeFilter, regex: "^TestAccCustomer_Import$/x/[ab]|^TestAccAlert|_Basic$", count: 5,
+				serialTests: []string{"TestAccCustomer_Basic", "TestAccCustomer_Import"},
+				serialRegex: "^(TestAccCustomer_Import)$/x/[ab]|^(TestAccCustomer_Basic)$", parallelCount: 3,
 			},
 		},
 		{
@@ -387,76 +403,125 @@ func createHunk(t *testing.T, files map[string]string, rel, needle string) FileD
 	}
 }
 
-func TestTopLevelRunPatterns(t *testing.T) {
+func TestSplitRunFilter(t *testing.T) {
 	t.Parallel()
 
-	cases := map[string][]string{
-		"^TestAccAlert":                        {"^TestAccAlert"},
-		"^TestAccAlert$/step":                  {"^TestAccAlert$"},
-		"^TestAccCustomer[_/]Import$":          {"^TestAccCustomer[_/]Import$"},
-		`^TestAccCustomer\/Import$`:            {`^TestAccCustomer\/Import$`},
-		"^TestAcc(Alert/x|Budget)$":            {"^TestAcc(Alert/x|Budget)$"},
-		"^TestAccA$/x|^TestAccB$":              {"^TestAccA$", "^TestAccB$"},
-		"^TestAccA$/x/y|^TestAccB$/z|TestAccC": {"^TestAccA$", "^TestAccB$", "TestAccC"},
-		"a]b/c":                                {"a]b"},
-		"":                                     {""},
+	cases := map[string][][]string{
+		"^TestAccAlert":                        {{"^TestAccAlert"}},
+		"^TestAccAlert$/step":                  {{"^TestAccAlert$", "step"}},
+		"^TestAccCustomer[_/]Import$":          {{"^TestAccCustomer[_/]Import$"}},
+		`^TestAccCustomer\/Import$`:            {{`^TestAccCustomer\/Import$`}},
+		"^TestAcc(Alert/x|Budget)$":            {{"^TestAcc(Alert/x|Budget)$"}},
+		"^TestAccA$/x|^TestAccB$":              {{"^TestAccA$", "x"}, {"^TestAccB$"}},
+		"^TestAccA$/x/y|^TestAccB$/z|TestAccC": {{"^TestAccA$", "x", "y"}, {"^TestAccB$", "z"}, {"TestAccC"}},
+		"^TestAccA$/[":                         {{"^TestAccA$", "["}},
+		"a]b/c":                                {{"a]b", "c"}},
+		"":                                     {{""}},
 	}
 	for filter, want := range cases {
-		if got := topLevelRunPatterns(filter); !slices.Equal(got, want) {
-			t.Errorf("topLevelRunPatterns(%q) = %q, want %q", filter, got, want)
+		got := splitRunFilter(filter)
+		if !slices.EqualFunc(got, want, slices.Equal[[]string]) {
+			t.Errorf("splitRunFilter(%q) = %q, want %q", filter, got, want)
 		}
 	}
 }
 
-// TestSelectByFilterMatchesGoTest runs go test -run on a package of empty tests and
-// compares the top-level tests it ran with the ones selectByFilter selects.
-func TestSelectByFilterMatchesGoTest(t *testing.T) {
+func TestSelectByFilterRejectsInvalidSubtestLevel(t *testing.T) {
+	t.Parallel()
+
+	g := buildSerialFixtureGraph(t, serialFixture())
+	for _, filter := range []string{"^TestAccCustomer_Import$/[", "^TestAccAlert|^TestAccCustomer_Import$/x/("} {
+		if res, err := selectByFilter(g, filter); err == nil {
+			t.Errorf("selectByFilter(%q) = %+v, want an error like go test's invalid regexp", filter, res)
+		}
+	}
+}
+
+// TestFilterSplitMatchesGoTest runs go test on a package whose tests have
+// subtests and checks the filter-mode split against go test itself: the serial
+// job (-run serialRunFilter) must run exactly the serial part of what
+// -run filter runs, subtests included, and the parallel job (-run filter
+// -skip <serial names>) exactly the rest.
+func TestFilterSplitMatchesGoTest(t *testing.T) {
 	t.Parallel()
 
 	names := []string{"TestAccAlert_Basic", "TestAccAlert_Update", "TestAccBudget", "TestAccCustomer_Import", "TestAccCustomer_Lifecycle"}
+	serial := []string{"TestAccCustomer_Import", "TestAccCustomer_Lifecycle"}
 	var src strings.Builder
 	src.WriteString("package p\n\nimport \"testing\"\n\n")
 	for _, n := range names {
-		src.WriteString("func " + n + "(t *testing.T) {}\n")
+		src.WriteString("func " + n + `(t *testing.T) {
+	for _, s := range []string{"x_a", "x_b", "y"} {
+		t.Run(s, func(t *testing.T) {})
+	}
+}
+`)
 	}
 	dir := writeTestRepoFiles(t, map[string]string{
 		"go.mod":    "module example.com/p\n\ngo 1.27.4\n",
 		"p_test.go": src.String(),
 	})
-
-	filters := []string{
-		"^TestAccCustomer[_/]Import$",
-		`^TestAccCustomer_Import$/x|^TestAccCustomer_Lifecycle$`,
-		"^TestAccAlert_(Basic|Update)$/step",
-		"Budget|_Basic$",
-		"^TestAcc(Alert/x|Budget)",
-	}
-	for _, filter := range filters {
-		cmd := exec.CommandContext(t.Context(), "go", "test", "-count=1", "-v", "-run", filter, ".")
+	goTest := func(t *testing.T, args ...string) []string {
+		t.Helper()
+		if args[1] == "" { // an empty -run filter would run everything
+			return nil
+		}
+		cmd := exec.CommandContext(t.Context(), "go", append([]string{"test", "-count=1", "-v"}, append(args, ".")...)...)
 		cmd.Dir = dir
 		out, err := cmd.CombinedOutput()
 		if err != nil {
-			t.Fatalf("go test -run %q: %v\n%s", filter, err, out)
+			t.Fatalf("go test %q: %v\n%s", args, err, out)
 		}
 		var ran []string
 		for line := range strings.SplitSeq(string(out), "\n") {
-			if name, ok := strings.CutPrefix(line, "=== RUN   "); ok && !strings.Contains(name, "/") {
+			if name, ok := strings.CutPrefix(line, "=== RUN   "); ok {
 				ran = append(ran, name)
 			}
 		}
 		slices.Sort(ran)
+		return ran
+	}
+	isSerial := func(name string) bool {
+		top, _, _ := strings.Cut(name, "/")
+		return slices.Contains(serial, top)
+	}
 
-		var selected []string
-		for _, n := range names {
-			for _, p := range topLevelRunPatterns(filter) {
-				if regexp.MustCompile(p).MatchString(n) {
-					selected = append(selected, n)
+	filters := []string{
+		"^TestAccCustomer[_/]Import$",
+		"^TestAccCustomer_Import$/x|^TestAccCustomer_Lifecycle$",
+		"^TestAccCustomer_Import$/x_[a]|^TestAccAlert_Basic$/y",
+		"^TestAcc(Alert|Customer)_/^x_",
+		"Budget|_Lifecycle$/y",
+		"^TestAcc(Customer_Import/x|Budget)",
+		"^TestAccAlert",
+	}
+	for _, filter := range filters {
+		var serialSelected []string
+		alternatives := splitRunFilter(filter)
+		for _, n := range serial {
+			for _, levels := range alternatives {
+				if regexp.MustCompile(levels[0]).MatchString(n) {
+					serialSelected = append(serialSelected, n)
 					break
 				}
 			}
 		}
-		if !slices.Equal(selected, ran) {
-			t.Errorf("filter %q: selector picks %v, go test runs %v", filter, selected, ran)
+		all := goTest(t, "-run", filter)
+		var wantSerial, wantParallel []string
+		for _, name := range all {
+			if isSerial(name) {
+				wantSerial = append(wantSerial, name)
+			} else {
+				wantParallel = append(wantParallel, name)
+			}
+		}
+		gotSerial := goTest(t, "-run", serialRunFilter(alternatives, serialSelected))
+		gotParallel := goTest(t, "-run", filter, "-skip", exactTestNamesRegex(serial))
+		if !slices.Equal(gotSerial, wantSerial) {
+			t.Errorf("filter %q: serial job runs %v, want %v", filter, gotSerial, wantSerial)
+		}
+		if !slices.Equal(gotParallel, wantParallel) {
+			t.Errorf("filter %q: parallel job runs %v, want %v", filter, gotParallel, wantParallel)
 		}
 	}
 }

@@ -51,7 +51,9 @@ type SelectionResult struct {
 	// SerialTests are the selected main tests that call resource.Test. CI runs them in a
 	// separate job that holds one concurrency group across all runs.
 	SerialTests []string `json:"serial_tests"`
-	// SerialRegex selects exactly SerialTests ("" when there are none).
+	// SerialRegex is the -run filter of the serial job: exactly SerialTests, and in
+	// filter mode also the subtest levels of the original filter ("" when there are
+	// no serial tests).
 	SerialRegex string `json:"serial_regex"`
 	SerialCount int    `json:"serial_count"`
 	// ParallelCount is the number of selected main tests that may overlap other runs.
@@ -165,19 +167,21 @@ func selectFull(g *RepoGraph, reason string) *SelectionResult {
 	return res
 }
 
-// selectByFilter selects the main tests whose names match filter at the top level, as
-// go test -run does (see topLevelRunPatterns).
+// selectByFilter selects the main tests that go test -run filter would run, at the
+// top level. Like go test, it rejects a filter with an invalid regexp at any level.
 func selectByFilter(g *RepoGraph, filter string) (*SelectionResult, error) {
-	var res []*regexp.Regexp
-	for _, p := range topLevelRunPatterns(filter) {
-		re, err := regexp.Compile(p)
-		if err != nil {
-			return nil, fmt.Errorf("compiling -filter %q: %w", filter, err)
+	alternatives := splitRunFilter(filter)
+	var topLevel []*regexp.Regexp
+	for _, levels := range alternatives {
+		for i, level := range levels {
+			re, err := regexp.Compile(level)
+			if err != nil {
+				return nil, fmt.Errorf("compiling element %d (%q) of -filter %q: %w", i, level, filter, err)
+			}
+			if i == 0 {
+				topLevel = append(topLevel, re)
+			}
 		}
-		res = append(res, re)
-	}
-	matches := func(name string) bool {
-		return slices.ContainsFunc(res, func(re *regexp.Regexp) bool { return re.MatchString(name) })
 	}
 	sel := &SelectionResult{
 		Mode:             ModeFilter,
@@ -187,7 +191,7 @@ func selectByFilter(g *RepoGraph, filter string) (*SelectionResult, error) {
 		OnboardingClouds: []string{},
 	}
 	for _, name := range g.allMainTests() {
-		if matches(name) {
+		if slices.ContainsFunc(topLevel, func(re *regexp.Regexp) bool { return re.MatchString(name) }) {
 			sel.filterMatches = append(sel.filterMatches, name)
 		}
 	}
@@ -197,19 +201,20 @@ func selectByFilter(g *RepoGraph, filter string) (*SelectionResult, error) {
 		sel.Regex = ""
 	}
 	g.applySerialSplit(sel)
+	sel.SerialRegex = serialRunFilter(alternatives, sel.SerialTests)
 	return sel, nil
 }
 
-// topLevelRunPatterns returns the patterns go test -run applies to top-level test
-// names. Like splitRegexp in the testing package, it splits filter at every "|"
-// and "/" outside brackets and parentheses (a backslash escapes the next byte)
-// into alternatives of "/"-separated levels. A top-level test matches when the
-// first level of any alternative matches it.
-func topLevelRunPatterns(filter string) []string {
-	var patterns []string
+// splitRunFilter splits a go test -run filter the way splitRegexp in the testing
+// package does: at every "|" outside brackets and parentheses into alternatives,
+// and each alternative at every "/" outside them into levels (level 0 matches
+// top-level tests, level 1 their subtests, ...). A backslash escapes the next byte.
+// A test runs when every level of one alternative matches it.
+func splitRunFilter(filter string) [][]string {
+	var alternatives [][]string
+	var levels []string
 	brackets, parens := 0, 0
-	start := 0         // start of the current level
-	firstLevel := true // the current level is the first of its alternative
+	start := 0
 	for i := 0; i < len(filter); i++ {
 		switch filter[i] {
 		case '[':
@@ -232,17 +237,37 @@ func topLevelRunPatterns(filter string) []string {
 			if brackets != 0 || parens != 0 {
 				continue
 			}
-			if firstLevel {
-				patterns = append(patterns, filter[start:i])
-			}
-			firstLevel = filter[i] == '|'
+			levels = append(levels, filter[start:i])
 			start = i + 1
+			if filter[i] == '|' {
+				alternatives = append(alternatives, levels)
+				levels = nil
+			}
 		}
 	}
-	if firstLevel {
-		patterns = append(patterns, filter[start:])
+	return append(alternatives, append(levels, filter[start:]))
+}
+
+// serialRunFilter is the -run filter of the serial job in filter mode: each
+// alternative of the original filter with its top level replaced by the serial
+// tests it matches, so that its subtest levels still apply. Alternatives that
+// match no serial test are dropped.
+func serialRunFilter(alternatives [][]string, serial []string) string {
+	var out []string
+	for _, levels := range alternatives {
+		top := regexp.MustCompile(levels[0]) // compiled before in selectByFilter
+		var names []string
+		for _, name := range serial {
+			if top.MatchString(name) {
+				names = append(names, name)
+			}
+		}
+		if len(names) == 0 {
+			continue
+		}
+		out = append(out, strings.Join(append([]string{exactTestNamesRegex(names)}, levels[1:]...), "/"))
 	}
-	return patterns
+	return strings.Join(out, "|")
 }
 
 // allMainTests returns every main TestAcc* function, sorted.
