@@ -6741,6 +6741,624 @@
 				"description": "Resolve prerequisites and manage Google Cloud organization, project, and dataset Cloud Connect access.",
 				"markdown_description": "Resolve prerequisites and manage Google Cloud organization, project, and dataset Cloud Connect access."
 			}
+		},
+		{
+			"name": "datahub_warehouse_integration",
+			"schema": {
+				"attributes": [
+					{
+						"name": "id",
+						"string": {
+							"computed_optional_required": "required",
+							"description": "Opaque warehouse integration ID returned by `createDatahubWarehouseIntegration` or `listDatahubWarehouseIntegrations`."
+						}
+					},
+					{
+						"name": "bigquery",
+						"single_nested": {
+							"computed_optional_required": "computed",
+							"attributes": [
+								{
+									"name": "billing_project_id",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "Optional GCP project ID billed for BigQuery query jobs (must grant `roles/bigquery.jobUser` to the Cloud Connect service account). `null` bills `projectId`."
+									}
+								},
+								{
+									"name": "connection_id",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "Optional GCP Cloud Connect connection ID (`gcp_dataset` with `datahub-bigquery`). Remains `null` on read when omitted on create or cleared via `PATCH`; when `null`, the server resolves the unique healthy connection matching `projectId` and `dataset` at runtime."
+									}
+								},
+								{
+									"name": "dataset",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "Case-sensitive BigQuery dataset name containing the view. Defaults to `doit_datahub`. Immutable after creation."
+									}
+								},
+								{
+									"name": "location",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "Optional BigQuery processing location (for example `US` or `EU`). `null` uses BigQuery's default dataset location resolution."
+									}
+								},
+								{
+									"name": "max_bytes_billed",
+									"int64": {
+										"computed_optional_required": "computed",
+										"description": "Optional query safety cap in bytes (`maximumBytesBilled`). `null` applies no client-side byte cap."
+									}
+								},
+								{
+									"name": "project_id",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "GCP project ID hosting the BigQuery dataset and view. Immutable after creation."
+									}
+								},
+								{
+									"name": "view",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "Case-sensitive BigQuery view or table name adhering to the DataHub view contract (`EVENT_TIME`, `METRIC_TYPE`, `METRIC_VALUE`, plus optional `EVENT_ID`, `LABELS`, `PROJECT_LABELS`, `SYSTEM_LABELS`, `FIXED_DIMENSIONS`). Defaults to `datahub_metrics`. Immutable after creation."
+									}
+								}
+							],
+							"description": "BigQuery view and execution configuration when `warehouseType` is `bigquery`; `null` otherwise."
+						}
+					},
+					{
+						"name": "create_time",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "When the integration was created (RFC 3339 UTC)."
+						}
+					},
+					{
+						"name": "created_by",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Identifier or email of the caller who created the integration, or `null` when unknown."
+						}
+					},
+					{
+						"name": "dataset",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Target DataHub dataset name. Letters, digits, underscores, hyphens, and single spaces between tokens. Reserved cloud provider and system dataset names are rejected with `400 datahub.reserved_dataset`."
+						}
+					},
+					{
+						"name": "etag",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Strong entity tag representing the current resource version (matches the `ETag` response header)."
+						}
+					},
+					{
+						"name": "last_batch_id",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "DataHub batch ID stamped on events from the most recent run, or `null`."
+						}
+					},
+					{
+						"name": "last_dispatch_time",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "When a scheduled or initial run was last dispatched (RFC 3339 UTC), or `null` if never dispatched."
+						}
+					},
+					{
+						"name": "last_error",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Error message from the most recent failed run, or `null` when the latest run succeeded or has not run."
+						}
+					},
+					{
+						"name": "last_error_code",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Machine-readable classification of the most recent failure (for example `credential_error`, `view_not_found`, `query_error`), or `null`."
+						}
+					},
+					{
+						"name": "last_rows_duplicate",
+						"int64": {
+							"computed_optional_required": "computed",
+							"description": "Number of duplicate rows dropped in the most recent run."
+						}
+					},
+					{
+						"name": "last_rows_ingested",
+						"int64": {
+							"computed_optional_required": "computed",
+							"description": "Number of DataHub events ingested in the most recent run."
+						}
+					},
+					{
+						"name": "last_rows_skipped",
+						"int64": {
+							"computed_optional_required": "computed",
+							"description": "Number of rows skipped in the most recent run (null/NaN/infinite metric values, invalid timestamps, or oversized `EVENT_ID`)."
+						}
+					},
+					{
+						"name": "last_run_status",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Outcome of the most recent scheduled or manual run, or `null` if never run."
+						}
+					},
+					{
+						"name": "last_run_time",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "When the most recent scheduled or manual run started (RFC 3339 UTC), or `null` if never run."
+						}
+					},
+					{
+						"name": "last_success_time",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "When the most recent scheduled or manual run succeeded (RFC 3339 UTC), anchoring the next run's lookback window."
+						}
+					},
+					{
+						"name": "latest_data_time",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Run timestamp of the newest run that ingested at least one row (RFC 3339 UTC), or `null` if no rows have been ingested."
+						}
+					},
+					{
+						"name": "lookback_days",
+						"int64": {
+							"computed_optional_required": "computed",
+							"description": "Maximum UTC days before today scanned on a scheduled run. Must satisfy `lookbackDays * 24 \u003e runCadenceHours`. Defaults to `3`."
+						}
+					},
+					{
+						"name": "run_cadence_hours",
+						"int64": {
+							"computed_optional_required": "computed",
+							"description": "Minimum hours between scheduled dispatches (scheduler runs on 4-hour ticks). Must satisfy `lookbackDays * 24 \u003e runCadenceHours`. Defaults to `8`."
+						}
+					},
+					{
+						"name": "snowflake",
+						"single_nested": {
+							"computed_optional_required": "computed",
+							"attributes": [
+								{
+									"name": "account_id",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "Snowflake account identifier (`^[A-Za-z0-9_]{1,255}$`). Immutable after creation."
+									}
+								},
+								{
+									"name": "database",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "Snowflake database containing the metrics view. Defaults to `DOIT_DATAHUB`. Immutable after creation."
+									}
+								},
+								{
+									"name": "org_id",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "Snowflake organization identifier (`^[A-Za-z0-9_]{1,255}$`). Immutable after creation."
+									}
+								},
+								{
+									"name": "schema",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "Snowflake schema containing the metrics view. Defaults to `PUBLIC`. Immutable after creation."
+									}
+								},
+								{
+									"name": "view",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "Snowflake view or table name adhering to the DataHub view contract. Defaults to `DATAHUB_METRICS`. Immutable after creation."
+									}
+								},
+								{
+									"name": "warehouse",
+									"string": {
+										"computed_optional_required": "computed",
+										"description": "Snowflake virtual warehouse used to run ingestion queries. Defaults to `DOIT_WAREHOUSE`."
+									}
+								}
+							],
+							"description": "Snowflake account and view configuration when `warehouseType` is `snowflake`; `null` otherwise."
+						}
+					},
+					{
+						"name": "status",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Lifecycle state (`active`, `paused`, or `disabled`). Mutated via `actions/pause` and `actions/resume`."
+						}
+					},
+					{
+						"name": "update_time",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "When the integration configuration or status was last modified (RFC 3339 UTC)."
+						}
+					},
+					{
+						"name": "warehouse_type",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Data warehouse engine backing this integration (`bigquery` or `snowflake`)."
+						}
+					}
+				],
+				"description": "Create, inspect, update, pause, resume, run, backfill, and delete DataHub warehouse-sourced integrations.",
+				"markdown_description": "Create, inspect, update, pause, resume, run, backfill, and delete DataHub warehouse-sourced integrations."
+			}
+		},
+		{
+			"name": "datahub_warehouse_integrations",
+			"schema": {
+				"attributes": [
+					{
+						"name": "max_results",
+						"int64": {
+							"computed_optional_required": "computed_optional",
+							"description": "Maximum number of items to return per page. The server MAY return fewer\nthan requested (rate limiting, quota, partial availability). Default 50,\nceiling 500 — values above 500 are rejected with `400 validation_failed`\n(never silently clipped).\n\nOn the last page, `pageToken` is absent in the response.\n",
+							"validators": [
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
+											}
+										],
+										"schema_definition": "int64validator.Between(1, 500)"
+									}
+								}
+							]
+						}
+					},
+					{
+						"name": "page_token",
+						"string": {
+							"computed_optional_required": "computed_optional",
+							"description": "Opaque continuation token from a prior response's `pageToken` field.\nClients pass it back verbatim to fetch the next page. Absent on the\nfirst request; absent on the final page of a paginated series.\n\nThe token encodes the sort state — changing `sortBy` or `sortOrder` on a\ncontinuation returns `400 pagination_token_invalid`. Expired tokens\nreturn `400 pagination_token_expired`. In both cases the remedy is to\nrestart pagination from the first page.\n"
+						}
+					},
+					{
+						"name": "filter",
+						"string": {
+							"computed_optional_required": "computed_optional",
+							"description": "Filter expression using the DoiT filter grammar. Grammar:\n\n- `key:value` — equality (`eq` is the default operator and can be omitted: `key:value` ≡ `key:eq:value`)\n- `key:op:value` — with explicit operator; ops are `eq`, `gt`, `gte`, `lt`, `lte`\n- `,` — OR within a single key (`status:active,pending`)\n- `|` — AND across keys (`status:active|owner:alice`); pipe binds tighter\n- Percent-encode literal `,`, `|`, `:`, and space inside values (`%2C`, `%7C`, `%3A`, `%20`)\n\nThe set of filterable keys is documented per-endpoint. Unknown filter\nkeys return `400 filter_key_not_supported`. There is no NOT operator;\nenumerate the positive set instead.\n"
+						}
+					},
+					{
+						"name": "sort_by",
+						"string": {
+							"computed_optional_required": "computed_optional",
+							"description": "Field to sort results by. Default `updateTime`. Ties are broken stably by `id`. Locked into `pageToken`.",
+							"validators": [
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+											}
+										],
+										"schema_definition": "stringvalidator.OneOf(\n\"createTime\",\n\"updateTime\",\n)"
+									}
+								}
+							]
+						}
+					},
+					{
+						"name": "sort_order",
+						"string": {
+							"computed_optional_required": "computed_optional",
+							"description": "Direction for the sortBy field. Default `desc` (matches most user-facing\nUIs where \"most recent first\" is expected). Ties broken stably by resource\n`id`.\n\nLocked into the pagination token — changing the sort on a paginated\ncontinuation returns `400 pagination_token_invalid`.\n",
+							"validators": [
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+											}
+										],
+										"schema_definition": "stringvalidator.OneOf(\n\"asc\",\n\"desc\",\n)"
+									}
+								}
+							]
+						}
+					},
+					{
+						"name": "items",
+						"list_nested": {
+							"computed_optional_required": "computed",
+							"nested_object": {
+								"attributes": [
+									{
+										"name": "bigquery",
+										"single_nested": {
+											"computed_optional_required": "computed",
+											"attributes": [
+												{
+													"name": "billing_project_id",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "Optional GCP project ID billed for BigQuery query jobs. `null` bills `projectId`."
+													}
+												},
+												{
+													"name": "connection_id",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "Optional GCP Cloud Connect connection ID (`gcp_dataset` with `datahub-bigquery`), or `null` for automatic unique lookup at runtime."
+													}
+												},
+												{
+													"name": "dataset",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "Case-sensitive BigQuery dataset name containing the view. Defaults to `doit_datahub`. Immutable after creation."
+													}
+												},
+												{
+													"name": "location",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "Optional BigQuery processing location (for example `US` or `EU`), or `null`."
+													}
+												},
+												{
+													"name": "max_bytes_billed",
+													"int64": {
+														"computed_optional_required": "computed",
+														"description": "Optional query safety cap in bytes (`maximumBytesBilled`), or `null`."
+													}
+												},
+												{
+													"name": "project_id",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "GCP project ID hosting the BigQuery dataset and view. Immutable after creation."
+													}
+												},
+												{
+													"name": "view",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "Case-sensitive BigQuery view or table name adhering to the DataHub view contract. Defaults to `datahub_metrics`. Immutable after creation."
+													}
+												}
+											],
+											"description": "BigQuery view and execution configuration when `warehouseType` is `bigquery`; `null` otherwise."
+										}
+									},
+									{
+										"name": "create_time",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "When the integration was created (RFC 3339 UTC)."
+										}
+									},
+									{
+										"name": "created_by",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Identifier or email of the caller who created the integration, or `null` when unknown."
+										}
+									},
+									{
+										"name": "dataset",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Target DataHub dataset name. Letters, digits, underscores, hyphens, and single spaces between tokens. Reserved cloud provider and system dataset names are rejected with `400 datahub.reserved_dataset`."
+										}
+									},
+									{
+										"name": "etag",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Strong entity tag representing the current resource version (matches the `ETag` response header)."
+										}
+									},
+									{
+										"name": "id",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Opaque stable integration ID."
+										}
+									},
+									{
+										"name": "last_batch_id",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "DataHub batch ID stamped on events from the most recent run, or `null`."
+										}
+									},
+									{
+										"name": "last_dispatch_time",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "When a scheduled or initial run was last dispatched (RFC 3339 UTC), or `null` if never dispatched."
+										}
+									},
+									{
+										"name": "last_error",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Error message from the most recent failed run, or `null` when the latest run succeeded or has not run."
+										}
+									},
+									{
+										"name": "last_error_code",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Machine-readable classification of the most recent failure, or `null`."
+										}
+									},
+									{
+										"name": "last_rows_duplicate",
+										"int64": {
+											"computed_optional_required": "computed",
+											"description": "Number of duplicate rows dropped in the most recent run."
+										}
+									},
+									{
+										"name": "last_rows_ingested",
+										"int64": {
+											"computed_optional_required": "computed",
+											"description": "Number of DataHub events ingested in the most recent run."
+										}
+									},
+									{
+										"name": "last_rows_skipped",
+										"int64": {
+											"computed_optional_required": "computed",
+											"description": "Number of rows skipped in the most recent run."
+										}
+									},
+									{
+										"name": "last_run_status",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Outcome of the most recent scheduled or manual run, or `null` if never run."
+										}
+									},
+									{
+										"name": "last_run_time",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "When the most recent scheduled or manual run started (RFC 3339 UTC), or `null` if never run."
+										}
+									},
+									{
+										"name": "last_success_time",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "When the most recent scheduled or manual run succeeded (RFC 3339 UTC)."
+										}
+									},
+									{
+										"name": "latest_data_time",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Run timestamp of the newest run that ingested at least one row (RFC 3339 UTC), or `null` if no rows have been ingested."
+										}
+									},
+									{
+										"name": "lookback_days",
+										"int64": {
+											"computed_optional_required": "computed",
+											"description": "Maximum UTC days before today scanned on a scheduled run."
+										}
+									},
+									{
+										"name": "run_cadence_hours",
+										"int64": {
+											"computed_optional_required": "computed",
+											"description": "Minimum hours between scheduled dispatches."
+										}
+									},
+									{
+										"name": "snowflake",
+										"single_nested": {
+											"computed_optional_required": "computed",
+											"attributes": [
+												{
+													"name": "account_id",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "Snowflake account identifier (`^[A-Za-z0-9_]{1,255}$`). Immutable after creation."
+													}
+												},
+												{
+													"name": "database",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "Snowflake database containing the metrics view. Defaults to `DOIT_DATAHUB`. Immutable after creation."
+													}
+												},
+												{
+													"name": "org_id",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "Snowflake organization identifier (`^[A-Za-z0-9_]{1,255}$`). Immutable after creation."
+													}
+												},
+												{
+													"name": "schema",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "Snowflake schema containing the metrics view. Defaults to `PUBLIC`. Immutable after creation."
+													}
+												},
+												{
+													"name": "view",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "Snowflake view or table name adhering to the DataHub view contract. Defaults to `DATAHUB_METRICS`. Immutable after creation."
+													}
+												},
+												{
+													"name": "warehouse",
+													"string": {
+														"computed_optional_required": "computed",
+														"description": "Snowflake virtual warehouse used to run ingestion queries. Defaults to `DOIT_WAREHOUSE`."
+													}
+												}
+											],
+											"description": "Snowflake account and view configuration when `warehouseType` is `snowflake`; `null` otherwise."
+										}
+									},
+									{
+										"name": "status",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Lifecycle state (`active`, `paused`, or `disabled`). Mutated via `actions/pause` and `actions/resume`."
+										}
+									},
+									{
+										"name": "update_time",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "When the integration configuration or status was last modified (RFC 3339 UTC)."
+										}
+									},
+									{
+										"name": "warehouse_type",
+										"string": {
+											"computed_optional_required": "computed",
+											"description": "Data warehouse engine backing this integration (`bigquery` or `snowflake`)."
+										}
+									}
+								]
+							}
+						}
+					},
+					{
+						"name": "row_count",
+						"int64": {
+							"computed_optional_required": "computed",
+							"description": "Optional best-effort total-count hint. Servers include this when\ncomputing it is cheap (indexed count) and MAY return `null` or omit it\nfor expensive-to-count endpoints. Clients MUST NOT assume this field\nis present or non-null. When present, it is the total across all\npages, not just the current page.\n"
+						}
+					}
+				],
+				"description": "Create, inspect, update, pause, resume, run, backfill, and delete DataHub warehouse-sourced integrations.",
+				"markdown_description": "Create, inspect, update, pause, resume, run, backfill, and delete DataHub warehouse-sourced integrations."
+			}
 		}
 	],
 	"provider": {

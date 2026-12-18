@@ -44,6 +44,8 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_customer_subscriptions"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_datahub_dataset"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_datahub_datasets"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_datahub_warehouse_integration"
+	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_datahub_warehouse_integrations"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_folder"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_folders"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_invoice"
@@ -388,6 +390,11 @@ func schemaParityCases(t *testing.T) map[string]schemaParityCase {
 			source:   datahubDatasetAttrTypes(ctx),
 			singular: schemaAttrTypes(datasource_datahub_dataset.DatahubDatasetDataSourceSchema(ctx).Attributes),
 			items:    datasource_datahub_datasets.DatasetsValue{}.Type(ctx),
+		},
+		"datahub_warehouse_integration": {
+			source:   datahubWarehouseIntegrationAttrTypes(ctx),
+			singular: schemaAttrTypes(datasource_datahub_warehouse_integration.DatahubWarehouseIntegrationDataSourceSchema(ctx).Attributes),
+			items:    datasource_datahub_warehouse_integrations.ItemsValue{}.Type(ctx),
 		},
 		"folder": {
 			source:   folderAttrTypes(ctx),

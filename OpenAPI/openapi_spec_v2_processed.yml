@@ -33,6 +33,59 @@ tags:
     description: Inspect the status of asynchronous DataHub warehouse ingestion runs and backfill operations.
 paths:
   /datahub/v2/warehouse-integrations:
+    get:
+      tags:
+        - Warehouse Integrations
+      summary: List warehouse integrations
+      operationId: listDatahubWarehouseIntegrations
+      x-stability-level: beta
+      description: |-
+        Returns the tenant's DataHub warehouse-sourced integrations, ordered by
+        `sortBy` (`updateTime` descending by default) with `id` as the stable
+        tie-breaker.
+
+        Filterable keys (`eq` only, `,` for OR within a key): `warehouseType`
+        (`bigquery`, `snowflake`), `status` (`active`, `paused`, `disabled`),
+        and `dataset`. Any unsupported filter key returns
+        `400 filter_key_not_supported`.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/MaxResults"
+        - $ref: "#/components/parameters/PageToken"
+        - $ref: "#/components/parameters/Filter"
+          description: >-
+            Filter as `key:value` pairs, `|` between keys. Use `,` for OR within a key. Supported keys (`eq` only): `warehouseType` (`bigquery`, `snowflake`), `status` (`active`, `paused`, `disabled`), and `dataset` (string). Example: `warehouseType:bigquery|status:active`. See [Filter](#/components/parameters/Filter) for grammar details.
+        - $ref: "#/components/parameters/warehouseIntegrationSortBy"
+        - $ref: "#/components/parameters/SortOrder"
+        - $ref: "#/components/parameters/Fields"
+      responses:
+        "200":
+          description: OK - Page of warehouse integrations.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WarehouseIntegrationListResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/DatahubForbiddenResponse"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
     post:
       tags:
         - Warehouse Integrations
@@ -7285,6 +7338,70 @@ components:
           description: Optional maximum bytes billed per query job.
           examples:
             - 10737418240
+    BigQueryConfigListItem:
+      type: object
+      additionalProperties: false
+      x-doit-confidentiality: customer-data
+      description: >-
+        BigQuery configuration object in a list item. All fields are present unless narrowed with dotted `fields` selectors (for example `fields=bigquery.projectId`).
+      properties:
+        projectId:
+          type: string
+          minLength: 2
+          maxLength: 128
+          description: GCP project ID hosting the BigQuery dataset and view. Immutable after creation.
+          examples:
+            - example-analytics-prod
+        dataset:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          description: Case-sensitive BigQuery dataset name containing the view. Defaults to `doit_datahub`. Immutable after creation.
+          examples:
+            - doit_datahub
+        view:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          description: Case-sensitive BigQuery view or table name adhering to the DataHub view contract. Defaults to `datahub_metrics`. Immutable after creation.
+          examples:
+            - datahub_metrics
+        billingProjectId:
+          type:
+            - string
+            - "null"
+          minLength: 1
+          maxLength: 128
+          description: Optional GCP project ID billed for BigQuery query jobs. `null` bills `projectId`.
+          examples:
+            - null
+        connectionId:
+          type:
+            - string
+            - "null"
+          minLength: 1
+          maxLength: 256
+          description: Optional GCP Cloud Connect connection ID (`gcp_dataset` with `datahub-bigquery`), or `null` for automatic unique lookup at runtime.
+          examples:
+            - null
+        location:
+          type:
+            - string
+            - "null"
+          minLength: 1
+          maxLength: 64
+          description: Optional BigQuery processing location (for example `US` or `EU`), or `null`.
+          examples:
+            - US
+        maxBytesBilled:
+          type:
+            - integer
+            - "null"
+          format: int64
+          minimum: 1
+          description: Optional query safety cap in bytes (`maximumBytesBilled`), or `null`.
+          examples:
+            - 10737418240
     BigQueryConfigUpdate:
       type: object
       additionalProperties: false
@@ -10498,6 +10615,55 @@ components:
           description: Snowflake virtual warehouse name. Defaults to `DOIT_WAREHOUSE` when omitted.
           examples:
             - DOIT_WAREHOUSE
+    SnowflakeConfigListItem:
+      type: object
+      additionalProperties: false
+      x-doit-confidentiality: customer-data
+      description: >-
+        Snowflake configuration object in a list item. All fields are present unless narrowed with dotted `fields` selectors (for example `fields=snowflake.orgId`).
+      properties:
+        orgId:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Snowflake organization identifier (`^[A-Za-z0-9_]{1,255}$`). Immutable after creation.
+          examples:
+            - ACMEORG
+        accountId:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Snowflake account identifier (`^[A-Za-z0-9_]{1,255}$`). Immutable after creation.
+          examples:
+            - PROD1
+        database:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Snowflake database containing the metrics view. Defaults to `DOIT_DATAHUB`. Immutable after creation.
+          examples:
+            - DOIT_DATAHUB
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Snowflake schema containing the metrics view. Defaults to `PUBLIC`. Immutable after creation.
+          examples:
+            - PUBLIC
+        view:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Snowflake view or table name adhering to the DataHub view contract. Defaults to `DATAHUB_METRICS`. Immutable after creation.
+          examples:
+            - DATAHUB_METRICS
+        warehouse:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Snowflake virtual warehouse used to run ingestion queries. Defaults to `DOIT_WAREHOUSE`.
+          examples:
+            - DOIT_WAREHOUSE
     SnowflakeConfigUpdate:
       type: object
       additionalProperties: false
@@ -10928,6 +11094,205 @@ components:
             - string
             - "null"
           readOnly: true
+    WarehouseIntegrationListItem:
+      type: object
+      additionalProperties: false
+      x-doit-confidentiality: customer-data
+      description: >-
+        Warehouse integration entry in a paginated list response. Without `fields`, every property of `WarehouseIntegration` is returned; with `fields`, only `id`, `etag`, and the requested field paths are returned.
+      required:
+        - id
+        - etag
+      properties:
+        id:
+          type: string
+          readOnly: true
+          description: Opaque stable integration ID.
+          examples:
+            - Lq3nO9rM5wS2tU0xY4zA
+        warehouseType:
+          $ref: "#/components/schemas/WarehouseType"
+        status:
+          allOf:
+            - $ref: "#/components/schemas/WarehouseIntegrationStatus"
+          readOnly: true
+          description: Lifecycle state (`active`, `paused`, or `disabled`). Mutated via `actions/pause` and `actions/resume`.
+        dataset:
+          $ref: "#/components/schemas/DatasetName"
+        lookbackDays:
+          type: integer
+          minimum: 1
+          maximum: 60
+          description: Maximum UTC days before today scanned on a scheduled run.
+          examples:
+            - 3
+        runCadenceHours:
+          type: integer
+          minimum: 1
+          maximum: 168
+          description: Minimum hours between scheduled dispatches.
+          examples:
+            - 8
+        bigquery:
+          description: BigQuery view and execution configuration when `warehouseType` is `bigquery`; `null` otherwise.
+          oneOf:
+            - $ref: "#/components/schemas/BigQueryConfigListItem"
+            - type: "null"
+        snowflake:
+          description: Snowflake account and view configuration when `warehouseType` is `snowflake`; `null` otherwise.
+          oneOf:
+            - $ref: "#/components/schemas/SnowflakeConfigListItem"
+            - type: "null"
+        createTime:
+          type: string
+          format: date-time
+          readOnly: true
+          description: When the integration was created (RFC 3339 UTC).
+          examples:
+            - "2026-12-01T08:00:00Z"
+        updateTime:
+          type: string
+          format: date-time
+          readOnly: true
+          description: When the integration configuration or status was last modified (RFC 3339 UTC).
+          examples:
+            - "2026-12-01T08:00:00Z"
+        createdBy:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          x-doit-pii: true
+          description: Identifier or email of the caller who created the integration, or `null` when unknown.
+          examples:
+            - jane.doe@example.com
+        lastDispatchTime:
+          type:
+            - string
+            - "null"
+          format: date-time
+          readOnly: true
+          description: When a scheduled or initial run was last dispatched (RFC 3339 UTC), or `null` if never dispatched.
+          examples:
+            - "2026-12-01T08:00:02Z"
+        lastRunTime:
+          type:
+            - string
+            - "null"
+          format: date-time
+          readOnly: true
+          description: When the most recent scheduled or manual run started (RFC 3339 UTC), or `null` if never run.
+          examples:
+            - "2026-12-01T08:00:05Z"
+        lastSuccessTime:
+          type:
+            - string
+            - "null"
+          format: date-time
+          readOnly: true
+          description: When the most recent scheduled or manual run succeeded (RFC 3339 UTC).
+          examples:
+            - "2026-12-01T08:00:19Z"
+        latestDataTime:
+          type:
+            - string
+            - "null"
+          format: date-time
+          readOnly: true
+          description: Run timestamp of the newest run that ingested at least one row (RFC 3339 UTC), or `null` if no rows have been ingested.
+          examples:
+            - "2026-12-01T08:00:19Z"
+        lastRunStatus:
+          readOnly: true
+          description: Outcome of the most recent scheduled or manual run, or `null` if never run.
+          oneOf:
+            - $ref: "#/components/schemas/WarehouseRunStatus"
+            - type: "null"
+        lastError:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Error message from the most recent failed run, or `null` when the latest run succeeded or has not run.
+          examples:
+            - null
+        lastErrorCode:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Machine-readable classification of the most recent failure, or `null`.
+          examples:
+            - null
+        lastRowsIngested:
+          type: integer
+          minimum: 0
+          readOnly: true
+          description: Number of DataHub events ingested in the most recent run.
+          examples:
+            - 1420
+        lastRowsSkipped:
+          type: integer
+          minimum: 0
+          readOnly: true
+          description: Number of rows skipped in the most recent run.
+          examples:
+            - 0
+        lastRowsDuplicate:
+          type: integer
+          minimum: 0
+          readOnly: true
+          description: Number of duplicate rows dropped in the most recent run.
+          examples:
+            - 0
+        lastBatchId:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: DataHub batch ID stamped on events from the most recent run, or `null`.
+          examples:
+            - wsi-Lq3nO9rM5wS2tU0xY4zA-1764576005
+        etag:
+          type: string
+          readOnly: true
+          pattern: ^"[!-~]+"$
+          description: Strong entity tag representing the current resource version (matches the `ETag` response header).
+          examples:
+            - '"7b1c8ff2a3e5"'
+    WarehouseIntegrationListResponse:
+      description: Paginated list of warehouse integrations.
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/WarehouseIntegrationListItem"
+        pageToken:
+          description: |
+            Opaque continuation token. Present only when more results are available;
+            absent on the final page. Clients pass this back verbatim as the
+            `pageToken` query parameter to fetch the next page.
+          type: string
+          examples:
+            - eyJvZmZzZXQiOjUwLCJzb3J0IjoiY3JlYXRlVGltZSJ9
+        rowCount:
+          description: |
+            Optional best-effort total-count hint. Servers include this when
+            computing it is cheap (indexed count) and MAY return `null` or omit it
+            for expensive-to-count endpoints. Clients MUST NOT assume this field
+            is present or non-null. When present, it is the total across all
+            pages, not just the current page.
+          type:
+            - integer
+            - "null"
+          format: int64
+          minimum: 0
+          examples:
+            - 137
+      additionalProperties: false
     WarehouseIntegrationStatus:
       type: string
       description: >-
@@ -12035,6 +12400,65 @@ components:
         type: string
         examples:
           - "status:active,pending|owner:alice"
+    Fields:
+      name: fields
+      in: query
+      description: |
+        Sparse fieldset selector. Typed array encoded as a **repeated key**
+        (`?fields=id&fields=name&fields=updateTime`) — comma-separated
+        single-string form is not used. Fields NOT in the list are omitted from
+        the response bodies (both on collection responses and individual
+        resources).
+
+        Regardless of what is requested, the server ALWAYS returns:
+        - `id` — needed for subsequent operations
+        - `etag` — needed for optimistic concurrency
+        - list-envelope fields (`items`, `pageToken`, `rowCount`) when the response
+          is a collection — clients can't paginate without them
+
+        Unsupported field paths return `400 validation_failed` with one `details`
+        entry per bad path: `{"field": "fields", "issue": "unknown_field",
+        "value": "<the path>"}`. Nested field selection uses dotted notation:
+        `targetAmount.amount`, `targetAmount.currency`.
+      schema:
+        type: array
+        items:
+          type: string
+        examples:
+          - [id, name, createTime, targetAmount.amount]
+      style: form
+      explode: true
+    SortOrder:
+      name: sortOrder
+      in: query
+      description: |
+        Direction for the sortBy field. Default `desc` (matches most user-facing
+        UIs where "most recent first" is expected). Ties broken stably by resource
+        `id`.
+
+        Locked into the pagination token — changing the sort on a paginated
+        continuation returns `400 pagination_token_invalid`.
+      schema:
+        type: string
+        enum:
+          - asc
+          - desc
+        default: desc
+        examples:
+          - desc
+    warehouseIntegrationSortBy:
+      name: sortBy
+      in: query
+      description: >-
+        Field to sort results by. Default `updateTime`. Ties are broken stably by `id`. Locked into `pageToken`.
+      schema:
+        type: string
+        enum:
+          - createTime
+          - updateTime
+        default: updateTime
+        examples:
+          - updateTime
     warehouseIntegrationId:
       name: id
       in: path

@@ -111,6 +111,7 @@ The following table shows which data sources support pagination:
 | `doit_composer_recipes`                        | ✓               | ✓                 | Total             |
 | `doit_custom_metrics`                          | ✓               | ✓                 | Total             |
 | `doit_customer_subscriptions`                  | ✓               | ✓                 | Total             |
+| `doit_datahub_warehouse_integrations`          | ✓               | ✓                 | Total             |
 | `doit_dimensions`                              | ✓               | ✓                 | Items returned    |
 | `doit_extended_metrics`                        | ✓               | ✓                 | Total             |
 | `doit_folders`                                 | ✓               | ✓                 | Items returned    |

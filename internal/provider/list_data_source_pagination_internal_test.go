@@ -106,7 +106,14 @@ var listDataSourceCases = map[string]listDataSourceCase{
 	},
 	"custom_metrics":         {path: "/analytics/v1/custom-metrics", itemsKey: "items", itemsAttr: "items", item: listItemWithID, kind: listRowCountTotal},
 	"customer_subscriptions": {path: "/customers/v1/subscriptions", itemsKey: "items", itemsAttr: "items", item: listItemWithID, kind: listRowCountTotal, countRequired: true},
-	"dimensions":             {path: "/analytics/v1/dimensions", itemsKey: "dimensions", itemsAttr: "dimensions", item: listItemWithID, kind: listRowCountPage},
+	"datahub_warehouse_integrations": {
+		path: "/datahub/v2/warehouse-integrations", itemsKey: "items", itemsAttr: "items", kind: listRowCountTotal,
+		item: func(i int) string {
+			return fmt.Sprintf(`{"id":"item-%d","etag":"1","warehouseType":"bigquery","dataset":"Metrics","lookbackDays":3,"runCadenceHours":8,"bigquery":{"projectId":"project","dataset":"source","view":"metrics"}}`, i)
+		},
+		filters: map[string]tftypes.Value{"filter": tfString("dataset:Metrics"), "sort_by": tfString("createTime"), "sort_order": tfString("asc")},
+	},
+	"dimensions": {path: "/analytics/v1/dimensions", itemsKey: "dimensions", itemsAttr: "dimensions", item: listItemWithID, kind: listRowCountPage},
 	"extended_metrics": {
 		path: "/analytics/v1/extended-metrics", itemsKey: "items", itemsAttr: "items",
 		item: func(i int) string { return fmt.Sprintf(`{"key":"k%d","label":"L%d","dataSource":"billing"}`, i, i) }, kind: listRowCountTotal,
