@@ -3,6 +3,9 @@ package provider
 import (
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
+
 	"github.com/doitintl/terraform-provider-doit/internal/provider/resource_report"
 	rsschema "github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
@@ -247,5 +250,59 @@ func TestConvertResourceAttrsToDataSource_ReportConfigSchema(t *testing.T) {
 		if _, ok := result[name]; !ok {
 			t.Errorf("expected attribute %q in converted schema", name)
 		}
+	}
+}
+
+// A report query sends configured empty collections and omits absent ones.
+// Metrics are the exception: the API selects its default in both cases.
+func TestReportQueryListInputs(t *testing.T) {
+	ctx := t.Context()
+	schema := dataSourceSchemaForTest(ctx, t, NewReportQueryDataSource())
+	for _, tc := range []struct {
+		name, config  string
+		nested, empty bool
+	}{
+		{"omitted", `{}`, false, false},
+		{"empty", `{"dimensions":[],"filters":[],"group":[],"metrics":[],"splits":[]}`, false, true},
+		{"nested omitted", `{"filters":[{"id":"country","type":"fixed"}],"splits":[{"id":"team","type":"allocation","mode":"even"}]}`, true, false},
+		{"nested empty", `{"filters":[{"id":"country","type":"fixed","values":[]}],"splits":[{"id":"team","type":"allocation","mode":"even","targets":[]}]}`, true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			raw, err := tfprotov6.DynamicValue{JSON: []byte(`{"config":` + tc.config + `}`)}.Unmarshal(schema.Type().TerraformType(ctx))
+			if err != nil {
+				t.Fatal(err)
+			}
+			cfg := tfsdk.Config{Schema: schema, Raw: raw}
+			var model reportQueryDataSourceModel
+			requireNoDiags(t, "decode query", cfg.Get(ctx, &model))
+			request, diags := toExternalConfig(ctx, model.Config)
+			requireNoDiags(t, "build query", diags)
+			if request == nil || request.Metrics != nil {
+				t.Fatalf("expected a query with default metrics, got %#v", request)
+			}
+			if tc.nested {
+				if request.Filters == nil || len(*request.Filters) != 1 || request.Splits == nil || len(*request.Splits) != 1 {
+					t.Fatal("expected one filter and one split")
+				}
+				checkQueryList(t, "filters.values", (*request.Filters)[0].Values, tc.empty)
+				checkQueryList(t, "splits.targets", (*request.Splits)[0].Targets, tc.empty)
+				return
+			}
+			checkQueryList(t, "dimensions", request.Dimensions, tc.empty)
+			checkQueryList(t, "filters", request.Filters, tc.empty)
+			checkQueryList(t, "group", request.Group, tc.empty)
+			checkQueryList(t, "splits", request.Splits, tc.empty)
+		})
+	}
+}
+
+func checkQueryList[T any](t *testing.T, name string, got *[]T, empty bool) {
+	t.Helper()
+	if empty {
+		if got == nil || *got == nil || len(*got) != 0 {
+			t.Errorf("%s = %#v, want []", name, got)
+		}
+	} else if got != nil {
+		t.Errorf("%s = %#v, want omitted", name, got)
 	}
 }

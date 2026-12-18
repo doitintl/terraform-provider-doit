@@ -230,9 +230,27 @@ func TestValidateCloudconnectV2AwsRealTimeDataPlan(t *testing.T) {
 				plan = testCCV2Plan(t, *tt.plan)
 			}
 			req := resource.ModifyPlanRequest{State: state, Plan: plan}
-			resp := &resource.ModifyPlanResponse{Plan: req.Plan}
-			validateCloudconnectV2AwsRealTimeDataPlan(ctx, req, resp)
+			resp := &resource.ModifyPlanResponse{Plan: tfsdk.Plan{Schema: s, Raw: plan.Raw.Copy()}}
+			(&cloudconnectV2AwsAccountResource{}).ModifyPlan(ctx, req, resp)
 			assertCCV2Diagnostic(t, resp.Diagnostics, tt.want, path.Root("feature_inputs").AtName("real_time_data"))
+
+			want := plan.Raw
+			if tt.want == "" && tt.state != nil && tt.plan != nil && !plan.Raw.Equal(state.Raw) {
+				var fields map[string]tftypes.Value
+				if err := want.As(&fields); err != nil {
+					t.Fatal(err)
+				}
+				for _, name := range []string{
+					"etag", "revision", "health", "feature_verification", "follow_ups", "baseline_checks",
+					"client_user_agent", "stack_name", "deployment_target_id", "catalog_version", "role_id", "registration",
+				} {
+					fields[name] = tftypes.NewValue(fields[name].Type(), tftypes.UnknownValue)
+				}
+				want = tftypes.NewValue(plan.Raw.Type(), fields)
+			}
+			if !resp.Plan.Raw.Equal(want) || len(resp.RequiresReplace) != 0 {
+				t.Errorf("got plan %s, replacement paths %v, want %s with no replacement", resp.Plan.Raw, resp.RequiresReplace, want)
+			}
 		})
 	}
 }

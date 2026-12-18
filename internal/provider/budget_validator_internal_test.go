@@ -769,3 +769,24 @@ func TestBudgetSlackChannelsValidator(t *testing.T) {
 		})
 	}
 }
+
+func TestBudgetRecipientsMinLengthValidator(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		value   types.List
+		invalid bool
+	}{
+		{"omitted", types.ListNull(types.StringType), false},
+		{"unknown", types.ListUnknown(types.StringType), false},
+		{"empty", testStrings(t), true},
+		{"unknown recipient", stringList(t, types.StringUnknown()), false},
+		{"configured", testStrings(t, "test@example.com"), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := buildBudgetValidatorConfig(t.Context(), t, map[string]attr.Value{"recipients": tc.value})
+			var resp resource.ValidateConfigResponse
+			budgetRecipientsMinLengthValidator{}.ValidateResource(t.Context(), resource.ValidateConfigRequest{Config: cfg}, &resp)
+			assertBudgetValidatorDiagnostics(t, resp.Diagnostics, tc.invalid, "Invalid Recipients Configuration", path.Root("recipients"))
+		})
+	}
+}

@@ -2,6 +2,10 @@ package provider
 
 import (
 	"testing"
+
+	"github.com/hashicorp/terraform-plugin-framework/path"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
 func TestIsValidISO8601DateDuration(t *testing.T) {
@@ -40,6 +44,28 @@ func TestIsValidISO8601DateDuration(t *testing.T) {
 			if got != tc.valid {
 				t.Errorf("isValidISO8601DateDuration(%q) = %v, want %v", tc.input, got, tc.valid)
 			}
+		})
+	}
+}
+
+func TestISO8601DurationValidator(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		value   types.String
+		summary string
+	}{
+		{"omitted", types.StringNull(), ""},
+		{"unknown", types.StringUnknown(), ""},
+		{"valid", types.StringValue("P1M2D"), ""},
+		{"time component", types.StringValue("PT1H"), "Invalid ISO 8601 Duration"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var resp validator.StringResponse
+			iso8601DurationValidator{}.ValidateString(t.Context(), validator.StringRequest{ConfigValue: tc.value, Path: path.Root("duration")}, &resp)
+			if resp.Diagnostics.WarningsCount() != 0 {
+				t.Fatalf("unexpected warning: %v", resp.Diagnostics)
+			}
+			assertSingleError(t, resp.Diagnostics, tc.summary, "duration")
 		})
 	}
 }
