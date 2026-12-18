@@ -39,7 +39,7 @@ require (
 	github.com/doitintl/terraform-plugin-codegen-framework v0.0.0-20261217120244-79a5de6080ff // indirect
 	github.com/doitintl/terraform-plugin-codegen-openapi v0.0.0-20261217120239-533acd7ff064 // indirect
 	github.com/fatih/color v1.19.0 // indirect
-	github.com/getkin/kin-openapi v0.153.0 // indirect
+	github.com/getkin/kin-openapi v0.154.0 // indirect
 	github.com/go-openapi/jsonpointer v1.0.2 // indirect
 	github.com/go-test/deep v1.0.8 // indirect
 	github.com/golang/protobuf v1.5.4 // indirect

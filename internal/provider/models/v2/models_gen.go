@@ -6757,11 +6757,7 @@ type ListDatahubWarehouseIntegrationsParams struct {
 	// restart pagination from the first page.
 	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 
-	// Filter Filter as `key:value` pairs, `|` between keys. Supported keys:
-	// `scopeKind`, `organizationId`, `projectId`, `datasetId`, `featureIds`.
-	// Scope identifier keys require `scopeKind`. Example:
-	// `scopeKind:gcp_project|projectId:my-project`.
-	// See [Filter](#/components/parameters/Filter) for the full grammar.
+	// Filter Filter as `key:value` pairs, `|` between keys. Use `,` for OR within a key. Supported keys (`eq` only): `warehouseType` (`bigquery`, `snowflake`), `status` (`active`, `paused`, `disabled`), and `dataset` (string). Example: `warehouseType:bigquery|status:active`. See [Filter](#/components/parameters/Filter) for grammar details.
 	Filter *Filter `form:"filter,omitempty" json:"filter,omitempty"`
 
 	// SortBy Field to sort results by. Default `updateTime`. Ties are broken stably by `id`. Locked into `pageToken`.
@@ -7390,9 +7386,7 @@ type ResolveGcpBillingRequirementsParams struct {
 // ListAwsCloudConnectAccountsParams defines parameters for ListAwsCloudConnectAccounts.
 type ListAwsCloudConnectAccountsParams struct {
 	// Filter Filter as `key:value` pairs, `|` between keys. Supported keys:
-	// `scopeKind`, `organizationId`, `projectId`, `datasetId`, `featureIds`.
-	// Scope identifier keys require `scopeKind`. Example:
-	// `scopeKind:gcp_project|projectId:my-project`.
+	// `accountId`, `featureIds`. Example: `accountId:123456789012|featureIds:core`.
 	// See [Filter](#/components/parameters/Filter) for the full grammar.
 	Filter *Filter `form:"filter,omitempty" json:"filter,omitempty"`
 
@@ -7598,9 +7592,8 @@ type ResolveAwsCloudConnectRequirementsParams struct {
 // ListAzureCloudConnectManagementGroupsParams defines parameters for ListAzureCloudConnectManagementGroups.
 type ListAzureCloudConnectManagementGroupsParams struct {
 	// Filter Filter as `key:value` pairs, `|` between keys. Supported keys:
-	// `scopeKind`, `organizationId`, `projectId`, `datasetId`, `featureIds`.
-	// Scope identifier keys require `scopeKind`. Example:
-	// `scopeKind:gcp_project|projectId:my-project`.
+	// `tenantId`, `managementGroupId`, `featureIds`. Example:
+	// `tenantId:11111111-1111-4111-8111-111111111111`.
 	// See [Filter](#/components/parameters/Filter) for the full grammar.
 	Filter *Filter `form:"filter,omitempty" json:"filter,omitempty"`
 
