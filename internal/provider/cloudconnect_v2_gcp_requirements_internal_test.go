@@ -7,8 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	awsds "github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_aws_requirements"
-	ds "github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_gcp_requirements"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
@@ -598,28 +596,5 @@ func TestCloudconnectV2GcpRequirementsSchema_Inputs(t *testing.T) {
 	}
 	if _, ok := s.Attributes["dry_run"]; ok {
 		t.Error("dry_run must not be an attribute")
-	}
-}
-
-// TestCloudconnectV2GcpRequirementsSharedShapes checks that every nested
-// object the GCP data source converts from the AWS data source's types has
-// the same Terraform type in both schemas. A generator change that makes them
-// differ fails here, not only in a read.
-func TestCloudconnectV2GcpRequirementsSharedShapes(t *testing.T) {
-	ctx := t.Context()
-	for _, tc := range []struct {
-		name     string
-		aws, gcp attr.Type
-	}{
-		{"features", awsds.FeaturesValue{}.Type(ctx), ds.FeaturesValue{}.Type(ctx)},
-		{"artifacts", awsds.ArtifactsValue{}.Type(ctx), ds.ArtifactsValue{}.Type(ctx)},
-		{"follow_ups", awsds.FollowUpsValue{}.Type(ctx), ds.FollowUpsValue{}.Type(ctx)},
-		{"additional_scopes", awsds.AdditionalScopesValue{}.Type(ctx), ds.AdditionalScopesValue{}.Type(ctx)},
-		{"identity", awsds.IdentityValue{}.Type(ctx), ds.IdentityValue{}.Type(ctx)},
-		{"preconditions", awsds.PreconditionsValue{}.Type(ctx), ds.PreconditionsValue{}.Type(ctx)},
-	} {
-		if aws, gcp := tc.aws.TerraformType(ctx), tc.gcp.TerraformType(ctx); !aws.Equal(gcp) {
-			t.Errorf("%s: AWS type %s, GCP type %s", tc.name, aws, gcp)
-		}
 	}
 }

@@ -9,13 +9,11 @@ Step-by-step guide for adding a new resource or modifying an existing one. Befor
 
 ## Step 1: Add to resources.yml
 
-Add the resource definition to `OpenAPI/1_tfplugingen-openapi/resources.yml`.
+Add the resource to `OpenAPI/v2/resources.yml` for v2 endpoints or `OpenAPI/1_tfplugingen-openapi/resources.yml` for v1 endpoints.
 
 ## Step 2: Generate Code
 
-```bash
-make generate
-```
+Run `make generate-v2` for v2 endpoints or `make generate` for v1. The respective clients are generated in `models/v2/models_gen.go` and `models/models_gen.go` under `internal/provider/`. See [v2 endpoints](../implementation-conventions/SKILL.md#v2-endpoints) for client selection and concurrency handling.
 
 This generates the schema and model types in `internal/provider/resource_<name>/`.
 
@@ -37,7 +35,7 @@ go run github.com/doitintl/terraform-plugin-codegen-framework/cmd/tfplugingen-fr
   --output-dir internal/provider
 ```
 
-> **NOTE:** `--output-file` must be the **basename only** (e.g., `my_resource.go`), not a full path.
+> **NOTE:** `--output-file` must be the **basename only** (e.g., `<name>_resource.go`), not a full path.
 
 Required interface declarations (verify in scaffolded file):
 
@@ -56,7 +54,7 @@ All resources use the **plan-first overlay pattern** and the **standard helper f
 Every resource must implement these in `<name>.go`:
 
 - `populateState` — wraps API GET + `mapXxxToModel`. Sets `state.Id = null` on 404.
-- `mapXxxToModel` — pure mapping from API response to TF model.
+- `mapXxxToModel` — maps an API response to the TF model. Pass any required client explicitly.
 - `overlayXxxComputedFields` — two-phase overlay for Create/Update.
 - `toXxxRequest` (or `toCreateRequest` / `toUpdateRequest`) — converts TF model to API request.
 
@@ -67,14 +65,14 @@ Every resource must implement these in `<name>.go`:
 | **Create**      | `plan.toXxxRequest(ctx)` → API call → `overlayXxxComputedFields()` → `resp.State.Set()`               |
 | **Read**        | `r.populateState(ctx, &state)` → check `state.Id.IsNull()` → `RemoveResource()` or `resp.State.Set()` |
 | **Update**      | Same as Create (get ID from state)                                                                    |
-| **Delete**      | Treat 404 as success                                                                                  |
+| **Delete**      | Treat 404 as success. For v2 operations with `If-Match`, use `deleteWithETagRetry` from `delete_etag.go` |
 | **ImportState** | `ImportStatePassthroughID`                                                                            |
 
 **Invariant:** Create/Update = overlay wrapper. Read/Import = full mapping via populateState. Never mix these.
 
 **Send only the parts that change when the API checks permissions per part.** Some update endpoints authorize each part of the body separately: the subscriptions PATCH forbids report attachments in a recipient-only patch, so a request that repeats unchanged attachments can reject an edit the caller is allowed to make. Build the update request per part, from the difference between plan and state, and leave out parts that did not change. The `evaluate-api` skill records these per-part rules.
 
-**Cite the source for framework behavior.** A claim about what the plugin framework or Terraform Core passes to a plan modifier, validator or `ModifyPlan` must come from the code (for example `internal/fwserver/attribute_plan_modification.go` in the framework version in `go.mod`, read from the module cache) or from a plan check, not from memory. "Plan modifiers inside a set element see no prior state" was written from memory and was wrong.
+**Cite the source for framework behavior.** A claim about what the plugin framework or Terraform Core passes to a plan modifier, validator or `ModifyPlan` must come from the code (for example `github.com/hashicorp/terraform-plugin-framework/internal/fwserver/attribute_plan_modification.go` in the framework version in `go.mod`, read from the module cache) or from a plan check, not from memory. "Plan modifiers inside a set element see no prior state" was written from memory and was wrong.
 
 > **Linters:** `overlaycheck`, `overlayinvariant` — enforce overlay pattern correctness.
 
@@ -92,9 +90,11 @@ Keep specialized cases such as stale ETag retries in the resource's own unit tes
 
 ## Step 6: Add Tests and Examples
 
-- Test file: `internal/provider/<name>_resource_test.go`; its import test needs the `GenerateConfig` step (see [testing](../testing/SKILL.md#generated-import-configuration))
+- Keep unit tests for the mapper, validators and CRUD behavior in the corresponding `*_internal_test.go` files.
+- Acceptance test file: `internal/provider/<name>_resource_test.go`; its import test needs the `GenerateConfig` step (see [testing](../testing/SKILL.md#generated-import-configuration))
 - Example: `examples/resources/doit_<name>/resource.tf`
-- Add test env vars to `.envrc.local`
+- Follow the [test naming and file conventions](../testing/SKILL.md#testacc-naming--single-entity-file-convention) and reuse [shared helpers](../testing/SKILL.md#shared-test-helpers). Run `make test` and `make testacc-affected`.
+- Document new variables in `.envrc.example`. Use `.envrc.local` for the main tenant. For [onboarding](../testing/SKILL.md#onboarding-acceptance-tests), use `.envrc.onboarding` and run the cloud-specific onboarding target.
 - **Always `terraform apply` every example at least once** to verify the config is accepted (recipe: [Applying an example](../implement-datasource/SKILL.md#applying-an-example); destroy afterwards)
 
 ## Step 7: Generate Docs
@@ -372,7 +372,7 @@ A modifier runs for every plan, and for an omitted Optional+Computed attribute w
 2. **What omitting means:** clear (null or `[]`), keep the stored value, reset to a default, or defer (unknown). `useNullOrDefaultForForecastSettings` resets: with forecast on, dropping `forecast_settings` plans the default object even though the plan held the stored settings. Say it in `Description()`.
 3. **Act only on a null config value.** Return early for a configured or unknown value so what the user set, and an unknown reference, reach the plan unchanged.
 4. **Read siblings from the config first, then the plan.** The config tells whether the user omitted the sibling; the plan tells what it resolves to. Append the diagnostics of every `GetAttribute` to `resp.Diagnostics` and return on error. Never write `_ = req.Config.GetAttribute(...)`: a path that stops existing then turns into a silent null instead of an error. (`diagsuppressed` catches `x, _ :=`, `_ =` and bare calls.)
-5. **Know when it does not run.** The framework (v1.19.0, `NestedAttributeObjectPlanModify` in `internal/fwserver/attribute_plan_modification.go`) runs the modifiers of an object's children only when the planned object is known and not null; for a null or unknown one it returns first ("any plan modification from a null or unknown object into a known object must occur at the object level"). A custom-typed parent such as `config.*` does not stop it. Measured with instrumented modifiers on the CI tenant (`TestAccReport_PlanShapeOfOmittedConfig`): with `config` set, the modifiers of `config.count` and `config.metrics` ran on every plan; with `config` omitted they did not run on the create plan or on an update plan that changes another attribute (the plan of `config` is unknown there, so `report.go` fills these children in the overlay), and they did run on a plan without changes, where `config` is the stored one. Pin the plan shape of the case you rely on with an acceptance test. When a stored Category B wrapper is omitted, the plan differs and the wrapper plans unknown. See [Leaves below an omitted Category B wrapper](#leaves-below-an-omitted-category-b-wrapper).
+5. **Know when it does not run.** The framework (v1.19.0, `NestedAttributeObjectPlanModify` in `github.com/hashicorp/terraform-plugin-framework/internal/fwserver/attribute_plan_modification.go`) runs the modifiers of an object's children only when the planned object is known and not null; for a null or unknown one it returns first ("any plan modification from a null or unknown object into a known object must occur at the object level"). A custom-typed parent such as `config.*` does not stop it. Measured with instrumented modifiers on the CI tenant (`TestAccReport_PlanShapeOfOmittedConfig`): with `config` set, the modifiers of `config.count` and `config.metrics` ran on every plan; with `config` omitted they did not run on the create plan or on an update plan that changes another attribute (the plan of `config` is unknown there, so `report.go` fills these children in the overlay), and they did run on a plan without changes, where `config` is the stored one. Pin the plan shape of the case you rely on with an acceptance test. When a stored Category B wrapper is omitted, the plan differs and the wrapper plans unknown. See [Leaves below an omitted Category B wrapper](#leaves-below-an-omitted-category-b-wrapper).
 6. **Keep the other layers in step.** The overlay, the Read mapping and the request builder must agree with the value the modifier plans (`useEmptyForUnconfiguredMetricsMirror` and `mapReportToModel`, the clearing table above).
 7. **Name it for what it does.** `clearableattr` classifies attributes by modifier names of the form `use{Empty,Null}ForUnknown*WhenConfigNull` as Category A. A modifier that clears nothing server-side (the metrics mirror) must not use such a name.
 
@@ -475,7 +475,7 @@ sub-objects, is the clearable unit.
 
 #### Leaves below an omitted Category B wrapper
 
-A Category B wrapper object (`config` on `doit_report`) is not managed while the configuration omits it. Once the resource has a stored value, the framework does not plan it that way (v1.19.0, `internal/fwserver/server_planresourcechange.go`):
+A Category B wrapper object (`config` on `doit_report`) is not managed while the configuration omits it. Once the resource has a stored value, the framework does not plan it that way (v1.19.0, `github.com/hashicorp/terraform-plugin-framework/internal/fwserver/server_planresourcechange.go`):
 
 1. It applies every leaf's schema `Default` where the configuration is null, below an omitted wrapper too. A stored value that differs from the default (set in the console) makes the plan differ from the prior state.
 2. Terraform Core plans the Required leaves of a stored nested list as null below an omitted wrapper, which is what removing a configured block leaves (see [API Defaults for Objects with Required Leaves](#api-defaults-for-objects-with-required-leaves)). That also makes the plan differ.

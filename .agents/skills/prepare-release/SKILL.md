@@ -160,6 +160,7 @@ Check for newer versions of all GitHub Actions used in `.github/workflows/`:
 3. Update the SHA and version comment in **all workflow files** that use the action:
    - `.github/workflows/release.yml`
    - `.github/workflows/tests.yml`
+   - `.github/workflows/onboarding-acceptance.yml`
    - `.github/workflows/golangci-lint.yml`
 
 **Format:** `uses: owner/action@<full-sha> # <version-tag>`

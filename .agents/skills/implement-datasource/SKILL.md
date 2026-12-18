@@ -9,7 +9,7 @@ Step-by-step guide for adding a new data source or modifying an existing one. Be
 
 ## Step 1: Add to datasources.yml
 
-Add the data source definition to `OpenAPI/1_tfplugingen-openapi/datasources.yml`:
+Add the data source to `OpenAPI/v2/datasources.yml` for v2 endpoints or `OpenAPI/1_tfplugingen-openapi/datasources.yml` for v1 endpoints:
 
 ```yaml
 data_sources:
@@ -23,9 +23,7 @@ The read operation's path parameters become the data source's required inputs, s
 
 ## Step 2: Generate Code
 
-```bash
-make generate
-```
+Run `make generate-v2` for v2 endpoints or `make generate` for v1. The respective clients are generated in `models/v2/models_gen.go` and `models/models_gen.go` under `internal/provider/`. See [v2 endpoints](../implementation-conventions/SKILL.md#v2-endpoints) for client selection and concurrency handling.
 
 This generates the schema and model types in `internal/provider/datasource_<name>/`.
 
@@ -41,7 +39,7 @@ go run github.com/doitintl/terraform-plugin-codegen-framework/cmd/tfplugingen-fr
   --output-dir internal/provider
 ```
 
-> **NOTE:** `--output-file` must be the **basename only** (e.g., `my_data_source.go`), not a full path.
+> **NOTE:** `--output-file` must be the **basename only** (e.g., `<name>_data_source.go`), not a full path.
 
 Required interface declarations (verify in scaffolded file):
 
@@ -69,7 +67,7 @@ See `custom_metric.go` and the singular and plural custom metric data sources.
 2. In `Read`, keep request handling, response validation, filtering and pagination
    in the data source. Append diagnostics at each step and return on errors
    before writing state.
-3. Register the family in `TestDataSourceSchemasMatchResource` in
+3. Add the family to `schemaParityCases` for `TestDataSourceSchemasMatchResource` in
    `generated_value_convert_internal_test.go`. Compare the generated resource
    attributes with the singular schema and, where available, the list item type.
 
@@ -133,7 +131,7 @@ with a server that verifies the requests, as in the allocation tests.
 For a distinct API representation, such as a list of summaries, keep dedicated
 mapping in `_data_source.go` or a companion file. Reuse matching nested
 values with `convertGeneratedAttrValue` and test their Terraform types
-separately, as in `TestBudgetListScopesMatchResource`. Simple scalar
+in the parity case’s `nested` map, as for budget scopes. `TestGeneratedConversionCoverage` checks the generated destination of each conversion. Simple scalar
 assignments can stay inline in `Read`.
 
 ### Singular and plural data sources without a resource
@@ -272,9 +270,10 @@ to what a successful read writes.
 ## Step 6: Add Tests and Examples
 
 - Run the shared contract and pagination tests. Keep endpoint-specific unit tests in `<name>_data_source_internal_test.go` for behavior beyond the shared cases, such as mapping, nested inputs and problem-specific diagnostics.
-- Test file: `internal/provider/<name>_data_source_test.go`
+- Acceptance test file: `internal/provider/<name>_data_source_test.go`
 - Example: `examples/data-sources/doit_<name>/data-source.tf`
-- Add test env vars to `.envrc.local`
+- Follow the [test naming and file conventions](../testing/SKILL.md#testacc-naming--single-entity-file-convention) and reuse [shared helpers](../testing/SKILL.md#shared-test-helpers). Run `make test` and `make testacc-affected`.
+- Document new variables in `.envrc.example`. Use `.envrc.local` for the main tenant. For [onboarding](../testing/SKILL.md#onboarding-acceptance-tests), use `.envrc.onboarding` and run the cloud-specific onboarding target.
 - **Always `terraform apply` every example at least once** to verify (see [Applying an example](#applying-an-example))
 
 ### Applying an example
@@ -454,4 +453,4 @@ budgetVal, diags := datasource_budgets.NewBudgetsValue(
 
 ### Common Mistake
 
-Generated schema field names match the API's JSON tags in snake_case, NOT arbitrary Terraform conventions. Verify names against `datasource_xxx/xxx_data_source_gen.go` and `models/models_gen.go`.
+Generated schema field names match the API's JSON tags in snake_case, NOT arbitrary Terraform conventions. Verify names against `datasource_<name>/<name>_data_source_gen.go` and `models/models_gen.go`.

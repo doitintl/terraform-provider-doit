@@ -77,7 +77,7 @@ A helper that more than one resource or data source family uses belongs in a sha
 | `planmodifier_<purpose>.go` | Shared attribute `planmodifier.*` implementations attached in `Schema()` (`planmodifier_null_on_config_null*.go`, `planmodifier_requires_replace_unless_case_only.go`) |
 | `modifyplan_<purpose>.go` | Shared resource `ModifyPlan` helpers taking `resource.ModifyPlanRequest` / `*resource.ModifyPlanResponse` (`modifyplan_requires_replace_when_cleared.go`, `modifyplan_set_nested.go`, `modifyplan_volatile.go`) |
 | `<topic>_validator.go` | Shared attribute validators (`date_validator.go`, `dimensions_type_validator.go`, `iso8601_duration_validator.go`, `rfc3339_validator.go`, `request_timeout_validator.go`) |
-| `mapping_helpers.go` | Generic API ↔ Terraform conversions: string lists, pointer slices, int/int64 pointers and nullables, case-preserving strings, object lists, Money attributes |
+| `mapping_helpers.go` | Shared `mappingTarget` policies and generic API ↔ Terraform conversions: string lists, pointer slices, int/int64 pointers and nullables, case-preserving strings, object lists, Money attributes |
 | `time_helpers.go` | RFC 3339 timestamps, prior spelling for equal instants, UTC and API-offset formatting |
 | `nullable_helpers.go` | `nullable.Nullable[T]` bridges (see [go-conventions](../go-conventions/SKILL.md#nullable-type-helpers-nullablenullablet)) |
 | `float64_decimal.go` | API floats → decimal Float64 values |
@@ -85,9 +85,11 @@ A helper that more than one resource or data source family uses belongs in a sha
 | `generated_value_convert.go` | Values between the generated types of two schemas with the same shape |
 | `overlay_helpers.go`, `set_nested_overlay.go` | Element-wise overlay of nested lists and sets |
 | `na_sentinel_helpers.go`, `na_sentinel_validator.go` | NullFallback sentinels (`[Service N/A]`): restore on Read, warn in validators |
+| `dimensions_type_normalizer.go` | Preserve the configured spelling of dimension types and IDs |
+| `problem_retry.go` | Retry selected Problem Details codes with a fresh idempotency key |
 | `idempotency.go` | `Idempotency-Key` values |
 | `delete_etag.go` | v2 DELETE with a strong ETag, including a single retry after HTTP 412 |
-| `notification_*.go`, `cost_anomaly.go` | Code shared by the notification and subscription resources |
+| `notification_*.go`, `cost_anomaly.go`, `cost_anomaly_validator.go` | Code shared by the notification and subscription resources |
 | `cloud_diagrams.go` | Code shared by the Cloud Diagrams data sources |
 | `list_data_source_pagination.go` | Smart pagination runner (`paginateList`), row-count helpers (`listRowCount`), and list pagination schema descriptions |
 
@@ -111,13 +113,15 @@ Every resource must implement these four functions in `<name>.go`:
 | Function | Signature | Purpose |
 |----------|-----------|---------|
 | `populateState` | `(r *xResource) populateState(ctx, state *xResourceModel) diag.Diagnostics` | Fetches from API using the identifier in `state` (e.g. `state.Id`, `state.Name`), calls `mapXxxToModel`. Sets the identifier attribute to `types.StringNull()` on 404. Used by Read (and ImportState via Read). |
-| `mapXxxToModel` | `mapXxxToModel([ctx,] apiResp, state) [diag.Diagnostics]` | Pure mapping from API response to TF model. **Standalone function — no receiver.** Used by `populateState` and as Phase 1 of overlay. |
+| `mapXxxToModel` | `mapXxxToModel([ctx,] apiResp, state) [diag.Diagnostics]` | Maps the API response to the TF model. **Standalone function — no receiver.** Used by `populateState` and as Phase 1 of overlay. |
 | `overlayXxxComputedFields` | `overlayXxxComputedFields([ctx,] apiResp, plan) [diag.Diagnostics]` | Two-phase overlay. **Standalone function — no receiver. Always prefix with the resource name** (e.g. `overlayReportComputedFields`, not `overlayComputedFields`). Used by Create/Update only. |
 | `toXxxRequest` | `(plan *xResourceModel) toXxxRequest([ctx]) (req[, diag.Diagnostics])` | **Method on the plan model**, converts TF model to API request. When create and update share a request type, name it `toUpdateRequest`. |
 
 If create and update use different API request types, implement both `toCreateRequest` and `toUpdateRequest`.
 
-> **Receiver rule:** Only `populateState` has a receiver (it needs `r.client`). `mapXxxToModel` and `overlayXxxComputedFields` must be standalone functions. `toXxxRequest` / `toCreateRequest` / `toUpdateRequest` are methods on the plan model. **Exception:** If `mapXxxToModel` makes additional API calls (e.g. allocation fetches full rule details via `r.client`), it may retain the receiver, which propagates to `overlayXxxComputedFields`.
+> **Receiver rule.** `populateState` uses the resource receiver. Request builders are methods on the plan model. Keep `mapXxxToModel` standalone, as enforced by `methodreceiver`. When a mapper needs another API call, pass the client explicitly. In `allocation.go`, `overlayAllocationComputedFields` retains a receiver to pass `r.client` to `mapAllocationToModel`. Other overlays are standalone.
+>
+> **Sharing mappers.** Resource reads reconcile prior state. Data source reads start with a fresh model. When defaults differ, use `mapXxxToModelFor` with `resourceMapping` or `dataSourceMapping` from `mapping_helpers.go`. See the [data source mapping convention](../implement-datasource/SKILL.md#mapping-convention).
 
 > **Signature flexibility:** The `ctx` and `diag.Diagnostics` parameters are required when the function maps nested objects (lists, objects) or can produce errors. Simple resources that only do scalar assignments (e.g. `types.StringValue`, `types.StringPointerValue`) may omit `ctx` and return nothing. Match the complexity of your resource.
 
@@ -288,7 +292,7 @@ Never type-assert `req.ProviderData` yourself, and never build a client in `Conf
 
 ## v2 endpoints
 
-Every new endpoint is in the v2 spec (`OpenAPI/openapi_spec_v2.yml`, api-specs `external-api-v2`). The spec is changed only with `make sync-spec-v2 VERSION=<release>`; the resource or data source goes into `OpenAPI/v2/resources.yml` / `datasources.yml` and `make generate-v2` builds its schema and client operations.
+Every new endpoint is in the v2 spec (`OpenAPI/openapi_spec_v2.yml`, api-specs `external-api-v2`). The spec is changed only with `make sync-spec-v2 VERSION=<release>`; the resource or data source goes into `OpenAPI/v2/resources.yml` / `OpenAPI/v2/datasources.yml` and `make generate-v2` builds its schema and client operations.
 
 - **Client:** `clients.v2` from `Configure` (above). There is no separate constructor.
 - **Errors:** v2 errors are RFC 9457 Problem Details. Show them with `apiErrorDetail("Could not create the thing", err)`, which renders title, detail, status, code, field details and the request ID, instead of the raw body. To branch on the error, decode it: `if problem, ok := problemFromError(err); ok && problem.Code == "onboarding.connection_exists" { ... }`.

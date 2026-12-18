@@ -31,7 +31,7 @@ Do NOT use `go test` directly.
 
 ### Selective Acceptance Testing (CI & Local)
 
-[`tools/select-acc-tests/`](../../tools/select-acc-tests/) maps `git diff -U0` hunks to enclosing top-level Go declarations (including individual methods on `ClientInterface` / `ClientWithResponsesInterface` in `models_gen.go` and individual constructor lines in `provider_registry.go`) and traces reverse dependencies transitively to registered entities and `TestAcc*` tests:
+[`tools/select-acc-tests/`](../../../tools/select-acc-tests/) maps `git diff -U0` hunks to enclosing top-level Go declarations (including individual methods on `ClientInterface` / `ClientWithResponsesInterface` in `models_gen.go` and individual constructor lines in `provider_registry.go`) and traces reverse dependencies transitively to registered entities and `TestAcc*` tests:
 
 - **`mode=none`:** docs, examples, `tools/`, `*_internal_test.go`, comment-only edits, unused helpers/models, or onboarding-only declarations (`billing_v2_*`, `onboarding_*`, onboarding-only types in `models/v2/models_gen.go`). Main acceptance tests are skipped (`make testacc-affected` exits `0` without loading `.envrc.local`).
 - **`mode=subset`:** emits an anchored `-run` regex covering only affected entity prefixes (`^(TestAccFoo|TestAccBarDataSource)(_|$)`). When a resource entity (`TestAcc<Entity>`) is affected, the selector also selects its companion singular data source (`TestAcc<Entity>DataSource`, when registered), because those tests typically provision the resource in HCL. Unrelated test files that embed another resource only as an HCL fixture (for example, `doit_allocation` referenced across many test configs) are intentionally not linked so routine PRs do not fan out across unrelated suites; `push` to `main` and the daily full run act as the backstop.
@@ -96,7 +96,7 @@ See `.envrc.example` for the full list. Key variables:
 | Variable           | Description                             |
 | ------------------ | --------------------------------------- |
 | `TF_ACC`           | Set to `1` to enable acceptance tests   |
-| `TF_ACC_SWEEP`     | Set to `1` to sweep `TEST_USER`'s allocations after the run; set only by `make testacc`, `make testacc-run` and the CI acceptance job |
+| `TF_ACC_SWEEP`     | Set to `1` to sweep `TEST_USER`'s allocations after the run; set by `make testacc`, `make testacc-run`, `make testacc-affected` when it runs tests, and the CI acceptance job |
 | `DOIT_API_TOKEN`   | Your DoiT API token                     |
 | `DOIT_HOST`        | API host (e.g., `https://api.doit.com`) |
 | `TEST_USER`        | Email for test budget collaborators     |
@@ -122,7 +122,7 @@ skipping the package's unit tests (`*_internal_test.go`).
 `make testacc-run TEST=...` forwards your specific test regex (`-run '$(value TEST)'`, so `$` anchors are preserved).
 The unit suite (`make test`) runs in a hermetic cleanroom environment where all
 credentials and `TF_ACC` are explicitly cleared. CI runs both `make test` (credential-free)
-and `make testacc` in separate jobs. **Before pushing, always run the unit suite:**
+and the selected acceptance tests in separate jobs. **Before pushing, always run the unit suite:**
 
 ```bash
 make test          # full credential-free unit suite (clears TF_ACC and DOIT_* envs)
@@ -146,7 +146,7 @@ When you add an attribute to a generated nested object (e.g. a new field under
 constructors start **requiring an entry for the new attribute** — they return a
 `"a missing attribute value was detected"` diagnostic otherwise. Every hand-written
 call site must add the new key, including **internal test helpers** that build these
-values (e.g. `report_validator_internal_test.go`'s `buildConfigWithForecastSettings`
+values (e.g. `report_validator_internal_test.go`'s `buildReportConfigWithForecastSettings`
 / `buildForecastConfigValue`). These only fail under `make test`, not under a
 filtered acceptance run — which is exactly why the unit suite must be run.
 
@@ -530,7 +530,7 @@ the generated config.
   already declares (`doit_customer`, `doit_asset`), append the step after the
   existing import and drift checks, with the import ID and no
   `ImportStatePersist`. After step 1 terraform-plugin-testing imports into
-  `<type>.generated` (`testing_new_import_state.go`), so it does not clash with
+  `<type>.generated` (`github.com/hashicorp/terraform-plugin-testing/helper/resource/testing_new_import_state.go`), so it does not clash with
   the declaration.
 - A failure means fix the validator or schema to accept what Read writes, and
   add a unit case for it; do not weaken the step.
@@ -658,6 +658,18 @@ func createRulesValue(ctx context.Context, spec ruleSpec) resource_allocation.Ru
 }
 ```
 
+### Shared test helpers
+
+Look here before adding a helper. Move helpers shared across families out of the first entity’s test file so the acceptance selector can trace dependencies accurately.
+
+| File | Reuse for |
+|------|-----------|
+| `testhelpers_internal_test.go` | Unit fixtures, JSON and diagnostic assertions, recording servers, typed state, schema helpers, `readTestDataSource` and `readDataSourceFixture` |
+| `onboarding_internal_test.go`, `onboarding_data_source_internal_test.go`, `onboarding_requirements_internal_test.go` | Shared v2 onboarding servers, state inspection, diagnostic checks and requirements fixtures |
+| `acc_fixtures_test.go`, `acc_helpers_test.go` | Main acceptance fixtures, drift checks, data source steps and generated imports |
+| `acc_knownvalue_test.go`, `acc_list_pagination_test.go` | List assertions and pagination row counts |
+| `acc_notification_test.go`, `acc_service_account_test.go`, `onboarding_acc_test.go` | Shared acceptance helpers for the corresponding families |
+
 ### File Naming (`_internal_test.go` vs `_test.go`)
 
 `internal/provider/` enforces a strict filename boundary between unit tests and acceptance tests (guarded by the `testseparation` custom linter in `tools/linters/testseparation/`):
@@ -731,6 +743,8 @@ func getAlertCount(t *testing.T) int {
 - [ ] Cache expensive helpers with `sync.Once`
 - [ ] Error-status handling: test through `newClientWithHTTPClient` (v1) or `newAPIClientsWithHTTPClient` (`.v2`), not only a plain generated client
 - [ ] Add each new resource to [the lifecycle contract](#resource-lifecycle-contract-test)
+- [ ] Add every unpaged data source, including collections, to [the data source contract](#data-source-contract-test).
+- [ ] Add generated conversions to `schemaParityCases` in `generated_value_convert_internal_test.go`.
 - [ ] New paged list data source: add it to `listDataSourceCases` with its measured row-count kind
 - [ ] `row_count` assertions in acceptance tests: one branch per kind, covered by a table test
 - [ ] Before changing a rate-limit `t.Skip`, measure the endpoint cold

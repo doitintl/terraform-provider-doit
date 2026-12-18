@@ -15,7 +15,7 @@ DoIT APIs return complete objects in Create and Update responses, but frequently
 | Category | Schema | Overlay Behavior | Example |
 |----------|--------|-------------------|---------|
 | **Computed-only (stable)** | `Computed: true` only | Always set from API response | `id`, `create_time` |
-| **Computed-only (volatile)** | `Computed: true` only | Guard with `IsUnknown()` — set from API on Create, preserve plan on Update | `update_time`, `last_alerted` |
+| **Computed-only (volatile)** | `Computed: true` only | Guard with `IsUnknown()` on both Create and Update | `update_time`, `last_alerted` |
 | **Required** | `Required: true` | Never touch — preserve plan value | `name` |
 | **Optional** | `Optional: true` | Never touch — preserve plan value | `description` |
 | **Optional+Computed** | `Optional: true, Computed: true` | Resolve only when `IsUnknown()` | `formula`, boolean flags |
@@ -25,7 +25,7 @@ DoIT APIs return complete objects in Create and Update responses, but frequently
 Key rules:
 
 - **Computed-only (stable)**: always overwrite with API value (`id`, `create_time`)
-- **Computed-only (volatile)**: guard with `IsUnknown()` — set from API on Create (where the field IS Unknown), preserve the plan value on Update (where the field is Known from prior state). This prevents "inconsistent result" errors when Updates are triggered by plan modifiers. The next Read fetches the updated value.
+- **Computed-only (volatile)**: resolve unknown values from the response and preserve known plan values. Clearing modifiers can trigger an update while leaving the prior ETag known. Call `planVolatileAttributesUnknownOnUpdate` from `modifyplan_volatile.go` in `ModifyPlan` for such resources so the apply stores the fresh ETag and timestamp.
 - **Required / Optional**: never overwrite — user's plan wins
 - **Optional+Computed when `IsUnknown()`**: user omitted the field — resolve from API response, fall back to null/false
 - **Optional+Computed clearable list when `IsUnknown()`**: user omitted the field — resolve from API response (which `mapXxxToModel` typically returns as `[]`), matching the `useNullForUnknownListWhenConfigNull` modifier which proposes `[]`
@@ -34,44 +34,30 @@ Key rules:
 
 ## Step 2: Implement overlayXxxComputedFields
 
-Always include the resource name in the function name (e.g. `overlayReportComputedFields`, not `overlayComputedFields`). This must be a **standalone function** (no receiver) unless `mapXxxToModel` makes additional API calls via `r.client` (e.g. allocation), in which case the receiver is allowed:
+Always include the resource name in the function name (e.g. `overlayReportComputedFields`, not `overlayComputedFields`). Use a standalone function by default. The allocation overlay uses its receiver to pass `r.client` explicitly to the standalone mapper in `allocation.go`.
 
 ```go
 func overlayMyResourceComputedFields(ctx context.Context, apiResp *models.MyResource, plan *myResourceModel) diag.Diagnostics {
-    var diags diag.Diagnostics
+    resolved := *plan
+    diags := mapMyResourceToModel(ctx, apiResp, &resolved)
+    if diags.HasError() {
+        return diags
+    }
 
-    // 1. Computed-only stable fields: ALWAYS set from API response.
-    //    Use nullableToPointer() when the response field is nullable.Nullable[T].
-    plan.Id = types.StringPointerValue(apiResp.Id)
-    plan.CreateTime = types.Int64PointerValue(apiResp.CreateTime)
+    // Stable computed fields always come from the resolved model.
+    plan.Id = resolved.Id
+    plan.CreateTime = resolved.CreateTime
 
-    // 2. Computed-only volatile fields: guard with IsUnknown().
-    //    On Create (Unknown) → set from API. On Update (Known) → preserve plan.
+    // Resolve volatile and Optional+Computed fields only when unknown.
     if plan.UpdateTime.IsUnknown() {
-        plan.UpdateTime = types.Int64PointerValue(apiResp.UpdateTime)
+        plan.UpdateTime = resolved.UpdateTime
     }
-
-    // 3. Optional+Computed scalars: resolve ONLY when unknown.
-    //    Response field may be *T or nullable.Nullable[T] — check models_gen.go.
     if plan.Formula.IsUnknown() {
-        plan.Formula = types.StringPointerValue(apiResp.Formula)                   // *T field
-        // plan.Field = types.StringPointerValue(nullableToPointer(apiResp.Field)) // nullable field
+        plan.Formula = resolved.Formula
     }
-    // If plan.Formula is known, leave it untouched — user's value wins.
-
-    // 4. Optional+Computed clearable lists: resolve from API response (standard pattern).
-    //    The list modifier proposes [] when config is null, and the API response
-    //    maps to [] when nil — so both agree without any null tracking.
     if plan.Labels.IsUnknown() {
         plan.Labels = resolved.Labels
     }
-
-    // 5. Optional+Computed booleans: resolve when unknown, default to false.
-    if !plan.Components.IsNull() && !plan.Components.IsUnknown() {
-        resolved, compDiags := resolveComponentUnknowns(ctx, &plan.Components)
-        diags.Append(compDiags...)
-    }
-
     return diags
 }
 ```
@@ -147,6 +133,9 @@ func (r *myResource) Create(ctx context.Context, req resource.CreateRequest, res
 
     // Plan-first: keep user values, overlay only computed fields
     resp.Diagnostics.Append(overlayMyResourceComputedFields(ctx, apiResp, &plan)...)
+    if resp.Diagnostics.HasError() {
+        return
+    }
     resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 ```

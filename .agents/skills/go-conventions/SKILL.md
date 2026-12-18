@@ -213,10 +213,10 @@ Validator state checks are a coding standard, not an implementation detail. Use 
 
 ## .gitignore Check
 
-Always check `.gitignore` before committing. Some files (like `OpenAPI/api_endpoint_analysis.md`) are local documentation:
+Always check `.gitignore` before committing. Local credentials belong in ignored files such as `.envrc.local`.
 
 ```bash
-git check-ignore -v path/to/file
+git check-ignore -v .envrc.local
 ```
 
 ## "Provider Produced Inconsistent Result"

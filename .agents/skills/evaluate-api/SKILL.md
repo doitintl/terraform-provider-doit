@@ -42,7 +42,7 @@ Every item below looks clever and is wrong. If you catch yourself reaching for o
 | Rename an attribute anywhere in the pipeline | The Terraform attribute permanently diverges from the API contract. The next upstream sync either silently reverts it or double-applies it. |
 | Edit `OpenAPI/openapi_spec_full.yml` or `OpenAPI/openapi_spec_v2.yml` | Carbon copies of upstream; overwritten on sync. |
 | Edit `OpenAPI/extra_paths.yml`, `OpenAPI/v2/extra_paths.yml` or `tools/extract-inline-schemas` to reshape the schema | Same divergence, hidden one layer deeper where the next reader will not find it. |
-| Add an alias or override in `OpenAPI/1_tfplugingen-openapi/{datasources,resources}.yml` or `OpenAPI/v2/{datasources,resources}.yml` to dodge a name | Hides an upstream contract bug behind provider-local config. |
+| Add an alias or override in the resource or data source configuration under `OpenAPI/1_tfplugingen-openapi/` or `OpenAPI/v2/` to dodge a name | Hides an upstream contract bug behind provider-local config. |
 | Hand-edit or post-process a `*_gen.go` file | Regenerated on every `make generate` / `make generate-v2`. |
 | Drop or exclude the offending field | Silent data loss — users cannot see a field the API returns. |
 | Wrap the object in an artificial nesting level to move a field off the schema root | Invents an API shape that does not exist, purely to defeat a validation rule. |
@@ -51,6 +51,14 @@ Every item below looks clever and is wrong. If you catch yourself reaching for o
 The correct output for any of these situations is: **the API contract must change upstream before this endpoint can be implemented.**
 
 ## Step 1: Run the Code Generation Pipeline (Test Only)
+
+Use a disposable worktree for the evaluation. Run the commands below from its root and keep the worktree until you have inspected the generated files in the later steps.
+
+```bash
+repo=$(git rev-parse --show-toplevel)
+scratch=$(mktemp -d)
+git worktree add --detach "$scratch/eval" HEAD && cd "$scratch/eval"
+```
 
 **Pick the pipeline.** There are two, side by side until the omni cutover:
 
@@ -74,19 +82,19 @@ A contract that exists only as a `doiteng/api-specs` PR has not reached omni yet
 gh release download <service>-<version>-pr.<n> -R doiteng/api-specs -p '<service>-v<major>.yaml'
 ```
 
-A single-service asset contains only that service's paths, and the pipeline fails for every mapped path the spec lacks (`failed to extract 'alert.create': path '/analytics/v1/alerts' not found in OpenAPI spec`). So reduce `resources.yml`, `datasources.yml` and `extra_paths.yml` to the endpoint under test first. The cleanup at the end of this step restores them.
+A single-service asset contains only that service's paths, and the pipeline fails for every mapped path the spec lacks (`failed to extract 'alert.create': path '/analytics/v1/alerts' not found in OpenAPI spec`). So reduce `resources.yml`, `datasources.yml` and `OpenAPI/extra_paths.yml` to the endpoint under test first. Make these edits only in the disposable worktree.
 
-**Data-source-only evaluation.** The generator rejects a config with no entries (`at least one object is required in either 'resources' or 'data_sources'`, `internal/config/parse.go`), and `make generate` runs the resources and the data-sources configuration separately. If the reduced `resources.yml` has no entries, `make generate` stops at that step and never reaches the data source. Run the stages by hand and skip the resources ones:
+**Data-source-only evaluation.** The generator rejects a config with no entries (`at least one object is required in either 'resources' or 'data_sources'`, `github.com/doitintl/terraform-plugin-codegen-openapi/internal/config/parse.go`), and `make generate` runs the resources and the data-sources configuration separately. If the reduced `resources.yml` has no entries, `make generate` stops at that step and never reaches the data source. Run the stages by hand and skip the resources ones:
 
 ```bash
 go run ./tools/extract-inline-schemas -input OpenAPI/openapi_spec_full.yml -output OpenAPI/openapi_spec_processed.yml \
   -datasources OpenAPI/1_tfplugingen-openapi/datasources.yml -resources OpenAPI/1_tfplugingen-openapi/resources.yml \
   -extra-paths OpenAPI/extra_paths.yml
-(cd OpenAPI/1_tfplugingen-openapi && go run github.com/doitintl/terraform-plugin-codegen-openapi/cmd/tfplugingen-openapi generate \
-  -config datasources.yml --output ../2_tfplugingen-framework/output_datasources.json ../openapi_spec_processed.yml)
-(cd OpenAPI/2_tfplugingen-framework && go run github.com/doitintl/terraform-plugin-codegen-framework/cmd/tfplugingen-framework generate \
-  data-sources --input output_datasources.json --output ../../internal/provider)
-(cd internal/provider/models && go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen -config models.yml ../../../OpenAPI/openapi_spec_processed.yml)
+go run github.com/doitintl/terraform-plugin-codegen-openapi/cmd/tfplugingen-openapi generate \
+  -config OpenAPI/1_tfplugingen-openapi/datasources.yml --output OpenAPI/2_tfplugingen-framework/output_datasources.json OpenAPI/openapi_spec_processed.yml
+go run github.com/doitintl/terraform-plugin-codegen-framework/cmd/tfplugingen-framework generate \
+  data-sources --input OpenAPI/2_tfplugingen-framework/output_datasources.json --output internal/provider
+(cd internal/provider/models && go generate .)
 ```
 
 The last command is `make generate`'s model stage (`oapi-codegen`, `nullable-type: true`). It reads the processed spec, not a generator config, so it is the same for resources and data sources, and it is where an unsupported schema or the missing `nullable.Nullable[T]` shows up in the Go types. Do not skip it. Leave `output_resources.json` alone; it is the previous run's output. A resource-only evaluation runs the first, second and last command unchanged and swaps `datasources.yml`, `output_datasources.json` and `generate data-sources` for the resources ones.
@@ -132,7 +140,7 @@ If the spec for the endpoint is present, run the full code generation pipeline *
 
 ```bash
 # 1. Add the endpoint to datasources.yml or resources.yml
-# 2. Run the generator
+# 2. Run the matching pipeline (use make generate-v2 for v2)
 make generate
 # 3. Inspect the generated output, and the generator log: mapping failures
 #    are warnings, not a failed build (see Step 4)
@@ -148,16 +156,12 @@ cat internal/provider/datasource_<name>/*_gen.go
 - Are required/optional/computed classifications correct?
 - Does the generated schema compile?
 
-**After evaluation, discard the generated changes** — do not commit them:
+**Cleanup after the entire evaluation.** Review the diff and save your findings outside the worktree. Both v2 framework JSON inputs are tracked. Discard only the disposable worktree after confirming it contains just the evaluation changes.
 
 ```bash
-git checkout -- OpenAPI/ internal/provider/
-# Remove what the run added. git clean only touches untracked files, so the
-# tracked schemas of an existing resource or data source stay. Review first:
-git clean -n -- internal/provider/ OpenAPI/
-git clean -fd -- internal/provider/datasource_<name>/ internal/provider/resource_<name>/
-# A v2 run also leaves untracked framework inputs:
-rm -f OpenAPI/2_tfplugingen-framework/output_*_v2.json
+git status --short
+git diff --stat
+cd "$repo" && git worktree remove --force "$scratch/eval" && rmdir "$scratch"
 ```
 
 ## Step 2: Reserved and Invalid Attribute Names
@@ -166,7 +170,7 @@ Run this immediately after generation, before spending effort on the rest of the
 
 Terraform reserves a set of names at the **root** of every resource and data source schema, because a practitioner would otherwise need special configuration syntax to set them. The framework rejects them at schema-validation time.
 
-Source of truth: `internal/fwschema/attribute_name_validation.go` in `hashicorp/terraform-plugin-framework`.
+Source of truth: `github.com/hashicorp/terraform-plugin-framework/internal/fwschema/attribute_name_validation.go`.
 
 | Scope | Reserved names |
 |-------|----------------|
@@ -227,7 +231,7 @@ A path and a query parameter with the same original name fail generation in both
 
 ## Step 4: Schema Composition and Types
 
-The generator maps only a narrow set of composition. One property it cannot map fails the whole request or response body that contains it (`oas/attribute.go`). What happens next depends on which body that is (`resource_mapper.go`, `datasource_mapper.go`):
+The generator maps only a narrow set of composition. One property it cannot map fails the whole request or response body that contains it (`github.com/doitintl/terraform-plugin-codegen-openapi/internal/mapper/oas/attribute.go`). What happens next depends on which body that is (`github.com/doitintl/terraform-plugin-codegen-openapi/internal/mapper/resource_mapper.go`, `github.com/doitintl/terraform-plugin-codegen-openapi/internal/mapper/datasource_mapper.go`):
 
 - **The resource's create request body, or the data source's read response:** the resource or data source is **skipped**, with a warning.
 - **The resource's update request, create response or read response:** that body is dropped, with a warning. The resource is still generated, just without every attribute that body contributed.
@@ -328,7 +332,7 @@ Common patterns:
 | Empty list to null | `scopes: []` → API returns `null` | Need empty-list fallback |
 | Array order or duplicates | IDs sorted, grouped by type, or de-duplicated | The generator emits a list unless the array declares `format: set` (`uniqueItems` only adds a validator), and no spec does today. Preferred: ask for order as sent, with duplicates rejected (422). If the API sorts or de-duplicates, a documented sort key is not enough on its own: either the array becomes a set (see **Sets** below), or users must write the server's order, and every config in another order diffs. Record which. |
 
-**Sets.** The generator turns an array into a Terraform set only when the spec declares `format: set` on it. This is a custom format the fork documents (`DESIGN.md`) and that OpenAPI, the DoiT standards and other generators do not know. `uniqueItems: true` only adds a validator to a list. The first spec to use it is the customer subscriptions API (`subscriptions[]`, implemented as `doit_customer_subscription`). Verified by switching the alert `recipients` and `recipientsSlackChannels` arrays:
+**Sets.** The generator turns an array into a Terraform set only when the spec declares `format: set` on it. This is a custom format the fork documents (`github.com/doitintl/terraform-plugin-codegen-openapi/DESIGN.md`) and that OpenAPI, the DoiT standards and other generators do not know. `uniqueItems: true` only adds a validator to a list. The first spec to use it is the customer subscriptions API (`subscriptions[]`, implemented as `doit_customer_subscription`). Verified by switching the alert `recipients` and `recipientsSlackChannels` arrays:
 
 - `make generate` turns `ListAttribute` / `ListNestedAttribute` into `SetAttribute` / `SetNestedAttribute`. It carries `maxItems` over as `setvalidator.SizeAtMost`, and the model fields become `types.Set`. The generated API client (`models_gen.go`) does not change; it still uses slices.
 - The provider then fails to build. Every hand-written helper for that field assumes a list: the overlay, the conversions and the list-only plan modifiers such as `useNullForUnknownListWhenConfigNull`. All of them need set equivalents. Data sources that share the schema become sets too.
@@ -366,7 +370,7 @@ For a cached endpoint, run the crawl cold, after the cache TTL (see the testing 
 - [ ] `Idempotency-Key`: the provider mints a key per request. Keys are not kept in state, so re-running `terraform apply` uses new ones.
   - **Transport retries reuse the key.** `DCIRetryClient.Do` resends the same request, body and headers, on 429, 502/503/504 and `409 idempotency_request_in_progress`.
   - **Resource-level retries of a refusal get a new key.** `retryOnProblemCodes` retries listed codes with `"retryable": true` and mints a key per attempt, because the shared idempotency store keeps a refused (non-5xx) response for 24 hours. A contract whose retryable refusal should be retried with the same key needs its store to skip such responses.
-  - **A request the provider changes gets a new key.** For example, the delete retried after a 412 with a refreshed `If-Match` (`user_notification_resource.go`, `service_account_resource.go`).
+  - **A request the provider changes gets a new key.** For example, the delete retried after a 412 with a refreshed `If-Match` (`delete_etag.go` for v2, `user_notification_resource.go` and `service_account_resource.go` for v1).
   - **Async report submits replay theirs.** After a timed-out submit, the provider resends with the same key to recover a run the server may already have created (`report_async.go`).
 
   So the API must return the original response for a replayed key and its original body (§10), and accept a fresh key on a changed request. `dryRun` is not used by the provider.
