@@ -226,10 +226,10 @@ Read-Only:
 
 Read-Only:
 
-- `cost_with_savings` (Attributes) Actual cost after commitments for the month. (see [below for nested schema](#nestedatt--monthly_stats--months--cost_with_savings))
-- `esr` (Number) Effective Savings Rate (ESR) for the month, as a fraction from 0 to 1. Measures what share of eligible spend is saved through active commitments compared with equivalent on-demand cost.
+- `cost_with_savings` (Attributes) Cost after commitments for the month, that is, `onDemandCost` less the savings delivered by active commitments. On accounts with negotiated pricing it also keeps the negotiated discount on usage no commitment covers, so it can be higher than the invoiced cost. (see [below for nested schema](#nestedatt--monthly_stats--months--cost_with_savings))
+- `esr` (Number) Effective Savings Rate (ESR) for the month, as a fraction from 0 to 1. Measures what share of eligible spend is saved through active commitments compared with the same spend at list price.
 - `month` (String) Calendar month in `YYYY-MM` form (UTC).
-- `on_demand_cost` (Attributes) Eligible on-demand cost for the month. On-demand cost is eligible cloud spend priced at full on-demand rates, that is, not discounted by a commitment. (see [below for nested schema](#nestedatt--monthly_stats--months--on_demand_cost))
+- `on_demand_cost` (Attributes) Eligible on-demand cost for the month, at list price. On-demand cost is eligible cloud spend priced at Google Cloud's public list rates, before commitment discounts and before any negotiated or EDP discount, so it can be higher than the spend on your invoice. (see [below for nested schema](#nestedatt--monthly_stats--months--on_demand_cost))
 
 <a id="nestedatt--monthly_stats--months--cost_with_savings"></a>
 ### Nested Schema for `monthly_stats.months.cost_with_savings`

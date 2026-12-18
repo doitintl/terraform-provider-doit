@@ -118,8 +118,8 @@ func AlertsDataSourceSchema(ctx context.Context) schema.Schema {
 											},
 											"type": schema.StringAttribute{
 												Computed:            true,
-												Description:         "Dimension type for alert and budget scopes and for the filters, group and dimensions of report create and update requests. See `DimensionsTypes` for per-value meanings. The `attribution_tier_1`, `attribution_tier_2` and `attribution_tier_3` types are not accepted here: they need `dataSource: attribution`, which is only available on `POST /analytics/v1/reports/query`.",
-												MarkdownDescription: "Dimension type for alert and budget scopes and for the filters, group and dimensions of report create and update requests. See `DimensionsTypes` for per-value meanings. The `attribution_tier_1`, `attribution_tier_2` and `attribution_tier_3` types are not accepted here: they need `dataSource: attribution`, which is only available on `POST /analytics/v1/reports/query`.",
+												Description:         "Dimension type for alert and budget scopes and for the filters, group and dimensions of report create and update requests. See `DimensionsTypes` for per-value meanings. The `attribution_tier_1`, `attribution_tier_2`, `attribution_tier_3` and `attribution_mapping` types are not accepted here: they need `dataSource: attribution`, which is only available on `POST /analytics/v1/reports/query`.",
+												MarkdownDescription: "Dimension type for alert and budget scopes and for the filters, group and dimensions of report create and update requests. See `DimensionsTypes` for per-value meanings. The `attribution_tier_1`, `attribution_tier_2`, `attribution_tier_3` and `attribution_mapping` types are not accepted here: they need `dataSource: attribution`, which is only available on `POST /analytics/v1/reports/query`.",
 											},
 											"values": schema.ListAttribute{
 												ElementType:         types.StringType,

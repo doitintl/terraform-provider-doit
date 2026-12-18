@@ -2643,22 +2643,23 @@ func (e DiagramRelationshipsResponseKind) Valid() bool {
 
 // Defines values for DimensionsTypes.
 const (
-	DimensionsTypesAllocation       DimensionsTypes = "allocation"
-	DimensionsTypesAllocationRule   DimensionsTypes = "allocation_rule"
-	DimensionsTypesAttribution      DimensionsTypes = "attribution"
-	DimensionsTypesAttributionGroup DimensionsTypes = "attribution_group"
-	DimensionsTypesAttributionTier1 DimensionsTypes = "attribution_tier_1"
-	DimensionsTypesAttributionTier2 DimensionsTypes = "attribution_tier_2"
-	DimensionsTypesAttributionTier3 DimensionsTypes = "attribution_tier_3"
-	DimensionsTypesDatetime         DimensionsTypes = "datetime"
-	DimensionsTypesFixed            DimensionsTypes = "fixed"
-	DimensionsTypesGke              DimensionsTypes = "gke"
-	DimensionsTypesGkeLabel         DimensionsTypes = "gke_label"
-	DimensionsTypesLabel            DimensionsTypes = "label"
-	DimensionsTypesOptional         DimensionsTypes = "optional"
-	DimensionsTypesProjectLabel     DimensionsTypes = "project_label"
-	DimensionsTypesSystemLabel      DimensionsTypes = "system_label"
-	DimensionsTypesTag              DimensionsTypes = "tag"
+	DimensionsTypesAllocation         DimensionsTypes = "allocation"
+	DimensionsTypesAllocationRule     DimensionsTypes = "allocation_rule"
+	DimensionsTypesAttribution        DimensionsTypes = "attribution"
+	DimensionsTypesAttributionGroup   DimensionsTypes = "attribution_group"
+	DimensionsTypesAttributionMapping DimensionsTypes = "attribution_mapping"
+	DimensionsTypesAttributionTier1   DimensionsTypes = "attribution_tier_1"
+	DimensionsTypesAttributionTier2   DimensionsTypes = "attribution_tier_2"
+	DimensionsTypesAttributionTier3   DimensionsTypes = "attribution_tier_3"
+	DimensionsTypesDatetime           DimensionsTypes = "datetime"
+	DimensionsTypesFixed              DimensionsTypes = "fixed"
+	DimensionsTypesGke                DimensionsTypes = "gke"
+	DimensionsTypesGkeLabel           DimensionsTypes = "gke_label"
+	DimensionsTypesLabel              DimensionsTypes = "label"
+	DimensionsTypesOptional           DimensionsTypes = "optional"
+	DimensionsTypesProjectLabel       DimensionsTypes = "project_label"
+	DimensionsTypesSystemLabel        DimensionsTypes = "system_label"
+	DimensionsTypesTag                DimensionsTypes = "tag"
 )
 
 // Valid indicates whether the value is a known member of the DimensionsTypes enum.
@@ -2671,6 +2672,8 @@ func (e DimensionsTypes) Valid() bool {
 	case DimensionsTypesAttribution:
 		return true
 	case DimensionsTypesAttributionGroup:
+		return true
+	case DimensionsTypesAttributionMapping:
 		return true
 	case DimensionsTypesAttributionTier1:
 		return true
@@ -9735,7 +9738,7 @@ type CreateAccountRoleRequestBody struct {
 	// Example: 123456789012
 	AccountID string `json:"accountID"`
 
-	// EnabledFeatures Declares which supported AWS features the caller intends to enable. Values must match feature names configured in awsFeaturePermissions on app/cloud-connect. This endpoint rejects "findings" with 403, and also rejects any write to an account whose features are managed by the new AWS connect experience. The value is persisted and returned in account responses. When "real-time-data" is included, s3Bucket and s3BucketRegion are required; when it is not included, s3Bucket and s3BucketRegion are not allowed.
+	// EnabledFeatures Declares which supported AWS features the caller intends to enable. Values must match feature names configured in awsFeaturePermissions on app/cloud-connect. This endpoint rejects any write to an account whose features are managed by the new AWS connect experience. The value is persisted and returned in account responses. When "real-time-data" is included, s3Bucket and s3BucketRegion are required; when it is not included, s3Bucket and s3BucketRegion are not allowed.
 	//
 	// Example: ["real-time-data"]
 	EnabledFeatures []string `json:"enabledFeatures"`
@@ -11305,7 +11308,7 @@ type DimensionWrite struct {
 	// Id The identifier of the dimension.
 	Id *string `json:"id,omitempty"`
 
-	// Type Dimension type for alert and budget scopes and for the filters, group and dimensions of report create and update requests. See `DimensionsTypes` for per-value meanings. The `attribution_tier_1`, `attribution_tier_2` and `attribution_tier_3` types are not accepted here: they need `dataSource: attribution`, which is only available on `POST /analytics/v1/reports/query`.
+	// Type Dimension type for alert and budget scopes and for the filters, group and dimensions of report create and update requests. See `DimensionsTypes` for per-value meanings. The `attribution_tier_1`, `attribution_tier_2`, `attribution_tier_3` and `attribution_mapping` types are not accepted here: they need `dataSource: attribution`, which is only available on `POST /analytics/v1/reports/query`.
 	Type *ScopeDimensionsTypes `json:"type,omitempty"`
 }
 
@@ -12066,7 +12069,7 @@ type ExternalScopeFilter struct {
 	// Mode Controls how the dimension’s `values` are matched when the alert query runs. If mode is omitted, behavior defaults to is.
 	Mode *ExternalScopeFilterMode `json:"mode,omitempty"`
 
-	// Type Dimension type for alert and budget scopes and for the filters, group and dimensions of report create and update requests. See `DimensionsTypes` for per-value meanings. The `attribution_tier_1`, `attribution_tier_2` and `attribution_tier_3` types are not accepted here: they need `dataSource: attribution`, which is only available on `POST /analytics/v1/reports/query`.
+	// Type Dimension type for alert and budget scopes and for the filters, group and dimensions of report create and update requests. See `DimensionsTypes` for per-value meanings. The `attribution_tier_1`, `attribution_tier_2`, `attribution_tier_3` and `attribution_mapping` types are not accepted here: they need `dataSource: attribution`, which is only available on `POST /analytics/v1/reports/query`.
 	Type ScopeDimensionsTypes `json:"type"`
 
 	// Values List of values to include or exclude. Must match exact strings from your billing or DataHub data for the dimension (for example, `Amazon Simple Storage Service` for AWS S3 on `service_description`). For `allocation_rule`, use allocation rule IDs.
@@ -12379,10 +12382,10 @@ type GcpMonthlyStatsByServiceService string
 
 // GcpMonthlyStatsEntry One calendar-month aggregate for the billing account. Money fields are wrapped objects (`{amount, currency}`).
 type GcpMonthlyStatsEntry struct {
-	// CostWithSavings Actual cost after commitments for the month.
+	// CostWithSavings Cost after commitments for the month, that is, `onDemandCost` less the savings delivered by active commitments. On accounts with negotiated pricing it also keeps the negotiated discount on usage no commitment covers, so it can be higher than the invoiced cost.
 	CostWithSavings Money `json:"costWithSavings"`
 
-	// Esr Effective Savings Rate (ESR) for the month, as a fraction from 0 to 1. Measures what share of eligible spend is saved through active commitments compared with equivalent on-demand cost.
+	// Esr Effective Savings Rate (ESR) for the month, as a fraction from 0 to 1. Measures what share of eligible spend is saved through active commitments compared with the same spend at list price.
 	Esr float64 `json:"esr"`
 
 	// Month Calendar month in `YYYY-MM` form (UTC).
@@ -12390,7 +12393,7 @@ type GcpMonthlyStatsEntry struct {
 	// Example: 2025-06
 	Month string `json:"month"`
 
-	// OnDemandCost Eligible on-demand cost for the month. On-demand cost is eligible cloud spend priced at full on-demand rates, that is, not discounted by a commitment.
+	// OnDemandCost Eligible on-demand cost for the month, at list price. On-demand cost is eligible cloud spend priced at Google Cloud's public list rates, before commitment discounts and before any negotiated or EDP discount, so it can be higher than the spend on your invoice.
 	OnDemandCost Money `json:"onDemandCost"`
 }
 
@@ -13230,7 +13233,7 @@ type GroupWrite struct {
 	// Example: {"metric":{"type":"basic","value":"cost"},"sort":"desc","value":3}
 	Limit *Limit `json:"limit,omitempty"`
 
-	// Type Dimension type for alert and budget scopes and for the filters, group and dimensions of report create and update requests. See `DimensionsTypes` for per-value meanings. The `attribution_tier_1`, `attribution_tier_2` and `attribution_tier_3` types are not accepted here: they need `dataSource: attribution`, which is only available on `POST /analytics/v1/reports/query`.
+	// Type Dimension type for alert and budget scopes and for the filters, group and dimensions of report create and update requests. See `DimensionsTypes` for per-value meanings. The `attribution_tier_1`, `attribution_tier_2`, `attribution_tier_3` and `attribution_mapping` types are not accepted here: they need `dataSource: attribution`, which is only available on `POST /analytics/v1/reports/query`.
 	Type *ScopeDimensionsTypes `json:"type,omitempty"`
 }
 
@@ -14283,7 +14286,7 @@ type SchemaFieldType string
 // SchemaFieldUnit Semantic unit of the column values.
 type SchemaFieldUnit string
 
-// ScopeDimensionsTypes Dimension type for alert and budget scopes and for the filters, group and dimensions of report create and update requests. See `DimensionsTypes` for per-value meanings. The `attribution_tier_1`, `attribution_tier_2` and `attribution_tier_3` types are not accepted here: they need `dataSource: attribution`, which is only available on `POST /analytics/v1/reports/query`.
+// ScopeDimensionsTypes Dimension type for alert and budget scopes and for the filters, group and dimensions of report create and update requests. See `DimensionsTypes` for per-value meanings. The `attribution_tier_1`, `attribution_tier_2`, `attribution_tier_3` and `attribution_mapping` types are not accepted here: they need `dataSource: attribution`, which is only available on `POST /analytics/v1/reports/query`.
 type ScopeDimensionsTypes string
 
 // Seats Licensing seat counts for a subscription.
@@ -14841,7 +14844,7 @@ type UpdateAnnotationRequest struct {
 
 // UpdateAwsFeatureRequestBody defines model for UpdateAwsFeatureRequestBody.
 type UpdateAwsFeatureRequestBody struct {
-	// EnabledFeatures Declares which supported AWS features the caller intends to enable. Values must match feature names configured in awsFeaturePermissions on app/cloud-connect. This endpoint rejects "findings" with 403, and also rejects any write to an account whose features are managed by the new AWS connect experience. The value is persisted and returned in account responses. When "real-time-data" is included, s3Bucket and s3BucketRegion are required; when it is not included, s3Bucket and s3BucketRegion are not allowed.
+	// EnabledFeatures Declares which supported AWS features the caller intends to enable. Values must match feature names configured in awsFeaturePermissions on app/cloud-connect. This endpoint rejects any write to an account whose features are managed by the new AWS connect experience. The value is persisted and returned in account responses. When "real-time-data" is included, s3Bucket and s3BucketRegion are required; when it is not included, s3Bucket and s3BucketRegion are not allowed.
 	//
 	// Example: ["real-time-data"]
 	EnabledFeatures []string `json:"enabledFeatures"`

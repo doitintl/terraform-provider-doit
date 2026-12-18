@@ -11,21 +11,26 @@ import (
 )
 
 // DoiT Attribute attributions (Attribution Center sets) are queried with the
-// report data source "attribution" and the dimension types
-// attribution_tier_1/2/3. They are unrelated to the deprecated "attribution"
-// and "attribution_group" dimension types, which are the old names of
-// allocation rules and allocations (see dimensions_type_validator.go).
+// report data source "attribution", the tier dimension types
+// attribution_tier_1/2/3, and the mapping dimension type attribution_mapping.
+// They are unrelated to the deprecated "attribution" and "attribution_group"
+// dimension types, which are the old names of allocation rules and allocations
+// (see dimensions_type_validator.go).
 //
 // The API only runs them as ad-hoc queries (doit_report_query): report
-// create/PATCH reject the "attribution" data source, reports reject tier
-// dimensions without it, and alert and budget scopes do not take tier
-// dimensions. The API spec gives those requests their own enums without the
+// create/PATCH reject the "attribution" data source, reports reject tier and
+// mapping dimensions without it, and alert and budget scopes do not take tier
+// or mapping dimensions. In addition, attribution_mapping is only accepted in
+// group and filters (not dimensions); its id is the mapping field name, joined
+// on tier 1. The API spec gives those requests their own enums without the
 // Attribute values, so the generated schemas of doit_report, doit_alert and
 // doit_budget already reject them. doit_report_query derives its schema from
 // doit_report, so it restores the values here.
 
 const (
 	attributionReportDataSource = string(models.CloudAnalyticsExternalConfigDataSourceAttribution)
+
+	attributionMappingType = string(models.DimensionsTypesAttributionMapping)
 
 	attributionReportReadOnlySummary = "Attribution Reports Are Read-Only"
 
@@ -41,6 +46,12 @@ func isAttributionTierType(value string) bool {
 	default:
 		return false
 	}
+}
+
+// isAttributionMappingType reports whether value is the Attribute attribution
+// mapping dimension type.
+func isAttributionMappingType(value string) bool {
+	return models.DimensionsTypes(value) == models.DimensionsTypesAttributionMapping
 }
 
 var attributionReportReadOnlyDetail = fmt.Sprintf(
@@ -81,18 +92,50 @@ var (
 		string(models.DimensionsTypesAttributionTier1),
 		string(models.DimensionsTypesAttributionTier2),
 		string(models.DimensionsTypesAttributionTier3),
+		string(models.DimensionsTypesAttributionMapping),
+	}
+
+	// reportQueryColumnDimensionsTypes are the dimension types accepted in
+	// doit_report_query's config.dimensions (attribution_mapping is only
+	// supported in group and filters).
+	reportQueryColumnDimensionsTypes = []string{
+		string(models.DimensionsTypesDatetime),
+		string(models.DimensionsTypesFixed),
+		string(models.DimensionsTypesOptional),
+		string(models.DimensionsTypesLabel),
+		string(models.DimensionsTypesTag),
+		string(models.DimensionsTypesProjectLabel),
+		string(models.DimensionsTypesSystemLabel),
+		string(models.DimensionsTypesAttribution),
+		string(models.DimensionsTypesAttributionGroup),
+		string(models.DimensionsTypesAllocation),
+		string(models.DimensionsTypesAllocationRule),
+		string(models.DimensionsTypesGke),
+		string(models.DimensionsTypesGkeLabel),
+		string(models.DimensionsTypesAttributionTier1),
+		string(models.DimensionsTypesAttributionTier2),
+		string(models.DimensionsTypesAttributionTier3),
+	}
+
+	reportQueryMappingDimensionsTypeAttributePaths = []string{
+		"config.filters[*].type",
+		"config.group[*].type",
+	}
+
+	reportQueryColumnDimensionsTypeAttributePaths = []string{
+		"config.dimensions[*].type",
 	}
 )
 
 // Documentation notes appended to the generated attribute descriptions of the
 // resources that cannot use the Attribute values.
 const (
-	attributionTierTypeNote = "The DoiT Attribute attribution tier types (`attribution_tier_1`, `attribution_tier_2` " +
-		"and `attribution_tier_3`) are only available in the `doit_report_query` data source. They are unrelated " +
-		"to the deprecated `attribution` type. See the [Attribute attributions guide](../guides/attribute_attributions)."
-	attributionTierTypePlainNote = "The DoiT Attribute attribution tier types (attribution_tier_1, attribution_tier_2 " +
-		"and attribution_tier_3) are only available in the doit_report_query data source. They are unrelated " +
-		"to the deprecated attribution type."
+	attributionTierTypeNote = "The DoiT Attribute attribution types (`attribution_tier_1`, `attribution_tier_2`, " +
+		"`attribution_tier_3` and `attribution_mapping`) are only available in the `doit_report_query` data source. " +
+		"They are unrelated to the deprecated `attribution` type. See the [Attribute attributions guide](../guides/attribute_attributions)."
+	attributionTierTypePlainNote = "The DoiT Attribute attribution types (attribution_tier_1, attribution_tier_2, " +
+		"attribution_tier_3 and attribution_mapping) are only available in the doit_report_query data source. " +
+		"They are unrelated to the deprecated attribution type."
 
 	attributionDataSourceReadOnlyNote = "The DoiT Attribute `attribution` data source is only available in the " +
 		"`doit_report_query` data source, because the API cannot save attribution reports. " +
@@ -133,11 +176,25 @@ const (
 
 	attributionQueryTierTypeNote = "The `attribution_tier_1`, `attribution_tier_2` and `attribution_tier_3` types " +
 		"select DoiT Attribute attributions and require `data_source = \"attribution\"`; their `id` is the " +
-		"attribution set ID with `-` replaced by `_`. They are unrelated to the deprecated `attribution` type. " +
+		"attribution set ID with `-` replaced by `_`. The `attribution_mapping` type selects a field of the customer's " +
+		"Attribute attribution mapping joined on tier 1 (in `group` and `filters` only, alongside at least one tier " +
+		"dimension); its `id` is the mapping field name. They are unrelated to the deprecated `attribution` type. " +
 		"See the [Attribute attributions guide](../guides/attribute_attributions)."
 	attributionQueryTierTypePlainNote = "The attribution_tier_1, attribution_tier_2 and attribution_tier_3 types " +
 		"select DoiT Attribute attributions and require data_source = \"attribution\"; their id is the " +
-		"attribution set ID with - replaced by _. They are unrelated to the deprecated attribution type."
+		"attribution set ID with - replaced by _. The attribution_mapping type selects a field of the customer's " +
+		"Attribute attribution mapping joined on tier 1 (in group and filters only, alongside at least one tier " +
+		"dimension); its id is the mapping field name. They are unrelated to the deprecated attribution type."
+
+	attributionQueryColumnTierTypeNote = "The `attribution_tier_1`, `attribution_tier_2` and `attribution_tier_3` types " +
+		"select DoiT Attribute attributions and require `data_source = \"attribution\"`; their `id` is the " +
+		"attribution set ID with `-` replaced by `_`. `attribution_mapping` is only available in `group` and `filters`. " +
+		"They are unrelated to the deprecated `attribution` type. " +
+		"See the [Attribute attributions guide](../guides/attribute_attributions)."
+	attributionQueryColumnTierTypePlainNote = "The attribution_tier_1, attribution_tier_2 and attribution_tier_3 types " +
+		"select DoiT Attribute attributions and require data_source = \"attribution\"; their id is the " +
+		"attribution set ID with - replaced by _. attribution_mapping is only available in group and filters. " +
+		"They are unrelated to the deprecated attribution type."
 )
 
 // possibleValuesLine formats an enum the way the generated descriptions do.
@@ -173,16 +230,26 @@ func allowAttributionQueryValues(attributes map[string]schema.Attribute) {
 		attribute.Description = appendDescriptionNote(description, attributionQueryTierTypePlainNote)
 		attribute.MarkdownDescription = appendDescriptionNote(description, attributionQueryTierTypeNote)
 		return attribute
-	}, reportDimensionsTypeAttributePaths...)
+	}, reportQueryMappingDimensionsTypeAttributePaths...)
+
+	updateStringAttributesAtPaths(attributes, "allowAttributionQueryValues", func(attribute schema.StringAttribute) schema.StringAttribute {
+		description := "Dimension type. Pair it with `id`; list the valid `id` and `type` pairs of your account with the " +
+			"`doit_dimensions` data source. `allocation_rule` replaces `attribution`; `allocation` replaces `attribution_group`.\n" +
+			possibleValuesLine(reportQueryColumnDimensionsTypes)
+		attribute.Validators = []validator.String{stringvalidator.OneOf(reportQueryColumnDimensionsTypes...)}
+		attribute.Description = appendDescriptionNote(description, attributionQueryColumnTierTypePlainNote)
+		attribute.MarkdownDescription = appendDescriptionNote(description, attributionQueryColumnTierTypeNote)
+		return attribute
+	}, reportQueryColumnDimensionsTypeAttributePaths...)
 }
 
 // Documentation note for the doit_dimension type input.
 const (
-	attributionTierDimensionNote = "The `attribution_tier_1`, `attribution_tier_2` and `attribution_tier_3` types " +
+	attributionTierDimensionNote = "The `attribution_tier_1`, `attribution_tier_2`, `attribution_tier_3` and `attribution_mapping` types " +
 		"select DoiT Attribute attributions; use the `doit_dimensions` data source to list the ones your account " +
 		"has data for. They are unrelated to the deprecated `attribution` type. See the " +
 		"[Attribute attributions guide](../guides/attribute_attributions)."
-	attributionTierDimensionPlainNote = "The attribution_tier_1, attribution_tier_2 and attribution_tier_3 types " +
+	attributionTierDimensionPlainNote = "The attribution_tier_1, attribution_tier_2, attribution_tier_3 and attribution_mapping types " +
 		"select DoiT Attribute attributions; use the doit_dimensions data source to list the ones your account " +
 		"has data for. They are unrelated to the deprecated attribution type."
 )

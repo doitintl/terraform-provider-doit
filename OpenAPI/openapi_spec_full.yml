@@ -67,6 +67,11 @@ tags:
     description: >-
       Link and manage shared-payer account mappings for PartnerOps resellers (T2), reassigning
       AWS accounts under a shared payer to T3 end customers.
+  - name: Reseller Invoicing
+    description: >-
+      Read the invoices a PartnerOps reseller (T2) addresses to its T3 end customers. Available
+      to the reseller, and to its distributor (T1) one reseller at a time: the distributor sends
+      the reseller's ID in the `X-Tenant-Id` header.
   - name: Users
     description: Manage users who have access to the DoiT platform.
   - name: Notifications
@@ -6560,6 +6565,108 @@ paths:
           $ref: "#/components/responses/NotFound"
         "500":
           $ref: "#/components/responses/InternalServerError"
+  /billing/v1/invoicing:
+    get:
+      tags:
+        - Reseller Invoicing
+      summary: List reseller invoices
+      description: |-
+        Returns the invoices addressed to the end customers (T3) of your organization, a
+        PartnerOps reseller (T2). It returns both drafts and issued invoices, for every month
+        since January 2025. Line items and invoice documents are not included.
+
+        The organization is the one the token belongs to. Pass `customerId` to return the
+        invoices of one end customer only. A distributor (T1) reads one reseller at a time: it
+        sends that reseller's ID in the `X-Tenant-Id` header, and repeats the request for each
+        reseller. An end customer cannot read its own invoices through this operation. Invoices
+        addressed to a reseller or a distributor are never returned.
+
+        Requires the `Invoices` or `Invoices Read Only` permission and the PartnerOps reseller
+        entitlement on the organization. User API tokens must include the permission in their
+        scope. When the caller is limited to a geographic scope or to customer groups, only the
+        end customers in that scope are included.
+
+        Use `minCreationTime` and `maxCreationTime` to return only the invoices whose
+        `generatedAt` is in that range. Both bounds are inclusive and are compared to the
+        second, so the milliseconds of a bound are ignored.
+
+        Pagination: invoices are ordered by `generatedAt`, newest first, then by `id`. A page
+        holds at most `maxResults` invoices (default 100, maximum 500). When more invoices
+        remain, the response includes `pageToken`; send it unchanged, with the same
+        `customerId`, `minCreationTime` and `maxCreationTime`, to get the next page. No
+        `pageToken` in the response means this is the last page. `rowCount` is the number of
+        invoices that match the request across all pages. An empty `items` array means no
+        invoice matches.
+
+        Errors:
+        - `400 reseller-invoices.reseller_required`: the organization is a distributor. Send
+          the ID of one of its resellers in the `X-Tenant-Id` header.
+        - `400 reseller-invoices.unsupported_customer`: the organization is not a PartnerOps
+          reseller, for example an end customer selected with `X-Tenant-Id`. Select a reseller
+          instead.
+        - `400 validation_failed`: `maxResults`, `minCreationTime` or `maxCreationTime` is out
+          of range or not a number, or `minCreationTime` is later than `maxCreationTime`. The
+          `detail` field names the parameter.
+        - `400 pagination_token_invalid`: `pageToken` was not returned by this operation.
+          Start again from the first page.
+        - `403 forbidden`: `customerId` is not an end customer of the organization, or the
+          caller lacks the permission or entitlement.
+        - `503 service_unavailable`: the invoicing service is temporarily unreachable. Retry
+          after `Retry-After` seconds.
+      operationId: listResellerInvoices
+      parameters:
+        - $ref: "#/components/parameters/resellerInvoicesCustomerId"
+        - $ref: "#/components/parameters/resellerInvoicesMaxResults"
+        - $ref: "#/components/parameters/pageToken"
+        - $ref: "#/components/parameters/resellerInvoicesMinCreationTime"
+        - $ref: "#/components/parameters/resellerInvoicesMaxCreationTime"
+        - $ref: "#/components/parameters/tenantId"
+      responses:
+        "200":
+          description: OK - Reseller invoices returned.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResellerInvoiceList"
+              example:
+                items:
+                  - id: exampleEndCustomer001_202608_123456789012
+                    invoiceNumber: EXAMPLE_123456789012_202608_draft
+                    status: proforma
+                    customerId: exampleEndCustomer001
+                    customerName: Example End Customer
+                    invoiceMonth: "2026-08"
+                    totalUsd: 640.2
+                    generatedAt: "2026-08-14T06:15:00Z"
+                  - id: exampleEndCustomer001_default_202607_0001
+                    invoiceNumber: EXAMPLE_123456789012_202607_0001
+                    status: issued
+                    customerId: exampleEndCustomer001
+                    customerName: Example End Customer
+                    invoiceMonth: "2026-07"
+                    totalUsd: 1250.75
+                    generatedAt: "2026-08-02T06:15:00Z"
+                    invoiceDate: "2026-08-03"
+                    dueDate: "2026-09-02"
+                    issuedDate: "2026-08-03"
+                    invoiceHeader: Cloud services for July 2026
+                pageToken: example-next-page-token
+                rowCount: 120
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   "/billing/v1/billing-explainers/{invoiceMonth}":
     get:
       tags:
@@ -12365,7 +12472,7 @@ paths:
                   type: array
                   items:
                     type: string
-                  description: Declares which supported AWS features the caller intends to enable. Values must match feature names configured in awsFeaturePermissions on app/cloud-connect. This endpoint rejects "findings" with 403, and also rejects any write to an account whose features are managed by the new AWS connect experience. The value is persisted and returned in account responses. When "real-time-data" is included, s3Bucket and s3BucketRegion are required; when it is not included, s3Bucket and s3BucketRegion are not allowed.
+                  description: Declares which supported AWS features the caller intends to enable. Values must match feature names configured in awsFeaturePermissions on app/cloud-connect. This endpoint rejects any write to an account whose features are managed by the new AWS connect experience. The value is persisted and returned in account responses. When "real-time-data" is included, s3Bucket and s3BucketRegion are required; when it is not included, s3Bucket and s3BucketRegion are not allowed.
                   example: ["real-time-data"]
       responses:
         "200":
@@ -12470,7 +12577,7 @@ paths:
                   type: array
                   items:
                     type: string
-                  description: Declares which supported AWS features the caller intends to enable. Values must match feature names configured in awsFeaturePermissions on app/cloud-connect. This endpoint rejects "findings" with 403, and also rejects any write to an account whose features are managed by the new AWS connect experience. The value is persisted and returned in account responses. When "real-time-data" is included, s3Bucket and s3BucketRegion are required; when it is not included, s3Bucket and s3BucketRegion are not allowed.
+                  description: Declares which supported AWS features the caller intends to enable. Values must match feature names configured in awsFeaturePermissions on app/cloud-connect. This endpoint rejects any write to an account whose features are managed by the new AWS connect experience. The value is persisted and returned in account responses. When "real-time-data" is included, s3Bucket and s3BucketRegion are required; when it is not included, s3Bucket and s3BucketRegion are not allowed.
                   example: ["real-time-data"]
       responses:
         "200":
@@ -17908,15 +18015,15 @@ components:
         esr:
           type: number
           format: double
-          description: Effective Savings Rate (ESR) for the month, as a fraction from 0 to 1. Measures what share of eligible spend is saved through active commitments compared with equivalent on-demand cost.
+          description: Effective Savings Rate (ESR) for the month, as a fraction from 0 to 1. Measures what share of eligible spend is saved through active commitments compared with the same spend at list price.
         onDemandCost:
           allOf:
             - $ref: "#/components/schemas/Money"
-          description: Eligible on-demand cost for the month. On-demand cost is eligible cloud spend priced at full on-demand rates, that is, not discounted by a commitment.
+          description: Eligible on-demand cost for the month, at list price. On-demand cost is eligible cloud spend priced at Google Cloud's public list rates, before commitment discounts and before any negotiated or EDP discount, so it can be higher than the spend on your invoice.
         costWithSavings:
           allOf:
             - $ref: "#/components/schemas/Money"
-          description: Actual cost after commitments for the month.
+          description: Cost after commitments for the month, that is, `onDemandCost` less the savings delivered by active commitments. On accounts with negotiated pricing it also keeps the negotiated discount on usage no commitment covers, so it can be higher than the invoiced cost.
     GcpDailyCoverageEntry:
       type: object
       required:
@@ -23096,10 +23203,12 @@ components:
           type: string
         managementAccounts:
           type: array
+          nullable: true
           items:
             type: string
         rules:
           type: array
+          nullable: true
           items:
             $ref: "#/components/schemas/ContractTemplatePriceBookRule"
     ContractTemplatePriceBookRule:
@@ -23110,11 +23219,14 @@ components:
         percentageChange:
           type: number
           format: double
+          nullable: true
         unitPrice:
           type: number
           format: double
+          nullable: true
         filters:
           type: array
+          nullable: true
           items:
             type: object
             additionalProperties: true
@@ -23124,12 +23236,21 @@ components:
           type: string
         lineItemDescription:
           type: string
+          nullable: true
         applyInLine:
           type: boolean
         includeCredits:
           type: boolean
         applyAWSEligibleDiscount:
           type: boolean
+        isEDPDiscount:
+          type: boolean
+          default: false
+          description: >-
+            Mark this discount as an AWS EDP or PPA so AWS Support uses the eligible
+            cost before the discount. Only available on AWS end-customer contracts
+            and reseller templates. Requires a negative percentageChange and no
+            unitPrice. Applies with either value of applyInLine.
     AssignContractTemplateInput:
       type: object
       description: The customers a contract template is applied to.
@@ -25139,6 +25260,7 @@ components:
         - attribution_tier_1
         - attribution_tier_2
         - attribution_tier_3
+        - attribution_mapping
       x-enumDescriptions:
         fixed: Standard built-in billing dimensions (Service, Provider, Project/Account ID, SKU, Region, etc.).
         label: Customer-defined resource labels; id is the label key, values are label values.
@@ -25156,9 +25278,10 @@ components:
         attribution_tier_1: Tier 1 values of an Attribute attribution; id is the attribution set ID with `-` replaced by `_`. Only for report queries with dataSource attribution; not accepted in alert or budget scopes.
         attribution_tier_2: Tier 2 values of an Attribute attribution; id is the attribution set ID with `-` replaced by `_`. Only for report queries with dataSource attribution; not accepted in alert or budget scopes.
         attribution_tier_3: Tier 3 values of an Attribute attribution; id is the attribution set ID with `-` replaced by `_`. Only for report queries with dataSource attribution; not accepted in alert or budget scopes.
+        attribution_mapping: A field of the customer's Attribute attribution mapping, joined to an attribution on its tier 1 value; id is the field's name. Cost whose tier 1 value has no mapping row has a null value. Only for report queries with dataSource attribution, in group and filters; not accepted in alert or budget scopes.
     ScopeDimensionsTypes:
       description: |-
-        Dimension type for alert and budget scopes and for the filters, group and dimensions of report create and update requests. See `DimensionsTypes` for per-value meanings. The `attribution_tier_1`, `attribution_tier_2` and `attribution_tier_3` types are not accepted here: they need `dataSource: attribution`, which is only available on `POST /analytics/v1/reports/query`.
+        Dimension type for alert and budget scopes and for the filters, group and dimensions of report create and update requests. See `DimensionsTypes` for per-value meanings. The `attribution_tier_1`, `attribution_tier_2`, `attribution_tier_3` and `attribution_mapping` types are not accepted here: they need `dataSource: attribution`, which is only available on `POST /analytics/v1/reports/query`.
       type: string
       enum:
         - datetime
@@ -26966,6 +27089,118 @@ components:
           metric:
             type: basic
             value: cost
+    ResellerInvoice:
+      type: object
+      description: An invoice a PartnerOps reseller addresses to one of its end customers.
+      required:
+        - id
+        - status
+        - customerId
+        - customerName
+        - invoiceMonth
+        - totalUsd
+        - generatedAt
+      properties:
+        id:
+          type: string
+          description: >-
+            Identifier of the invoice. A draft's `id` changes once an issuable version is
+            created, so do not store it for `proforma` or `ready` invoices.
+        invoiceNumber:
+          type: string
+          description: >-
+            Invoice number shown on the invoice document. For `proforma` and `ready` invoices
+            this is a provisional number ending in `draft`.
+        status:
+          type: string
+          description: Lifecycle status of the invoice.
+          enum:
+            - proforma
+            - ready
+            - issuable
+            - issued
+            - cancelled
+            - discarded
+          x-enumDescriptions:
+            proforma: Preliminary draft for a month that is still being billed. For information only.
+            ready: Final draft. An issuable version can be created from it.
+            issuable: Issuable version created and ready to be issued to the end customer.
+            issued: Issued to the end customer.
+            cancelled: Issued and later cancelled.
+            discarded: Issuable version that was discarded before being issued.
+        customerId:
+          type: string
+          description: ID of the end customer the invoice is addressed to.
+        customerName:
+          type: string
+          description: Display name of `customerId`.
+        invoiceMonth:
+          type: string
+          description: Month the invoice covers, in `YYYY-MM` format.
+          pattern: ^\d{4}-(0[1-9]|1[0-2])$
+        totalUsd:
+          type: number
+          format: double
+          description: Invoice total in US dollars.
+        generatedAt:
+          type: string
+          format: date-time
+          description: When the invoice data was last generated.
+        invoiceDate:
+          type: string
+          format: date
+          description: Date printed on the invoice. Present once an issuable version is created.
+        dueDate:
+          type: string
+          format: date
+          description: Last day to pay the invoice. Present once an issuable version is created.
+        issuedDate:
+          type: string
+          format: date
+          description: Date the invoice was issued. Present for invoices that have been issued.
+        cancelledAt:
+          type: string
+          format: date-time
+          description: When the invoice was cancelled. Present when `status` is `cancelled`.
+        cancellationReason:
+          type: string
+          description: Reason given for cancelling the invoice. Present when `status` is `cancelled`.
+        discardedAt:
+          type: string
+          format: date-time
+          description: When the invoice was discarded. Present when `status` is `discarded`.
+        invoiceHeader:
+          type: string
+          description: Title printed on the invoice. Present when one was set.
+        invoiceDescription:
+          type: string
+          description: Description printed on the invoice. Present when one was set.
+        additionalText:
+          type: string
+          description: Additional text printed on the invoice. Present when one was set.
+    ResellerInvoiceList:
+      type: object
+      required:
+        - items
+        - rowCount
+      properties:
+        items:
+          type: array
+          description: >-
+            One page of the invoices that match the request, ordered by `generatedAt`, newest
+            first. Empty when no invoice matches.
+          items:
+            $ref: "#/components/schemas/ResellerInvoice"
+        pageToken:
+          type: string
+          description: >-
+            Opaque token to send as `pageToken` to get the next page. Absent on the last page.
+            Do not parse it.
+        rowCount:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Number of invoices that match the request across all pages.
     InvoiceListItem:
       type: object
       description: Summary information about an invoice.
@@ -27933,8 +28168,11 @@ components:
           format: email
           description: |-
             Human contact email used as the Zendesk ticket requester. Required
-            when the caller is a service account. User callers must omit this
-            field; their verified email remains the requester.
+            when the caller is a service account. Optional for DoiT employee
+            callers, who can open the ticket on behalf of a console user of the
+            customer; when omitted, their verified email is the requester. Other
+            user callers must omit this field; their verified email remains the
+            requester.
         severity:
           type: string
           description: Ticket severity.
@@ -29926,7 +30164,7 @@ components:
                   priceBooks:
                     type: array
                     items:
-                      type: object
+                      $ref: "#/components/schemas/ContractTemplatePriceBook"
                   customLineItems:
                     type: array
                     items:
@@ -29989,7 +30227,7 @@ components:
         priceBooks:
           type: array
           items:
-            type: object
+            $ref: "#/components/schemas/ContractTemplatePriceBook"
         customLineItems:
           type: array
           items:
@@ -34542,6 +34780,67 @@ components:
         scoped to a different customer gets `403`.
       schema:
         type: string
+    resellerInvoicesCustomerId:
+      name: customerId
+      in: query
+      required: false
+      description: >-
+        ID of one end customer (T3) of the organization, to return only that customer's
+        invoices. Omit it to return the invoices of all end customers. An ID that is not an
+        end customer of the organization returns 403.
+      schema:
+        type: string
+        description: >-
+          ID of one end customer (T3) of the organization, to return only that customer's
+          invoices. Omit it to return the invoices of all end customers. An ID that is not an
+          end customer of the organization returns 403.
+        example: exampleEndCustomer001
+    resellerInvoicesMaxResults:
+      name: maxResults
+      in: query
+      required: false
+      description: >-
+        The maximum number of results to return in a single page. Use the page tokens to
+        iterate through the entire collection.
+      schema:
+        type: integer
+        format: int64
+        description: >-
+          The maximum number of results to return in a single page. Use the page tokens to
+          iterate through the entire collection.
+        minimum: 1
+        maximum: 500
+        default: 100
+    resellerInvoicesMinCreationTime:
+      name: minCreationTime
+      in: query
+      required: false
+      description: >-
+        Min value for the invoice creation time (the generatedAt field), in milliseconds since the
+        POSIX epoch. If set, only invoices created after or at this timestamp are returned.
+      schema:
+        type: integer
+        format: int64
+        description: >-
+          Min value for the invoice creation time (the generatedAt field), in milliseconds since the
+          POSIX epoch. If set, only invoices created after or at this timestamp are returned.
+        minimum: 0
+        example: 1785578400000
+    resellerInvoicesMaxCreationTime:
+      name: maxCreationTime
+      in: query
+      required: false
+      description: >-
+        Max value for the invoice creation time (the generatedAt field), in milliseconds since the
+        POSIX epoch. If set, only invoices created before or at this timestamp are returned.
+      schema:
+        type: integer
+        format: int64
+        description: >-
+          Max value for the invoice creation time (the generatedAt field), in milliseconds since the
+          POSIX epoch. If set, only invoices created before or at this timestamp are returned.
+        minimum: 0
+        example: 1788256800000
     targetCustomerId:
       name: targetCustomerId
       in: path

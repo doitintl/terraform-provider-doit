@@ -1614,11 +1614,11 @@ type reportAttributionQueryDataSourceValidator struct{}
 var _ datasource.ConfigValidator = reportAttributionQueryDataSourceValidator{}
 
 func (v reportAttributionQueryDataSourceValidator) Description(_ context.Context) string {
-	return "Validates that data_source = \"attribution\" and the attribution tier dimensions are used together, for a single attribution"
+	return "Validates that data_source = \"attribution\" and the attribution tier and mapping dimensions are used together, for a single attribution"
 }
 
 func (v reportAttributionQueryDataSourceValidator) MarkdownDescription(_ context.Context) string {
-	return "Validates that `data_source = \"attribution\"` and the attribution tier dimensions are used together, for a single attribution"
+	return "Validates that `data_source = \"attribution\"` and the attribution tier and mapping dimensions are used together, for a single attribution"
 }
 
 func (v reportAttributionQueryDataSourceValidator) ValidateDataSource(ctx context.Context, req datasource.ValidateConfigRequest, resp *datasource.ValidateConfigResponse) {
@@ -1636,32 +1636,33 @@ type attributionTierRef struct {
 func validateReportAttributionQuery(ctx context.Context, getter attributeGetter, diags *diag.Diagnostics) {
 	configPath := path.Root("config")
 	var refs []attributionTierRef
+	var mappingPaths []path.Path
 	hasUnknown := false
 
 	var groups types.List
 	d := getter.GetAttribute(ctx, configPath.AtName("group"), &groups)
 	diags.Append(d...)
-	if !d.HasError() && collectAttributionTierRefs(ctx, groups, configPath.AtName("group"), func(value resource_report.GroupValue) (types.String, types.String) {
+	if !d.HasError() && collectAttributionRefs(ctx, groups, configPath.AtName("group"), func(value resource_report.GroupValue) (types.String, types.String) {
 		return value.GroupType, value.Id
-	}, &refs, diags) {
+	}, &refs, &mappingPaths, diags) {
 		hasUnknown = true
 	}
 
 	var dimensions types.List
 	d = getter.GetAttribute(ctx, configPath.AtName("dimensions"), &dimensions)
 	diags.Append(d...)
-	if !d.HasError() && collectAttributionTierRefs(ctx, dimensions, configPath.AtName("dimensions"), func(value resource_report.DimensionsValue) (types.String, types.String) {
+	if !d.HasError() && collectAttributionRefs(ctx, dimensions, configPath.AtName("dimensions"), func(value resource_report.DimensionsValue) (types.String, types.String) {
 		return value.DimensionsType, value.Id
-	}, &refs, diags) {
+	}, &refs, nil, diags) {
 		hasUnknown = true
 	}
 
 	var filters types.List
 	d = getter.GetAttribute(ctx, configPath.AtName("filters"), &filters)
 	diags.Append(d...)
-	if !d.HasError() && collectAttributionTierRefs(ctx, filters, configPath.AtName("filters"), func(value resource_report.FiltersValue) (types.String, types.String) {
+	if !d.HasError() && collectAttributionRefs(ctx, filters, configPath.AtName("filters"), func(value resource_report.FiltersValue) (types.String, types.String) {
 		return value.FiltersType, value.Id
-	}, &refs, diags) {
+	}, &refs, &mappingPaths, diags) {
 		hasUnknown = true
 	}
 
@@ -1688,6 +1689,15 @@ func validateReportAttributionQuery(ctx context.Context, getter attributeGetter,
 					attributionReportDataSource, attributeAttributionsGuideURL),
 			)
 		}
+		for _, mappingPath := range mappingPaths {
+			diags.AddAttributeError(
+				mappingPath.AtName("type"),
+				invalidAttributionQuerySummary,
+				fmt.Sprintf("`%s` selects a field of a DoiT Attribute attribution mapping and requires `data_source = %q`. "+
+					"Without it the API uses the billing data source and rejects the query. See %s",
+					attributionMappingType, attributionReportDataSource, attributeAttributionsGuideURL),
+			)
+		}
 		return
 	}
 
@@ -1703,15 +1713,17 @@ func validateReportAttributionQuery(ctx context.Context, getter attributeGetter,
 	}
 }
 
-// collectAttributionTierRefs appends the attribution tier dimensions of list to
-// refs and reports whether the list, an element, or an element type is unknown.
-// fields returns the element's type and id.
-func collectAttributionTierRefs[T attr.Value](
+// collectAttributionRefs appends the attribution tier dimensions of list to
+// refs, appends any attribution_mapping element paths to mappingPaths (when
+// non-nil), and reports whether the list, an element, or an element type is
+// unknown. fields returns the element's type and id.
+func collectAttributionRefs[T attr.Value](
 	ctx context.Context,
 	list types.List,
 	listPath path.Path,
 	fields func(T) (types.String, types.String),
 	refs *[]attributionTierRef,
+	mappingPaths *[]path.Path,
 	diags *diag.Diagnostics,
 ) bool {
 	if list.IsUnknown() {
@@ -1742,10 +1754,14 @@ func collectAttributionTierRefs[T attr.Value](
 			hasUnknown = true
 			continue
 		}
-		if dimensionType.IsNull() || !isAttributionTierType(dimensionType.ValueString()) {
+		if dimensionType.IsNull() {
 			continue
 		}
-		*refs = append(*refs, attributionTierRef{path: listPath.AtListIndex(index), id: id})
+		if isAttributionTierType(dimensionType.ValueString()) {
+			*refs = append(*refs, attributionTierRef{path: listPath.AtListIndex(index), id: id})
+		} else if mappingPaths != nil && isAttributionMappingType(dimensionType.ValueString()) {
+			*mappingPaths = append(*mappingPaths, listPath.AtListIndex(index))
+		}
 	}
 	return hasUnknown
 }

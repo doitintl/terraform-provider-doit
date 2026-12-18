@@ -14,6 +14,7 @@ provider:
 | Dimension types `attribution` and `attribution_group` | Old names of allocation rules and allocations (`allocation_rule` and `allocation`). | Deprecated. Use `allocation_rule` and `allocation`, and manage allocations with `doit_allocation`. |
 | Report data source `attribution` | Cost data of a DoiT Attribute attribution: an Attribution Center set that splits cost into teams, products or customers. | Read-only: query with `doit_report_query`; reports that use it cannot be managed with the `doit_report` resource. |
 | Dimension types `attribution_tier_1`, `attribution_tier_2`, `attribution_tier_3` | The tier 1, 2 and 3 values of an Attribute attribution. | `doit_report_query` only, together with `data_source = "attribution"`. |
+| Dimension type `attribution_mapping` | A field of the customer's Attribute attribution mapping, joined to an attribution on its tier 1 value (`id` is the field name). | `doit_report_query` only, in `group` and `filters`, together with `data_source = "attribution"` and at least one tier dimension. |
 
 The legacy dimension types and the Attribute values are unrelated: an allocation rule
 ID is never a valid tier dimension ID, and an Attribute attribution is not an
@@ -66,6 +67,8 @@ output "team_costs" {
 
 Cost that no rule of the attribution attributed has a `null` tier value in the rows.
 
+You can also include `attribution_mapping` dimensions in `group` and `filters` (not `dimensions`) alongside at least one tier dimension. Set `id` to the mapping field name; it joins to the attribution on its tier 1 value, and cost whose tier 1 value has no mapping row has a `null` value.
+
 ### Finding the tier dimension ID
 
 A tier dimension's `id` is the attribution set ID with every `-` replaced by `_`. The
@@ -90,9 +93,10 @@ provider rejects them at plan time:
 | Resource | Rejected values | Why |
 | -------- | --------------- | --- |
 | `doit_report` | `config.data_source = "attribution"` | The API cannot create or update reports that use the `attribution` data source. |
-| `doit_report` | `attribution_tier_*` in `config.dimensions`, `config.filters` and `config.group` | Tier dimensions need the `attribution` data source. |
-| `doit_alert` | `attribution_tier_*` in `config.scopes` | Alert scopes do not support tier dimensions. |
-| `doit_budget` | `attribution_tier_*` in `scopes` | Budgets cannot use the `attribution` data source that tier dimensions need. |
+| `doit_report` | `attribution_tier_*` and `attribution_mapping` in `config.dimensions`, `config.filters` and `config.group` | Tier and mapping dimensions need the `attribution` data source. |
+| `doit_report_query` | `attribution_mapping` in `config.dimensions` | Mapping dimensions are only supported in `config.group` and `config.filters`. |
+| `doit_alert` | `attribution_tier_*` and `attribution_mapping` in `config.scopes` | Alert scopes do not support tier or mapping dimensions. |
+| `doit_budget` | `attribution_tier_*` and `attribution_mapping` in `scopes` | Budgets cannot use the `attribution` data source that tier and mapping dimensions need. |
 
 A saved report that uses the `attribution` data source, for example one created in
 the DoiT console, can be read with the [`doit_report`](../data-sources/report) data

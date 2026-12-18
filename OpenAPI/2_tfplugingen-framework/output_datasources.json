@@ -204,7 +204,7 @@
 													"name": "type",
 													"string": {
 														"computed_optional_required": "computed",
-														"description": "Dimension type for alert and budget scopes and for the filters, group and dimensions of report create and update requests. See `DimensionsTypes` for per-value meanings. The `attribution_tier_1`, `attribution_tier_2` and `attribution_tier_3` types are not accepted here: they need `dataSource: attribution`, which is only available on `POST /analytics/v1/reports/query`."
+														"description": "Dimension type for alert and budget scopes and for the filters, group and dimensions of report create and update requests. See `DimensionsTypes` for per-value meanings. The `attribution_tier_1`, `attribution_tier_2`, `attribution_tier_3` and `attribution_mapping` types are not accepted here: they need `dataSource: attribution`, which is only available on `POST /analytics/v1/reports/query`."
 													}
 												},
 												{
@@ -660,7 +660,7 @@
 																	"name": "type",
 																	"string": {
 																		"computed_optional_required": "computed",
-																		"description": "Dimension type for alert and budget scopes and for the filters, group and dimensions of report create and update requests. See `DimensionsTypes` for per-value meanings. The `attribution_tier_1`, `attribution_tier_2` and `attribution_tier_3` types are not accepted here: they need `dataSource: attribution`, which is only available on `POST /analytics/v1/reports/query`."
+																		"description": "Dimension type for alert and budget scopes and for the filters, group and dimensions of report create and update requests. See `DimensionsTypes` for per-value meanings. The `attribution_tier_1`, `attribution_tier_2`, `attribution_tier_3` and `attribution_mapping` types are not accepted here: they need `dataSource: attribution`, which is only available on `POST /analytics/v1/reports/query`."
 																	}
 																},
 																{
@@ -13811,7 +13811,7 @@
 												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 											}
 										],
-										"schema_definition": "stringvalidator.OneOf(\n\"datetime\",\n\"fixed\",\n\"optional\",\n\"label\",\n\"tag\",\n\"project_label\",\n\"system_label\",\n\"attribution\",\n\"attribution_group\",\n\"allocation\",\n\"allocation_rule\",\n\"gke\",\n\"gke_label\",\n\"attribution_tier_1\",\n\"attribution_tier_2\",\n\"attribution_tier_3\",\n)"
+										"schema_definition": "stringvalidator.OneOf(\n\"datetime\",\n\"fixed\",\n\"optional\",\n\"label\",\n\"tag\",\n\"project_label\",\n\"system_label\",\n\"attribution\",\n\"attribution_group\",\n\"allocation\",\n\"allocation_rule\",\n\"gke\",\n\"gke_label\",\n\"attribution_tier_1\",\n\"attribution_tier_2\",\n\"attribution_tier_3\",\n\"attribution_mapping\",\n)"
 									}
 								}
 							]
@@ -16581,14 +16581,14 @@
 																	}
 																}
 															],
-															"description": "Actual cost after commitments for the month."
+															"description": "Cost after commitments for the month, that is, `onDemandCost` less the savings delivered by active commitments. On accounts with negotiated pricing it also keeps the negotiated discount on usage no commitment covers, so it can be higher than the invoiced cost."
 														}
 													},
 													{
 														"name": "esr",
 														"float64": {
 															"computed_optional_required": "computed",
-															"description": "Effective Savings Rate (ESR) for the month, as a fraction from 0 to 1. Measures what share of eligible spend is saved through active commitments compared with equivalent on-demand cost."
+															"description": "Effective Savings Rate (ESR) for the month, as a fraction from 0 to 1. Measures what share of eligible spend is saved through active commitments compared with the same spend at list price."
 														}
 													},
 													{
@@ -16618,7 +16618,7 @@
 																	}
 																}
 															],
-															"description": "Eligible on-demand cost for the month. On-demand cost is eligible cloud spend priced at full on-demand rates, that is, not discounted by a commitment."
+															"description": "Eligible on-demand cost for the month, at list price. On-demand cost is eligible cloud spend priced at Google Cloud's public list rates, before commitment discounts and before any negotiated or EDP discount, so it can be higher than the spend on your invoice."
 														}
 													}
 												]

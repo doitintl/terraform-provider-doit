@@ -206,7 +206,7 @@ output "complete_months_row_count" {
 
 ## Querying Attribute attributions
 
-With a DoiT Attribute subscription, `data_source = "attribution"` queries the cost of one Attribute attribution. The query needs at least one `attribution_tier_1`, `attribution_tier_2` or `attribution_tier_3` dimension in `group`, `dimensions` or `filters`, and every tier dimension must use the same `id`: the attribution set ID with `-` replaced by `_`.
+With a DoiT Attribute subscription, `data_source = "attribution"` queries the cost of one Attribute attribution. The query needs at least one `attribution_tier_1`, `attribution_tier_2` or `attribution_tier_3` dimension in `group`, `dimensions` or `filters`, and every tier dimension must use the same `id`: the attribution set ID with `-` replaced by `_`. You can also use `attribution_mapping` in `group` and `filters` (with `id` set to the mapping field name) to group or filter by a field of the customer's Attribute attribution mapping joined on tier 1.
 
 ```terraform
 data "doit_report_query" "team_costs" {
@@ -378,7 +378,7 @@ Optional:
 - `id` (String) The identifier of the dimension.
 - `type` (String) Dimension type. Pair it with `id`; list the valid `id` and `type` pairs of your account with the `doit_dimensions` data source. `allocation_rule` replaces `attribution`; `allocation` replaces `attribution_group`.
 Possible values: `datetime`, `fixed`, `optional`, `label`, `tag`, `project_label`, `system_label`, `attribution`, `attribution_group`, `allocation`, `allocation_rule`, `gke`, `gke_label`, `attribution_tier_1`, `attribution_tier_2`, `attribution_tier_3`
-The `attribution_tier_1`, `attribution_tier_2` and `attribution_tier_3` types select DoiT Attribute attributions and require `data_source = "attribution"`; their `id` is the attribution set ID with `-` replaced by `_`. They are unrelated to the deprecated `attribution` type. See the [Attribute attributions guide](../guides/attribute_attributions).
+The `attribution_tier_1`, `attribution_tier_2` and `attribution_tier_3` types select DoiT Attribute attributions and require `data_source = "attribution"`; their `id` is the attribution set ID with `-` replaced by `_`. `attribution_mapping` is only available in `group` and `filters`. They are unrelated to the deprecated `attribution` type. See the [Attribute attributions guide](../guides/attribute_attributions).
 
 
 <a id="nestedatt--config--display_settings"></a>
@@ -422,8 +422,8 @@ Required:
 
 - `id` (String) Dimension key to filter on. Must pair with `type` and match a dimension returned by `GET /analytics/v1/dimensions` (for example, `service_description` with `type: fixed`). For `allocation_rule`, use `allocation_rule`. For `allocation`, use the allocation group ID. See `DimensionsTypes` for how each `type` uses `id`.
 - `type` (String) Dimension type. Pair it with `id`; list the valid `id` and `type` pairs of your account with the `doit_dimensions` data source. `allocation_rule` replaces `attribution`; `allocation` replaces `attribution_group`.
-Possible values: `datetime`, `fixed`, `optional`, `label`, `tag`, `project_label`, `system_label`, `attribution`, `attribution_group`, `allocation`, `allocation_rule`, `gke`, `gke_label`, `attribution_tier_1`, `attribution_tier_2`, `attribution_tier_3`
-The `attribution_tier_1`, `attribution_tier_2` and `attribution_tier_3` types select DoiT Attribute attributions and require `data_source = "attribution"`; their `id` is the attribution set ID with `-` replaced by `_`. They are unrelated to the deprecated `attribution` type. See the [Attribute attributions guide](../guides/attribute_attributions).
+Possible values: `datetime`, `fixed`, `optional`, `label`, `tag`, `project_label`, `system_label`, `attribution`, `attribution_group`, `allocation`, `allocation_rule`, `gke`, `gke_label`, `attribution_tier_1`, `attribution_tier_2`, `attribution_tier_3`, `attribution_mapping`
+The `attribution_tier_1`, `attribution_tier_2` and `attribution_tier_3` types select DoiT Attribute attributions and require `data_source = "attribution"`; their `id` is the attribution set ID with `-` replaced by `_`. The `attribution_mapping` type selects a field of the customer's Attribute attribution mapping joined on tier 1 (in `group` and `filters` only, alongside at least one tier dimension); its `id` is the mapping field name. They are unrelated to the deprecated `attribution` type. See the [Attribute attributions guide](../guides/attribute_attributions).
 
 Optional:
 
@@ -477,8 +477,8 @@ Optional:
 - `id` (String) Dimension ID.
 - `limit` (Attributes) To limit the number of results based on ranking. See [Limit by rank](https://help.doit.com/docs/cloud-analytics/reports/editing-your-cloud-report#limit-by-topbottom). (see [below for nested schema](#nestedatt--config--group--limit))
 - `type` (String) Dimension type. Pair it with `id`; list the valid `id` and `type` pairs of your account with the `doit_dimensions` data source. `allocation_rule` replaces `attribution`; `allocation` replaces `attribution_group`.
-Possible values: `datetime`, `fixed`, `optional`, `label`, `tag`, `project_label`, `system_label`, `attribution`, `attribution_group`, `allocation`, `allocation_rule`, `gke`, `gke_label`, `attribution_tier_1`, `attribution_tier_2`, `attribution_tier_3`
-The `attribution_tier_1`, `attribution_tier_2` and `attribution_tier_3` types select DoiT Attribute attributions and require `data_source = "attribution"`; their `id` is the attribution set ID with `-` replaced by `_`. They are unrelated to the deprecated `attribution` type. See the [Attribute attributions guide](../guides/attribute_attributions).
+Possible values: `datetime`, `fixed`, `optional`, `label`, `tag`, `project_label`, `system_label`, `attribution`, `attribution_group`, `allocation`, `allocation_rule`, `gke`, `gke_label`, `attribution_tier_1`, `attribution_tier_2`, `attribution_tier_3`, `attribution_mapping`
+The `attribution_tier_1`, `attribution_tier_2` and `attribution_tier_3` types select DoiT Attribute attributions and require `data_source = "attribution"`; their `id` is the attribution set ID with `-` replaced by `_`. The `attribution_mapping` type selects a field of the customer's Attribute attribution mapping joined on tier 1 (in `group` and `filters` only, alongside at least one tier dimension); its `id` is the mapping field name. They are unrelated to the deprecated `attribution` type. See the [Attribute attributions guide](../guides/attribute_attributions).
 
 <a id="nestedatt--config--group--limit"></a>
 ### Nested Schema for `config.group.limit`

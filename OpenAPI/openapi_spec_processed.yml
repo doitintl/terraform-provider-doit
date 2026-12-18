@@ -66,6 +66,9 @@ tags:
   - name: Shared Payers
     description: >-
       Link and manage shared-payer account mappings for PartnerOps resellers (T2), reassigning AWS accounts under a shared payer to T3 end customers.
+  - name: Reseller Invoicing
+    description: >-
+      Read the invoices a PartnerOps reseller (T2) addresses to its T3 end customers. Available to the reseller, and to its distributor (T1) one reseller at a time: the distributor sends the reseller's ID in the `X-Tenant-Id` header.
   - name: Users
     description: Manage users who have access to the DoiT platform.
   - name: Notifications
@@ -13300,7 +13303,7 @@ components:
           type: array
           items:
             type: string
-          description: Declares which supported AWS features the caller intends to enable. Values must match feature names configured in awsFeaturePermissions on app/cloud-connect. This endpoint rejects "findings" with 403, and also rejects any write to an account whose features are managed by the new AWS connect experience. The value is persisted and returned in account responses. When "real-time-data" is included, s3Bucket and s3BucketRegion are required; when it is not included, s3Bucket and s3BucketRegion are not allowed.
+          description: Declares which supported AWS features the caller intends to enable. Values must match feature names configured in awsFeaturePermissions on app/cloud-connect. This endpoint rejects any write to an account whose features are managed by the new AWS connect experience. The value is persisted and returned in account responses. When "real-time-data" is included, s3Bucket and s3BucketRegion are required; when it is not included, s3Bucket and s3BucketRegion are not allowed.
           example: ["real-time-data"]
     CreateAllocationRequest:
       required:
@@ -15424,6 +15427,7 @@ components:
         - attribution_tier_1
         - attribution_tier_2
         - attribution_tier_3
+        - attribution_mapping
       x-enumDescriptions:
         fixed: Standard built-in billing dimensions (Service, Provider, Project/Account ID, SKU, Region, etc.).
         label: Customer-defined resource labels; id is the label key, values are label values.
@@ -15441,6 +15445,7 @@ components:
         attribution_tier_1: Tier 1 values of an Attribute attribution; id is the attribution set ID with `-` replaced by `_`. Only for report queries with dataSource attribution; not accepted in alert or budget scopes.
         attribution_tier_2: Tier 2 values of an Attribute attribution; id is the attribution set ID with `-` replaced by `_`. Only for report queries with dataSource attribution; not accepted in alert or budget scopes.
         attribution_tier_3: Tier 3 values of an Attribute attribution; id is the attribution set ID with `-` replaced by `_`. Only for report queries with dataSource attribution; not accepted in alert or budget scopes.
+        attribution_mapping: A field of the customer's Attribute attribution mapping, joined to an attribution on its tier 1 value; id is the field's name. Cost whose tier 1 value has no mapping row has a null value. Only for report queries with dataSource attribution, in group and filters; not accepted in alert or budget scopes.
     EligibleSpendDataPoint:
       type: object
       description: One time-bucketed eligible-spend usage point for the recommendation chart. Units are shelf-price hourly dollars ($/h) unless noted by the client visualization.
@@ -17050,15 +17055,15 @@ components:
         esr:
           type: number
           format: double
-          description: Effective Savings Rate (ESR) for the month, as a fraction from 0 to 1. Measures what share of eligible spend is saved through active commitments compared with equivalent on-demand cost.
+          description: Effective Savings Rate (ESR) for the month, as a fraction from 0 to 1. Measures what share of eligible spend is saved through active commitments compared with the same spend at list price.
         onDemandCost:
           allOf:
             - $ref: "#/components/schemas/Money"
-          description: Eligible on-demand cost for the month. On-demand cost is eligible cloud spend priced at full on-demand rates, that is, not discounted by a commitment.
+          description: Eligible on-demand cost for the month, at list price. On-demand cost is eligible cloud spend priced at Google Cloud's public list rates, before commitment discounts and before any negotiated or EDP discount, so it can be higher than the spend on your invoice.
         costWithSavings:
           allOf:
             - $ref: "#/components/schemas/Money"
-          description: Actual cost after commitments for the month.
+          description: Cost after commitments for the month, that is, `onDemandCost` less the savings delivered by active commitments. On accounts with negotiated pricing it also keeps the negotiated discount on usage no commitment covers, so it can be higher than the invoiced cost.
     GcpOnboardingStatusByService:
       description: Onboarding status entry for one product line. When `done`, inventory and recommendations for that commitment type are available.
       type: object
@@ -19662,7 +19667,7 @@ components:
             - count
     ScopeDimensionsTypes:
       description: |-
-        Dimension type for alert and budget scopes and for the filters, group and dimensions of report create and update requests. See `DimensionsTypes` for per-value meanings. The `attribution_tier_1`, `attribution_tier_2` and `attribution_tier_3` types are not accepted here: they need `dataSource: attribution`, which is only available on `POST /analytics/v1/reports/query`.
+        Dimension type for alert and budget scopes and for the filters, group and dimensions of report create and update requests. See `DimensionsTypes` for per-value meanings. The `attribution_tier_1`, `attribution_tier_2`, `attribution_tier_3` and `attribution_mapping` types are not accepted here: they need `dataSource: attribution`, which is only available on `POST /analytics/v1/reports/query`.
       type: string
       enum:
         - datetime
@@ -20466,7 +20471,7 @@ components:
           type: array
           items:
             type: string
-          description: Declares which supported AWS features the caller intends to enable. Values must match feature names configured in awsFeaturePermissions on app/cloud-connect. This endpoint rejects "findings" with 403, and also rejects any write to an account whose features are managed by the new AWS connect experience. The value is persisted and returned in account responses. When "real-time-data" is included, s3Bucket and s3BucketRegion are required; when it is not included, s3Bucket and s3BucketRegion are not allowed.
+          description: Declares which supported AWS features the caller intends to enable. Values must match feature names configured in awsFeaturePermissions on app/cloud-connect. This endpoint rejects any write to an account whose features are managed by the new AWS connect experience. The value is persisted and returned in account responses. When "real-time-data" is included, s3Bucket and s3BucketRegion are required; when it is not included, s3Bucket and s3BucketRegion are not allowed.
           example: ["real-time-data"]
     UpdateCustomThemeRequest:
       type: object
