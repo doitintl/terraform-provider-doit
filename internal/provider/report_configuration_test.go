@@ -25,6 +25,7 @@ func TestAccReport_WithEmptyLists(t *testing.T) {
 			{
 				Config: testAccReportWithEmptyLists(n),
 				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("doit_report.this", tfjsonpath.New("config").AtMapKey("splits"), testAccEmptyList),
 					statecheck.ExpectKnownValue(
 						"doit_report.this",
 						tfjsonpath.New("config").AtMapKey("dimensions"),
@@ -69,6 +70,7 @@ resource "doit_report" "this" {
     display_values = "actuals_only"
     currency       = "USD"
     layout         = "table"
+    splits         = []
     dimensions     = []
     filters        = []
     group          = []

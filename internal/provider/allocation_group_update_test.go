@@ -898,6 +898,7 @@ func TestAccAllocation_GroupUpdate_UnknownRuleElements(t *testing.T) {
 					},
 				},
 			},
+			driftStep(testAccAllocationGroupUnknownRuleElements(rName, "updated description")),
 		},
 	})
 }
@@ -955,24 +956,7 @@ resource "doit_allocation" "group" {
 func TestAccAllocation_GroupUpdate_DeleteAndRenameRuleWithoutId(t *testing.T) {
 	rName := acctest.RandomWithPrefix(testAllocPrefix)
 
-	resource.ParallelTest(t, resource.TestCase{
-		CheckDestroy:             testAccCheckAllocationDestroy(t),
-		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
-		PreCheck:                 testAccPreCheckFunc(t),
-		TerraformVersionChecks:   testAccTFVersionChecks,
-		Steps: []resource.TestStep{
-			// Step 1: Create group allocation with JP (index 0) and US (index 1).
-			{
-				Config: testAccAllocationGroup(rName),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("doit_allocation.group", "rules.#", "2"),
-					resource.TestCheckResourceAttr("doit_allocation.group", "rules.0.name", rName+"-jp-rule"),
-					resource.TestCheckResourceAttr("doit_allocation.group", "rules.1.name", rName+"-us-rule"),
-				),
-			},
-			// Step 2: Delete JP rule (index 0) and rename US rule to us-rule-renamed without supplying an explicit id.
-			{
-				Config: fmt.Sprintf(`
+	cfg := fmt.Sprintf(`
 resource "doit_allocation" "group" {
     name        = "%s-group"
     description = "Group with 1 renamed rule"
@@ -999,12 +983,32 @@ resource "doit_allocation" "group" {
         }
     ]
 }
-`, rName, rName, rName, testProject()),
+`, rName, rName, rName, testProject())
+
+	resource.ParallelTest(t, resource.TestCase{
+		CheckDestroy:             testAccCheckAllocationDestroy(t),
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			// Step 1: Create group allocation with JP (index 0) and US (index 1).
+			{
+				Config: testAccAllocationGroup(rName),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("doit_allocation.group", "rules.#", "2"),
+					resource.TestCheckResourceAttr("doit_allocation.group", "rules.0.name", rName+"-jp-rule"),
+					resource.TestCheckResourceAttr("doit_allocation.group", "rules.1.name", rName+"-us-rule"),
+				),
+			},
+			// Step 2: Delete JP rule (index 0) and rename US rule to us-rule-renamed without supplying an explicit id.
+			{
+				Config: cfg,
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("doit_allocation.group", "rules.#", "1"),
 					resource.TestCheckResourceAttr("doit_allocation.group", "rules.0.name", rName+"-us-rule-renamed"),
 				),
 			},
+			driftStep(cfg),
 		},
 	})
 }

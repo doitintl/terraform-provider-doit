@@ -71,6 +71,7 @@ resource "doit_allocation" "group" {
 					statecheck.ExpectKnownValue("doit_allocation.group", descriptionPath, knownvalue.StringExact("keep me")),
 				},
 			},
+			driftStep(config("update", "", "FR")),
 		},
 	})
 }

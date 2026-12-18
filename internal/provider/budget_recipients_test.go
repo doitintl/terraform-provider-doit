@@ -104,156 +104,40 @@ resource "doit_budget" "this" {
 `, budgetStartPeriod(), i, testSlackChannel(), testCustomerID(), testSlackWorkspace(), testAttribution(), testUser())
 }
 
-// TestAccBudget_ListAttributes_AlertsAndRecipients tests all three scenarios for alerts and recipients.
 func TestAccBudget_ListAttributes_AlertsAndRecipients(t *testing.T) {
-	n := acctest.RandInt()
-
+	name := fmt.Sprintf("test-budget-lists-%d", acctest.RandInt())
+	explicit := testAccBudgetLifecycleConfig(name, fmt.Sprintf(`  amount = 100
+  alerts = [{ percentage = 50 }, { percentage = 100 }]
+  recipients = [%q]`, testUser()))
+	emptyAlerts := testAccBudgetLifecycleConfig(name, `  amount = 100
+  alerts = []`)
+	emptyRecipients := testAccBudgetLifecycleConfig(name, `  amount = 100
+  recipients = []`)
+	omitted := testAccBudgetLifecycleConfig(name, "  amount = 100")
+	checks := func(alerts knownvalue.Check) []statecheck.StateCheck {
+		return []statecheck.StateCheck{
+			statecheck.ExpectKnownValue("doit_budget.this", tfjsonpath.New("alerts"), alerts),
+			statecheck.ExpectKnownValue("doit_budget.this", tfjsonpath.New("recipients"), knownvalue.ListExact([]knownvalue.Check{knownvalue.StringExact(testUser())})),
+		}
+	}
 	resource.ParallelTest(t, resource.TestCase{
-		ExternalProviders: map[string]resource.ExternalProvider{
-			"time": {
-				Source:            "hashicorp/time",
-				VersionConstraint: "~> 0.13",
-			},
-		},
+		ExternalProviders:        budgetTimeProvider(),
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck:                 testAccPreCheckFunc(t),
 		TerraformVersionChecks:   testAccTFVersionChecks,
 		Steps: []resource.TestStep{
-			// Test 1: Explicit alerts and recipients
-			{
-				Config: testAccBudgetWithExplicitAlertsAndRecipients(n),
-				ConfigStateChecks: []statecheck.StateCheck{
-					statecheck.ExpectKnownValue(
-						"doit_budget.this",
-						tfjsonpath.New("alerts"),
-						knownvalue.ListSizeExact(2)),
-					statecheck.ExpectKnownValue(
-						"doit_budget.this",
-						tfjsonpath.New("recipients"),
-						knownvalue.ListSizeExact(1)),
-				},
-			},
-			// Test 2: Empty alerts=[] and recipients=[]
-			// recipients=[] is blocked by its validator (the API requires a recipient);
-			// alerts=[] is valid.
-			{
-				Config:      testAccBudgetWithEmptyAlertsAndRecipients(n + 1),
-				ExpectError: regexp.MustCompile(`Invalid Alerts Configuration|Invalid Recipients Configuration|cannot be empty`),
-			},
-			// Test 3: Omitted alerts and recipients - API behavior
-			// NOTE: When omitted, alerts read back as [], and the API adds creator as default recipient
-			{
-				Config: testAccBudgetNoAlertsOrRecipients(n + 2),
-				ConfigStateChecks: []statecheck.StateCheck{
-					// Omitted alerts read back as an empty list
-					statecheck.ExpectKnownValue(
-						"doit_budget.this",
-						tfjsonpath.New("alerts"),
-						knownvalue.NotNull()),
-					// API adds creator as default recipient
-					statecheck.ExpectKnownValue(
-						"doit_budget.this",
-						tfjsonpath.New("recipients"),
-						knownvalue.ListSizeExact(1)),
-				},
-			},
+			// Validate before create so destroy always uses a valid configuration.
+			{Config: emptyRecipients, PlanOnly: true, ExpectError: regexp.MustCompile("Invalid Recipients Configuration")},
+			// On create the API supplies the creator as the default recipient.
+			{Config: omitted, ConfigStateChecks: checks(testAccEmptyList)},
+			driftStep(omitted),
+			{Config: explicit, ConfigStateChecks: checks(knownvalue.ListSizeExact(2))},
+			driftStep(explicit),
+			// Empty alerts must apply independently of the invalid recipients case.
+			{Config: emptyAlerts, ConfigStateChecks: checks(testAccEmptyList)},
+			driftStep(emptyAlerts),
 		},
 	})
-}
-
-func testAccBudgetWithExplicitAlertsAndRecipients(i int) string {
-	return fmt.Sprintf(`
-%s
-
-resource "doit_budget" "this" {
-  name          = "test-explicit-alerts-%d"
-  amount        = 100
-  currency      = "USD"
-  time_interval = "month"
-  type          = "recurring"
-  start_period  = local.start_period
-  scopes = [
-    {
-      type   = "allocation_rule"
-      id     = "allocation_rule"
-      mode   = "is"
-      values = ["%s"]
-    }
-  ]
-  collaborators = [
-    {
-      email = "%s"
-      role  = "owner"
-    }
-  ]
-  alerts = [
-    { percentage = 50 },
-    { percentage = 100 }
-  ]
-  recipients = ["%s"]
-}
-`, budgetStartPeriod(), i, testAttribution(), testUser(), testUser())
-}
-
-func testAccBudgetWithEmptyAlertsAndRecipients(i int) string {
-	return fmt.Sprintf(`
-%s
-
-resource "doit_budget" "this" {
-  name          = "test-empty-alerts-%d"
-  amount        = 100
-  currency      = "USD"
-  time_interval = "month"
-  type          = "recurring"
-  start_period  = local.start_period
-  scopes = [
-    {
-      type   = "allocation_rule"
-      id     = "allocation_rule"
-      mode   = "is"
-      values = ["%s"]
-    }
-  ]
-  collaborators = [
-    {
-      email = "%s"
-      role  = "owner"
-    }
-  ]
-  alerts     = []
-  recipients = []
-}
-`, budgetStartPeriod(), i, testAttribution(), testUser())
-}
-
-func testAccBudgetNoAlertsOrRecipients(i int) string {
-	return fmt.Sprintf(`
-%s
-
-resource "doit_budget" "this" {
-  name          = "test-no-alerts-%d"
-  amount        = 100
-  currency      = "USD"
-  time_interval = "month"
-  type          = "recurring"
-  start_period  = local.start_period
-  scopes = [
-    {
-      type   = "allocation_rule"
-      id     = "allocation_rule"
-      mode   = "is"
-      values = ["%s"]
-    }
-  ]
-  collaborators = [
-    {
-      email = "%s"
-      role  = "owner"
-    }
-  ]
-  # alerts and recipients omitted - API computes defaults
-}
-`, budgetStartPeriod(), i, testAttribution(), testUser())
 }
 
 // TestAccBudget_ClearRecipients verifies that recipients is Category B

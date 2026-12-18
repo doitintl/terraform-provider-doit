@@ -168,6 +168,22 @@ func TestAccCloudconnectAwsAccount_WithS3Bucket(t *testing.T) {
 					},
 				},
 			},
+			{
+				ResourceName:                         "doit_cloudconnect_aws_account.this",
+				ImportState:                          true,
+				ImportStateId:                        accountID,
+				ImportStateVerify:                    true,
+				ImportStateVerifyIdentifierAttribute: "account_id",
+			},
+			// Configuration generated for the import (an import block with
+			// -generate-config-out) is valid and plans no change.
+			{
+				ResourceName:    "doit_cloudconnect_aws_account.this",
+				ImportStateId:   accountID,
+				ImportState:     true,
+				ImportStateKind: resource.ImportBlockWithID,
+				GenerateConfig:  true,
+			},
 		},
 	})
 }

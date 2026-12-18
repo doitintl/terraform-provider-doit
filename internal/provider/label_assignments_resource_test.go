@@ -57,6 +57,7 @@ func TestAccLabelAssignments_Basic(t *testing.T) {
 				ImportStateKind: resource.ImportBlockWithID,
 				GenerateConfig:  true,
 			},
+			driftStep(testAccLabelAssignmentsResourceBasic(n)),
 		},
 	})
 }
@@ -140,6 +141,7 @@ func TestAccLabelAssignments_Update(t *testing.T) {
 					),
 				},
 			},
+			driftStep(testAccLabelAssignmentsResourceOneReport(n)),
 		},
 	})
 }
@@ -302,6 +304,7 @@ func TestAccLabelAssignments_MixedObjectTypes(t *testing.T) {
 				ImportStateKind: resource.ImportBlockWithID,
 				GenerateConfig:  true,
 			},
+			driftStep(testAccLabelAssignmentsResourceMixedTypes(n, attribution, testUserEmail)),
 		},
 	})
 }
@@ -410,6 +413,7 @@ func TestAccLabelAssignments_AllocationAssignment(t *testing.T) {
 					),
 				},
 			},
+			driftStep(testAccLabelAssignmentsResourceAllocation(n)),
 		},
 	})
 }
@@ -471,6 +475,7 @@ func TestAccLabelAssignments_AnnotationAssignment(t *testing.T) {
 					),
 				},
 			},
+			driftStep(testAccLabelAssignmentsResourceAnnotation(n)),
 		},
 	})
 }
@@ -535,10 +540,7 @@ func TestAccLabelAssignments_ReportLabelsConflict(t *testing.T) {
 			// Step 2: Re-apply the same config. If there's drift between
 			// the two resources, this step will fail with "inconsistent result"
 			// or require changes when none are expected.
-			{
-				Config:   testAccLabelAssignmentsResourceReportWithSameLabel(n),
-				PlanOnly: true,
-			},
+			driftStep(testAccLabelAssignmentsResourceReportWithSameLabel(n)),
 		},
 	})
 }
@@ -705,6 +707,7 @@ func TestAccLabelAssignments_ReportLabelsAddedLater(t *testing.T) {
 					),
 				},
 			},
+			driftStep(testAccLabelAssignmentsResourceReportAddSameLabel(n)),
 		},
 	})
 }

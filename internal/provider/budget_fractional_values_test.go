@@ -25,6 +25,7 @@ func TestAccBudget_FractionalValues(t *testing.T) {
 			{
 				Config: config,
 			},
+			driftStep(config),
 			importGeneratedConfigStep("doit_budget.this"),
 		},
 	})
@@ -44,6 +45,7 @@ func TestAccBudget_SeasonalFractionalValues(t *testing.T) {
 			{
 				Config: config,
 			},
+			driftStep(config),
 			importGeneratedConfigStep("doit_budget.this"),
 		},
 	})

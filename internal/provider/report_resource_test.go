@@ -257,6 +257,8 @@ func TestAccReport_Full(t *testing.T) {
 					},
 				},
 			},
+			{ResourceName: "doit_report.this", ImportState: true, ImportStateVerify: true},
+			importGeneratedConfigStep("doit_report.this"),
 		},
 	})
 }

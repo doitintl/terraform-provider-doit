@@ -135,7 +135,7 @@ resource "doit_budget" "this" {
 					statecheck.ExpectKnownValue("doit_budget.this", channelPath.AtMapKey("id"), knownvalue.StringExact(testSlackChannel())),
 				}, compareChildren()...),
 			},
-			{Config: config(200), PlanOnly: true},
+			driftStep(config(200)),
 		},
 	})
 }

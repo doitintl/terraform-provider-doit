@@ -140,6 +140,21 @@ resource "doit_billing_v2_aws_account" "this" {
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
 				},
 			},
+			{
+				ResourceName:      testBillingV2AwsAccountAddr,
+				ImportState:       true,
+				ImportStateId:     accountID,
+				ImportStateVerify: true,
+				// Only the create response contains activation.
+				ImportStateVerifyIgnore: []string{"activation", "activation.%", "activation.asset_discovery", "timeouts"},
+			},
+			{
+				ResourceName:    testBillingV2AwsAccountAddr,
+				ImportState:     true,
+				ImportStateId:   accountID,
+				ImportStateKind: resource.ImportBlockWithID,
+				GenerateConfig:  true,
+			},
 			// Only timeouts can change in place: the update reads the account
 			// and writes nothing. The omitted export_version plans unknown
 			// here, which must not replace the account.

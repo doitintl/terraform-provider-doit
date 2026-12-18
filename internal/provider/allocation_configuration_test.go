@@ -154,6 +154,8 @@ resource "doit_allocation" "minimal" {
 					},
 				},
 			},
+			{ResourceName: "doit_allocation.minimal", ImportState: true, ImportStateVerify: true, ImportStateVerifyIgnore: []string{"update_time"}},
+			importGeneratedConfigStep("doit_allocation.minimal"),
 		},
 	})
 }
@@ -281,14 +283,7 @@ resource "doit_allocation" "folder_test" {
 func TestAccAllocation_Computed_Required_Fields(t *testing.T) {
 	rName := acctest.RandomWithPrefix(testAllocPrefix)
 
-	resource.ParallelTest(t, resource.TestCase{
-		CheckDestroy:             testAccCheckAllocationDestroy(t),
-		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
-		PreCheck:                 testAccPreCheckFunc(t),
-		TerraformVersionChecks:   testAccTFVersionChecks,
-		Steps: []resource.TestStep{
-			{
-				Config: fmt.Sprintf(`
+	cfg := fmt.Sprintf(`
 resource "doit_allocation" "dependency" {
     name = "%s-dep"
     description = "Dependency allocation"
@@ -321,11 +316,21 @@ resource "doit_allocation" "dependent" {
        ]
     }
 }
-`, rName),
+`, rName)
+
+	resource.ParallelTest(t, resource.TestCase{
+		CheckDestroy:             testAccCheckAllocationDestroy(t),
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			{
+				Config: cfg,
 				ConfigStateChecks: []statecheck.StateCheck{
 					statecheck.ExpectKnownValue("doit_allocation.dependent", tfjsonpath.New("name"), knownvalue.NotNull()),
 				},
 			},
+			driftStep(cfg),
 		},
 	})
 }

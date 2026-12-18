@@ -255,6 +255,19 @@ func TestAccUserNotification_SettingsTypesImport(t *testing.T) {
     billing_transfer_cur_export_missing       = {}
 `)
 
+	testAccUserNotificationSettingsImport(t, cfg)
+}
+
+func TestAccUserNotification_MinimalSettingsImport(t *testing.T) {
+	rName := acctest.RandomWithPrefix("tf-acc-un-min-imp")
+
+	cfg := testAccUserNotificationSettingsConfig(rName, rName, `    monthly_digest = {}`)
+
+	testAccUserNotificationSettingsImport(t, cfg)
+}
+
+func testAccUserNotificationSettingsImport(t *testing.T, cfg string) {
+	t.Helper()
 	resource.ParallelTest(t, resource.TestCase{
 		CheckDestroy:             testAccCheckUserNotificationDestroy(t),
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
@@ -345,4 +358,40 @@ resource "doit_user_notification" "this" {
 			})
 		})
 	}
+}
+
+func TestAccUserNotification_EmptyFilters(t *testing.T) {
+	rName := acctest.RandomWithPrefix("tf-acc-user-filters")
+	empty := testAccUserNotificationSettingsConfig(rName, rName, `
+    new_invoices = { billing_profile_ids = [] }
+    new_proforma_invoices = { billing_profile_ids = [] }
+    payment_reminders = { billing_profile_ids = [] }
+    insights = { pillars = [], severities = [], providers = [] }
+`)
+	omitted := testAccUserNotificationSettingsConfig(rName, rName, `
+    new_invoices = {}
+    new_proforma_invoices = {}
+    payment_reminders = {}
+    insights = {}
+`)
+	checks := []statecheck.StateCheck{
+		statecheck.ExpectKnownValue(testAccUserNotificationAddr, testAccUserNotificationSettingsPath("new_invoices", "billing_profile_ids"), testAccEmptyList),
+		statecheck.ExpectKnownValue(testAccUserNotificationAddr, testAccUserNotificationSettingsPath("new_proforma_invoices", "billing_profile_ids"), testAccEmptyList),
+		statecheck.ExpectKnownValue(testAccUserNotificationAddr, testAccUserNotificationSettingsPath("payment_reminders", "billing_profile_ids"), testAccEmptyList),
+		statecheck.ExpectKnownValue(testAccUserNotificationAddr, testAccUserNotificationSettingsPath("insights", "pillars"), testAccEmptyList),
+		statecheck.ExpectKnownValue(testAccUserNotificationAddr, testAccUserNotificationSettingsPath("insights", "providers"), testAccEmptyList),
+		statecheck.ExpectKnownValue(testAccUserNotificationAddr, testAccUserNotificationSettingsPath("insights", "severities"), testAccEmptyList),
+	}
+	resource.ParallelTest(t, resource.TestCase{
+		CheckDestroy:             testAccCheckUserNotificationDestroy(t),
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			{Config: empty, ConfigStateChecks: checks},
+			driftStep(empty),
+			{Config: omitted, ConfigStateChecks: checks},
+			driftStep(omitted),
+		},
+	})
 }

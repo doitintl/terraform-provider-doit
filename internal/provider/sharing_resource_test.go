@@ -185,6 +185,7 @@ func TestAccSharing_ChangeOwner(t *testing.T) {
 func TestAccSharing_PublicAccess(t *testing.T) {
 	n := acctest.RandInt()
 
+	verify, generate := testAccSharingImportSteps("doit_sharing.this")
 	resource.ParallelTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck: func() {
@@ -214,6 +215,7 @@ func TestAccSharing_PublicAccess(t *testing.T) {
 					},
 				},
 			},
+			verify, generate,
 			// Step 3: Change public access from viewer to editor
 			{
 				Config: testAccSharingPublic(n, "editor"),
@@ -266,10 +268,31 @@ func TestAccSharing_PublicAccess(t *testing.T) {
 	})
 }
 
+// Both import modes use the same composite ID, including for allocations.
+func testAccSharingImportSteps(address string) (resource.TestStep, resource.TestStep) {
+	verify := resource.TestStep{
+		ResourceName:            address,
+		ImportState:             true,
+		ImportStateVerify:       true,
+		ImportStateVerifyIgnore: []string{"timeouts"},
+		ImportStateIdFunc: func(s *terraform.State) (string, error) {
+			rs, ok := s.RootModule().Resources[address]
+			if !ok {
+				return "", fmt.Errorf("resource not found: %s", address)
+			}
+			return fmt.Sprintf("%s/%s", rs.Primary.Attributes["resource_type"], rs.Primary.Attributes["resource_id"]), nil
+		},
+	}
+	generate := importGeneratedConfigStep(address)
+	generate.ImportStateIdFunc = verify.ImportStateIdFunc
+	return verify, generate
+}
+
 // TestAccSharing_Import tests importing existing sharing permissions.
 func TestAccSharing_Import(t *testing.T) {
 	n := acctest.RandInt()
 
+	verify, generate := testAccSharingImportSteps("doit_sharing.this")
 	resource.ParallelTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck: func() {
@@ -285,38 +308,7 @@ func TestAccSharing_Import(t *testing.T) {
 				Config: testAccSharingBasic(n),
 			},
 			// Step 2: Import using composite ID
-			{
-				ResourceName: "doit_sharing.this",
-				ImportState:  true,
-				ImportStateIdFunc: func(s *terraform.State) (string, error) {
-					rs, ok := s.RootModule().Resources["doit_sharing.this"]
-					if !ok {
-						return "", fmt.Errorf("resource not found: doit_sharing.this")
-					}
-					resType := rs.Primary.Attributes["resource_type"]
-					resID := rs.Primary.Attributes["resource_id"]
-					return fmt.Sprintf("%s/%s", resType, resID), nil
-				},
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"timeouts"},
-			},
-			// Configuration generated for the import (an import block with
-			// -generate-config-out) is valid and plans no change.
-			{
-				ResourceName: "doit_sharing.this",
-				ImportStateIdFunc: func(s *terraform.State) (string, error) {
-					rs, ok := s.RootModule().Resources["doit_sharing.this"]
-					if !ok {
-						return "", fmt.Errorf("resource not found: doit_sharing.this")
-					}
-					resType := rs.Primary.Attributes["resource_type"]
-					resID := rs.Primary.Attributes["resource_id"]
-					return fmt.Sprintf("%s/%s", resType, resID), nil
-				},
-				ImportState:     true,
-				ImportStateKind: resource.ImportBlockWithID,
-				GenerateConfig:  true,
-			},
+			verify, generate,
 		},
 	})
 }
@@ -705,6 +697,7 @@ func TestAccSharing_Alert(t *testing.T) {
 func TestAccSharing_Allocation(t *testing.T) {
 	n := acctest.RandInt()
 
+	verify, generate := testAccSharingImportSteps("doit_sharing.allocation")
 	resource.ParallelTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck: func() {
@@ -746,34 +739,7 @@ func TestAccSharing_Allocation(t *testing.T) {
 				},
 			},
 			// Import: public is read back as viewer and matches the omitted config.
-			{
-				ResourceName: "doit_sharing.allocation",
-				ImportState:  true,
-				ImportStateIdFunc: func(s *terraform.State) (string, error) {
-					rs, ok := s.RootModule().Resources["doit_sharing.allocation"]
-					if !ok {
-						return "", fmt.Errorf("resource not found: doit_sharing.allocation")
-					}
-					return fmt.Sprintf("%s/%s", rs.Primary.Attributes["resource_type"], rs.Primary.Attributes["resource_id"]), nil
-				},
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"timeouts"},
-			},
-			// Configuration generated for the import (an import block with
-			// -generate-config-out) is valid and plans no change.
-			{
-				ResourceName: "doit_sharing.allocation",
-				ImportStateIdFunc: func(s *terraform.State) (string, error) {
-					rs, ok := s.RootModule().Resources["doit_sharing.allocation"]
-					if !ok {
-						return "", fmt.Errorf("resource not found: doit_sharing.allocation")
-					}
-					return fmt.Sprintf("%s/%s", rs.Primary.Attributes["resource_type"], rs.Primary.Attributes["resource_id"]), nil
-				},
-				ImportState:     true,
-				ImportStateKind: resource.ImportBlockWithID,
-				GenerateConfig:  true,
-			},
+			verify, generate,
 		},
 	})
 }

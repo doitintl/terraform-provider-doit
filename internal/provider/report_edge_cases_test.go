@@ -416,6 +416,7 @@ resource "doit_report" "split_targets" {
 			{
 				Config: config,
 			},
+			driftStep(config),
 			importGeneratedConfigStep("doit_report.metric_filter"),
 			importGeneratedConfigStep("doit_report.limit_by_change"),
 			importGeneratedConfigStep("doit_report.split_targets"),

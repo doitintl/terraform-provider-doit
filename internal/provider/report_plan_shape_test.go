@@ -61,11 +61,8 @@ resource "doit_report" "test" {
 		TerraformVersionChecks:   testAccTFVersionChecks,
 		Steps: []resource.TestStep{
 			{Config: config("USD", withMode)},
-			{
-				// Nothing changes: omitted attributes keep their stored values.
-				Config:   config("USD", withMode),
-				PlanOnly: true,
-			},
+			// Omitted attributes keep their stored values on an unchanged plan.
+			driftStep(config("USD", withMode)),
 			{
 				// Another attribute changes.
 				Config: config("EUR", withMode),
@@ -84,6 +81,7 @@ resource "doit_report" "test" {
 					plancheck.ExpectKnownValue(resourceName, modePath, knownvalue.Null()),
 				}},
 			},
+			driftStep(config("USD", "")),
 		},
 	})
 }
@@ -199,6 +197,7 @@ resource "doit_report" "test" {
 					statecheck.ExpectKnownValue("doit_report.test", dataSourcePath, knownvalue.StringExact("billing")),
 				},
 			},
+			driftStep(config("", "EUR")),
 		},
 	})
 }

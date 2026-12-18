@@ -78,7 +78,7 @@ resource "doit_alert" "this" {
 					customerID.AddStateValue("doit_alert.this", channelPath.AtMapKey("customer_id")),
 				},
 			},
-			{Config: config(2000), PlanOnly: true},
+			driftStep(config(2000)),
 		},
 	})
 }

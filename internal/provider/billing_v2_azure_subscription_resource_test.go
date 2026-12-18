@@ -184,6 +184,21 @@ func TestAccOnboardingAzureBillingSubscription(t *testing.T) {
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
 				},
 			},
+			{
+				ResourceName:      testBillingV2AzureSubscriptionAddr,
+				ImportState:       true,
+				ImportStateId:     subscriptionID,
+				ImportStateVerify: true,
+				// The API returns the canonical case of the resource group.
+				ImportStateVerifyIgnore: []string{"resource_group"},
+			},
+			{
+				ResourceName:    testBillingV2AzureSubscriptionAddr,
+				ImportState:     true,
+				ImportStateId:   subscriptionID,
+				ImportStateKind: resource.ImportBlockWithID,
+				GenerateConfig:  true,
+			},
 			// Omitting directory_prefix plans its default, which moves the
 			// connection back.
 			{

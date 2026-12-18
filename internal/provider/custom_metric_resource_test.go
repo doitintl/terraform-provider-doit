@@ -366,6 +366,7 @@ func TestAccCustomMetric_ClearOnlyUpdateRefreshesEtag(t *testing.T) {
 				},
 				Check: testAccCheckCustomMetricEtagCurrent(t),
 			},
+			driftStep(testAccCustomMetricConfig(rName, "A", vars, "")),
 		},
 	})
 }
@@ -459,6 +460,10 @@ func TestAccCustomMetric_RollingWindowLifecycle(t *testing.T) {
 			},
 			// Step 5: drift check
 			expectEmptyPlanStep(noDays),
+			// An explicitly empty filter is equivalent to omitting it.
+			expectEmptyPlanStep(config(rName, `      data_window = "rollingWindow"
+      days_of_week = []
+`)),
 			// Step 6: the window_length/window_unit spelling is the same window
 			expectEmptyPlanStep(pairOnly),
 			// Step 7: set a filter together with a rename

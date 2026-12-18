@@ -150,6 +150,7 @@ func TestAccAllocation_Group_CreateRuleReferencingSingleDestroys(t *testing.T) {
 				Config: testAccAllocationGroupCreateRuleReferencingSingle(rName),
 				Check:  recordGroupRuleIDs("doit_allocation.group", ids),
 			},
+			driftStep(testAccAllocationGroupCreateRuleReferencingSingle(rName)),
 		},
 	})
 }
@@ -181,6 +182,7 @@ func TestAccAllocation_Group_SelectMembersSurviveGroupDestroy(t *testing.T) {
 					testAccCheckRecordedAllocationsExist(t, ids, rName+"-selected"),
 				),
 			},
+			driftStep(testAccAllocationGroupMixedCreateSelect(rName, false)),
 		},
 	})
 }
@@ -248,6 +250,7 @@ func TestAccAllocation_Group_UpdateActionRulesDeleted(t *testing.T) {
 				),
 			},
 			// Destroy (end of test) deletes the remaining one.
+			driftStep(testAccAllocationGroupRulesWithAction(rName, "update", "jp")),
 		},
 	})
 }
@@ -278,6 +281,7 @@ func TestAccAllocation_GroupUpdate_RenamedCreateRuleKept(t *testing.T) {
 					}),
 				),
 			},
+			driftStep(testAccAllocationGroupCreateRulesRenamed(rName)),
 		},
 	})
 }
@@ -450,14 +454,7 @@ func TestAccAllocation_Group_InlineMemberReferencedByOtherResource(t *testing.T)
 	rName := acctest.RandomWithPrefix(testAllocPrefix)
 	ids := map[string]string{}
 
-	resource.ParallelTest(t, resource.TestCase{
-		CheckDestroy:             testAccCheckGroupMembersDestroy(t, ids, false, rName+"-jp"),
-		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
-		PreCheck:                 testAccPreCheckFunc(t),
-		TerraformVersionChecks:   testAccTFVersionChecks,
-		Steps: []resource.TestStep{
-			{
-				Config: testAccAllocationGroupCreateRules(rName, "jp") + fmt.Sprintf(`
+	cfg := testAccAllocationGroupCreateRules(rName, "jp") + fmt.Sprintf(`
 resource "doit_allocation" "dependent" {
   name        = "%s-dependent"
   description = "references an inline member of the group"
@@ -473,9 +470,19 @@ resource "doit_allocation" "dependent" {
     ]
   }
 }
-`, rName),
-				Check: recordGroupRuleIDs("doit_allocation.group", ids),
+`, rName)
+
+	resource.ParallelTest(t, resource.TestCase{
+		CheckDestroy:             testAccCheckGroupMembersDestroy(t, ids, false, rName+"-jp"),
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			{
+				Config: cfg,
+				Check:  recordGroupRuleIDs("doit_allocation.group", ids),
 			},
+			driftStep(cfg),
 		},
 	})
 }

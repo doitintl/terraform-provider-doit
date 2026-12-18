@@ -196,6 +196,8 @@ func TestAccCustomer_Lifecycle(t *testing.T) {
 	restoredConfig := testAccCustomerResourceRestoreConfig(original)
 
 	// Singleton resource — cannot run in parallel with other customer tests.
+	generate := importGeneratedConfigStep("doit_customer.test")
+	generate.ImportStateId = original.Id
 	resource.Test(t, resource.TestCase{ //nolint:paralleltest // singleton resource: parallel tests interfere via shared customer settings
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck:                 testAccPreCheckFunc(t),
@@ -263,6 +265,7 @@ func TestAccCustomer_Lifecycle(t *testing.T) {
 					},
 				},
 			},
+			generate,
 			// Step 8: Clear by omitting contact and settings blocks (Category A cleared, Category B mfa_required preserved)
 			{
 				Config: omittedConfig,
@@ -284,6 +287,7 @@ func TestAccCustomer_Lifecycle(t *testing.T) {
 					},
 				},
 			},
+			generate,
 			// Step 10: Explicit empty values for contact emails, allowed_invite_domains, and url_slug
 			{
 				Config: clearedConfig,

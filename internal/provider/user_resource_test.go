@@ -53,6 +53,8 @@ func TestAccUser_Basic(t *testing.T) {
 					},
 				},
 			},
+			{ResourceName: "doit_user.test", ImportState: true, ImportStateVerify: true, ImportStateId: email},
+			{ResourceName: "doit_user.test", ImportState: true, ImportStateKind: resource.ImportBlockWithID, GenerateConfig: true, ImportStateId: email},
 		},
 	})
 }
