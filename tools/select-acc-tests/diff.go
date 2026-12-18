@@ -63,6 +63,9 @@ func validateHeadMatchesWorktree(repoDir, head string) error {
 }
 
 func loadGitDiff(repoDir, base, head string, twoDot bool) ([]FileDiff, error) {
+	// Generated clients contain many identical lines. The default diff can
+	// align an inserted operation with unrelated methods and make every
+	// onboarding cloud appear to have changed. Prefer distinctive anchors.
 	var diffArgs []string
 	if head != "" {
 		sep := "..."
@@ -71,7 +74,7 @@ func loadGitDiff(repoDir, base, head string, twoDot bool) ([]FileDiff, error) {
 		}
 		diffArgs = []string{
 			"-C", repoDir, "-c", "core.quotepath=false",
-			"diff", "-U0", "--no-renames", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/",
+			"diff", "--histogram", "-U0", "--no-renames", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/",
 			base + sep + head,
 		}
 	} else {
@@ -85,7 +88,7 @@ func loadGitDiff(repoDir, base, head string, twoDot bool) ([]FileDiff, error) {
 		}
 		diffArgs = []string{
 			"-C", repoDir, "-c", "core.quotepath=false",
-			"diff", "-U0", "--no-renames", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/",
+			"diff", "--histogram", "-U0", "--no-renames", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/",
 			mergeBase,
 		}
 	}

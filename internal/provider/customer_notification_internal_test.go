@@ -14,7 +14,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
-	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
@@ -638,30 +637,6 @@ func TestValidateCustomerNotificationDestinations(t *testing.T) {
 			var diags diag.Diagnostics
 			validateCustomerNotificationDestinations(tt.value, &diags)
 			assertSingleError(t, diags, tt.summary, tt.path)
-		})
-	}
-}
-
-func TestCustomerNotificationTrimmedValidator(t *testing.T) {
-	tests := []struct {
-		name    string
-		value   types.String
-		wantErr bool
-	}{
-		{"null", types.StringNull(), false},
-		{"unknown", types.StringUnknown(), false},
-		{"plain", types.StringValue("C0123ABCD"), false},
-		{"inner space", types.StringValue("My notification"), false},
-		{"leading space", types.StringValue(" a"), true},
-		{"trailing newline", types.StringValue("a\n"), true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			resp := &validator.StringResponse{}
-			customerNotificationTrimmedValidator{}.ValidateString(t.Context(), validator.StringRequest{Path: path.Root("name"), ConfigValue: tt.value}, resp)
-			if got := resp.Diagnostics.HasError(); got != tt.wantErr {
-				t.Errorf("hasError = %v, want %v: %v", got, tt.wantErr, resp.Diagnostics)
-			}
 		})
 	}
 }

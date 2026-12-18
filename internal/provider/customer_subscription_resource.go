@@ -400,11 +400,11 @@ func (r *customerSubscriptionResource) currentEtag(ctx context.Context, id strin
 // Terraform users and rejects values the API would trim.
 func customizeCustomerSubscriptionRecipientsSchema(recipients schema.SingleNestedAttribute) schema.SingleNestedAttribute {
 	if emails, ok := recipients.Attributes["emails"].(schema.ListAttribute); ok {
-		emails.Validators = append(emails.Validators, listvalidator.ValueStringsAre(customerNotificationTrimmedValidator{}))
+		emails.Validators = append(emails.Validators, listvalidator.ValueStringsAre(trimmedStringValidator{}))
 		recipients.Attributes["emails"] = emails
 	}
 	if slack, ok := recipients.Attributes["slack_channels"].(schema.ListAttribute); ok {
-		slack.Validators = append(slack.Validators, listvalidator.ValueStringsAre(customerNotificationTrimmedValidator{}))
+		slack.Validators = append(slack.Validators, listvalidator.ValueStringsAre(trimmedStringValidator{}))
 		recipients.Attributes["slack_channels"] = slack
 	}
 

@@ -527,6 +527,47 @@ func TestAccOnboardingGcpBillingAccount_Lifecycle(t *testing.T) {
 		assertResult(t, res, ModeNone, "", 0, []string{}, []string{"aws"})
 	})
 
+	t.Run("models_v2_datahub_main_suite", func(t *testing.T) {
+		t.Parallel()
+		files := baseFiles()
+		registry := "internal/provider/provider_registry.go"
+		files[registry] = strings.Replace(files[registry], "NewRoleResource,", "NewRoleResource, NewDatahubWarehouseIntegrationResource,", 1)
+		files[modelsV2RelPath] += `
+type WarehouseIntegration struct {
+	WarehouseType string
+}
+func (c *ClientWithResponses) GetDatahubWarehouseIntegrationWithResponse(id string) (*WarehouseIntegration, error) {
+	return &WarehouseIntegration{}, nil
+}
+`
+		files["internal/provider/datahub_warehouse_integration_resource.go"] = `package provider
+
+import modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
+
+type datahubWarehouseIntegrationResource struct{ client *modelsv2.ClientWithResponses }
+func NewDatahubWarehouseIntegrationResource() any { return &datahubWarehouseIntegrationResource{} }
+func (r *datahubWarehouseIntegrationResource) Read() {
+	_, _ = r.client.GetDatahubWarehouseIntegrationWithResponse("id")
+}
+`
+		files["internal/provider/datahub_warehouse_integration_resource_test.go"] = `package provider_test
+
+import "testing"
+
+func TestAccDatahubWarehouseIntegration_Basic(t *testing.T) {}
+`
+		for _, marker := range []string{"WarehouseType string", "return &WarehouseIntegration{}"} {
+			line := lineContaining(t, files[modelsV2RelPath], marker)
+			res := runCase(t, files, []FileDiff{{
+				Path: modelsV2RelPath, Status: StatusModified,
+				Hunks: []DiffHunk{{NewStart: line, NewCount: 1}},
+			}}, 0.50)
+			assertResult(t, res, ModeSubset, "^TestAccDatahubWarehouseIntegration(_|$)", 1, []string{"TestAccDatahubWarehouseIntegration"}, []string{})
+		}
+
+		testDatahubGeneratedClientDiff(t, files)
+	})
+
 	t.Run("8_models_v2_overlapping_method_disambiguation", func(t *testing.T) {
 		t.Parallel()
 		files := baseFiles()
@@ -1731,6 +1772,68 @@ func TestAccAlert_Basic(t *testing.T) {}
 		t.Fatalf("json.Unmarshal(%q): %v", string(jsonOut), err)
 	}
 	assertResult(t, &res, ModeFull, "^TestAcc", 1, []string{}, []string{"aws", "azure", "gcp"})
+}
+
+// Add DataHub operations on either side of unchanged billing operations.
+// With many identical method bodies, Myers can pair the old bodies with new
+// ones and report changes to billing. Exercise both ways we obtain the diff.
+func testDatahubGeneratedClientDiff(t *testing.T, files map[string]string) {
+	t.Helper()
+	methods := func(prefix string) string {
+		var b strings.Builder
+		for i := range 120 {
+			fmt.Fprintf(&b, `func (c *ClientWithResponses) %s%dWithResponse(id string) (string, error) {
+	return id, nil
+}
+
+`, prefix, i)
+		}
+		return b.String()
+	}
+	const gcp = "internal/provider/billing_v2_gcp_account_resource.go"
+	const datahub = "internal/provider/datahub_warehouse_integration_resource.go"
+	files[gcp] = strings.Replace(files[gcp], "GetGcpBillingAccountWithResponse", "GetGcpBillingAccount60WithResponse", 1)
+	files[datahub] = strings.Replace(files[datahub], "GetDatahubWarehouseIntegrationWithResponse", "GetDatahubWarehouseIntegration60WithResponse", 1)
+	common := files[modelsV2RelPath] + "\n"
+	billing := methods("GetGcpBillingAccount")
+	files[modelsV2RelPath] = common + billing
+	dir := writeTestRepoFiles(t, files)
+	git := func(args ...string) {
+		t.Helper()
+		if _, err := runGit(dir, args...); err != nil {
+			t.Fatalf("git %v: %v", args, err)
+		}
+	}
+	git("init", "-b", "main")
+	git("config", "user.name", "Test")
+	git("config", "user.email", "test@example.com")
+	git("config", "commit.gpgsign", "false")
+	git("config", "core.hooksPath", "/dev/null")
+	git("config", "diff.algorithm", "myers")
+	git("add", ".")
+	git("commit", "-m", "base")
+	git("checkout", "-b", "datahub")
+
+	updated := common + methods("GetDatahubWarehouseIntegration") + billing + methods("UpdateDatahubWarehouseIntegration")
+	if err := os.WriteFile(filepath.Join(dir, modelsV2RelPath), []byte(updated), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	g, err := buildRepoGraph(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(t *testing.T, head string) {
+		t.Helper()
+		diffs, err := loadGitDiff(dir, "main", head, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res := selectAcceptanceTests(g, diffs, SelectOptions{Threshold: 0.50})
+		assertResult(t, res, ModeSubset, "^TestAccDatahubWarehouseIntegration(_|$)", 1, []string{"TestAccDatahubWarehouseIntegration"}, []string{})
+	}
+	t.Run("worktree", func(t *testing.T) { check(t, "") })
+	git("commit", "-am", "add DataHub methods")
+	t.Run("explicit_head", func(t *testing.T) { check(t, "HEAD") })
 }
 
 func TestGitIntegrationAndOutputFormats(t *testing.T) {

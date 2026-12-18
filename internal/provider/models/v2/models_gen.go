@@ -608,6 +608,306 @@ func (e CloudFormationParameterUsePreviousValue) Valid() bool {
 	}
 }
 
+// Defines values for DatahubConflictErrorCode.
+const (
+	DatahubConflictErrorCodeConflict DatahubConflictErrorCode = "conflict"
+)
+
+// Valid indicates whether the value is a known member of the DatahubConflictErrorCode enum.
+func (e DatahubConflictErrorCode) Valid() bool {
+	switch e {
+	case DatahubConflictErrorCodeConflict:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatahubConflictErrorRetryable.
+const (
+	DatahubConflictErrorRetryableFalse DatahubConflictErrorRetryable = false
+)
+
+// Valid indicates whether the value is a known member of the DatahubConflictErrorRetryable enum.
+func (e DatahubConflictErrorRetryable) Valid() bool {
+	switch e {
+	case DatahubConflictErrorRetryableFalse:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatahubCredentialErrorCode.
+const (
+	DatahubCredentialErrorCodeDatahubCredentialError DatahubCredentialErrorCode = "datahub.credential_error"
+)
+
+// Valid indicates whether the value is a known member of the DatahubCredentialErrorCode enum.
+func (e DatahubCredentialErrorCode) Valid() bool {
+	switch e {
+	case DatahubCredentialErrorCodeDatahubCredentialError:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatahubCredentialErrorRetryable.
+const (
+	DatahubCredentialErrorRetryableFalse DatahubCredentialErrorRetryable = false
+)
+
+// Valid indicates whether the value is a known member of the DatahubCredentialErrorRetryable enum.
+func (e DatahubCredentialErrorRetryable) Valid() bool {
+	switch e {
+	case DatahubCredentialErrorRetryableFalse:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatahubDuplicateIntegrationErrorCode.
+const (
+	DatahubDuplicateIntegrationErrorCodeDatahubDuplicateIntegration DatahubDuplicateIntegrationErrorCode = "datahub.duplicate_integration"
+)
+
+// Valid indicates whether the value is a known member of the DatahubDuplicateIntegrationErrorCode enum.
+func (e DatahubDuplicateIntegrationErrorCode) Valid() bool {
+	switch e {
+	case DatahubDuplicateIntegrationErrorCodeDatahubDuplicateIntegration:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatahubDuplicateIntegrationErrorRetryable.
+const (
+	DatahubDuplicateIntegrationErrorRetryableFalse DatahubDuplicateIntegrationErrorRetryable = false
+)
+
+// Valid indicates whether the value is a known member of the DatahubDuplicateIntegrationErrorRetryable enum.
+func (e DatahubDuplicateIntegrationErrorRetryable) Valid() bool {
+	switch e {
+	case DatahubDuplicateIntegrationErrorRetryableFalse:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatahubFeatureNotEntitledErrorCode.
+const (
+	DatahubFeatureNotEntitledErrorCodeDatahubFeatureNotEntitled DatahubFeatureNotEntitledErrorCode = "datahub.feature_not_entitled"
+)
+
+// Valid indicates whether the value is a known member of the DatahubFeatureNotEntitledErrorCode enum.
+func (e DatahubFeatureNotEntitledErrorCode) Valid() bool {
+	switch e {
+	case DatahubFeatureNotEntitledErrorCodeDatahubFeatureNotEntitled:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatahubFeatureNotEntitledErrorRetryable.
+const (
+	DatahubFeatureNotEntitledErrorRetryableFalse DatahubFeatureNotEntitledErrorRetryable = false
+)
+
+// Valid indicates whether the value is a known member of the DatahubFeatureNotEntitledErrorRetryable enum.
+func (e DatahubFeatureNotEntitledErrorRetryable) Valid() bool {
+	switch e {
+	case DatahubFeatureNotEntitledErrorRetryableFalse:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatahubForbiddenErrorCode.
+const (
+	DatahubForbiddenErrorCodeForbidden DatahubForbiddenErrorCode = "forbidden"
+)
+
+// Valid indicates whether the value is a known member of the DatahubForbiddenErrorCode enum.
+func (e DatahubForbiddenErrorCode) Valid() bool {
+	switch e {
+	case DatahubForbiddenErrorCodeForbidden:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatahubForbiddenErrorRetryable.
+const (
+	DatahubForbiddenErrorRetryableFalse DatahubForbiddenErrorRetryable = false
+)
+
+// Valid indicates whether the value is a known member of the DatahubForbiddenErrorRetryable enum.
+func (e DatahubForbiddenErrorRetryable) Valid() bool {
+	switch e {
+	case DatahubForbiddenErrorRetryableFalse:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatahubIdempotencyInProgressErrorCode.
+const (
+	DatahubIdempotencyInProgressErrorCodeIdempotencyRequestInProgress DatahubIdempotencyInProgressErrorCode = "idempotency_request_in_progress"
+)
+
+// Valid indicates whether the value is a known member of the DatahubIdempotencyInProgressErrorCode enum.
+func (e DatahubIdempotencyInProgressErrorCode) Valid() bool {
+	switch e {
+	case DatahubIdempotencyInProgressErrorCodeIdempotencyRequestInProgress:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatahubIdempotencyInProgressErrorRetryable.
+const (
+	DatahubIdempotencyInProgressErrorRetryableTrue DatahubIdempotencyInProgressErrorRetryable = true
+)
+
+// Valid indicates whether the value is a known member of the DatahubIdempotencyInProgressErrorRetryable enum.
+func (e DatahubIdempotencyInProgressErrorRetryable) Valid() bool {
+	switch e {
+	case DatahubIdempotencyInProgressErrorRetryableTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatahubIdempotencyKeyRequiredErrorCode.
+const (
+	DatahubIdempotencyKeyRequiredErrorCodeIdempotencyKeyRequired DatahubIdempotencyKeyRequiredErrorCode = "idempotency_key_required"
+)
+
+// Valid indicates whether the value is a known member of the DatahubIdempotencyKeyRequiredErrorCode enum.
+func (e DatahubIdempotencyKeyRequiredErrorCode) Valid() bool {
+	switch e {
+	case DatahubIdempotencyKeyRequiredErrorCodeIdempotencyKeyRequired:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatahubIdempotencyKeyRequiredErrorRetryable.
+const (
+	DatahubIdempotencyKeyRequiredErrorRetryableFalse DatahubIdempotencyKeyRequiredErrorRetryable = false
+)
+
+// Valid indicates whether the value is a known member of the DatahubIdempotencyKeyRequiredErrorRetryable enum.
+func (e DatahubIdempotencyKeyRequiredErrorRetryable) Valid() bool {
+	switch e {
+	case DatahubIdempotencyKeyRequiredErrorRetryableFalse:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatahubReservedDatasetErrorCode.
+const (
+	DatahubReservedDatasetErrorCodeDatahubReservedDataset DatahubReservedDatasetErrorCode = "datahub.reserved_dataset"
+)
+
+// Valid indicates whether the value is a known member of the DatahubReservedDatasetErrorCode enum.
+func (e DatahubReservedDatasetErrorCode) Valid() bool {
+	switch e {
+	case DatahubReservedDatasetErrorCodeDatahubReservedDataset:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatahubReservedDatasetErrorRetryable.
+const (
+	DatahubReservedDatasetErrorRetryableFalse DatahubReservedDatasetErrorRetryable = false
+)
+
+// Valid indicates whether the value is a known member of the DatahubReservedDatasetErrorRetryable enum.
+func (e DatahubReservedDatasetErrorRetryable) Valid() bool {
+	switch e {
+	case DatahubReservedDatasetErrorRetryableFalse:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatahubTenantIdRequiredErrorCode.
+const (
+	DatahubTenantIdRequiredErrorCodeTenantIdRequired DatahubTenantIdRequiredErrorCode = "tenant_id_required"
+)
+
+// Valid indicates whether the value is a known member of the DatahubTenantIdRequiredErrorCode enum.
+func (e DatahubTenantIdRequiredErrorCode) Valid() bool {
+	switch e {
+	case DatahubTenantIdRequiredErrorCodeTenantIdRequired:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatahubTenantIdRequiredErrorRetryable.
+const (
+	DatahubTenantIdRequiredErrorRetryableFalse DatahubTenantIdRequiredErrorRetryable = false
+)
+
+// Valid indicates whether the value is a known member of the DatahubTenantIdRequiredErrorRetryable enum.
+func (e DatahubTenantIdRequiredErrorRetryable) Valid() bool {
+	switch e {
+	case DatahubTenantIdRequiredErrorRetryableFalse:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatahubValidationFailedErrorCode.
+const (
+	DatahubValidationFailedErrorCodeValidationFailed DatahubValidationFailedErrorCode = "validation_failed"
+)
+
+// Valid indicates whether the value is a known member of the DatahubValidationFailedErrorCode enum.
+func (e DatahubValidationFailedErrorCode) Valid() bool {
+	switch e {
+	case DatahubValidationFailedErrorCodeValidationFailed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatahubValidationFailedErrorRetryable.
+const (
+	DatahubValidationFailedErrorRetryableFalse DatahubValidationFailedErrorRetryable = false
+)
+
+// Valid indicates whether the value is a known member of the DatahubValidationFailedErrorRetryable enum.
+func (e DatahubValidationFailedErrorRetryable) Valid() bool {
+	switch e {
+	case DatahubValidationFailedErrorRetryableFalse:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FeatureVerificationDetailStatus.
 const (
 	FeatureVerificationDetailStatusFailed     FeatureVerificationDetailStatus = "failed"
@@ -1280,6 +1580,69 @@ func (e VerificationSummaryStatus) Valid() bool {
 	case VerificationSummaryStatusPartial:
 		return true
 	case VerificationSummaryStatusPassed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WarehouseIntegrationStatus.
+const (
+	WarehouseIntegrationStatusActive   WarehouseIntegrationStatus = "active"
+	WarehouseIntegrationStatusDisabled WarehouseIntegrationStatus = "disabled"
+	WarehouseIntegrationStatusPaused   WarehouseIntegrationStatus = "paused"
+)
+
+// Valid indicates whether the value is a known member of the WarehouseIntegrationStatus enum.
+func (e WarehouseIntegrationStatus) Valid() bool {
+	switch e {
+	case WarehouseIntegrationStatusActive:
+		return true
+	case WarehouseIntegrationStatusDisabled:
+		return true
+	case WarehouseIntegrationStatusPaused:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WarehouseRunStatus.
+const (
+	WarehouseRunStatusFailed    WarehouseRunStatus = "failed"
+	WarehouseRunStatusRunning   WarehouseRunStatus = "running"
+	WarehouseRunStatusSkipped   WarehouseRunStatus = "skipped"
+	WarehouseRunStatusSucceeded WarehouseRunStatus = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the WarehouseRunStatus enum.
+func (e WarehouseRunStatus) Valid() bool {
+	switch e {
+	case WarehouseRunStatusFailed:
+		return true
+	case WarehouseRunStatusRunning:
+		return true
+	case WarehouseRunStatusSkipped:
+		return true
+	case WarehouseRunStatusSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WarehouseType.
+const (
+	WarehouseTypeBigquery  WarehouseType = "bigquery"
+	WarehouseTypeSnowflake WarehouseType = "snowflake"
+)
+
+// Valid indicates whether the value is a known member of the WarehouseType enum.
+func (e WarehouseType) Valid() bool {
+	switch e {
+	case WarehouseTypeBigquery:
+		return true
+	case WarehouseTypeSnowflake:
 		return true
 	default:
 		return false
@@ -3403,6 +3766,105 @@ type BaselineChecks struct {
 // BaselineChecksStatus Examples: passed
 type BaselineChecksStatus string
 
+// BigQueryConfig BigQuery view location and execution settings (normalized with server defaults populated on read).
+type BigQueryConfig struct {
+	// BillingProjectId Optional GCP project ID billed for BigQuery query jobs (must grant `roles/bigquery.jobUser` to the Cloud Connect service account). `null` bills `projectId`.
+	//
+	// Examples: null
+	BillingProjectId nullable.Nullable[string] `json:"billingProjectId"`
+
+	// ConnectionId Optional GCP Cloud Connect connection ID (`gcp_dataset` with `datahub-bigquery`). Remains `null` on read when omitted on create or cleared via `PATCH`; when `null`, the server resolves the unique healthy connection matching `projectId` and `dataset` at runtime.
+	//
+	// Examples: null
+	ConnectionId nullable.Nullable[string] `json:"connectionId"`
+
+	// Dataset Case-sensitive BigQuery dataset name containing the view. Defaults to `doit_datahub`. Immutable after creation.
+	//
+	// Examples: doit_datahub
+	Dataset string `json:"dataset"`
+
+	// Location Optional BigQuery processing location (for example `US` or `EU`). `null` uses BigQuery's default dataset location resolution.
+	//
+	// Examples: US
+	Location nullable.Nullable[string] `json:"location"`
+
+	// MaxBytesBilled Optional query safety cap in bytes (`maximumBytesBilled`). `null` applies no client-side byte cap.
+	//
+	// Examples: 10737418240
+	MaxBytesBilled nullable.Nullable[int64] `json:"maxBytesBilled"`
+
+	// ProjectId GCP project ID hosting the BigQuery dataset and view. Immutable after creation.
+	//
+	// Examples: example-analytics-prod
+	ProjectId string `json:"projectId"`
+
+	// View Case-sensitive BigQuery view or table name adhering to the DataHub view contract (`EVENT_TIME`, `METRIC_TYPE`, `METRIC_VALUE`, plus optional `EVENT_ID`, `LABELS`, `PROJECT_LABELS`, `SYSTEM_LABELS`, `FIXED_DIMENSIONS`). Defaults to `datahub_metrics`. Immutable after creation.
+	//
+	// Examples: datahub_metrics
+	View string `json:"view"`
+}
+
+// BigQueryConfigCreate BigQuery view location and optional execution overrides for create.
+type BigQueryConfigCreate struct {
+	// BillingProjectId Optional GCP project ID billed for query jobs. Omit or pass `null` to bill `projectId`.
+	//
+	// Examples: null
+	BillingProjectId nullable.Nullable[string] `json:"billingProjectId,omitempty"`
+
+	// ConnectionId Optional GCP Cloud Connect connection ID (`gcp_dataset`, `datahub-bigquery`). Omit or pass `null` for automatic unique lookup by `projectId` and `dataset`.
+	//
+	// Examples: null
+	ConnectionId nullable.Nullable[string] `json:"connectionId,omitempty"`
+
+	// Dataset Case-sensitive BigQuery dataset name. Defaults to `doit_datahub` when omitted.
+	//
+	// Examples: doit_datahub
+	Dataset *string `json:"dataset,omitempty"`
+
+	// Location Optional BigQuery job location (for example `US` or `EU`).
+	//
+	// Examples: US
+	Location nullable.Nullable[string] `json:"location,omitempty"`
+
+	// MaxBytesBilled Optional maximum bytes billed per query job.
+	//
+	// Examples: 10737418240
+	MaxBytesBilled nullable.Nullable[int64] `json:"maxBytesBilled,omitempty"`
+
+	// ProjectId GCP project ID hosting the BigQuery dataset and view. Trimmed on write.
+	//
+	// Examples: example-analytics-prod
+	ProjectId string `json:"projectId"`
+
+	// View Case-sensitive BigQuery view name. Defaults to `datahub_metrics` when omitted.
+	//
+	// Examples: datahub_metrics
+	View *string `json:"view,omitempty"`
+}
+
+// BigQueryConfigUpdate Mutable BigQuery execution overrides for RFC 7396 merge patch. Pass `null` to clear an optional override; omit to leave unchanged. `projectId`, `dataset`, and `view` are immutable and rejected if sent.
+type BigQueryConfigUpdate struct {
+	// BillingProjectId GCP project ID billed for query jobs, or `null` to reset to `projectId`.
+	//
+	// Examples: example-query-runner
+	BillingProjectId nullable.Nullable[string] `json:"billingProjectId,omitempty"`
+
+	// ConnectionId Cloud Connect connection ID, or `null` to use automatic unique lookup.
+	//
+	// Examples: null
+	ConnectionId nullable.Nullable[string] `json:"connectionId,omitempty"`
+
+	// Location BigQuery processing location, or `null` to clear.
+	//
+	// Examples: US
+	Location nullable.Nullable[string] `json:"location,omitempty"`
+
+	// MaxBytesBilled Maximum bytes billed per query job, or `null` to remove the cap.
+	//
+	// Examples: null
+	MaxBytesBilled nullable.Nullable[int64] `json:"maxBytesBilled,omitempty"`
+}
+
 // CleanupResource Resource affected by disconnect cleanup.
 type CleanupResource struct {
 	// Kind Examples: s3_notification
@@ -3470,6 +3932,751 @@ type CloudFormationUpdate struct {
 	// StackSet Alternative members-only organization update instructions. No AWS mutation is performed. Choose this or the parent-stack update, which updates management resources and members. The member template URL comes from the parent artifact's `files` list (`member.yml`); callers format the `aws cloudformation update-stack-set` CLI using PascalCase AWS parameter keys (`ParameterKey`, `ParameterValue`, `UsePreviousValue`) in `us-east-1` with `--permission-model SERVICE_MANAGED`.
 	StackSet *CloudFormationStackSetUpdate `json:"stackSet,omitempty"`
 }
+
+// DatahubConflictError Request conflicts with the current resource state.
+//
+// Examples: {"code":"validation_failed","detail":"sortBy: field not sortable on this endpoint","details":[{"allowed":["create_time","update_time","name","status"],"field":"sortBy","issue":"value_not_in_enum"}],"docsUrl":"https://developer.doit.com/docs/errors/validation_failed","instance":"https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS","retryable":false,"status":400,"title":"The request body or parameters failed validation","type":"https://developer.doit.com/errors/validation_failed"}
+type DatahubConflictError struct {
+	Code DatahubConflictErrorCode `json:"code"`
+
+	// Detail Human-readable explanation specific to this occurrence. English,
+	// present tense, complete sentence.
+	//
+	//
+	// Examples: sortBy must be one of [create_time, update_time, name, status]; got 'foo'
+	Detail string `json:"detail"`
+
+	// Details DoiT extension. Optional structured breakdown when the top-level `detail`
+	// needs field-level context. Strongly recommended on 400/422 responses;
+	// clients SHOULD treat as advisory. Every diagnostic object carries a
+	// stable snake_case `issue` identifier; objects describing a specific
+	// request field also carry a `field` JSON pointer or dotted path.
+	// Additional properties beyond `issue` and `field` are open so each error
+	// code can attach its own structured context (the unsupported key, the
+	// conflicting blockers, the rejected value).
+	Details *[]ProblemDetailsDetailsItem `json:"details,omitempty"`
+
+	// DocsUrl DoiT extension. Human-facing documentation page explaining causes and
+	// remedies; MAY be more specific than `type` for context-specific
+	// guidance.
+	//
+	//
+	// Examples: https://developer.doit.com/docs/errors/validation_failed
+	DocsUrl nullable.Nullable[string] `json:"docsUrl,omitempty"`
+
+	// Instance Per RFC 9457 §3.1 with a DoiT-specific shape: a URI of the form
+	// `https://api.doit.com/requests/{requestId}`. The trailing path
+	// segment is the DoiT request ID (`req_<ULID>`) and MUST equal the
+	// Request-Id response header — the request ID is derived from
+	// `instance`, never duplicated in a separate payload field. Not
+	// guaranteed to be dereferenceable by external clients.
+	//
+	//
+	// Examples: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+	Instance  string                        `json:"instance"`
+	Retryable DatahubConflictErrorRetryable `json:"retryable"`
+
+	// Status The HTTP status code originally generated by the origin server for
+	// this occurrence of the problem. Matches the response's HTTP status.
+	//
+	//
+	// Examples: 400
+	Status int `json:"status"`
+
+	// Title Short, human-readable summary of the problem class. Stable enough for
+	// docs, but consumers must not branch on it — branch on `code` instead.
+	//
+	//
+	// Examples: The request body or parameters failed validation
+	Title string `json:"title"`
+
+	// Type Per RFC 9457 §3.1. Dereferenceable URI identifying the problem class.
+	// DoiT convention is `https://developer.doit.com/errors/<code>` — for
+	// service-specific codes the dotted code is a single path segment,
+	// e.g. `https://developer.doit.com/errors/cloudflow.execution_deadlock`.
+	//
+	//
+	// Examples: https://developer.doit.com/errors/validation_failed
+	Type                 string         `json:"type"`
+	AdditionalProperties map[string]any `json:"-"`
+}
+
+// DatahubConflictErrorCode defines model for DatahubConflictError.Code.
+type DatahubConflictErrorCode string
+
+// DatahubConflictErrorRetryable defines model for DatahubConflictError.Retryable.
+type DatahubConflictErrorRetryable bool
+
+// DatahubCredentialError Warehouse connection credentials are missing, ambiguous, or not owned by the tenant.
+//
+// Examples: {"code":"validation_failed","detail":"sortBy: field not sortable on this endpoint","details":[{"allowed":["create_time","update_time","name","status"],"field":"sortBy","issue":"value_not_in_enum"}],"docsUrl":"https://developer.doit.com/docs/errors/validation_failed","instance":"https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS","retryable":false,"status":400,"title":"The request body or parameters failed validation","type":"https://developer.doit.com/errors/validation_failed"}
+type DatahubCredentialError struct {
+	Code DatahubCredentialErrorCode `json:"code"`
+
+	// Detail Human-readable explanation specific to this occurrence. English,
+	// present tense, complete sentence.
+	//
+	//
+	// Examples: sortBy must be one of [create_time, update_time, name, status]; got 'foo'
+	Detail string `json:"detail"`
+
+	// Details DoiT extension. Optional structured breakdown when the top-level `detail`
+	// needs field-level context. Strongly recommended on 400/422 responses;
+	// clients SHOULD treat as advisory. Every diagnostic object carries a
+	// stable snake_case `issue` identifier; objects describing a specific
+	// request field also carry a `field` JSON pointer or dotted path.
+	// Additional properties beyond `issue` and `field` are open so each error
+	// code can attach its own structured context (the unsupported key, the
+	// conflicting blockers, the rejected value).
+	Details *[]ProblemDetailsDetailsItem `json:"details,omitempty"`
+
+	// DocsUrl DoiT extension. Human-facing documentation page explaining causes and
+	// remedies; MAY be more specific than `type` for context-specific
+	// guidance.
+	//
+	//
+	// Examples: https://developer.doit.com/docs/errors/validation_failed
+	DocsUrl nullable.Nullable[string] `json:"docsUrl,omitempty"`
+
+	// Instance Per RFC 9457 §3.1 with a DoiT-specific shape: a URI of the form
+	// `https://api.doit.com/requests/{requestId}`. The trailing path
+	// segment is the DoiT request ID (`req_<ULID>`) and MUST equal the
+	// Request-Id response header — the request ID is derived from
+	// `instance`, never duplicated in a separate payload field. Not
+	// guaranteed to be dereferenceable by external clients.
+	//
+	//
+	// Examples: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+	Instance  string                          `json:"instance"`
+	Retryable DatahubCredentialErrorRetryable `json:"retryable"`
+
+	// Status The HTTP status code originally generated by the origin server for
+	// this occurrence of the problem. Matches the response's HTTP status.
+	//
+	//
+	// Examples: 400
+	Status int `json:"status"`
+
+	// Title Short, human-readable summary of the problem class. Stable enough for
+	// docs, but consumers must not branch on it — branch on `code` instead.
+	//
+	//
+	// Examples: The request body or parameters failed validation
+	Title string `json:"title"`
+
+	// Type Per RFC 9457 §3.1. Dereferenceable URI identifying the problem class.
+	// DoiT convention is `https://developer.doit.com/errors/<code>` — for
+	// service-specific codes the dotted code is a single path segment,
+	// e.g. `https://developer.doit.com/errors/cloudflow.execution_deadlock`.
+	//
+	//
+	// Examples: https://developer.doit.com/errors/validation_failed
+	Type                 string         `json:"type"`
+	AdditionalProperties map[string]any `json:"-"`
+}
+
+// DatahubCredentialErrorCode defines model for DatahubCredentialError.Code.
+type DatahubCredentialErrorCode string
+
+// DatahubCredentialErrorRetryable defines model for DatahubCredentialError.Retryable.
+type DatahubCredentialErrorRetryable bool
+
+// DatahubDuplicateIntegrationError A warehouse integration already exists for the same dataset and warehouse source.
+//
+// Examples: {"code":"validation_failed","detail":"sortBy: field not sortable on this endpoint","details":[{"allowed":["create_time","update_time","name","status"],"field":"sortBy","issue":"value_not_in_enum"}],"docsUrl":"https://developer.doit.com/docs/errors/validation_failed","instance":"https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS","retryable":false,"status":400,"title":"The request body or parameters failed validation","type":"https://developer.doit.com/errors/validation_failed"}
+type DatahubDuplicateIntegrationError struct {
+	Code DatahubDuplicateIntegrationErrorCode `json:"code"`
+
+	// Detail Human-readable explanation specific to this occurrence. English,
+	// present tense, complete sentence.
+	//
+	//
+	// Examples: sortBy must be one of [create_time, update_time, name, status]; got 'foo'
+	Detail string `json:"detail"`
+
+	// Details DoiT extension. Optional structured breakdown when the top-level `detail`
+	// needs field-level context. Strongly recommended on 400/422 responses;
+	// clients SHOULD treat as advisory. Every diagnostic object carries a
+	// stable snake_case `issue` identifier; objects describing a specific
+	// request field also carry a `field` JSON pointer or dotted path.
+	// Additional properties beyond `issue` and `field` are open so each error
+	// code can attach its own structured context (the unsupported key, the
+	// conflicting blockers, the rejected value).
+	Details *[]ProblemDetailsDetailsItem `json:"details,omitempty"`
+
+	// DocsUrl DoiT extension. Human-facing documentation page explaining causes and
+	// remedies; MAY be more specific than `type` for context-specific
+	// guidance.
+	//
+	//
+	// Examples: https://developer.doit.com/docs/errors/validation_failed
+	DocsUrl nullable.Nullable[string] `json:"docsUrl,omitempty"`
+
+	// Instance Per RFC 9457 §3.1 with a DoiT-specific shape: a URI of the form
+	// `https://api.doit.com/requests/{requestId}`. The trailing path
+	// segment is the DoiT request ID (`req_<ULID>`) and MUST equal the
+	// Request-Id response header — the request ID is derived from
+	// `instance`, never duplicated in a separate payload field. Not
+	// guaranteed to be dereferenceable by external clients.
+	//
+	//
+	// Examples: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+	Instance  string                                    `json:"instance"`
+	Retryable DatahubDuplicateIntegrationErrorRetryable `json:"retryable"`
+
+	// Status The HTTP status code originally generated by the origin server for
+	// this occurrence of the problem. Matches the response's HTTP status.
+	//
+	//
+	// Examples: 400
+	Status int `json:"status"`
+
+	// Title Short, human-readable summary of the problem class. Stable enough for
+	// docs, but consumers must not branch on it — branch on `code` instead.
+	//
+	//
+	// Examples: The request body or parameters failed validation
+	Title string `json:"title"`
+
+	// Type Per RFC 9457 §3.1. Dereferenceable URI identifying the problem class.
+	// DoiT convention is `https://developer.doit.com/errors/<code>` — for
+	// service-specific codes the dotted code is a single path segment,
+	// e.g. `https://developer.doit.com/errors/cloudflow.execution_deadlock`.
+	//
+	//
+	// Examples: https://developer.doit.com/errors/validation_failed
+	Type                 string         `json:"type"`
+	AdditionalProperties map[string]any `json:"-"`
+}
+
+// DatahubDuplicateIntegrationErrorCode defines model for DatahubDuplicateIntegrationError.Code.
+type DatahubDuplicateIntegrationErrorCode string
+
+// DatahubDuplicateIntegrationErrorRetryable defines model for DatahubDuplicateIntegrationError.Retryable.
+type DatahubDuplicateIntegrationErrorRetryable bool
+
+// DatahubFeatureNotEntitledError Customer subscription does not include the DataHub entitlement.
+//
+// Examples: {"code":"validation_failed","detail":"sortBy: field not sortable on this endpoint","details":[{"allowed":["create_time","update_time","name","status"],"field":"sortBy","issue":"value_not_in_enum"}],"docsUrl":"https://developer.doit.com/docs/errors/validation_failed","instance":"https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS","retryable":false,"status":400,"title":"The request body or parameters failed validation","type":"https://developer.doit.com/errors/validation_failed"}
+type DatahubFeatureNotEntitledError struct {
+	Code DatahubFeatureNotEntitledErrorCode `json:"code"`
+
+	// Detail Human-readable explanation specific to this occurrence. English,
+	// present tense, complete sentence.
+	//
+	//
+	// Examples: sortBy must be one of [create_time, update_time, name, status]; got 'foo'
+	Detail string `json:"detail"`
+
+	// Details DoiT extension. Optional structured breakdown when the top-level `detail`
+	// needs field-level context. Strongly recommended on 400/422 responses;
+	// clients SHOULD treat as advisory. Every diagnostic object carries a
+	// stable snake_case `issue` identifier; objects describing a specific
+	// request field also carry a `field` JSON pointer or dotted path.
+	// Additional properties beyond `issue` and `field` are open so each error
+	// code can attach its own structured context (the unsupported key, the
+	// conflicting blockers, the rejected value).
+	Details *[]ProblemDetailsDetailsItem `json:"details,omitempty"`
+
+	// DocsUrl DoiT extension. Human-facing documentation page explaining causes and
+	// remedies; MAY be more specific than `type` for context-specific
+	// guidance.
+	//
+	//
+	// Examples: https://developer.doit.com/docs/errors/validation_failed
+	DocsUrl nullable.Nullable[string] `json:"docsUrl,omitempty"`
+
+	// Instance Per RFC 9457 §3.1 with a DoiT-specific shape: a URI of the form
+	// `https://api.doit.com/requests/{requestId}`. The trailing path
+	// segment is the DoiT request ID (`req_<ULID>`) and MUST equal the
+	// Request-Id response header — the request ID is derived from
+	// `instance`, never duplicated in a separate payload field. Not
+	// guaranteed to be dereferenceable by external clients.
+	//
+	//
+	// Examples: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+	Instance  string                                  `json:"instance"`
+	Retryable DatahubFeatureNotEntitledErrorRetryable `json:"retryable"`
+
+	// Status The HTTP status code originally generated by the origin server for
+	// this occurrence of the problem. Matches the response's HTTP status.
+	//
+	//
+	// Examples: 400
+	Status int `json:"status"`
+
+	// Title Short, human-readable summary of the problem class. Stable enough for
+	// docs, but consumers must not branch on it — branch on `code` instead.
+	//
+	//
+	// Examples: The request body or parameters failed validation
+	Title string `json:"title"`
+
+	// Type Per RFC 9457 §3.1. Dereferenceable URI identifying the problem class.
+	// DoiT convention is `https://developer.doit.com/errors/<code>` — for
+	// service-specific codes the dotted code is a single path segment,
+	// e.g. `https://developer.doit.com/errors/cloudflow.execution_deadlock`.
+	//
+	//
+	// Examples: https://developer.doit.com/errors/validation_failed
+	Type                 string         `json:"type"`
+	AdditionalProperties map[string]any `json:"-"`
+}
+
+// DatahubFeatureNotEntitledErrorCode defines model for DatahubFeatureNotEntitledError.Code.
+type DatahubFeatureNotEntitledErrorCode string
+
+// DatahubFeatureNotEntitledErrorRetryable defines model for DatahubFeatureNotEntitledError.Retryable.
+type DatahubFeatureNotEntitledErrorRetryable bool
+
+// DatahubForbiddenError Caller lacks the required DataHub Admin permission.
+//
+// Examples: {"code":"validation_failed","detail":"sortBy: field not sortable on this endpoint","details":[{"allowed":["create_time","update_time","name","status"],"field":"sortBy","issue":"value_not_in_enum"}],"docsUrl":"https://developer.doit.com/docs/errors/validation_failed","instance":"https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS","retryable":false,"status":400,"title":"The request body or parameters failed validation","type":"https://developer.doit.com/errors/validation_failed"}
+type DatahubForbiddenError struct {
+	Code DatahubForbiddenErrorCode `json:"code"`
+
+	// Detail Human-readable explanation specific to this occurrence. English,
+	// present tense, complete sentence.
+	//
+	//
+	// Examples: sortBy must be one of [create_time, update_time, name, status]; got 'foo'
+	Detail string `json:"detail"`
+
+	// Details DoiT extension. Optional structured breakdown when the top-level `detail`
+	// needs field-level context. Strongly recommended on 400/422 responses;
+	// clients SHOULD treat as advisory. Every diagnostic object carries a
+	// stable snake_case `issue` identifier; objects describing a specific
+	// request field also carry a `field` JSON pointer or dotted path.
+	// Additional properties beyond `issue` and `field` are open so each error
+	// code can attach its own structured context (the unsupported key, the
+	// conflicting blockers, the rejected value).
+	Details *[]ProblemDetailsDetailsItem `json:"details,omitempty"`
+
+	// DocsUrl DoiT extension. Human-facing documentation page explaining causes and
+	// remedies; MAY be more specific than `type` for context-specific
+	// guidance.
+	//
+	//
+	// Examples: https://developer.doit.com/docs/errors/validation_failed
+	DocsUrl nullable.Nullable[string] `json:"docsUrl,omitempty"`
+
+	// Instance Per RFC 9457 §3.1 with a DoiT-specific shape: a URI of the form
+	// `https://api.doit.com/requests/{requestId}`. The trailing path
+	// segment is the DoiT request ID (`req_<ULID>`) and MUST equal the
+	// Request-Id response header — the request ID is derived from
+	// `instance`, never duplicated in a separate payload field. Not
+	// guaranteed to be dereferenceable by external clients.
+	//
+	//
+	// Examples: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+	Instance  string                         `json:"instance"`
+	Retryable DatahubForbiddenErrorRetryable `json:"retryable"`
+
+	// Status The HTTP status code originally generated by the origin server for
+	// this occurrence of the problem. Matches the response's HTTP status.
+	//
+	//
+	// Examples: 400
+	Status int `json:"status"`
+
+	// Title Short, human-readable summary of the problem class. Stable enough for
+	// docs, but consumers must not branch on it — branch on `code` instead.
+	//
+	//
+	// Examples: The request body or parameters failed validation
+	Title string `json:"title"`
+
+	// Type Per RFC 9457 §3.1. Dereferenceable URI identifying the problem class.
+	// DoiT convention is `https://developer.doit.com/errors/<code>` — for
+	// service-specific codes the dotted code is a single path segment,
+	// e.g. `https://developer.doit.com/errors/cloudflow.execution_deadlock`.
+	//
+	//
+	// Examples: https://developer.doit.com/errors/validation_failed
+	Type                 string         `json:"type"`
+	AdditionalProperties map[string]any `json:"-"`
+}
+
+// DatahubForbiddenErrorCode defines model for DatahubForbiddenError.Code.
+type DatahubForbiddenErrorCode string
+
+// DatahubForbiddenErrorRetryable defines model for DatahubForbiddenError.Retryable.
+type DatahubForbiddenErrorRetryable bool
+
+// DatahubIdempotencyInProgressError Another request with the same Idempotency-Key is still in flight.
+//
+// Examples: {"code":"validation_failed","detail":"sortBy: field not sortable on this endpoint","details":[{"allowed":["create_time","update_time","name","status"],"field":"sortBy","issue":"value_not_in_enum"}],"docsUrl":"https://developer.doit.com/docs/errors/validation_failed","instance":"https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS","retryable":false,"status":400,"title":"The request body or parameters failed validation","type":"https://developer.doit.com/errors/validation_failed"}
+type DatahubIdempotencyInProgressError struct {
+	Code DatahubIdempotencyInProgressErrorCode `json:"code"`
+
+	// Detail Human-readable explanation specific to this occurrence. English,
+	// present tense, complete sentence.
+	//
+	//
+	// Examples: sortBy must be one of [create_time, update_time, name, status]; got 'foo'
+	Detail string `json:"detail"`
+
+	// Details DoiT extension. Optional structured breakdown when the top-level `detail`
+	// needs field-level context. Strongly recommended on 400/422 responses;
+	// clients SHOULD treat as advisory. Every diagnostic object carries a
+	// stable snake_case `issue` identifier; objects describing a specific
+	// request field also carry a `field` JSON pointer or dotted path.
+	// Additional properties beyond `issue` and `field` are open so each error
+	// code can attach its own structured context (the unsupported key, the
+	// conflicting blockers, the rejected value).
+	Details *[]ProblemDetailsDetailsItem `json:"details,omitempty"`
+
+	// DocsUrl DoiT extension. Human-facing documentation page explaining causes and
+	// remedies; MAY be more specific than `type` for context-specific
+	// guidance.
+	//
+	//
+	// Examples: https://developer.doit.com/docs/errors/validation_failed
+	DocsUrl nullable.Nullable[string] `json:"docsUrl,omitempty"`
+
+	// Instance Per RFC 9457 §3.1 with a DoiT-specific shape: a URI of the form
+	// `https://api.doit.com/requests/{requestId}`. The trailing path
+	// segment is the DoiT request ID (`req_<ULID>`) and MUST equal the
+	// Request-Id response header — the request ID is derived from
+	// `instance`, never duplicated in a separate payload field. Not
+	// guaranteed to be dereferenceable by external clients.
+	//
+	//
+	// Examples: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+	Instance  string                                     `json:"instance"`
+	Retryable DatahubIdempotencyInProgressErrorRetryable `json:"retryable"`
+
+	// Status The HTTP status code originally generated by the origin server for
+	// this occurrence of the problem. Matches the response's HTTP status.
+	//
+	//
+	// Examples: 400
+	Status int `json:"status"`
+
+	// Title Short, human-readable summary of the problem class. Stable enough for
+	// docs, but consumers must not branch on it — branch on `code` instead.
+	//
+	//
+	// Examples: The request body or parameters failed validation
+	Title string `json:"title"`
+
+	// Type Per RFC 9457 §3.1. Dereferenceable URI identifying the problem class.
+	// DoiT convention is `https://developer.doit.com/errors/<code>` — for
+	// service-specific codes the dotted code is a single path segment,
+	// e.g. `https://developer.doit.com/errors/cloudflow.execution_deadlock`.
+	//
+	//
+	// Examples: https://developer.doit.com/errors/validation_failed
+	Type                 string         `json:"type"`
+	AdditionalProperties map[string]any `json:"-"`
+}
+
+// DatahubIdempotencyInProgressErrorCode defines model for DatahubIdempotencyInProgressError.Code.
+type DatahubIdempotencyInProgressErrorCode string
+
+// DatahubIdempotencyInProgressErrorRetryable defines model for DatahubIdempotencyInProgressError.Retryable.
+type DatahubIdempotencyInProgressErrorRetryable bool
+
+// DatahubIdempotencyKeyRequiredError Required Idempotency-Key header is missing.
+//
+// Examples: {"code":"validation_failed","detail":"sortBy: field not sortable on this endpoint","details":[{"allowed":["create_time","update_time","name","status"],"field":"sortBy","issue":"value_not_in_enum"}],"docsUrl":"https://developer.doit.com/docs/errors/validation_failed","instance":"https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS","retryable":false,"status":400,"title":"The request body or parameters failed validation","type":"https://developer.doit.com/errors/validation_failed"}
+type DatahubIdempotencyKeyRequiredError struct {
+	Code DatahubIdempotencyKeyRequiredErrorCode `json:"code"`
+
+	// Detail Human-readable explanation specific to this occurrence. English,
+	// present tense, complete sentence.
+	//
+	//
+	// Examples: sortBy must be one of [create_time, update_time, name, status]; got 'foo'
+	Detail string `json:"detail"`
+
+	// Details DoiT extension. Optional structured breakdown when the top-level `detail`
+	// needs field-level context. Strongly recommended on 400/422 responses;
+	// clients SHOULD treat as advisory. Every diagnostic object carries a
+	// stable snake_case `issue` identifier; objects describing a specific
+	// request field also carry a `field` JSON pointer or dotted path.
+	// Additional properties beyond `issue` and `field` are open so each error
+	// code can attach its own structured context (the unsupported key, the
+	// conflicting blockers, the rejected value).
+	Details *[]ProblemDetailsDetailsItem `json:"details,omitempty"`
+
+	// DocsUrl DoiT extension. Human-facing documentation page explaining causes and
+	// remedies; MAY be more specific than `type` for context-specific
+	// guidance.
+	//
+	//
+	// Examples: https://developer.doit.com/docs/errors/validation_failed
+	DocsUrl nullable.Nullable[string] `json:"docsUrl,omitempty"`
+
+	// Instance Per RFC 9457 §3.1 with a DoiT-specific shape: a URI of the form
+	// `https://api.doit.com/requests/{requestId}`. The trailing path
+	// segment is the DoiT request ID (`req_<ULID>`) and MUST equal the
+	// Request-Id response header — the request ID is derived from
+	// `instance`, never duplicated in a separate payload field. Not
+	// guaranteed to be dereferenceable by external clients.
+	//
+	//
+	// Examples: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+	Instance  string                                      `json:"instance"`
+	Retryable DatahubIdempotencyKeyRequiredErrorRetryable `json:"retryable"`
+
+	// Status The HTTP status code originally generated by the origin server for
+	// this occurrence of the problem. Matches the response's HTTP status.
+	//
+	//
+	// Examples: 400
+	Status int `json:"status"`
+
+	// Title Short, human-readable summary of the problem class. Stable enough for
+	// docs, but consumers must not branch on it — branch on `code` instead.
+	//
+	//
+	// Examples: The request body or parameters failed validation
+	Title string `json:"title"`
+
+	// Type Per RFC 9457 §3.1. Dereferenceable URI identifying the problem class.
+	// DoiT convention is `https://developer.doit.com/errors/<code>` — for
+	// service-specific codes the dotted code is a single path segment,
+	// e.g. `https://developer.doit.com/errors/cloudflow.execution_deadlock`.
+	//
+	//
+	// Examples: https://developer.doit.com/errors/validation_failed
+	Type                 string         `json:"type"`
+	AdditionalProperties map[string]any `json:"-"`
+}
+
+// DatahubIdempotencyKeyRequiredErrorCode defines model for DatahubIdempotencyKeyRequiredError.Code.
+type DatahubIdempotencyKeyRequiredErrorCode string
+
+// DatahubIdempotencyKeyRequiredErrorRetryable defines model for DatahubIdempotencyKeyRequiredError.Retryable.
+type DatahubIdempotencyKeyRequiredErrorRetryable bool
+
+// DatahubReservedDatasetError Dataset name matches a built-in cloud provider name.
+//
+// Examples: {"code":"validation_failed","detail":"sortBy: field not sortable on this endpoint","details":[{"allowed":["create_time","update_time","name","status"],"field":"sortBy","issue":"value_not_in_enum"}],"docsUrl":"https://developer.doit.com/docs/errors/validation_failed","instance":"https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS","retryable":false,"status":400,"title":"The request body or parameters failed validation","type":"https://developer.doit.com/errors/validation_failed"}
+type DatahubReservedDatasetError struct {
+	Code DatahubReservedDatasetErrorCode `json:"code"`
+
+	// Detail Human-readable explanation specific to this occurrence. English,
+	// present tense, complete sentence.
+	//
+	//
+	// Examples: sortBy must be one of [create_time, update_time, name, status]; got 'foo'
+	Detail string `json:"detail"`
+
+	// Details DoiT extension. Optional structured breakdown when the top-level `detail`
+	// needs field-level context. Strongly recommended on 400/422 responses;
+	// clients SHOULD treat as advisory. Every diagnostic object carries a
+	// stable snake_case `issue` identifier; objects describing a specific
+	// request field also carry a `field` JSON pointer or dotted path.
+	// Additional properties beyond `issue` and `field` are open so each error
+	// code can attach its own structured context (the unsupported key, the
+	// conflicting blockers, the rejected value).
+	Details *[]ProblemDetailsDetailsItem `json:"details,omitempty"`
+
+	// DocsUrl DoiT extension. Human-facing documentation page explaining causes and
+	// remedies; MAY be more specific than `type` for context-specific
+	// guidance.
+	//
+	//
+	// Examples: https://developer.doit.com/docs/errors/validation_failed
+	DocsUrl nullable.Nullable[string] `json:"docsUrl,omitempty"`
+
+	// Instance Per RFC 9457 §3.1 with a DoiT-specific shape: a URI of the form
+	// `https://api.doit.com/requests/{requestId}`. The trailing path
+	// segment is the DoiT request ID (`req_<ULID>`) and MUST equal the
+	// Request-Id response header — the request ID is derived from
+	// `instance`, never duplicated in a separate payload field. Not
+	// guaranteed to be dereferenceable by external clients.
+	//
+	//
+	// Examples: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+	Instance  string                               `json:"instance"`
+	Retryable DatahubReservedDatasetErrorRetryable `json:"retryable"`
+
+	// Status The HTTP status code originally generated by the origin server for
+	// this occurrence of the problem. Matches the response's HTTP status.
+	//
+	//
+	// Examples: 400
+	Status int `json:"status"`
+
+	// Title Short, human-readable summary of the problem class. Stable enough for
+	// docs, but consumers must not branch on it — branch on `code` instead.
+	//
+	//
+	// Examples: The request body or parameters failed validation
+	Title string `json:"title"`
+
+	// Type Per RFC 9457 §3.1. Dereferenceable URI identifying the problem class.
+	// DoiT convention is `https://developer.doit.com/errors/<code>` — for
+	// service-specific codes the dotted code is a single path segment,
+	// e.g. `https://developer.doit.com/errors/cloudflow.execution_deadlock`.
+	//
+	//
+	// Examples: https://developer.doit.com/errors/validation_failed
+	Type                 string         `json:"type"`
+	AdditionalProperties map[string]any `json:"-"`
+}
+
+// DatahubReservedDatasetErrorCode defines model for DatahubReservedDatasetError.Code.
+type DatahubReservedDatasetErrorCode string
+
+// DatahubReservedDatasetErrorRetryable defines model for DatahubReservedDatasetError.Retryable.
+type DatahubReservedDatasetErrorRetryable bool
+
+// DatahubTenantIdRequiredError Required X-Tenant-Id header is missing for a multi-tenant caller.
+//
+// Examples: {"code":"validation_failed","detail":"sortBy: field not sortable on this endpoint","details":[{"allowed":["create_time","update_time","name","status"],"field":"sortBy","issue":"value_not_in_enum"}],"docsUrl":"https://developer.doit.com/docs/errors/validation_failed","instance":"https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS","retryable":false,"status":400,"title":"The request body or parameters failed validation","type":"https://developer.doit.com/errors/validation_failed"}
+type DatahubTenantIdRequiredError struct {
+	Code DatahubTenantIdRequiredErrorCode `json:"code"`
+
+	// Detail Human-readable explanation specific to this occurrence. English,
+	// present tense, complete sentence.
+	//
+	//
+	// Examples: sortBy must be one of [create_time, update_time, name, status]; got 'foo'
+	Detail string `json:"detail"`
+
+	// Details DoiT extension. Optional structured breakdown when the top-level `detail`
+	// needs field-level context. Strongly recommended on 400/422 responses;
+	// clients SHOULD treat as advisory. Every diagnostic object carries a
+	// stable snake_case `issue` identifier; objects describing a specific
+	// request field also carry a `field` JSON pointer or dotted path.
+	// Additional properties beyond `issue` and `field` are open so each error
+	// code can attach its own structured context (the unsupported key, the
+	// conflicting blockers, the rejected value).
+	Details *[]ProblemDetailsDetailsItem `json:"details,omitempty"`
+
+	// DocsUrl DoiT extension. Human-facing documentation page explaining causes and
+	// remedies; MAY be more specific than `type` for context-specific
+	// guidance.
+	//
+	//
+	// Examples: https://developer.doit.com/docs/errors/validation_failed
+	DocsUrl nullable.Nullable[string] `json:"docsUrl,omitempty"`
+
+	// Instance Per RFC 9457 §3.1 with a DoiT-specific shape: a URI of the form
+	// `https://api.doit.com/requests/{requestId}`. The trailing path
+	// segment is the DoiT request ID (`req_<ULID>`) and MUST equal the
+	// Request-Id response header — the request ID is derived from
+	// `instance`, never duplicated in a separate payload field. Not
+	// guaranteed to be dereferenceable by external clients.
+	//
+	//
+	// Examples: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+	Instance  string                                `json:"instance"`
+	Retryable DatahubTenantIdRequiredErrorRetryable `json:"retryable"`
+
+	// Status The HTTP status code originally generated by the origin server for
+	// this occurrence of the problem. Matches the response's HTTP status.
+	//
+	//
+	// Examples: 400
+	Status int `json:"status"`
+
+	// Title Short, human-readable summary of the problem class. Stable enough for
+	// docs, but consumers must not branch on it — branch on `code` instead.
+	//
+	//
+	// Examples: The request body or parameters failed validation
+	Title string `json:"title"`
+
+	// Type Per RFC 9457 §3.1. Dereferenceable URI identifying the problem class.
+	// DoiT convention is `https://developer.doit.com/errors/<code>` — for
+	// service-specific codes the dotted code is a single path segment,
+	// e.g. `https://developer.doit.com/errors/cloudflow.execution_deadlock`.
+	//
+	//
+	// Examples: https://developer.doit.com/errors/validation_failed
+	Type                 string         `json:"type"`
+	AdditionalProperties map[string]any `json:"-"`
+}
+
+// DatahubTenantIdRequiredErrorCode defines model for DatahubTenantIdRequiredError.Code.
+type DatahubTenantIdRequiredErrorCode string
+
+// DatahubTenantIdRequiredErrorRetryable defines model for DatahubTenantIdRequiredError.Retryable.
+type DatahubTenantIdRequiredErrorRetryable bool
+
+// DatahubValidationFailedError Request body or parameters failed validation.
+//
+// Examples: {"code":"validation_failed","detail":"sortBy: field not sortable on this endpoint","details":[{"allowed":["create_time","update_time","name","status"],"field":"sortBy","issue":"value_not_in_enum"}],"docsUrl":"https://developer.doit.com/docs/errors/validation_failed","instance":"https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS","retryable":false,"status":400,"title":"The request body or parameters failed validation","type":"https://developer.doit.com/errors/validation_failed"}
+type DatahubValidationFailedError struct {
+	Code DatahubValidationFailedErrorCode `json:"code"`
+
+	// Detail Human-readable explanation specific to this occurrence. English,
+	// present tense, complete sentence.
+	//
+	//
+	// Examples: sortBy must be one of [create_time, update_time, name, status]; got 'foo'
+	Detail string `json:"detail"`
+
+	// Details DoiT extension. Optional structured breakdown when the top-level `detail`
+	// needs field-level context. Strongly recommended on 400/422 responses;
+	// clients SHOULD treat as advisory. Every diagnostic object carries a
+	// stable snake_case `issue` identifier; objects describing a specific
+	// request field also carry a `field` JSON pointer or dotted path.
+	// Additional properties beyond `issue` and `field` are open so each error
+	// code can attach its own structured context (the unsupported key, the
+	// conflicting blockers, the rejected value).
+	Details *[]ProblemDetailsDetailsItem `json:"details,omitempty"`
+
+	// DocsUrl DoiT extension. Human-facing documentation page explaining causes and
+	// remedies; MAY be more specific than `type` for context-specific
+	// guidance.
+	//
+	//
+	// Examples: https://developer.doit.com/docs/errors/validation_failed
+	DocsUrl nullable.Nullable[string] `json:"docsUrl,omitempty"`
+
+	// Instance Per RFC 9457 §3.1 with a DoiT-specific shape: a URI of the form
+	// `https://api.doit.com/requests/{requestId}`. The trailing path
+	// segment is the DoiT request ID (`req_<ULID>`) and MUST equal the
+	// Request-Id response header — the request ID is derived from
+	// `instance`, never duplicated in a separate payload field. Not
+	// guaranteed to be dereferenceable by external clients.
+	//
+	//
+	// Examples: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+	Instance  string                                `json:"instance"`
+	Retryable DatahubValidationFailedErrorRetryable `json:"retryable"`
+
+	// Status The HTTP status code originally generated by the origin server for
+	// this occurrence of the problem. Matches the response's HTTP status.
+	//
+	//
+	// Examples: 400
+	Status int `json:"status"`
+
+	// Title Short, human-readable summary of the problem class. Stable enough for
+	// docs, but consumers must not branch on it — branch on `code` instead.
+	//
+	//
+	// Examples: The request body or parameters failed validation
+	Title string `json:"title"`
+
+	// Type Per RFC 9457 §3.1. Dereferenceable URI identifying the problem class.
+	// DoiT convention is `https://developer.doit.com/errors/<code>` — for
+	// service-specific codes the dotted code is a single path segment,
+	// e.g. `https://developer.doit.com/errors/cloudflow.execution_deadlock`.
+	//
+	//
+	// Examples: https://developer.doit.com/errors/validation_failed
+	Type                 string         `json:"type"`
+	AdditionalProperties map[string]any `json:"-"`
+}
+
+// DatahubValidationFailedErrorCode defines model for DatahubValidationFailedError.Code.
+type DatahubValidationFailedErrorCode string
+
+// DatahubValidationFailedErrorRetryable defines model for DatahubValidationFailedError.Retryable.
+type DatahubValidationFailedErrorRetryable bool
+
+// DatasetName Target DataHub dataset name. Letters, digits, underscores, hyphens, and single spaces between tokens. Reserved cloud provider and system dataset names are rejected with `400 datahub.reserved_dataset`.
+//
+// Examples: business-metrics
+type DatasetName = string
 
 // FeatureVerificationDetail Cached binding/feature result. Revision, catalog or registration-incarnation mismatches return not_checked without stale diagnostics; list and get do not run probes.
 type FeatureVerificationDetail struct {
@@ -4724,6 +5931,80 @@ type RequirementsPreconditions struct {
 // RequirementsPreconditionsStatus Examples: satisfied
 type RequirementsPreconditionsStatus string
 
+// SnowflakeConfig Snowflake account, view location, and compute warehouse settings (normalized with server defaults populated on read).
+type SnowflakeConfig struct {
+	// AccountId Snowflake account identifier (`^[A-Za-z0-9_]{1,255}$`). Immutable after creation.
+	//
+	// Examples: PROD1
+	AccountId string `json:"accountId"`
+
+	// Database Snowflake database containing the metrics view. Defaults to `DOIT_DATAHUB`. Immutable after creation.
+	//
+	// Examples: DOIT_DATAHUB
+	Database string `json:"database"`
+
+	// OrgId Snowflake organization identifier (`^[A-Za-z0-9_]{1,255}$`). Immutable after creation.
+	//
+	// Examples: ACMEORG
+	OrgId string `json:"orgId"`
+
+	// Schema Snowflake schema containing the metrics view. Defaults to `PUBLIC`. Immutable after creation.
+	//
+	// Examples: PUBLIC
+	Schema string `json:"schema"`
+
+	// View Snowflake view or table name adhering to the DataHub view contract. Defaults to `DATAHUB_METRICS`. Immutable after creation.
+	//
+	// Examples: DATAHUB_METRICS
+	View string `json:"view"`
+
+	// Warehouse Snowflake virtual warehouse used to run ingestion queries. Defaults to `DOIT_WAREHOUSE`.
+	//
+	// Examples: DOIT_WAREHOUSE
+	Warehouse string `json:"warehouse"`
+}
+
+// SnowflakeConfigCreate Snowflake account, view location, and optional compute warehouse overrides for create.
+type SnowflakeConfigCreate struct {
+	// AccountId Snowflake account identifier matching an onboarded DoiT Snowflake connection. Trimmed on write.
+	//
+	// Examples: PROD1
+	AccountId string `json:"accountId"`
+
+	// Database Snowflake database name. Defaults to `DOIT_DATAHUB` when omitted.
+	//
+	// Examples: DOIT_DATAHUB
+	Database *string `json:"database,omitempty"`
+
+	// OrgId Snowflake organization identifier matching an onboarded DoiT Snowflake connection. Trimmed on write.
+	//
+	// Examples: ACMEORG
+	OrgId string `json:"orgId"`
+
+	// Schema Snowflake schema name. Defaults to `PUBLIC` when omitted.
+	//
+	// Examples: PUBLIC
+	Schema *string `json:"schema,omitempty"`
+
+	// View Snowflake view name. Defaults to `DATAHUB_METRICS` when omitted.
+	//
+	// Examples: DATAHUB_METRICS
+	View *string `json:"view,omitempty"`
+
+	// Warehouse Snowflake virtual warehouse name. Defaults to `DOIT_WAREHOUSE` when omitted.
+	//
+	// Examples: DOIT_WAREHOUSE
+	Warehouse *string `json:"warehouse,omitempty"`
+}
+
+// SnowflakeConfigUpdate Mutable Snowflake execution overrides for RFC 7396 merge patch. Pass `null` to reset `warehouse` to the default (`DOIT_WAREHOUSE`); omit to leave unchanged. `orgId`, `accountId`, `database`, `schema`, and `view` are immutable and rejected if sent.
+type SnowflakeConfigUpdate struct {
+	// Warehouse Snowflake virtual warehouse name, or `null` to reset to `DOIT_WAREHOUSE`.
+	//
+	// Examples: ANALYTICS_WH
+	Warehouse nullable.Nullable[string] `json:"warehouse,omitempty"`
+}
+
 // StepError Sanitized error reported by a follow-up or verification step.
 type StepError struct {
 	// Code Examples: required_permission_missing
@@ -4756,6 +6037,218 @@ type VerificationSummary struct {
 
 // VerificationSummaryStatus Examples: passed
 type VerificationSummaryStatus string
+
+// WarehouseIntegration Canonical representation of a DataHub warehouse-sourced integration. All configurable fields round-trip with server defaults populated and explicit `null` for unset optional fields.
+type WarehouseIntegration struct {
+	// Bigquery BigQuery view and execution configuration when `warehouseType` is `bigquery`; `null` otherwise.
+	Bigquery nullable.Nullable[BigQueryConfig] `json:"bigquery"`
+
+	// CreateTime When the integration was created (RFC 3339 UTC).
+	//
+	// Examples: 2026-12-01T08:00:00Z
+	CreateTime *time.Time `json:"createTime,omitempty"`
+
+	// CreatedBy Identifier or email of the caller who created the integration, or `null` when unknown.
+	//
+	// Examples: jane.doe@example.com
+	CreatedBy nullable.Nullable[string] `json:"createdBy,omitempty"`
+
+	// Dataset Target DataHub dataset name. Letters, digits, underscores, hyphens, and single spaces between tokens. Reserved cloud provider and system dataset names are rejected with `400 datahub.reserved_dataset`.
+	//
+	// Examples: business-metrics
+	Dataset DatasetName `json:"dataset"`
+
+	// Etag Strong entity tag representing the current resource version (matches the `ETag` response header).
+	//
+	// Examples: "7b1c8ff2a3e5"
+	Etag *string `json:"etag,omitempty"`
+
+	// Id Opaque stable integration ID.
+	//
+	// Examples: Lq3nO9rM5wS2tU0xY4zA
+	Id *string `json:"id,omitempty"`
+
+	// LastBatchId DataHub batch ID stamped on events from the most recent run, or `null`.
+	//
+	// Examples: wsi-Lq3nO9rM5wS2tU0xY4zA-1764576005
+	LastBatchId nullable.Nullable[string] `json:"lastBatchId,omitempty"`
+
+	// LastDispatchTime When a scheduled or initial run was last dispatched (RFC 3339 UTC), or `null` if never dispatched.
+	//
+	// Examples: 2026-12-01T08:00:02Z
+	LastDispatchTime nullable.Nullable[time.Time] `json:"lastDispatchTime,omitempty"`
+
+	// LastError Error message from the most recent failed run, or `null` when the latest run succeeded or has not run.
+	//
+	// Examples: null
+	LastError nullable.Nullable[string] `json:"lastError,omitempty"`
+
+	// LastErrorCode Machine-readable classification of the most recent failure (for example `credential_error`, `view_not_found`, `query_error`), or `null`.
+	//
+	// Examples: null
+	LastErrorCode nullable.Nullable[string] `json:"lastErrorCode,omitempty"`
+
+	// LastRowsDuplicate Number of duplicate rows dropped in the most recent run.
+	//
+	// Examples: 0
+	LastRowsDuplicate *int `json:"lastRowsDuplicate,omitempty"`
+
+	// LastRowsIngested Number of DataHub events ingested in the most recent run.
+	//
+	// Examples: 1420
+	LastRowsIngested *int `json:"lastRowsIngested,omitempty"`
+
+	// LastRowsSkipped Number of rows skipped in the most recent run (null/NaN/infinite metric values, invalid timestamps, or oversized `EVENT_ID`).
+	//
+	// Examples: 0
+	LastRowsSkipped *int `json:"lastRowsSkipped,omitempty"`
+
+	// LastRunStatus Outcome of the most recent scheduled or manual run, or `null` if never run.
+	LastRunStatus nullable.Nullable[WarehouseRunStatus] `json:"lastRunStatus,omitempty"`
+
+	// LastRunTime When the most recent scheduled or manual run started (RFC 3339 UTC), or `null` if never run.
+	//
+	// Examples: 2026-12-01T08:00:05Z
+	LastRunTime nullable.Nullable[time.Time] `json:"lastRunTime,omitempty"`
+
+	// LastSuccessTime When the most recent scheduled or manual run succeeded (RFC 3339 UTC), anchoring the next run's lookback window.
+	//
+	// Examples: 2026-12-01T08:00:19Z
+	LastSuccessTime nullable.Nullable[time.Time] `json:"lastSuccessTime,omitempty"`
+
+	// LatestDataTime Run timestamp of the newest run that ingested at least one row (RFC 3339 UTC), or `null` if no rows have been ingested.
+	//
+	// Examples: 2026-12-01T08:00:19Z
+	LatestDataTime nullable.Nullable[time.Time] `json:"latestDataTime,omitempty"`
+
+	// LookbackDays Maximum UTC days before today scanned on a scheduled run. Must satisfy `lookbackDays * 24 > runCadenceHours`. Defaults to `3`.
+	//
+	// Examples: 3
+	LookbackDays int `json:"lookbackDays"`
+
+	// RunCadenceHours Minimum hours between scheduled dispatches (scheduler runs on 4-hour ticks). Must satisfy `lookbackDays * 24 > runCadenceHours`. Defaults to `8`.
+	//
+	// Examples: 8
+	RunCadenceHours int `json:"runCadenceHours"`
+
+	// Snowflake Snowflake account and view configuration when `warehouseType` is `snowflake`; `null` otherwise.
+	Snowflake nullable.Nullable[SnowflakeConfig] `json:"snowflake"`
+
+	// Status Lifecycle state (`active`, `paused`, or `disabled`). Mutated via `actions/pause` and `actions/resume`.
+	Status *WarehouseIntegrationStatus `json:"status,omitempty"`
+
+	// UpdateTime When the integration configuration or status was last modified (RFC 3339 UTC).
+	//
+	// Examples: 2026-12-01T08:00:00Z
+	UpdateTime *time.Time `json:"updateTime,omitempty"`
+
+	// WarehouseType Data warehouse engine backing this integration (`bigquery` or `snowflake`).
+	//
+	// Examples: bigquery
+	WarehouseType WarehouseType `json:"warehouseType"`
+}
+
+// WarehouseIntegrationCreate Request body to create a DataHub warehouse integration. Provide `bigquery` when `warehouseType` is `bigquery`, or `snowflake` when `warehouseType` is `snowflake` (never both).
+type WarehouseIntegrationCreate struct {
+	// Bigquery Required when `warehouseType` is `bigquery`; omit or pass `null` for `snowflake`.
+	Bigquery nullable.Nullable[BigQueryConfigCreate] `json:"bigquery,omitempty"`
+
+	// Dataset Target DataHub dataset name. Letters, digits, underscores, hyphens, and single spaces between tokens. Reserved cloud provider and system dataset names are rejected with `400 datahub.reserved_dataset`.
+	//
+	// Examples: business-metrics
+	Dataset DatasetName `json:"dataset"`
+
+	// LookbackDays Maximum UTC days before today scanned on each scheduled run. Must satisfy `lookbackDays * 24 > runCadenceHours`. Defaults to `3`.
+	//
+	// Examples: 3
+	LookbackDays *int `json:"lookbackDays,omitempty"`
+
+	// RunCadenceHours Minimum hours between scheduled dispatches. Must satisfy `lookbackDays * 24 > runCadenceHours`. Defaults to `8`.
+	//
+	// Examples: 8
+	RunCadenceHours *int `json:"runCadenceHours,omitempty"`
+
+	// Snowflake Required when `warehouseType` is `snowflake`; omit or pass `null` for `bigquery`.
+	Snowflake nullable.Nullable[SnowflakeConfigCreate] `json:"snowflake,omitempty"`
+
+	// WarehouseType Data warehouse engine backing this integration (`bigquery` or `snowflake`).
+	//
+	// Examples: bigquery
+	WarehouseType WarehouseType `json:"warehouseType"`
+}
+
+// WarehouseIntegrationCreatePreview Dry-run preview returned by `createDatahubWarehouseIntegration` when `dryRun=true`. Generated persistence fields (`id`, `etag`, `createTime`, `updateTime`) are explicitly `null`.
+type WarehouseIntegrationCreatePreview struct {
+	Bigquery   nullable.Nullable[BigQueryConfig] `json:"bigquery"`
+	CreateTime nullable.Nullable[time.Time]      `json:"createTime,omitempty"`
+	CreatedBy  nullable.Nullable[string]         `json:"createdBy"`
+
+	// Dataset Target DataHub dataset name. Letters, digits, underscores, hyphens, and single spaces between tokens. Reserved cloud provider and system dataset names are rejected with `400 datahub.reserved_dataset`.
+	//
+	// Examples: business-metrics
+	Dataset           DatasetName                        `json:"dataset"`
+	Etag              nullable.Nullable[string]          `json:"etag,omitempty"`
+	Id                nullable.Nullable[string]          `json:"id,omitempty"`
+	LastBatchId       nullable.Nullable[string]          `json:"lastBatchId,omitempty"`
+	LastDispatchTime  nullable.Nullable[any]             `json:"lastDispatchTime"`
+	LastError         nullable.Nullable[any]             `json:"lastError"`
+	LastErrorCode     nullable.Nullable[any]             `json:"lastErrorCode"`
+	LastRowsDuplicate int                                `json:"lastRowsDuplicate"`
+	LastRowsIngested  int                                `json:"lastRowsIngested"`
+	LastRowsSkipped   int                                `json:"lastRowsSkipped"`
+	LastRunStatus     nullable.Nullable[any]             `json:"lastRunStatus"`
+	LastRunTime       nullable.Nullable[any]             `json:"lastRunTime"`
+	LastSuccessTime   nullable.Nullable[any]             `json:"lastSuccessTime"`
+	LatestDataTime    nullable.Nullable[any]             `json:"latestDataTime"`
+	LookbackDays      int                                `json:"lookbackDays"`
+	RunCadenceHours   int                                `json:"runCadenceHours"`
+	Snowflake         nullable.Nullable[SnowflakeConfig] `json:"snowflake"`
+
+	// Status Lifecycle state of the integration: - `active` — eligible for scheduled dispatches, manual runs, and backfills. - `paused` — temporarily paused via `actions/pause`; resume via `actions/resume`. - `disabled` — disabled by an operator; cannot be paused, resumed, or run.
+	//
+	// Examples: active
+	Status     WarehouseIntegrationStatus   `json:"status"`
+	UpdateTime nullable.Nullable[time.Time] `json:"updateTime,omitempty"`
+
+	// WarehouseType Data warehouse engine backing this integration (`bigquery` or `snowflake`).
+	//
+	// Examples: bigquery
+	WarehouseType WarehouseType `json:"warehouseType"`
+}
+
+// WarehouseIntegrationStatus Lifecycle state of the integration: - `active` — eligible for scheduled dispatches, manual runs, and backfills. - `paused` — temporarily paused via `actions/pause`; resume via `actions/resume`. - `disabled` — disabled by an operator; cannot be paused, resumed, or run.
+//
+// Examples: active
+type WarehouseIntegrationStatus string
+
+// WarehouseIntegrationUpdate RFC 7396 merge-patch body for updating mutable scheduling and execution fields. Omitted fields remain unchanged; explicit `null` clears nullable BigQuery or Snowflake execution overrides.
+type WarehouseIntegrationUpdate struct {
+	// Bigquery Mutable BigQuery execution overrides for RFC 7396 merge patch. Pass `null` to clear an optional override; omit to leave unchanged. `projectId`, `dataset`, and `view` are immutable and rejected if sent.
+	Bigquery *BigQueryConfigUpdate `json:"bigquery,omitempty"`
+
+	// LookbackDays Maximum UTC days before today scanned on each scheduled run. Must satisfy `lookbackDays * 24 > runCadenceHours`.
+	//
+	// Examples: 14
+	LookbackDays *int `json:"lookbackDays,omitempty"`
+
+	// RunCadenceHours Minimum hours between scheduled dispatches. Must satisfy `lookbackDays * 24 > runCadenceHours`.
+	//
+	// Examples: 24
+	RunCadenceHours *int `json:"runCadenceHours,omitempty"`
+
+	// Snowflake Mutable Snowflake execution overrides for RFC 7396 merge patch. Pass `null` to reset `warehouse` to the default (`DOIT_WAREHOUSE`); omit to leave unchanged. `orgId`, `accountId`, `database`, `schema`, and `view` are immutable and rejected if sent.
+	Snowflake *SnowflakeConfigUpdate `json:"snowflake,omitempty"`
+}
+
+// WarehouseRunStatus Outcome of the most recent scheduled or manual ingestion run.
+//
+// Examples: succeeded
+type WarehouseRunStatus string
+
+// WarehouseType Data warehouse engine backing this integration (`bigquery` or `snowflake`).
+//
+// Examples: bigquery
+type WarehouseType string
 
 // AwsBillingAccountId defines model for AwsBillingAccountId.
 type AwsBillingAccountId = string
@@ -4796,6 +6289,9 @@ type ResourceId = string
 // XTenantIDOptional Examples: tenant_01H5X8Z2AB3CDEFGHJKMNP0QRS
 type XTenantIDOptional = string
 
+// WarehouseIntegrationId Examples: Lq3nO9rM5wS2tU0xY4zA
+type WarehouseIntegrationId = string
+
 // AwsBillingCreateConflict defines model for AwsBillingCreateConflict.
 type AwsBillingCreateConflict struct {
 	union json.RawMessage
@@ -4825,6 +6321,26 @@ type BadRequest = ProblemDetails
 //
 // Examples: {"code":"validation_failed","detail":"sortBy: field not sortable on this endpoint","details":[{"allowed":["create_time","update_time","name","status"],"field":"sortBy","issue":"value_not_in_enum"}],"docsUrl":"https://developer.doit.com/docs/errors/validation_failed","instance":"https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS","retryable":false,"status":400,"title":"The request body or parameters failed validation","type":"https://developer.doit.com/errors/validation_failed"}
 type Conflict = ProblemDetails
+
+// DatahubCreateBadRequest defines model for DatahubCreateBadRequest.
+type DatahubCreateBadRequest struct {
+	union json.RawMessage
+}
+
+// DatahubCreateConflict defines model for DatahubCreateConflict.
+type DatahubCreateConflict struct {
+	union json.RawMessage
+}
+
+// DatahubForbiddenResponse defines model for DatahubForbiddenResponse.
+type DatahubForbiddenResponse struct {
+	union json.RawMessage
+}
+
+// DatahubUpdateBadRequest defines model for DatahubUpdateBadRequest.
+type DatahubUpdateBadRequest struct {
+	union json.RawMessage
+}
 
 // Forbidden RFC 9457 Problem Details envelope with DoiT extensions. Every DoiT API
 // error response body serializes as this shape. DoiT requires several
@@ -4935,6 +6451,141 @@ type UnprocessableContent = ProblemDetails
 //
 // Examples: {"code":"validation_failed","detail":"sortBy: field not sortable on this endpoint","details":[{"allowed":["create_time","update_time","name","status"],"field":"sortBy","issue":"value_not_in_enum"}],"docsUrl":"https://developer.doit.com/docs/errors/validation_failed","instance":"https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS","retryable":false,"status":400,"title":"The request body or parameters failed validation","type":"https://developer.doit.com/errors/validation_failed"}
 type UnsupportedMediaType = ProblemDetails
+
+// CreateDatahubWarehouseIntegrationParams defines parameters for CreateDatahubWarehouseIntegration.
+type CreateDatahubWarehouseIntegrationParams struct {
+	// DryRun When `true`, validate the full effect of the operation (auth, quota,
+	// business rules, downstream feasibility) and return the response body the
+	// real call would have produced — but persist nothing and dispatch no
+	// side-effects.
+	//
+	// A dry-run response ships `X-Dry-Run: true` in its headers.
+	DryRun *DryRun `form:"dryRun,omitempty" json:"dryRun,omitempty"`
+
+	// XTenantId Identifies which DoiT customer tenant a request applies to. Required when
+	// the caller's auth principal has access to multiple tenants (partners,
+	// resellers, DoiT-internal operators). Optional for single-customer
+	// principals — but harmless to include and matches the value the principal
+	// implicitly resolves to.
+	//
+	// Multi-tenant caller with header absent → `400 tenant_id_required`. Format
+	// is a stable, opaque customer identifier (the service documents its exact
+	// shape in the per-endpoint description).
+	XTenantId *XTenantIDOptional `json:"X-Tenant-Id,omitempty"`
+
+	// IdempotencyKey Required on all side-effecting POST / PATCH / PUT / DELETE operations, and
+	// on `POST /<resource>/actions/<verb>` action endpoints. The key envelopes
+	// the request so retries don't double-execute — the server caches the
+	// response for the key and replays it on subsequent identical requests
+	// within the cache window.
+	//
+	// UUID v4 or ULID recommended for uniqueness. Max length 255.
+	//
+	// Absent → `400 idempotency_key_required`. Reused with a DIFFERENT request
+	// body → `422 idempotency_key_reused`. Concurrent replay while the first is
+	// still processing → `409 idempotency_request_in_progress` (retryable).
+	IdempotencyKey IdempotencyKeyRequired `json:"Idempotency-Key"`
+}
+
+// DeleteDatahubWarehouseIntegrationParams defines parameters for DeleteDatahubWarehouseIntegration.
+type DeleteDatahubWarehouseIntegrationParams struct {
+	// DryRun When `true`, validate the full effect of the operation (auth, quota,
+	// business rules, downstream feasibility) and return the response body the
+	// real call would have produced — but persist nothing and dispatch no
+	// side-effects.
+	//
+	// A dry-run response ships `X-Dry-Run: true` in its headers.
+	DryRun *DryRun `form:"dryRun,omitempty" json:"dryRun,omitempty"`
+
+	// XTenantId Identifies which DoiT customer tenant a request applies to. Required when
+	// the caller's auth principal has access to multiple tenants (partners,
+	// resellers, DoiT-internal operators). Optional for single-customer
+	// principals — but harmless to include and matches the value the principal
+	// implicitly resolves to.
+	//
+	// Multi-tenant caller with header absent → `400 tenant_id_required`. Format
+	// is a stable, opaque customer identifier (the service documents its exact
+	// shape in the per-endpoint description).
+	XTenantId *XTenantIDOptional `json:"X-Tenant-Id,omitempty"`
+
+	// IdempotencyKey Required on all side-effecting POST / PATCH / PUT / DELETE operations, and
+	// on `POST /<resource>/actions/<verb>` action endpoints. The key envelopes
+	// the request so retries don't double-execute — the server caches the
+	// response for the key and replays it on subsequent identical requests
+	// within the cache window.
+	//
+	// UUID v4 or ULID recommended for uniqueness. Max length 255.
+	//
+	// Absent → `400 idempotency_key_required`. Reused with a DIFFERENT request
+	// body → `422 idempotency_key_reused`. Concurrent replay while the first is
+	// still processing → `409 idempotency_request_in_progress` (retryable).
+	IdempotencyKey IdempotencyKeyRequired `json:"Idempotency-Key"`
+
+	// IfMatch Required on mutations to Terraform-ready resources. Value is a strong ETag
+	// echoed back from a prior GET.
+	//
+	// - Match → mutation proceeds; new ETag in the response
+	// - Mismatch → `412 precondition_failed`
+	// - Absent → `428 precondition_required`
+	IfMatch IfMatchRequired `json:"If-Match"`
+}
+
+// GetDatahubWarehouseIntegrationParams defines parameters for GetDatahubWarehouseIntegration.
+type GetDatahubWarehouseIntegrationParams struct {
+	// XTenantId Identifies which DoiT customer tenant a request applies to. Required when
+	// the caller's auth principal has access to multiple tenants (partners,
+	// resellers, DoiT-internal operators). Optional for single-customer
+	// principals — but harmless to include and matches the value the principal
+	// implicitly resolves to.
+	//
+	// Multi-tenant caller with header absent → `400 tenant_id_required`. Format
+	// is a stable, opaque customer identifier (the service documents its exact
+	// shape in the per-endpoint description).
+	XTenantId *XTenantIDOptional `json:"X-Tenant-Id,omitempty"`
+}
+
+// UpdateDatahubWarehouseIntegrationParams defines parameters for UpdateDatahubWarehouseIntegration.
+type UpdateDatahubWarehouseIntegrationParams struct {
+	// DryRun When `true`, validate the full effect of the operation (auth, quota,
+	// business rules, downstream feasibility) and return the response body the
+	// real call would have produced — but persist nothing and dispatch no
+	// side-effects.
+	//
+	// A dry-run response ships `X-Dry-Run: true` in its headers.
+	DryRun *DryRun `form:"dryRun,omitempty" json:"dryRun,omitempty"`
+
+	// XTenantId Identifies which DoiT customer tenant a request applies to. Required when
+	// the caller's auth principal has access to multiple tenants (partners,
+	// resellers, DoiT-internal operators). Optional for single-customer
+	// principals — but harmless to include and matches the value the principal
+	// implicitly resolves to.
+	//
+	// Multi-tenant caller with header absent → `400 tenant_id_required`. Format
+	// is a stable, opaque customer identifier (the service documents its exact
+	// shape in the per-endpoint description).
+	XTenantId *XTenantIDOptional `json:"X-Tenant-Id,omitempty"`
+
+	// IdempotencyKey Required on all side-effecting POST / PATCH / PUT / DELETE operations, and
+	// on `POST /<resource>/actions/<verb>` action endpoints. The key envelopes
+	// the request so retries don't double-execute — the server caches the
+	// response for the key and replays it on subsequent identical requests
+	// within the cache window.
+	//
+	// UUID v4 or ULID recommended for uniqueness. Max length 255.
+	//
+	// Absent → `400 idempotency_key_required`. Reused with a DIFFERENT request
+	// body → `422 idempotency_key_reused`. Concurrent replay while the first is
+	// still processing → `409 idempotency_request_in_progress` (retryable).
+	IdempotencyKey IdempotencyKeyRequired `json:"Idempotency-Key"`
+
+	// IfMatch Required on mutations to Terraform-ready resources. Value is a strong ETag
+	// echoed back from a prior GET.
+	//
+	// - Match → mutation proceeds; new ETag in the response
+	// - Mismatch → `412 precondition_failed`
+	// - Absent → `428 precondition_required`
+	IfMatch IfMatchRequired `json:"If-Match"`
+}
 
 // ListAwsBillingAccountsParams defines parameters for ListAwsBillingAccounts.
 type ListAwsBillingAccountsParams struct {
@@ -6000,6 +7651,12 @@ type ResolveGcpCloudConnectRequirementsParams struct {
 	// shape in the per-endpoint description).
 	XTenantId *XTenantIDOptional `json:"X-Tenant-Id,omitempty"`
 }
+
+// CreateDatahubWarehouseIntegrationJSONRequestBody defines body for CreateDatahubWarehouseIntegration for application/json ContentType.
+type CreateDatahubWarehouseIntegrationJSONRequestBody = WarehouseIntegrationCreate
+
+// UpdateDatahubWarehouseIntegrationApplicationMergePatchPlusJSONRequestBody defines body for UpdateDatahubWarehouseIntegration for application/merge-patch+json ContentType.
+type UpdateDatahubWarehouseIntegrationApplicationMergePatchPlusJSONRequestBody = WarehouseIntegrationUpdate
 
 // CreateAwsBillingAccountJSONRequestBody defines body for CreateAwsBillingAccount for application/json ContentType.
 type CreateAwsBillingAccountJSONRequestBody = AwsBillingAccountCreate
@@ -7396,6 +9053,1746 @@ func (a AwsBillingIdempotencyKeyReused) MarshalJSON() ([]byte, error) {
 	return runtime.JSONMarshal(object)
 }
 
+// Getter for additional properties for DatahubConflictError. Returns the specified
+// element and whether it was found
+func (a DatahubConflictError) Get(fieldName string) (value any, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for DatahubConflictError
+func (a *DatahubConflictError) Set(fieldName string, value any) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]any)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for DatahubConflictError to handle AdditionalProperties
+func (a *DatahubConflictError) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["code"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Code)
+		if err != nil {
+			return fmt.Errorf("error reading 'code': %w", err)
+		}
+		delete(object, "code")
+	}
+
+	if raw, found := object["detail"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Detail)
+		if err != nil {
+			return fmt.Errorf("error reading 'detail': %w", err)
+		}
+		delete(object, "detail")
+	}
+
+	if raw, found := object["details"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Details)
+		if err != nil {
+			return fmt.Errorf("error reading 'details': %w", err)
+		}
+		delete(object, "details")
+	}
+
+	if raw, found := object["docsUrl"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.DocsUrl)
+		if err != nil {
+			return fmt.Errorf("error reading 'docsUrl': %w", err)
+		}
+		delete(object, "docsUrl")
+	}
+
+	if raw, found := object["instance"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Instance)
+		if err != nil {
+			return fmt.Errorf("error reading 'instance': %w", err)
+		}
+		delete(object, "instance")
+	}
+
+	if raw, found := object["retryable"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Retryable)
+		if err != nil {
+			return fmt.Errorf("error reading 'retryable': %w", err)
+		}
+		delete(object, "retryable")
+	}
+
+	if raw, found := object["status"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Status)
+		if err != nil {
+			return fmt.Errorf("error reading 'status': %w", err)
+		}
+		delete(object, "status")
+	}
+
+	if raw, found := object["title"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Title)
+		if err != nil {
+			return fmt.Errorf("error reading 'title': %w", err)
+		}
+		delete(object, "title")
+	}
+
+	if raw, found := object["type"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Type)
+		if err != nil {
+			return fmt.Errorf("error reading 'type': %w", err)
+		}
+		delete(object, "type")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]any)
+		for fieldName, fieldBuf := range object {
+			var fieldVal any
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for DatahubConflictError to handle AdditionalProperties
+func (a DatahubConflictError) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	object["code"], err = runtime.JSONMarshal(a.Code)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'code': %w", err)
+	}
+
+	object["detail"], err = runtime.JSONMarshal(a.Detail)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'detail': %w", err)
+	}
+
+	if a.Details != nil {
+		object["details"], err = runtime.JSONMarshal(a.Details)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'details': %w", err)
+		}
+	}
+
+	if a.DocsUrl != nil {
+		object["docsUrl"], err = runtime.JSONMarshal(a.DocsUrl)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'docsUrl': %w", err)
+		}
+	}
+
+	object["instance"], err = runtime.JSONMarshal(a.Instance)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'instance': %w", err)
+	}
+
+	object["retryable"], err = runtime.JSONMarshal(a.Retryable)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'retryable': %w", err)
+	}
+
+	object["status"], err = runtime.JSONMarshal(a.Status)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'status': %w", err)
+	}
+
+	object["title"], err = runtime.JSONMarshal(a.Title)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'title': %w", err)
+	}
+
+	object["type"], err = runtime.JSONMarshal(a.Type)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'type': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
+
+// Getter for additional properties for DatahubCredentialError. Returns the specified
+// element and whether it was found
+func (a DatahubCredentialError) Get(fieldName string) (value any, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for DatahubCredentialError
+func (a *DatahubCredentialError) Set(fieldName string, value any) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]any)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for DatahubCredentialError to handle AdditionalProperties
+func (a *DatahubCredentialError) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["code"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Code)
+		if err != nil {
+			return fmt.Errorf("error reading 'code': %w", err)
+		}
+		delete(object, "code")
+	}
+
+	if raw, found := object["detail"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Detail)
+		if err != nil {
+			return fmt.Errorf("error reading 'detail': %w", err)
+		}
+		delete(object, "detail")
+	}
+
+	if raw, found := object["details"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Details)
+		if err != nil {
+			return fmt.Errorf("error reading 'details': %w", err)
+		}
+		delete(object, "details")
+	}
+
+	if raw, found := object["docsUrl"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.DocsUrl)
+		if err != nil {
+			return fmt.Errorf("error reading 'docsUrl': %w", err)
+		}
+		delete(object, "docsUrl")
+	}
+
+	if raw, found := object["instance"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Instance)
+		if err != nil {
+			return fmt.Errorf("error reading 'instance': %w", err)
+		}
+		delete(object, "instance")
+	}
+
+	if raw, found := object["retryable"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Retryable)
+		if err != nil {
+			return fmt.Errorf("error reading 'retryable': %w", err)
+		}
+		delete(object, "retryable")
+	}
+
+	if raw, found := object["status"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Status)
+		if err != nil {
+			return fmt.Errorf("error reading 'status': %w", err)
+		}
+		delete(object, "status")
+	}
+
+	if raw, found := object["title"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Title)
+		if err != nil {
+			return fmt.Errorf("error reading 'title': %w", err)
+		}
+		delete(object, "title")
+	}
+
+	if raw, found := object["type"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Type)
+		if err != nil {
+			return fmt.Errorf("error reading 'type': %w", err)
+		}
+		delete(object, "type")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]any)
+		for fieldName, fieldBuf := range object {
+			var fieldVal any
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for DatahubCredentialError to handle AdditionalProperties
+func (a DatahubCredentialError) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	object["code"], err = runtime.JSONMarshal(a.Code)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'code': %w", err)
+	}
+
+	object["detail"], err = runtime.JSONMarshal(a.Detail)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'detail': %w", err)
+	}
+
+	if a.Details != nil {
+		object["details"], err = runtime.JSONMarshal(a.Details)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'details': %w", err)
+		}
+	}
+
+	if a.DocsUrl != nil {
+		object["docsUrl"], err = runtime.JSONMarshal(a.DocsUrl)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'docsUrl': %w", err)
+		}
+	}
+
+	object["instance"], err = runtime.JSONMarshal(a.Instance)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'instance': %w", err)
+	}
+
+	object["retryable"], err = runtime.JSONMarshal(a.Retryable)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'retryable': %w", err)
+	}
+
+	object["status"], err = runtime.JSONMarshal(a.Status)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'status': %w", err)
+	}
+
+	object["title"], err = runtime.JSONMarshal(a.Title)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'title': %w", err)
+	}
+
+	object["type"], err = runtime.JSONMarshal(a.Type)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'type': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
+
+// Getter for additional properties for DatahubDuplicateIntegrationError. Returns the specified
+// element and whether it was found
+func (a DatahubDuplicateIntegrationError) Get(fieldName string) (value any, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for DatahubDuplicateIntegrationError
+func (a *DatahubDuplicateIntegrationError) Set(fieldName string, value any) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]any)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for DatahubDuplicateIntegrationError to handle AdditionalProperties
+func (a *DatahubDuplicateIntegrationError) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["code"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Code)
+		if err != nil {
+			return fmt.Errorf("error reading 'code': %w", err)
+		}
+		delete(object, "code")
+	}
+
+	if raw, found := object["detail"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Detail)
+		if err != nil {
+			return fmt.Errorf("error reading 'detail': %w", err)
+		}
+		delete(object, "detail")
+	}
+
+	if raw, found := object["details"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Details)
+		if err != nil {
+			return fmt.Errorf("error reading 'details': %w", err)
+		}
+		delete(object, "details")
+	}
+
+	if raw, found := object["docsUrl"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.DocsUrl)
+		if err != nil {
+			return fmt.Errorf("error reading 'docsUrl': %w", err)
+		}
+		delete(object, "docsUrl")
+	}
+
+	if raw, found := object["instance"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Instance)
+		if err != nil {
+			return fmt.Errorf("error reading 'instance': %w", err)
+		}
+		delete(object, "instance")
+	}
+
+	if raw, found := object["retryable"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Retryable)
+		if err != nil {
+			return fmt.Errorf("error reading 'retryable': %w", err)
+		}
+		delete(object, "retryable")
+	}
+
+	if raw, found := object["status"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Status)
+		if err != nil {
+			return fmt.Errorf("error reading 'status': %w", err)
+		}
+		delete(object, "status")
+	}
+
+	if raw, found := object["title"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Title)
+		if err != nil {
+			return fmt.Errorf("error reading 'title': %w", err)
+		}
+		delete(object, "title")
+	}
+
+	if raw, found := object["type"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Type)
+		if err != nil {
+			return fmt.Errorf("error reading 'type': %w", err)
+		}
+		delete(object, "type")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]any)
+		for fieldName, fieldBuf := range object {
+			var fieldVal any
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for DatahubDuplicateIntegrationError to handle AdditionalProperties
+func (a DatahubDuplicateIntegrationError) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	object["code"], err = runtime.JSONMarshal(a.Code)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'code': %w", err)
+	}
+
+	object["detail"], err = runtime.JSONMarshal(a.Detail)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'detail': %w", err)
+	}
+
+	if a.Details != nil {
+		object["details"], err = runtime.JSONMarshal(a.Details)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'details': %w", err)
+		}
+	}
+
+	if a.DocsUrl != nil {
+		object["docsUrl"], err = runtime.JSONMarshal(a.DocsUrl)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'docsUrl': %w", err)
+		}
+	}
+
+	object["instance"], err = runtime.JSONMarshal(a.Instance)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'instance': %w", err)
+	}
+
+	object["retryable"], err = runtime.JSONMarshal(a.Retryable)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'retryable': %w", err)
+	}
+
+	object["status"], err = runtime.JSONMarshal(a.Status)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'status': %w", err)
+	}
+
+	object["title"], err = runtime.JSONMarshal(a.Title)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'title': %w", err)
+	}
+
+	object["type"], err = runtime.JSONMarshal(a.Type)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'type': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
+
+// Getter for additional properties for DatahubFeatureNotEntitledError. Returns the specified
+// element and whether it was found
+func (a DatahubFeatureNotEntitledError) Get(fieldName string) (value any, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for DatahubFeatureNotEntitledError
+func (a *DatahubFeatureNotEntitledError) Set(fieldName string, value any) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]any)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for DatahubFeatureNotEntitledError to handle AdditionalProperties
+func (a *DatahubFeatureNotEntitledError) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["code"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Code)
+		if err != nil {
+			return fmt.Errorf("error reading 'code': %w", err)
+		}
+		delete(object, "code")
+	}
+
+	if raw, found := object["detail"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Detail)
+		if err != nil {
+			return fmt.Errorf("error reading 'detail': %w", err)
+		}
+		delete(object, "detail")
+	}
+
+	if raw, found := object["details"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Details)
+		if err != nil {
+			return fmt.Errorf("error reading 'details': %w", err)
+		}
+		delete(object, "details")
+	}
+
+	if raw, found := object["docsUrl"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.DocsUrl)
+		if err != nil {
+			return fmt.Errorf("error reading 'docsUrl': %w", err)
+		}
+		delete(object, "docsUrl")
+	}
+
+	if raw, found := object["instance"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Instance)
+		if err != nil {
+			return fmt.Errorf("error reading 'instance': %w", err)
+		}
+		delete(object, "instance")
+	}
+
+	if raw, found := object["retryable"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Retryable)
+		if err != nil {
+			return fmt.Errorf("error reading 'retryable': %w", err)
+		}
+		delete(object, "retryable")
+	}
+
+	if raw, found := object["status"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Status)
+		if err != nil {
+			return fmt.Errorf("error reading 'status': %w", err)
+		}
+		delete(object, "status")
+	}
+
+	if raw, found := object["title"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Title)
+		if err != nil {
+			return fmt.Errorf("error reading 'title': %w", err)
+		}
+		delete(object, "title")
+	}
+
+	if raw, found := object["type"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Type)
+		if err != nil {
+			return fmt.Errorf("error reading 'type': %w", err)
+		}
+		delete(object, "type")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]any)
+		for fieldName, fieldBuf := range object {
+			var fieldVal any
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for DatahubFeatureNotEntitledError to handle AdditionalProperties
+func (a DatahubFeatureNotEntitledError) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	object["code"], err = runtime.JSONMarshal(a.Code)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'code': %w", err)
+	}
+
+	object["detail"], err = runtime.JSONMarshal(a.Detail)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'detail': %w", err)
+	}
+
+	if a.Details != nil {
+		object["details"], err = runtime.JSONMarshal(a.Details)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'details': %w", err)
+		}
+	}
+
+	if a.DocsUrl != nil {
+		object["docsUrl"], err = runtime.JSONMarshal(a.DocsUrl)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'docsUrl': %w", err)
+		}
+	}
+
+	object["instance"], err = runtime.JSONMarshal(a.Instance)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'instance': %w", err)
+	}
+
+	object["retryable"], err = runtime.JSONMarshal(a.Retryable)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'retryable': %w", err)
+	}
+
+	object["status"], err = runtime.JSONMarshal(a.Status)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'status': %w", err)
+	}
+
+	object["title"], err = runtime.JSONMarshal(a.Title)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'title': %w", err)
+	}
+
+	object["type"], err = runtime.JSONMarshal(a.Type)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'type': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
+
+// Getter for additional properties for DatahubForbiddenError. Returns the specified
+// element and whether it was found
+func (a DatahubForbiddenError) Get(fieldName string) (value any, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for DatahubForbiddenError
+func (a *DatahubForbiddenError) Set(fieldName string, value any) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]any)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for DatahubForbiddenError to handle AdditionalProperties
+func (a *DatahubForbiddenError) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["code"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Code)
+		if err != nil {
+			return fmt.Errorf("error reading 'code': %w", err)
+		}
+		delete(object, "code")
+	}
+
+	if raw, found := object["detail"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Detail)
+		if err != nil {
+			return fmt.Errorf("error reading 'detail': %w", err)
+		}
+		delete(object, "detail")
+	}
+
+	if raw, found := object["details"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Details)
+		if err != nil {
+			return fmt.Errorf("error reading 'details': %w", err)
+		}
+		delete(object, "details")
+	}
+
+	if raw, found := object["docsUrl"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.DocsUrl)
+		if err != nil {
+			return fmt.Errorf("error reading 'docsUrl': %w", err)
+		}
+		delete(object, "docsUrl")
+	}
+
+	if raw, found := object["instance"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Instance)
+		if err != nil {
+			return fmt.Errorf("error reading 'instance': %w", err)
+		}
+		delete(object, "instance")
+	}
+
+	if raw, found := object["retryable"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Retryable)
+		if err != nil {
+			return fmt.Errorf("error reading 'retryable': %w", err)
+		}
+		delete(object, "retryable")
+	}
+
+	if raw, found := object["status"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Status)
+		if err != nil {
+			return fmt.Errorf("error reading 'status': %w", err)
+		}
+		delete(object, "status")
+	}
+
+	if raw, found := object["title"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Title)
+		if err != nil {
+			return fmt.Errorf("error reading 'title': %w", err)
+		}
+		delete(object, "title")
+	}
+
+	if raw, found := object["type"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Type)
+		if err != nil {
+			return fmt.Errorf("error reading 'type': %w", err)
+		}
+		delete(object, "type")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]any)
+		for fieldName, fieldBuf := range object {
+			var fieldVal any
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for DatahubForbiddenError to handle AdditionalProperties
+func (a DatahubForbiddenError) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	object["code"], err = runtime.JSONMarshal(a.Code)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'code': %w", err)
+	}
+
+	object["detail"], err = runtime.JSONMarshal(a.Detail)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'detail': %w", err)
+	}
+
+	if a.Details != nil {
+		object["details"], err = runtime.JSONMarshal(a.Details)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'details': %w", err)
+		}
+	}
+
+	if a.DocsUrl != nil {
+		object["docsUrl"], err = runtime.JSONMarshal(a.DocsUrl)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'docsUrl': %w", err)
+		}
+	}
+
+	object["instance"], err = runtime.JSONMarshal(a.Instance)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'instance': %w", err)
+	}
+
+	object["retryable"], err = runtime.JSONMarshal(a.Retryable)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'retryable': %w", err)
+	}
+
+	object["status"], err = runtime.JSONMarshal(a.Status)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'status': %w", err)
+	}
+
+	object["title"], err = runtime.JSONMarshal(a.Title)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'title': %w", err)
+	}
+
+	object["type"], err = runtime.JSONMarshal(a.Type)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'type': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
+
+// Getter for additional properties for DatahubIdempotencyInProgressError. Returns the specified
+// element and whether it was found
+func (a DatahubIdempotencyInProgressError) Get(fieldName string) (value any, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for DatahubIdempotencyInProgressError
+func (a *DatahubIdempotencyInProgressError) Set(fieldName string, value any) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]any)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for DatahubIdempotencyInProgressError to handle AdditionalProperties
+func (a *DatahubIdempotencyInProgressError) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["code"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Code)
+		if err != nil {
+			return fmt.Errorf("error reading 'code': %w", err)
+		}
+		delete(object, "code")
+	}
+
+	if raw, found := object["detail"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Detail)
+		if err != nil {
+			return fmt.Errorf("error reading 'detail': %w", err)
+		}
+		delete(object, "detail")
+	}
+
+	if raw, found := object["details"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Details)
+		if err != nil {
+			return fmt.Errorf("error reading 'details': %w", err)
+		}
+		delete(object, "details")
+	}
+
+	if raw, found := object["docsUrl"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.DocsUrl)
+		if err != nil {
+			return fmt.Errorf("error reading 'docsUrl': %w", err)
+		}
+		delete(object, "docsUrl")
+	}
+
+	if raw, found := object["instance"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Instance)
+		if err != nil {
+			return fmt.Errorf("error reading 'instance': %w", err)
+		}
+		delete(object, "instance")
+	}
+
+	if raw, found := object["retryable"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Retryable)
+		if err != nil {
+			return fmt.Errorf("error reading 'retryable': %w", err)
+		}
+		delete(object, "retryable")
+	}
+
+	if raw, found := object["status"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Status)
+		if err != nil {
+			return fmt.Errorf("error reading 'status': %w", err)
+		}
+		delete(object, "status")
+	}
+
+	if raw, found := object["title"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Title)
+		if err != nil {
+			return fmt.Errorf("error reading 'title': %w", err)
+		}
+		delete(object, "title")
+	}
+
+	if raw, found := object["type"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Type)
+		if err != nil {
+			return fmt.Errorf("error reading 'type': %w", err)
+		}
+		delete(object, "type")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]any)
+		for fieldName, fieldBuf := range object {
+			var fieldVal any
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for DatahubIdempotencyInProgressError to handle AdditionalProperties
+func (a DatahubIdempotencyInProgressError) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	object["code"], err = runtime.JSONMarshal(a.Code)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'code': %w", err)
+	}
+
+	object["detail"], err = runtime.JSONMarshal(a.Detail)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'detail': %w", err)
+	}
+
+	if a.Details != nil {
+		object["details"], err = runtime.JSONMarshal(a.Details)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'details': %w", err)
+		}
+	}
+
+	if a.DocsUrl != nil {
+		object["docsUrl"], err = runtime.JSONMarshal(a.DocsUrl)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'docsUrl': %w", err)
+		}
+	}
+
+	object["instance"], err = runtime.JSONMarshal(a.Instance)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'instance': %w", err)
+	}
+
+	object["retryable"], err = runtime.JSONMarshal(a.Retryable)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'retryable': %w", err)
+	}
+
+	object["status"], err = runtime.JSONMarshal(a.Status)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'status': %w", err)
+	}
+
+	object["title"], err = runtime.JSONMarshal(a.Title)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'title': %w", err)
+	}
+
+	object["type"], err = runtime.JSONMarshal(a.Type)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'type': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
+
+// Getter for additional properties for DatahubIdempotencyKeyRequiredError. Returns the specified
+// element and whether it was found
+func (a DatahubIdempotencyKeyRequiredError) Get(fieldName string) (value any, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for DatahubIdempotencyKeyRequiredError
+func (a *DatahubIdempotencyKeyRequiredError) Set(fieldName string, value any) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]any)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for DatahubIdempotencyKeyRequiredError to handle AdditionalProperties
+func (a *DatahubIdempotencyKeyRequiredError) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["code"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Code)
+		if err != nil {
+			return fmt.Errorf("error reading 'code': %w", err)
+		}
+		delete(object, "code")
+	}
+
+	if raw, found := object["detail"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Detail)
+		if err != nil {
+			return fmt.Errorf("error reading 'detail': %w", err)
+		}
+		delete(object, "detail")
+	}
+
+	if raw, found := object["details"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Details)
+		if err != nil {
+			return fmt.Errorf("error reading 'details': %w", err)
+		}
+		delete(object, "details")
+	}
+
+	if raw, found := object["docsUrl"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.DocsUrl)
+		if err != nil {
+			return fmt.Errorf("error reading 'docsUrl': %w", err)
+		}
+		delete(object, "docsUrl")
+	}
+
+	if raw, found := object["instance"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Instance)
+		if err != nil {
+			return fmt.Errorf("error reading 'instance': %w", err)
+		}
+		delete(object, "instance")
+	}
+
+	if raw, found := object["retryable"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Retryable)
+		if err != nil {
+			return fmt.Errorf("error reading 'retryable': %w", err)
+		}
+		delete(object, "retryable")
+	}
+
+	if raw, found := object["status"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Status)
+		if err != nil {
+			return fmt.Errorf("error reading 'status': %w", err)
+		}
+		delete(object, "status")
+	}
+
+	if raw, found := object["title"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Title)
+		if err != nil {
+			return fmt.Errorf("error reading 'title': %w", err)
+		}
+		delete(object, "title")
+	}
+
+	if raw, found := object["type"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Type)
+		if err != nil {
+			return fmt.Errorf("error reading 'type': %w", err)
+		}
+		delete(object, "type")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]any)
+		for fieldName, fieldBuf := range object {
+			var fieldVal any
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for DatahubIdempotencyKeyRequiredError to handle AdditionalProperties
+func (a DatahubIdempotencyKeyRequiredError) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	object["code"], err = runtime.JSONMarshal(a.Code)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'code': %w", err)
+	}
+
+	object["detail"], err = runtime.JSONMarshal(a.Detail)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'detail': %w", err)
+	}
+
+	if a.Details != nil {
+		object["details"], err = runtime.JSONMarshal(a.Details)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'details': %w", err)
+		}
+	}
+
+	if a.DocsUrl != nil {
+		object["docsUrl"], err = runtime.JSONMarshal(a.DocsUrl)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'docsUrl': %w", err)
+		}
+	}
+
+	object["instance"], err = runtime.JSONMarshal(a.Instance)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'instance': %w", err)
+	}
+
+	object["retryable"], err = runtime.JSONMarshal(a.Retryable)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'retryable': %w", err)
+	}
+
+	object["status"], err = runtime.JSONMarshal(a.Status)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'status': %w", err)
+	}
+
+	object["title"], err = runtime.JSONMarshal(a.Title)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'title': %w", err)
+	}
+
+	object["type"], err = runtime.JSONMarshal(a.Type)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'type': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
+
+// Getter for additional properties for DatahubReservedDatasetError. Returns the specified
+// element and whether it was found
+func (a DatahubReservedDatasetError) Get(fieldName string) (value any, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for DatahubReservedDatasetError
+func (a *DatahubReservedDatasetError) Set(fieldName string, value any) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]any)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for DatahubReservedDatasetError to handle AdditionalProperties
+func (a *DatahubReservedDatasetError) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["code"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Code)
+		if err != nil {
+			return fmt.Errorf("error reading 'code': %w", err)
+		}
+		delete(object, "code")
+	}
+
+	if raw, found := object["detail"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Detail)
+		if err != nil {
+			return fmt.Errorf("error reading 'detail': %w", err)
+		}
+		delete(object, "detail")
+	}
+
+	if raw, found := object["details"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Details)
+		if err != nil {
+			return fmt.Errorf("error reading 'details': %w", err)
+		}
+		delete(object, "details")
+	}
+
+	if raw, found := object["docsUrl"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.DocsUrl)
+		if err != nil {
+			return fmt.Errorf("error reading 'docsUrl': %w", err)
+		}
+		delete(object, "docsUrl")
+	}
+
+	if raw, found := object["instance"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Instance)
+		if err != nil {
+			return fmt.Errorf("error reading 'instance': %w", err)
+		}
+		delete(object, "instance")
+	}
+
+	if raw, found := object["retryable"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Retryable)
+		if err != nil {
+			return fmt.Errorf("error reading 'retryable': %w", err)
+		}
+		delete(object, "retryable")
+	}
+
+	if raw, found := object["status"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Status)
+		if err != nil {
+			return fmt.Errorf("error reading 'status': %w", err)
+		}
+		delete(object, "status")
+	}
+
+	if raw, found := object["title"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Title)
+		if err != nil {
+			return fmt.Errorf("error reading 'title': %w", err)
+		}
+		delete(object, "title")
+	}
+
+	if raw, found := object["type"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Type)
+		if err != nil {
+			return fmt.Errorf("error reading 'type': %w", err)
+		}
+		delete(object, "type")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]any)
+		for fieldName, fieldBuf := range object {
+			var fieldVal any
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for DatahubReservedDatasetError to handle AdditionalProperties
+func (a DatahubReservedDatasetError) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	object["code"], err = runtime.JSONMarshal(a.Code)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'code': %w", err)
+	}
+
+	object["detail"], err = runtime.JSONMarshal(a.Detail)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'detail': %w", err)
+	}
+
+	if a.Details != nil {
+		object["details"], err = runtime.JSONMarshal(a.Details)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'details': %w", err)
+		}
+	}
+
+	if a.DocsUrl != nil {
+		object["docsUrl"], err = runtime.JSONMarshal(a.DocsUrl)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'docsUrl': %w", err)
+		}
+	}
+
+	object["instance"], err = runtime.JSONMarshal(a.Instance)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'instance': %w", err)
+	}
+
+	object["retryable"], err = runtime.JSONMarshal(a.Retryable)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'retryable': %w", err)
+	}
+
+	object["status"], err = runtime.JSONMarshal(a.Status)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'status': %w", err)
+	}
+
+	object["title"], err = runtime.JSONMarshal(a.Title)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'title': %w", err)
+	}
+
+	object["type"], err = runtime.JSONMarshal(a.Type)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'type': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
+
+// Getter for additional properties for DatahubTenantIdRequiredError. Returns the specified
+// element and whether it was found
+func (a DatahubTenantIdRequiredError) Get(fieldName string) (value any, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for DatahubTenantIdRequiredError
+func (a *DatahubTenantIdRequiredError) Set(fieldName string, value any) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]any)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for DatahubTenantIdRequiredError to handle AdditionalProperties
+func (a *DatahubTenantIdRequiredError) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["code"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Code)
+		if err != nil {
+			return fmt.Errorf("error reading 'code': %w", err)
+		}
+		delete(object, "code")
+	}
+
+	if raw, found := object["detail"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Detail)
+		if err != nil {
+			return fmt.Errorf("error reading 'detail': %w", err)
+		}
+		delete(object, "detail")
+	}
+
+	if raw, found := object["details"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Details)
+		if err != nil {
+			return fmt.Errorf("error reading 'details': %w", err)
+		}
+		delete(object, "details")
+	}
+
+	if raw, found := object["docsUrl"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.DocsUrl)
+		if err != nil {
+			return fmt.Errorf("error reading 'docsUrl': %w", err)
+		}
+		delete(object, "docsUrl")
+	}
+
+	if raw, found := object["instance"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Instance)
+		if err != nil {
+			return fmt.Errorf("error reading 'instance': %w", err)
+		}
+		delete(object, "instance")
+	}
+
+	if raw, found := object["retryable"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Retryable)
+		if err != nil {
+			return fmt.Errorf("error reading 'retryable': %w", err)
+		}
+		delete(object, "retryable")
+	}
+
+	if raw, found := object["status"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Status)
+		if err != nil {
+			return fmt.Errorf("error reading 'status': %w", err)
+		}
+		delete(object, "status")
+	}
+
+	if raw, found := object["title"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Title)
+		if err != nil {
+			return fmt.Errorf("error reading 'title': %w", err)
+		}
+		delete(object, "title")
+	}
+
+	if raw, found := object["type"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Type)
+		if err != nil {
+			return fmt.Errorf("error reading 'type': %w", err)
+		}
+		delete(object, "type")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]any)
+		for fieldName, fieldBuf := range object {
+			var fieldVal any
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for DatahubTenantIdRequiredError to handle AdditionalProperties
+func (a DatahubTenantIdRequiredError) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	object["code"], err = runtime.JSONMarshal(a.Code)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'code': %w", err)
+	}
+
+	object["detail"], err = runtime.JSONMarshal(a.Detail)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'detail': %w", err)
+	}
+
+	if a.Details != nil {
+		object["details"], err = runtime.JSONMarshal(a.Details)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'details': %w", err)
+		}
+	}
+
+	if a.DocsUrl != nil {
+		object["docsUrl"], err = runtime.JSONMarshal(a.DocsUrl)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'docsUrl': %w", err)
+		}
+	}
+
+	object["instance"], err = runtime.JSONMarshal(a.Instance)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'instance': %w", err)
+	}
+
+	object["retryable"], err = runtime.JSONMarshal(a.Retryable)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'retryable': %w", err)
+	}
+
+	object["status"], err = runtime.JSONMarshal(a.Status)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'status': %w", err)
+	}
+
+	object["title"], err = runtime.JSONMarshal(a.Title)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'title': %w", err)
+	}
+
+	object["type"], err = runtime.JSONMarshal(a.Type)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'type': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
+
+// Getter for additional properties for DatahubValidationFailedError. Returns the specified
+// element and whether it was found
+func (a DatahubValidationFailedError) Get(fieldName string) (value any, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for DatahubValidationFailedError
+func (a *DatahubValidationFailedError) Set(fieldName string, value any) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]any)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for DatahubValidationFailedError to handle AdditionalProperties
+func (a *DatahubValidationFailedError) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["code"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Code)
+		if err != nil {
+			return fmt.Errorf("error reading 'code': %w", err)
+		}
+		delete(object, "code")
+	}
+
+	if raw, found := object["detail"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Detail)
+		if err != nil {
+			return fmt.Errorf("error reading 'detail': %w", err)
+		}
+		delete(object, "detail")
+	}
+
+	if raw, found := object["details"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Details)
+		if err != nil {
+			return fmt.Errorf("error reading 'details': %w", err)
+		}
+		delete(object, "details")
+	}
+
+	if raw, found := object["docsUrl"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.DocsUrl)
+		if err != nil {
+			return fmt.Errorf("error reading 'docsUrl': %w", err)
+		}
+		delete(object, "docsUrl")
+	}
+
+	if raw, found := object["instance"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Instance)
+		if err != nil {
+			return fmt.Errorf("error reading 'instance': %w", err)
+		}
+		delete(object, "instance")
+	}
+
+	if raw, found := object["retryable"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Retryable)
+		if err != nil {
+			return fmt.Errorf("error reading 'retryable': %w", err)
+		}
+		delete(object, "retryable")
+	}
+
+	if raw, found := object["status"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Status)
+		if err != nil {
+			return fmt.Errorf("error reading 'status': %w", err)
+		}
+		delete(object, "status")
+	}
+
+	if raw, found := object["title"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Title)
+		if err != nil {
+			return fmt.Errorf("error reading 'title': %w", err)
+		}
+		delete(object, "title")
+	}
+
+	if raw, found := object["type"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Type)
+		if err != nil {
+			return fmt.Errorf("error reading 'type': %w", err)
+		}
+		delete(object, "type")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]any)
+		for fieldName, fieldBuf := range object {
+			var fieldVal any
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for DatahubValidationFailedError to handle AdditionalProperties
+func (a DatahubValidationFailedError) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	object["code"], err = runtime.JSONMarshal(a.Code)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'code': %w", err)
+	}
+
+	object["detail"], err = runtime.JSONMarshal(a.Detail)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'detail': %w", err)
+	}
+
+	if a.Details != nil {
+		object["details"], err = runtime.JSONMarshal(a.Details)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'details': %w", err)
+		}
+	}
+
+	if a.DocsUrl != nil {
+		object["docsUrl"], err = runtime.JSONMarshal(a.DocsUrl)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'docsUrl': %w", err)
+		}
+	}
+
+	object["instance"], err = runtime.JSONMarshal(a.Instance)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'instance': %w", err)
+	}
+
+	object["retryable"], err = runtime.JSONMarshal(a.Retryable)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'retryable': %w", err)
+	}
+
+	object["status"], err = runtime.JSONMarshal(a.Status)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'status': %w", err)
+	}
+
+	object["title"], err = runtime.JSONMarshal(a.Title)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'title': %w", err)
+	}
+
+	object["type"], err = runtime.JSONMarshal(a.Type)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'type': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
+
 // Getter for additional properties for GcpBillingReaderMismatch. Returns the specified
 // element and whether it was found
 func (a GcpBillingReaderMismatch) Get(fieldName string) (value any, found bool) {
@@ -8099,6 +11496,626 @@ func (t *AwsBillingCreateUnprocessable) UnmarshalJSON(b []byte) error {
 	return err
 }
 
+// AsDatahubValidationFailedError returns the union data inside the DatahubCreateBadRequest as a DatahubValidationFailedError
+func (t DatahubCreateBadRequest) AsDatahubValidationFailedError() (DatahubValidationFailedError, error) {
+	var body DatahubValidationFailedError
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromDatahubValidationFailedError overwrites any union data inside the DatahubCreateBadRequest as the provided DatahubValidationFailedError
+func (t *DatahubCreateBadRequest) FromDatahubValidationFailedError(v DatahubValidationFailedError) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"validation_failed"}`))
+	t.union = b
+	return err
+}
+
+// MergeDatahubValidationFailedError performs a merge with any union data inside the DatahubCreateBadRequest, using the provided DatahubValidationFailedError
+func (t *DatahubCreateBadRequest) MergeDatahubValidationFailedError(v DatahubValidationFailedError) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"validation_failed"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsDatahubIdempotencyKeyRequiredError returns the union data inside the DatahubCreateBadRequest as a DatahubIdempotencyKeyRequiredError
+func (t DatahubCreateBadRequest) AsDatahubIdempotencyKeyRequiredError() (DatahubIdempotencyKeyRequiredError, error) {
+	var body DatahubIdempotencyKeyRequiredError
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromDatahubIdempotencyKeyRequiredError overwrites any union data inside the DatahubCreateBadRequest as the provided DatahubIdempotencyKeyRequiredError
+func (t *DatahubCreateBadRequest) FromDatahubIdempotencyKeyRequiredError(v DatahubIdempotencyKeyRequiredError) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"idempotency_key_required"}`))
+	t.union = b
+	return err
+}
+
+// MergeDatahubIdempotencyKeyRequiredError performs a merge with any union data inside the DatahubCreateBadRequest, using the provided DatahubIdempotencyKeyRequiredError
+func (t *DatahubCreateBadRequest) MergeDatahubIdempotencyKeyRequiredError(v DatahubIdempotencyKeyRequiredError) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"idempotency_key_required"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsDatahubTenantIdRequiredError returns the union data inside the DatahubCreateBadRequest as a DatahubTenantIdRequiredError
+func (t DatahubCreateBadRequest) AsDatahubTenantIdRequiredError() (DatahubTenantIdRequiredError, error) {
+	var body DatahubTenantIdRequiredError
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromDatahubTenantIdRequiredError overwrites any union data inside the DatahubCreateBadRequest as the provided DatahubTenantIdRequiredError
+func (t *DatahubCreateBadRequest) FromDatahubTenantIdRequiredError(v DatahubTenantIdRequiredError) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"tenant_id_required"}`))
+	t.union = b
+	return err
+}
+
+// MergeDatahubTenantIdRequiredError performs a merge with any union data inside the DatahubCreateBadRequest, using the provided DatahubTenantIdRequiredError
+func (t *DatahubCreateBadRequest) MergeDatahubTenantIdRequiredError(v DatahubTenantIdRequiredError) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"tenant_id_required"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsDatahubReservedDatasetError returns the union data inside the DatahubCreateBadRequest as a DatahubReservedDatasetError
+func (t DatahubCreateBadRequest) AsDatahubReservedDatasetError() (DatahubReservedDatasetError, error) {
+	var body DatahubReservedDatasetError
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromDatahubReservedDatasetError overwrites any union data inside the DatahubCreateBadRequest as the provided DatahubReservedDatasetError
+func (t *DatahubCreateBadRequest) FromDatahubReservedDatasetError(v DatahubReservedDatasetError) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"datahub.reserved_dataset"}`))
+	t.union = b
+	return err
+}
+
+// MergeDatahubReservedDatasetError performs a merge with any union data inside the DatahubCreateBadRequest, using the provided DatahubReservedDatasetError
+func (t *DatahubCreateBadRequest) MergeDatahubReservedDatasetError(v DatahubReservedDatasetError) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"datahub.reserved_dataset"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsDatahubCredentialError returns the union data inside the DatahubCreateBadRequest as a DatahubCredentialError
+func (t DatahubCreateBadRequest) AsDatahubCredentialError() (DatahubCredentialError, error) {
+	var body DatahubCredentialError
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromDatahubCredentialError overwrites any union data inside the DatahubCreateBadRequest as the provided DatahubCredentialError
+func (t *DatahubCreateBadRequest) FromDatahubCredentialError(v DatahubCredentialError) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"datahub.credential_error"}`))
+	t.union = b
+	return err
+}
+
+// MergeDatahubCredentialError performs a merge with any union data inside the DatahubCreateBadRequest, using the provided DatahubCredentialError
+func (t *DatahubCreateBadRequest) MergeDatahubCredentialError(v DatahubCredentialError) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"datahub.credential_error"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t DatahubCreateBadRequest) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"code"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t DatahubCreateBadRequest) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "datahub.credential_error":
+		return t.AsDatahubCredentialError()
+	case "datahub.reserved_dataset":
+		return t.AsDatahubReservedDatasetError()
+	case "idempotency_key_required":
+		return t.AsDatahubIdempotencyKeyRequiredError()
+	case "tenant_id_required":
+		return t.AsDatahubTenantIdRequiredError()
+	case "validation_failed":
+		return t.AsDatahubValidationFailedError()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t DatahubCreateBadRequest) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *DatahubCreateBadRequest) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsDatahubConflictError returns the union data inside the DatahubCreateConflict as a DatahubConflictError
+func (t DatahubCreateConflict) AsDatahubConflictError() (DatahubConflictError, error) {
+	var body DatahubConflictError
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromDatahubConflictError overwrites any union data inside the DatahubCreateConflict as the provided DatahubConflictError
+func (t *DatahubCreateConflict) FromDatahubConflictError(v DatahubConflictError) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"conflict"}`))
+	t.union = b
+	return err
+}
+
+// MergeDatahubConflictError performs a merge with any union data inside the DatahubCreateConflict, using the provided DatahubConflictError
+func (t *DatahubCreateConflict) MergeDatahubConflictError(v DatahubConflictError) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"conflict"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsDatahubIdempotencyInProgressError returns the union data inside the DatahubCreateConflict as a DatahubIdempotencyInProgressError
+func (t DatahubCreateConflict) AsDatahubIdempotencyInProgressError() (DatahubIdempotencyInProgressError, error) {
+	var body DatahubIdempotencyInProgressError
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromDatahubIdempotencyInProgressError overwrites any union data inside the DatahubCreateConflict as the provided DatahubIdempotencyInProgressError
+func (t *DatahubCreateConflict) FromDatahubIdempotencyInProgressError(v DatahubIdempotencyInProgressError) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"idempotency_request_in_progress"}`))
+	t.union = b
+	return err
+}
+
+// MergeDatahubIdempotencyInProgressError performs a merge with any union data inside the DatahubCreateConflict, using the provided DatahubIdempotencyInProgressError
+func (t *DatahubCreateConflict) MergeDatahubIdempotencyInProgressError(v DatahubIdempotencyInProgressError) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"idempotency_request_in_progress"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsDatahubDuplicateIntegrationError returns the union data inside the DatahubCreateConflict as a DatahubDuplicateIntegrationError
+func (t DatahubCreateConflict) AsDatahubDuplicateIntegrationError() (DatahubDuplicateIntegrationError, error) {
+	var body DatahubDuplicateIntegrationError
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromDatahubDuplicateIntegrationError overwrites any union data inside the DatahubCreateConflict as the provided DatahubDuplicateIntegrationError
+func (t *DatahubCreateConflict) FromDatahubDuplicateIntegrationError(v DatahubDuplicateIntegrationError) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"datahub.duplicate_integration"}`))
+	t.union = b
+	return err
+}
+
+// MergeDatahubDuplicateIntegrationError performs a merge with any union data inside the DatahubCreateConflict, using the provided DatahubDuplicateIntegrationError
+func (t *DatahubCreateConflict) MergeDatahubDuplicateIntegrationError(v DatahubDuplicateIntegrationError) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"datahub.duplicate_integration"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t DatahubCreateConflict) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"code"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t DatahubCreateConflict) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "conflict":
+		return t.AsDatahubConflictError()
+	case "datahub.duplicate_integration":
+		return t.AsDatahubDuplicateIntegrationError()
+	case "idempotency_request_in_progress":
+		return t.AsDatahubIdempotencyInProgressError()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t DatahubCreateConflict) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *DatahubCreateConflict) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsDatahubForbiddenError returns the union data inside the DatahubForbiddenResponse as a DatahubForbiddenError
+func (t DatahubForbiddenResponse) AsDatahubForbiddenError() (DatahubForbiddenError, error) {
+	var body DatahubForbiddenError
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromDatahubForbiddenError overwrites any union data inside the DatahubForbiddenResponse as the provided DatahubForbiddenError
+func (t *DatahubForbiddenResponse) FromDatahubForbiddenError(v DatahubForbiddenError) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"forbidden"}`))
+	t.union = b
+	return err
+}
+
+// MergeDatahubForbiddenError performs a merge with any union data inside the DatahubForbiddenResponse, using the provided DatahubForbiddenError
+func (t *DatahubForbiddenResponse) MergeDatahubForbiddenError(v DatahubForbiddenError) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"forbidden"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsDatahubFeatureNotEntitledError returns the union data inside the DatahubForbiddenResponse as a DatahubFeatureNotEntitledError
+func (t DatahubForbiddenResponse) AsDatahubFeatureNotEntitledError() (DatahubFeatureNotEntitledError, error) {
+	var body DatahubFeatureNotEntitledError
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromDatahubFeatureNotEntitledError overwrites any union data inside the DatahubForbiddenResponse as the provided DatahubFeatureNotEntitledError
+func (t *DatahubForbiddenResponse) FromDatahubFeatureNotEntitledError(v DatahubFeatureNotEntitledError) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"datahub.feature_not_entitled"}`))
+	t.union = b
+	return err
+}
+
+// MergeDatahubFeatureNotEntitledError performs a merge with any union data inside the DatahubForbiddenResponse, using the provided DatahubFeatureNotEntitledError
+func (t *DatahubForbiddenResponse) MergeDatahubFeatureNotEntitledError(v DatahubFeatureNotEntitledError) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"datahub.feature_not_entitled"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t DatahubForbiddenResponse) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"code"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t DatahubForbiddenResponse) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "datahub.feature_not_entitled":
+		return t.AsDatahubFeatureNotEntitledError()
+	case "forbidden":
+		return t.AsDatahubForbiddenError()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t DatahubForbiddenResponse) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *DatahubForbiddenResponse) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsDatahubValidationFailedError returns the union data inside the DatahubUpdateBadRequest as a DatahubValidationFailedError
+func (t DatahubUpdateBadRequest) AsDatahubValidationFailedError() (DatahubValidationFailedError, error) {
+	var body DatahubValidationFailedError
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromDatahubValidationFailedError overwrites any union data inside the DatahubUpdateBadRequest as the provided DatahubValidationFailedError
+func (t *DatahubUpdateBadRequest) FromDatahubValidationFailedError(v DatahubValidationFailedError) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"validation_failed"}`))
+	t.union = b
+	return err
+}
+
+// MergeDatahubValidationFailedError performs a merge with any union data inside the DatahubUpdateBadRequest, using the provided DatahubValidationFailedError
+func (t *DatahubUpdateBadRequest) MergeDatahubValidationFailedError(v DatahubValidationFailedError) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"validation_failed"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsDatahubIdempotencyKeyRequiredError returns the union data inside the DatahubUpdateBadRequest as a DatahubIdempotencyKeyRequiredError
+func (t DatahubUpdateBadRequest) AsDatahubIdempotencyKeyRequiredError() (DatahubIdempotencyKeyRequiredError, error) {
+	var body DatahubIdempotencyKeyRequiredError
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromDatahubIdempotencyKeyRequiredError overwrites any union data inside the DatahubUpdateBadRequest as the provided DatahubIdempotencyKeyRequiredError
+func (t *DatahubUpdateBadRequest) FromDatahubIdempotencyKeyRequiredError(v DatahubIdempotencyKeyRequiredError) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"idempotency_key_required"}`))
+	t.union = b
+	return err
+}
+
+// MergeDatahubIdempotencyKeyRequiredError performs a merge with any union data inside the DatahubUpdateBadRequest, using the provided DatahubIdempotencyKeyRequiredError
+func (t *DatahubUpdateBadRequest) MergeDatahubIdempotencyKeyRequiredError(v DatahubIdempotencyKeyRequiredError) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"idempotency_key_required"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsDatahubTenantIdRequiredError returns the union data inside the DatahubUpdateBadRequest as a DatahubTenantIdRequiredError
+func (t DatahubUpdateBadRequest) AsDatahubTenantIdRequiredError() (DatahubTenantIdRequiredError, error) {
+	var body DatahubTenantIdRequiredError
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromDatahubTenantIdRequiredError overwrites any union data inside the DatahubUpdateBadRequest as the provided DatahubTenantIdRequiredError
+func (t *DatahubUpdateBadRequest) FromDatahubTenantIdRequiredError(v DatahubTenantIdRequiredError) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"tenant_id_required"}`))
+	t.union = b
+	return err
+}
+
+// MergeDatahubTenantIdRequiredError performs a merge with any union data inside the DatahubUpdateBadRequest, using the provided DatahubTenantIdRequiredError
+func (t *DatahubUpdateBadRequest) MergeDatahubTenantIdRequiredError(v DatahubTenantIdRequiredError) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"tenant_id_required"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsDatahubCredentialError returns the union data inside the DatahubUpdateBadRequest as a DatahubCredentialError
+func (t DatahubUpdateBadRequest) AsDatahubCredentialError() (DatahubCredentialError, error) {
+	var body DatahubCredentialError
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromDatahubCredentialError overwrites any union data inside the DatahubUpdateBadRequest as the provided DatahubCredentialError
+func (t *DatahubUpdateBadRequest) FromDatahubCredentialError(v DatahubCredentialError) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"datahub.credential_error"}`))
+	t.union = b
+	return err
+}
+
+// MergeDatahubCredentialError performs a merge with any union data inside the DatahubUpdateBadRequest, using the provided DatahubCredentialError
+func (t *DatahubUpdateBadRequest) MergeDatahubCredentialError(v DatahubCredentialError) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"code":"datahub.credential_error"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t DatahubUpdateBadRequest) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"code"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t DatahubUpdateBadRequest) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "datahub.credential_error":
+		return t.AsDatahubCredentialError()
+	case "idempotency_key_required":
+		return t.AsDatahubIdempotencyKeyRequiredError()
+	case "tenant_id_required":
+		return t.AsDatahubTenantIdRequiredError()
+	case "validation_failed":
+		return t.AsDatahubValidationFailedError()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t DatahubUpdateBadRequest) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *DatahubUpdateBadRequest) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
 
@@ -8172,6 +12189,168 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 
 // The interface specification for the client above.
 type ClientInterface interface {
+
+	// CreateDatahubWarehouseIntegrationWithBody Create a warehouse integration
+	//
+	// Creates a DataHub warehouse-sourced integration and dispatches an
+	// initial scheduled ingestion run asynchronously.
+	//
+	// **Warehouse credentials prerequisites:**
+	// - **BigQuery (`warehouseType: bigquery`):** Requires a healthy GCP
+	//   BigQuery Cloud Connect connection (`scopeKind: gcp_dataset` with
+	//   feature `datahub-bigquery`) for the configured `bigquery.projectId`
+	//   and `bigquery.dataset`. If `connectionId` is omitted,
+	//   `bigquery.connectionId` remains `null` on read and the server resolves
+	//   a unique healthy connection for that project and dataset at runtime.
+	// - **Snowflake (`warehouseType: snowflake`):** Requires an onboarded
+	//   Snowflake connection owned by the customer matching `snowflake.orgId`
+	//   and `snowflake.accountId`.
+	//
+	// Ambiguous, missing, or unowned credentials return `400` with code
+	// `datahub.credential_error`.
+	//
+	// `lookbackDays` and `runCadenceHours` must satisfy
+	// `lookbackDays * 24 > runCadenceHours` (defaults: `lookbackDays=3`,
+	// `runCadenceHours=8`).
+	//
+	// For historical data beyond `lookbackDays`, call
+	// `POST /datahub/v2/warehouse-integrations/{id}/actions/backfill`
+	// after creation so `POST` -> `GET` remains strictly round-trip equivalent
+	// for Terraform state management.
+	//
+	// With `dryRun=true`, runs every check including warehouse connection
+	// ownership and duplicate detection without persisting or dispatching, and
+	// returns `200 OK` with `X-Dry-Run: true` and `null` for server-generated
+	// fields (`id`, `etag`, `createTime`, `updateTime`).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /datahub/v2/warehouse-integrations (the `CreateDatahubWarehouseIntegration` operationId).
+	CreateDatahubWarehouseIntegrationWithBody(ctx context.Context, params *CreateDatahubWarehouseIntegrationParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateDatahubWarehouseIntegration Create a warehouse integration
+	//
+	// Creates a DataHub warehouse-sourced integration and dispatches an
+	// initial scheduled ingestion run asynchronously.
+	//
+	// **Warehouse credentials prerequisites:**
+	// - **BigQuery (`warehouseType: bigquery`):** Requires a healthy GCP
+	//   BigQuery Cloud Connect connection (`scopeKind: gcp_dataset` with
+	//   feature `datahub-bigquery`) for the configured `bigquery.projectId`
+	//   and `bigquery.dataset`. If `connectionId` is omitted,
+	//   `bigquery.connectionId` remains `null` on read and the server resolves
+	//   a unique healthy connection for that project and dataset at runtime.
+	// - **Snowflake (`warehouseType: snowflake`):** Requires an onboarded
+	//   Snowflake connection owned by the customer matching `snowflake.orgId`
+	//   and `snowflake.accountId`.
+	//
+	// Ambiguous, missing, or unowned credentials return `400` with code
+	// `datahub.credential_error`.
+	//
+	// `lookbackDays` and `runCadenceHours` must satisfy
+	// `lookbackDays * 24 > runCadenceHours` (defaults: `lookbackDays=3`,
+	// `runCadenceHours=8`).
+	//
+	// For historical data beyond `lookbackDays`, call
+	// `POST /datahub/v2/warehouse-integrations/{id}/actions/backfill`
+	// after creation so `POST` -> `GET` remains strictly round-trip equivalent
+	// for Terraform state management.
+	//
+	// With `dryRun=true`, runs every check including warehouse connection
+	// ownership and duplicate detection without persisting or dispatching, and
+	// returns `200 OK` with `X-Dry-Run: true` and `null` for server-generated
+	// fields (`id`, `etag`, `createTime`, `updateTime`).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /datahub/v2/warehouse-integrations (the `CreateDatahubWarehouseIntegration` operationId).
+	CreateDatahubWarehouseIntegration(ctx context.Context, params *CreateDatahubWarehouseIntegrationParams, body CreateDatahubWarehouseIntegrationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteDatahubWarehouseIntegration Delete a warehouse integration
+	//
+	// Permanently deletes the warehouse integration configuration. Previously
+	// ingested DataHub events are NOT deleted.
+	//
+	// Requires `If-Match` with the resource's current strong ETag (`428` if
+	// missing, `412` on mismatch). Use `dryRun=true` to verify preconditions
+	// and authorization without deleting.
+	//
+	// Corresponds with DELETE /datahub/v2/warehouse-integrations/{id} (the `DeleteDatahubWarehouseIntegration` operationId).
+	DeleteDatahubWarehouseIntegration(ctx context.Context, id WarehouseIntegrationId, params *DeleteDatahubWarehouseIntegrationParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDatahubWarehouseIntegration Get a warehouse integration
+	//
+	// Returns one DataHub warehouse integration with its normalized
+	// configuration, server-applied defaults, and latest ingestion run
+	// telemetry.
+	//
+	// An integration belonging to another tenant returns `404 not_found` so
+	// IDs cannot be probed across tenants.
+	//
+	// Importable into Terraform state by ID alone:
+	//
+	// ```hcl
+	// terraform import doit_datahub_warehouse_integration.business_metrics "Lq3nO9rM5wS2tU0xY4zA"
+	// ```
+	//
+	// Corresponds with GET /datahub/v2/warehouse-integrations/{id} (the `GetDatahubWarehouseIntegration` operationId).
+	GetDatahubWarehouseIntegration(ctx context.Context, id WarehouseIntegrationId, params *GetDatahubWarehouseIntegrationParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateDatahubWarehouseIntegrationWithBody Update a warehouse integration
+	//
+	// Updates mutable scheduling and execution settings using RFC 7396 JSON
+	// Merge Patch (`Content-Type: application/merge-patch+json`).
+	//
+	// Immutable identity fields (`warehouseType`, `dataset`,
+	// `bigquery.projectId`, `bigquery.dataset`, `bigquery.view`,
+	// `snowflake.orgId`, `snowflake.accountId`, `snowflake.database`,
+	// `snowflake.schema`, `snowflake.view`) cannot be changed in place because
+	// they determine generated DataHub event IDs — create a new integration
+	// instead. Sending an immutable or unknown field returns
+	// `400 validation_failed`.
+	//
+	// **Null semantics:** omitted fields are left unchanged. Explicit `null`
+	// clears optional execution overrides (`bigquery.billingProjectId`,
+	// `bigquery.connectionId`, `bigquery.location`,
+	// `bigquery.maxBytesBilled`) or resets `snowflake.warehouse` to its
+	// default (`DOIT_WAREHOUSE`). `lookbackDays` and `runCadenceHours` are not
+	// nullable; sending `null` returns `400 validation_failed`.
+	//
+	// Requires `If-Match` with the resource's current strong ETag (`428` if
+	// missing, `412` on mismatch).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /datahub/v2/warehouse-integrations/{id} (the `UpdateDatahubWarehouseIntegration` operationId).
+	UpdateDatahubWarehouseIntegrationWithBody(ctx context.Context, id WarehouseIntegrationId, params *UpdateDatahubWarehouseIntegrationParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateDatahubWarehouseIntegrationWithApplicationMergePatchPlusJSONBody Update a warehouse integration
+	//
+	// Updates mutable scheduling and execution settings using RFC 7396 JSON
+	// Merge Patch (`Content-Type: application/merge-patch+json`).
+	//
+	// Immutable identity fields (`warehouseType`, `dataset`,
+	// `bigquery.projectId`, `bigquery.dataset`, `bigquery.view`,
+	// `snowflake.orgId`, `snowflake.accountId`, `snowflake.database`,
+	// `snowflake.schema`, `snowflake.view`) cannot be changed in place because
+	// they determine generated DataHub event IDs — create a new integration
+	// instead. Sending an immutable or unknown field returns
+	// `400 validation_failed`.
+	//
+	// **Null semantics:** omitted fields are left unchanged. Explicit `null`
+	// clears optional execution overrides (`bigquery.billingProjectId`,
+	// `bigquery.connectionId`, `bigquery.location`,
+	// `bigquery.maxBytesBilled`) or resets `snowflake.warehouse` to its
+	// default (`DOIT_WAREHOUSE`). `lookbackDays` and `runCadenceHours` are not
+	// nullable; sending `null` returns `400 validation_failed`.
+	//
+	// Requires `If-Match` with the resource's current strong ETag (`428` if
+	// missing, `412` on mismatch).
+	//
+	// Takes a body of the `application/merge-patch+json` content type.
+	//
+	// Corresponds with PATCH /datahub/v2/warehouse-integrations/{id} (the `UpdateDatahubWarehouseIntegration` operationId).
+	UpdateDatahubWarehouseIntegrationWithApplicationMergePatchPlusJSONBody(ctx context.Context, id WarehouseIntegrationId, params *UpdateDatahubWarehouseIntegrationParams, body UpdateDatahubWarehouseIntegrationApplicationMergePatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListAwsBillingAccounts List AWS billing accounts
 	//
@@ -9069,6 +13248,228 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /onboarding/v2/cloud-connect/gcp/requirements (the `ResolveGcpCloudConnectRequirements` operationId).
 	ResolveGcpCloudConnectRequirements(ctx context.Context, params *ResolveGcpCloudConnectRequirementsParams, body ResolveGcpCloudConnectRequirementsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// CreateDatahubWarehouseIntegrationWithBody Create a warehouse integration
+//
+// Creates a DataHub warehouse-sourced integration and dispatches an
+// initial scheduled ingestion run asynchronously.
+//
+// **Warehouse credentials prerequisites:**
+//   - **BigQuery (`warehouseType: bigquery`):** Requires a healthy GCP
+//     BigQuery Cloud Connect connection (`scopeKind: gcp_dataset` with
+//     feature `datahub-bigquery`) for the configured `bigquery.projectId`
+//     and `bigquery.dataset`. If `connectionId` is omitted,
+//     `bigquery.connectionId` remains `null` on read and the server resolves
+//     a unique healthy connection for that project and dataset at runtime.
+//   - **Snowflake (`warehouseType: snowflake`):** Requires an onboarded
+//     Snowflake connection owned by the customer matching `snowflake.orgId`
+//     and `snowflake.accountId`.
+//
+// Ambiguous, missing, or unowned credentials return `400` with code
+// `datahub.credential_error`.
+//
+// `lookbackDays` and `runCadenceHours` must satisfy
+// `lookbackDays * 24 > runCadenceHours` (defaults: `lookbackDays=3`,
+// `runCadenceHours=8`).
+//
+// For historical data beyond `lookbackDays`, call
+// `POST /datahub/v2/warehouse-integrations/{id}/actions/backfill`
+// after creation so `POST` -> `GET` remains strictly round-trip equivalent
+// for Terraform state management.
+//
+// With `dryRun=true`, runs every check including warehouse connection
+// ownership and duplicate detection without persisting or dispatching, and
+// returns `200 OK` with `X-Dry-Run: true` and `null` for server-generated
+// fields (`id`, `etag`, `createTime`, `updateTime`).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /datahub/v2/warehouse-integrations (the `CreateDatahubWarehouseIntegration` operationId).
+func (c *Client) CreateDatahubWarehouseIntegrationWithBody(ctx context.Context, params *CreateDatahubWarehouseIntegrationParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateDatahubWarehouseIntegrationRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateDatahubWarehouseIntegration Create a warehouse integration
+//
+// Creates a DataHub warehouse-sourced integration and dispatches an
+// initial scheduled ingestion run asynchronously.
+//
+// **Warehouse credentials prerequisites:**
+//   - **BigQuery (`warehouseType: bigquery`):** Requires a healthy GCP
+//     BigQuery Cloud Connect connection (`scopeKind: gcp_dataset` with
+//     feature `datahub-bigquery`) for the configured `bigquery.projectId`
+//     and `bigquery.dataset`. If `connectionId` is omitted,
+//     `bigquery.connectionId` remains `null` on read and the server resolves
+//     a unique healthy connection for that project and dataset at runtime.
+//   - **Snowflake (`warehouseType: snowflake`):** Requires an onboarded
+//     Snowflake connection owned by the customer matching `snowflake.orgId`
+//     and `snowflake.accountId`.
+//
+// Ambiguous, missing, or unowned credentials return `400` with code
+// `datahub.credential_error`.
+//
+// `lookbackDays` and `runCadenceHours` must satisfy
+// `lookbackDays * 24 > runCadenceHours` (defaults: `lookbackDays=3`,
+// `runCadenceHours=8`).
+//
+// For historical data beyond `lookbackDays`, call
+// `POST /datahub/v2/warehouse-integrations/{id}/actions/backfill`
+// after creation so `POST` -> `GET` remains strictly round-trip equivalent
+// for Terraform state management.
+//
+// With `dryRun=true`, runs every check including warehouse connection
+// ownership and duplicate detection without persisting or dispatching, and
+// returns `200 OK` with `X-Dry-Run: true` and `null` for server-generated
+// fields (`id`, `etag`, `createTime`, `updateTime`).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /datahub/v2/warehouse-integrations (the `CreateDatahubWarehouseIntegration` operationId).
+func (c *Client) CreateDatahubWarehouseIntegration(ctx context.Context, params *CreateDatahubWarehouseIntegrationParams, body CreateDatahubWarehouseIntegrationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateDatahubWarehouseIntegrationRequest(c.Server, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteDatahubWarehouseIntegration Delete a warehouse integration
+//
+// Permanently deletes the warehouse integration configuration. Previously
+// ingested DataHub events are NOT deleted.
+//
+// Requires `If-Match` with the resource's current strong ETag (`428` if
+// missing, `412` on mismatch). Use `dryRun=true` to verify preconditions
+// and authorization without deleting.
+//
+// Corresponds with DELETE /datahub/v2/warehouse-integrations/{id} (the `DeleteDatahubWarehouseIntegration` operationId).
+func (c *Client) DeleteDatahubWarehouseIntegration(ctx context.Context, id WarehouseIntegrationId, params *DeleteDatahubWarehouseIntegrationParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteDatahubWarehouseIntegrationRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDatahubWarehouseIntegration Get a warehouse integration
+//
+// Returns one DataHub warehouse integration with its normalized
+// configuration, server-applied defaults, and latest ingestion run
+// telemetry.
+//
+// An integration belonging to another tenant returns `404 not_found` so
+// IDs cannot be probed across tenants.
+//
+// Importable into Terraform state by ID alone:
+//
+// ```hcl
+// terraform import doit_datahub_warehouse_integration.business_metrics "Lq3nO9rM5wS2tU0xY4zA"
+// ```
+//
+// Corresponds with GET /datahub/v2/warehouse-integrations/{id} (the `GetDatahubWarehouseIntegration` operationId).
+func (c *Client) GetDatahubWarehouseIntegration(ctx context.Context, id WarehouseIntegrationId, params *GetDatahubWarehouseIntegrationParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDatahubWarehouseIntegrationRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateDatahubWarehouseIntegrationWithBody Update a warehouse integration
+//
+// Updates mutable scheduling and execution settings using RFC 7396 JSON
+// Merge Patch (`Content-Type: application/merge-patch+json`).
+//
+// Immutable identity fields (`warehouseType`, `dataset`,
+// `bigquery.projectId`, `bigquery.dataset`, `bigquery.view`,
+// `snowflake.orgId`, `snowflake.accountId`, `snowflake.database`,
+// `snowflake.schema`, `snowflake.view`) cannot be changed in place because
+// they determine generated DataHub event IDs — create a new integration
+// instead. Sending an immutable or unknown field returns
+// `400 validation_failed`.
+//
+// **Null semantics:** omitted fields are left unchanged. Explicit `null`
+// clears optional execution overrides (`bigquery.billingProjectId`,
+// `bigquery.connectionId`, `bigquery.location`,
+// `bigquery.maxBytesBilled`) or resets `snowflake.warehouse` to its
+// default (`DOIT_WAREHOUSE`). `lookbackDays` and `runCadenceHours` are not
+// nullable; sending `null` returns `400 validation_failed`.
+//
+// Requires `If-Match` with the resource's current strong ETag (`428` if
+// missing, `412` on mismatch).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /datahub/v2/warehouse-integrations/{id} (the `UpdateDatahubWarehouseIntegration` operationId).
+func (c *Client) UpdateDatahubWarehouseIntegrationWithBody(ctx context.Context, id WarehouseIntegrationId, params *UpdateDatahubWarehouseIntegrationParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateDatahubWarehouseIntegrationRequestWithBody(c.Server, id, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateDatahubWarehouseIntegrationWithApplicationMergePatchPlusJSONBody Update a warehouse integration
+//
+// Updates mutable scheduling and execution settings using RFC 7396 JSON
+// Merge Patch (`Content-Type: application/merge-patch+json`).
+//
+// Immutable identity fields (`warehouseType`, `dataset`,
+// `bigquery.projectId`, `bigquery.dataset`, `bigquery.view`,
+// `snowflake.orgId`, `snowflake.accountId`, `snowflake.database`,
+// `snowflake.schema`, `snowflake.view`) cannot be changed in place because
+// they determine generated DataHub event IDs — create a new integration
+// instead. Sending an immutable or unknown field returns
+// `400 validation_failed`.
+//
+// **Null semantics:** omitted fields are left unchanged. Explicit `null`
+// clears optional execution overrides (`bigquery.billingProjectId`,
+// `bigquery.connectionId`, `bigquery.location`,
+// `bigquery.maxBytesBilled`) or resets `snowflake.warehouse` to its
+// default (`DOIT_WAREHOUSE`). `lookbackDays` and `runCadenceHours` are not
+// nullable; sending `null` returns `400 validation_failed`.
+//
+// Requires `If-Match` with the resource's current strong ETag (`428` if
+// missing, `412` on mismatch).
+//
+// Takes a body of the `application/merge-patch+json` content type.
+//
+// Corresponds with PATCH /datahub/v2/warehouse-integrations/{id} (the `UpdateDatahubWarehouseIntegration` operationId).
+func (c *Client) UpdateDatahubWarehouseIntegrationWithApplicationMergePatchPlusJSONBody(ctx context.Context, id WarehouseIntegrationId, params *UpdateDatahubWarehouseIntegrationParams, body UpdateDatahubWarehouseIntegrationApplicationMergePatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateDatahubWarehouseIntegrationRequestWithApplicationMergePatchPlusJSONBody(c.Server, id, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 // ListAwsBillingAccounts List AWS billing accounts
@@ -10436,6 +14837,347 @@ func (c *Client) ResolveGcpCloudConnectRequirements(ctx context.Context, params 
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewCreateDatahubWarehouseIntegrationRequest calls the generic CreateDatahubWarehouseIntegration builder with application/json body
+func NewCreateDatahubWarehouseIntegrationRequest(server string, params *CreateDatahubWarehouseIntegrationParams, body CreateDatahubWarehouseIntegrationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateDatahubWarehouseIntegrationRequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewCreateDatahubWarehouseIntegrationRequestWithBody constructs an http.Request for the CreateDatahubWarehouseIntegration method, with any body, and a specified content type
+func NewCreateDatahubWarehouseIntegrationRequestWithBody(server string, params *CreateDatahubWarehouseIntegrationParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datahub/v2/warehouse-integrations"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.DryRun != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "dryRun", *params.DryRun, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.XTenantId != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Tenant-Id", *params.XTenantId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("X-Tenant-Id", headerParam0)
+		}
+
+		var headerParam1 string
+
+		headerParam1, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("Idempotency-Key", headerParam1)
+
+	}
+
+	return req, nil
+}
+
+// NewDeleteDatahubWarehouseIntegrationRequest constructs an http.Request for the DeleteDatahubWarehouseIntegration method
+func NewDeleteDatahubWarehouseIntegrationRequest(server string, id WarehouseIntegrationId, params *DeleteDatahubWarehouseIntegrationParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datahub/v2/warehouse-integrations/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.DryRun != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "dryRun", *params.DryRun, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.XTenantId != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Tenant-Id", *params.XTenantId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("X-Tenant-Id", headerParam0)
+		}
+
+		var headerParam1 string
+
+		headerParam1, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("Idempotency-Key", headerParam1)
+
+		var headerParam2 string
+
+		headerParam2, err = runtime.StyleParamWithOptions("simple", false, "If-Match", params.IfMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("If-Match", headerParam2)
+
+	}
+
+	return req, nil
+}
+
+// NewGetDatahubWarehouseIntegrationRequest constructs an http.Request for the GetDatahubWarehouseIntegration method
+func NewGetDatahubWarehouseIntegrationRequest(server string, id WarehouseIntegrationId, params *GetDatahubWarehouseIntegrationParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datahub/v2/warehouse-integrations/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.XTenantId != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Tenant-Id", *params.XTenantId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("X-Tenant-Id", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewUpdateDatahubWarehouseIntegrationRequestWithApplicationMergePatchPlusJSONBody calls the generic UpdateDatahubWarehouseIntegration builder with application/merge-patch+json body
+func NewUpdateDatahubWarehouseIntegrationRequestWithApplicationMergePatchPlusJSONBody(server string, id WarehouseIntegrationId, params *UpdateDatahubWarehouseIntegrationParams, body UpdateDatahubWarehouseIntegrationApplicationMergePatchPlusJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateDatahubWarehouseIntegrationRequestWithBody(server, id, params, "application/merge-patch+json", bodyReader)
+}
+
+// NewUpdateDatahubWarehouseIntegrationRequestWithBody constructs an http.Request for the UpdateDatahubWarehouseIntegration method, with any body, and a specified content type
+func NewUpdateDatahubWarehouseIntegrationRequestWithBody(server string, id WarehouseIntegrationId, params *UpdateDatahubWarehouseIntegrationParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datahub/v2/warehouse-integrations/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.DryRun != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "dryRun", *params.DryRun, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.XTenantId != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Tenant-Id", *params.XTenantId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("X-Tenant-Id", headerParam0)
+		}
+
+		var headerParam1 string
+
+		headerParam1, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("Idempotency-Key", headerParam1)
+
+		var headerParam2 string
+
+		headerParam2, err = runtime.StyleParamWithOptions("simple", false, "If-Match", params.IfMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("If-Match", headerParam2)
+
+	}
+
+	return req, nil
 }
 
 // NewListAwsBillingAccountsRequest constructs an http.Request for the ListAwsBillingAccounts method
@@ -13302,6 +18044,172 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 
+	// CreateDatahubWarehouseIntegrationWithBodyWithResponse Create a warehouse integration
+	//
+	// Creates a DataHub warehouse-sourced integration and dispatches an
+	// initial scheduled ingestion run asynchronously.
+	//
+	// **Warehouse credentials prerequisites:**
+	// - **BigQuery (`warehouseType: bigquery`):** Requires a healthy GCP
+	//   BigQuery Cloud Connect connection (`scopeKind: gcp_dataset` with
+	//   feature `datahub-bigquery`) for the configured `bigquery.projectId`
+	//   and `bigquery.dataset`. If `connectionId` is omitted,
+	//   `bigquery.connectionId` remains `null` on read and the server resolves
+	//   a unique healthy connection for that project and dataset at runtime.
+	// - **Snowflake (`warehouseType: snowflake`):** Requires an onboarded
+	//   Snowflake connection owned by the customer matching `snowflake.orgId`
+	//   and `snowflake.accountId`.
+	//
+	// Ambiguous, missing, or unowned credentials return `400` with code
+	// `datahub.credential_error`.
+	//
+	// `lookbackDays` and `runCadenceHours` must satisfy
+	// `lookbackDays * 24 > runCadenceHours` (defaults: `lookbackDays=3`,
+	// `runCadenceHours=8`).
+	//
+	// For historical data beyond `lookbackDays`, call
+	// `POST /datahub/v2/warehouse-integrations/{id}/actions/backfill`
+	// after creation so `POST` -> `GET` remains strictly round-trip equivalent
+	// for Terraform state management.
+	//
+	// With `dryRun=true`, runs every check including warehouse connection
+	// ownership and duplicate detection without persisting or dispatching, and
+	// returns `200 OK` with `X-Dry-Run: true` and `null` for server-generated
+	// fields (`id`, `etag`, `createTime`, `updateTime`).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /datahub/v2/warehouse-integrations (the `CreateDatahubWarehouseIntegration` operationId).
+	CreateDatahubWarehouseIntegrationWithBodyWithResponse(ctx context.Context, params *CreateDatahubWarehouseIntegrationParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateDatahubWarehouseIntegrationResp, error)
+
+	// CreateDatahubWarehouseIntegrationWithResponse Create a warehouse integration
+	//
+	// Creates a DataHub warehouse-sourced integration and dispatches an
+	// initial scheduled ingestion run asynchronously.
+	//
+	// **Warehouse credentials prerequisites:**
+	// - **BigQuery (`warehouseType: bigquery`):** Requires a healthy GCP
+	//   BigQuery Cloud Connect connection (`scopeKind: gcp_dataset` with
+	//   feature `datahub-bigquery`) for the configured `bigquery.projectId`
+	//   and `bigquery.dataset`. If `connectionId` is omitted,
+	//   `bigquery.connectionId` remains `null` on read and the server resolves
+	//   a unique healthy connection for that project and dataset at runtime.
+	// - **Snowflake (`warehouseType: snowflake`):** Requires an onboarded
+	//   Snowflake connection owned by the customer matching `snowflake.orgId`
+	//   and `snowflake.accountId`.
+	//
+	// Ambiguous, missing, or unowned credentials return `400` with code
+	// `datahub.credential_error`.
+	//
+	// `lookbackDays` and `runCadenceHours` must satisfy
+	// `lookbackDays * 24 > runCadenceHours` (defaults: `lookbackDays=3`,
+	// `runCadenceHours=8`).
+	//
+	// For historical data beyond `lookbackDays`, call
+	// `POST /datahub/v2/warehouse-integrations/{id}/actions/backfill`
+	// after creation so `POST` -> `GET` remains strictly round-trip equivalent
+	// for Terraform state management.
+	//
+	// With `dryRun=true`, runs every check including warehouse connection
+	// ownership and duplicate detection without persisting or dispatching, and
+	// returns `200 OK` with `X-Dry-Run: true` and `null` for server-generated
+	// fields (`id`, `etag`, `createTime`, `updateTime`).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /datahub/v2/warehouse-integrations (the `CreateDatahubWarehouseIntegration` operationId).
+	CreateDatahubWarehouseIntegrationWithResponse(ctx context.Context, params *CreateDatahubWarehouseIntegrationParams, body CreateDatahubWarehouseIntegrationJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateDatahubWarehouseIntegrationResp, error)
+
+	// DeleteDatahubWarehouseIntegrationWithResponse Delete a warehouse integration
+	//
+	// Permanently deletes the warehouse integration configuration. Previously
+	// ingested DataHub events are NOT deleted.
+	//
+	// Requires `If-Match` with the resource's current strong ETag (`428` if
+	// missing, `412` on mismatch). Use `dryRun=true` to verify preconditions
+	// and authorization without deleting.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /datahub/v2/warehouse-integrations/{id} (the `DeleteDatahubWarehouseIntegration` operationId).
+	DeleteDatahubWarehouseIntegrationWithResponse(ctx context.Context, id WarehouseIntegrationId, params *DeleteDatahubWarehouseIntegrationParams, reqEditors ...RequestEditorFn) (*DeleteDatahubWarehouseIntegrationResp, error)
+
+	// GetDatahubWarehouseIntegrationWithResponse Get a warehouse integration
+	//
+	// Returns one DataHub warehouse integration with its normalized
+	// configuration, server-applied defaults, and latest ingestion run
+	// telemetry.
+	//
+	// An integration belonging to another tenant returns `404 not_found` so
+	// IDs cannot be probed across tenants.
+	//
+	// Importable into Terraform state by ID alone:
+	//
+	// ```hcl
+	// terraform import doit_datahub_warehouse_integration.business_metrics "Lq3nO9rM5wS2tU0xY4zA"
+	// ```
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /datahub/v2/warehouse-integrations/{id} (the `GetDatahubWarehouseIntegration` operationId).
+	GetDatahubWarehouseIntegrationWithResponse(ctx context.Context, id WarehouseIntegrationId, params *GetDatahubWarehouseIntegrationParams, reqEditors ...RequestEditorFn) (*GetDatahubWarehouseIntegrationResp, error)
+
+	// UpdateDatahubWarehouseIntegrationWithBodyWithResponse Update a warehouse integration
+	//
+	// Updates mutable scheduling and execution settings using RFC 7396 JSON
+	// Merge Patch (`Content-Type: application/merge-patch+json`).
+	//
+	// Immutable identity fields (`warehouseType`, `dataset`,
+	// `bigquery.projectId`, `bigquery.dataset`, `bigquery.view`,
+	// `snowflake.orgId`, `snowflake.accountId`, `snowflake.database`,
+	// `snowflake.schema`, `snowflake.view`) cannot be changed in place because
+	// they determine generated DataHub event IDs — create a new integration
+	// instead. Sending an immutable or unknown field returns
+	// `400 validation_failed`.
+	//
+	// **Null semantics:** omitted fields are left unchanged. Explicit `null`
+	// clears optional execution overrides (`bigquery.billingProjectId`,
+	// `bigquery.connectionId`, `bigquery.location`,
+	// `bigquery.maxBytesBilled`) or resets `snowflake.warehouse` to its
+	// default (`DOIT_WAREHOUSE`). `lookbackDays` and `runCadenceHours` are not
+	// nullable; sending `null` returns `400 validation_failed`.
+	//
+	// Requires `If-Match` with the resource's current strong ETag (`428` if
+	// missing, `412` on mismatch).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /datahub/v2/warehouse-integrations/{id} (the `UpdateDatahubWarehouseIntegration` operationId).
+	UpdateDatahubWarehouseIntegrationWithBodyWithResponse(ctx context.Context, id WarehouseIntegrationId, params *UpdateDatahubWarehouseIntegrationParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateDatahubWarehouseIntegrationResp, error)
+
+	// UpdateDatahubWarehouseIntegrationWithApplicationMergePatchPlusJSONBodyWithResponse Update a warehouse integration
+	//
+	// Updates mutable scheduling and execution settings using RFC 7396 JSON
+	// Merge Patch (`Content-Type: application/merge-patch+json`).
+	//
+	// Immutable identity fields (`warehouseType`, `dataset`,
+	// `bigquery.projectId`, `bigquery.dataset`, `bigquery.view`,
+	// `snowflake.orgId`, `snowflake.accountId`, `snowflake.database`,
+	// `snowflake.schema`, `snowflake.view`) cannot be changed in place because
+	// they determine generated DataHub event IDs — create a new integration
+	// instead. Sending an immutable or unknown field returns
+	// `400 validation_failed`.
+	//
+	// **Null semantics:** omitted fields are left unchanged. Explicit `null`
+	// clears optional execution overrides (`bigquery.billingProjectId`,
+	// `bigquery.connectionId`, `bigquery.location`,
+	// `bigquery.maxBytesBilled`) or resets `snowflake.warehouse` to its
+	// default (`DOIT_WAREHOUSE`). `lookbackDays` and `runCadenceHours` are not
+	// nullable; sending `null` returns `400 validation_failed`.
+	//
+	// Requires `If-Match` with the resource's current strong ETag (`428` if
+	// missing, `412` on mismatch).
+	//
+	// Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /datahub/v2/warehouse-integrations/{id} (the `UpdateDatahubWarehouseIntegration` operationId).
+	UpdateDatahubWarehouseIntegrationWithApplicationMergePatchPlusJSONBodyWithResponse(ctx context.Context, id WarehouseIntegrationId, params *UpdateDatahubWarehouseIntegrationParams, body UpdateDatahubWarehouseIntegrationApplicationMergePatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateDatahubWarehouseIntegrationResp, error)
+
 	// ListAwsBillingAccountsWithResponse List AWS billing accounts
 	//
 	// Lists the authenticated customer's AWS billing accounts, onboarding and
@@ -14236,6 +19144,870 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /onboarding/v2/cloud-connect/gcp/requirements (the `ResolveGcpCloudConnectRequirements` operationId).
 	ResolveGcpCloudConnectRequirementsWithResponse(ctx context.Context, params *ResolveGcpCloudConnectRequirementsParams, body ResolveGcpCloudConnectRequirementsJSONRequestBody, reqEditors ...RequestEditorFn) (*ResolveGcpCloudConnectRequirementsResp, error)
+}
+
+// CreateDatahubWarehouseIntegrationResp200Headers the declared response headers of an HTTP 200 response for CreateDatahubWarehouseIntegration
+type CreateDatahubWarehouseIntegrationResp200Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XDryRun             *bool
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// CreateDatahubWarehouseIntegrationResp201Headers the declared response headers of an HTTP 201 response for CreateDatahubWarehouseIntegration
+type CreateDatahubWarehouseIntegrationResp201Headers struct {
+	ContentLanguage     *string
+	ETag                *string
+	Location            *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// CreateDatahubWarehouseIntegrationResp400Headers the declared response headers of an HTTP 400 response for CreateDatahubWarehouseIntegration
+type CreateDatahubWarehouseIntegrationResp400Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// CreateDatahubWarehouseIntegrationResp401Headers the declared response headers of an HTTP 401 response for CreateDatahubWarehouseIntegration
+type CreateDatahubWarehouseIntegrationResp401Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	WWWAuthenticate     *string
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// CreateDatahubWarehouseIntegrationResp403Headers the declared response headers of an HTTP 403 response for CreateDatahubWarehouseIntegration
+type CreateDatahubWarehouseIntegrationResp403Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// CreateDatahubWarehouseIntegrationResp409Headers the declared response headers of an HTTP 409 response for CreateDatahubWarehouseIntegration
+type CreateDatahubWarehouseIntegrationResp409Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// CreateDatahubWarehouseIntegrationResp415Headers the declared response headers of an HTTP 415 response for CreateDatahubWarehouseIntegration
+type CreateDatahubWarehouseIntegrationResp415Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// CreateDatahubWarehouseIntegrationResp422Headers the declared response headers of an HTTP 422 response for CreateDatahubWarehouseIntegration
+type CreateDatahubWarehouseIntegrationResp422Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// CreateDatahubWarehouseIntegrationResp429Headers the declared response headers of an HTTP 429 response for CreateDatahubWarehouseIntegration
+type CreateDatahubWarehouseIntegrationResp429Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	RetryAfter          *int
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// CreateDatahubWarehouseIntegrationResp500Headers the declared response headers of an HTTP 500 response for CreateDatahubWarehouseIntegration
+type CreateDatahubWarehouseIntegrationResp500Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+type CreateDatahubWarehouseIntegrationResp struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WarehouseIntegrationCreatePreview
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *WarehouseIntegration
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *DatahubCreateBadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthorized
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *DatahubForbiddenResponse
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *DatahubCreateConflict
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *UnsupportedMediaType
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *UnprocessableContent
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *RateLimited
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *InternalServerError
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *CreateDatahubWarehouseIntegrationResp200Headers
+	// Headers201 the parsed response headers for an HTTP 201 response
+	Headers201 *CreateDatahubWarehouseIntegrationResp201Headers
+	// Headers400 the parsed response headers for an HTTP 400 response
+	Headers400 *CreateDatahubWarehouseIntegrationResp400Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *CreateDatahubWarehouseIntegrationResp401Headers
+	// Headers403 the parsed response headers for an HTTP 403 response
+	Headers403 *CreateDatahubWarehouseIntegrationResp403Headers
+	// Headers409 the parsed response headers for an HTTP 409 response
+	Headers409 *CreateDatahubWarehouseIntegrationResp409Headers
+	// Headers415 the parsed response headers for an HTTP 415 response
+	Headers415 *CreateDatahubWarehouseIntegrationResp415Headers
+	// Headers422 the parsed response headers for an HTTP 422 response
+	Headers422 *CreateDatahubWarehouseIntegrationResp422Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *CreateDatahubWarehouseIntegrationResp429Headers
+	// Headers500 the parsed response headers for an HTTP 500 response
+	Headers500 *CreateDatahubWarehouseIntegrationResp500Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CreateDatahubWarehouseIntegrationResp) GetJSON200() *WarehouseIntegrationCreatePreview {
+	return r.JSON200
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateDatahubWarehouseIntegrationResp) GetJSON201() *WarehouseIntegration {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r CreateDatahubWarehouseIntegrationResp) GetApplicationproblemJSON400() *DatahubCreateBadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r CreateDatahubWarehouseIntegrationResp) GetApplicationproblemJSON401() *Unauthorized {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r CreateDatahubWarehouseIntegrationResp) GetApplicationproblemJSON403() *DatahubForbiddenResponse {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r CreateDatahubWarehouseIntegrationResp) GetApplicationproblemJSON409() *DatahubCreateConflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r CreateDatahubWarehouseIntegrationResp) GetApplicationproblemJSON415() *UnsupportedMediaType {
+	return r.ApplicationproblemJSON415
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r CreateDatahubWarehouseIntegrationResp) GetApplicationproblemJSON422() *UnprocessableContent {
+	return r.ApplicationproblemJSON422
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r CreateDatahubWarehouseIntegrationResp) GetApplicationproblemJSON429() *RateLimited {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r CreateDatahubWarehouseIntegrationResp) GetApplicationproblemJSON500() *InternalServerError {
+	return r.ApplicationproblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateDatahubWarehouseIntegrationResp) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateDatahubWarehouseIntegrationResp) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateDatahubWarehouseIntegrationResp) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateDatahubWarehouseIntegrationResp) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// DeleteDatahubWarehouseIntegrationResp204Headers the declared response headers of an HTTP 204 response for DeleteDatahubWarehouseIntegration
+type DeleteDatahubWarehouseIntegrationResp204Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XDryRun             *bool
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// DeleteDatahubWarehouseIntegrationResp400Headers the declared response headers of an HTTP 400 response for DeleteDatahubWarehouseIntegration
+type DeleteDatahubWarehouseIntegrationResp400Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// DeleteDatahubWarehouseIntegrationResp401Headers the declared response headers of an HTTP 401 response for DeleteDatahubWarehouseIntegration
+type DeleteDatahubWarehouseIntegrationResp401Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	WWWAuthenticate     *string
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// DeleteDatahubWarehouseIntegrationResp403Headers the declared response headers of an HTTP 403 response for DeleteDatahubWarehouseIntegration
+type DeleteDatahubWarehouseIntegrationResp403Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// DeleteDatahubWarehouseIntegrationResp404Headers the declared response headers of an HTTP 404 response for DeleteDatahubWarehouseIntegration
+type DeleteDatahubWarehouseIntegrationResp404Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// DeleteDatahubWarehouseIntegrationResp409Headers the declared response headers of an HTTP 409 response for DeleteDatahubWarehouseIntegration
+type DeleteDatahubWarehouseIntegrationResp409Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// DeleteDatahubWarehouseIntegrationResp412Headers the declared response headers of an HTTP 412 response for DeleteDatahubWarehouseIntegration
+type DeleteDatahubWarehouseIntegrationResp412Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// DeleteDatahubWarehouseIntegrationResp422Headers the declared response headers of an HTTP 422 response for DeleteDatahubWarehouseIntegration
+type DeleteDatahubWarehouseIntegrationResp422Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// DeleteDatahubWarehouseIntegrationResp428Headers the declared response headers of an HTTP 428 response for DeleteDatahubWarehouseIntegration
+type DeleteDatahubWarehouseIntegrationResp428Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// DeleteDatahubWarehouseIntegrationResp429Headers the declared response headers of an HTTP 429 response for DeleteDatahubWarehouseIntegration
+type DeleteDatahubWarehouseIntegrationResp429Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	RetryAfter          *int
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// DeleteDatahubWarehouseIntegrationResp500Headers the declared response headers of an HTTP 500 response for DeleteDatahubWarehouseIntegration
+type DeleteDatahubWarehouseIntegrationResp500Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+type DeleteDatahubWarehouseIntegrationResp struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthorized
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *DatahubForbiddenResponse
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
+	// ApplicationproblemJSON412 the response for an HTTP 412 `application/problem+json` response
+	ApplicationproblemJSON412 *PreconditionFailed
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *UnprocessableContent
+	// ApplicationproblemJSON428 the response for an HTTP 428 `application/problem+json` response
+	ApplicationproblemJSON428 *PreconditionRequired
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *RateLimited
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *InternalServerError
+	// Headers204 the parsed response headers for an HTTP 204 response
+	Headers204 *DeleteDatahubWarehouseIntegrationResp204Headers
+	// Headers400 the parsed response headers for an HTTP 400 response
+	Headers400 *DeleteDatahubWarehouseIntegrationResp400Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *DeleteDatahubWarehouseIntegrationResp401Headers
+	// Headers403 the parsed response headers for an HTTP 403 response
+	Headers403 *DeleteDatahubWarehouseIntegrationResp403Headers
+	// Headers404 the parsed response headers for an HTTP 404 response
+	Headers404 *DeleteDatahubWarehouseIntegrationResp404Headers
+	// Headers409 the parsed response headers for an HTTP 409 response
+	Headers409 *DeleteDatahubWarehouseIntegrationResp409Headers
+	// Headers412 the parsed response headers for an HTTP 412 response
+	Headers412 *DeleteDatahubWarehouseIntegrationResp412Headers
+	// Headers422 the parsed response headers for an HTTP 422 response
+	Headers422 *DeleteDatahubWarehouseIntegrationResp422Headers
+	// Headers428 the parsed response headers for an HTTP 428 response
+	Headers428 *DeleteDatahubWarehouseIntegrationResp428Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *DeleteDatahubWarehouseIntegrationResp429Headers
+	// Headers500 the parsed response headers for an HTTP 500 response
+	Headers500 *DeleteDatahubWarehouseIntegrationResp500Headers
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r DeleteDatahubWarehouseIntegrationResp) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r DeleteDatahubWarehouseIntegrationResp) GetApplicationproblemJSON401() *Unauthorized {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r DeleteDatahubWarehouseIntegrationResp) GetApplicationproblemJSON403() *DatahubForbiddenResponse {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r DeleteDatahubWarehouseIntegrationResp) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r DeleteDatahubWarehouseIntegrationResp) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON412 returns the response for an HTTP 412 `application/problem+json` response
+func (r DeleteDatahubWarehouseIntegrationResp) GetApplicationproblemJSON412() *PreconditionFailed {
+	return r.ApplicationproblemJSON412
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r DeleteDatahubWarehouseIntegrationResp) GetApplicationproblemJSON422() *UnprocessableContent {
+	return r.ApplicationproblemJSON422
+}
+
+// GetApplicationproblemJSON428 returns the response for an HTTP 428 `application/problem+json` response
+func (r DeleteDatahubWarehouseIntegrationResp) GetApplicationproblemJSON428() *PreconditionRequired {
+	return r.ApplicationproblemJSON428
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r DeleteDatahubWarehouseIntegrationResp) GetApplicationproblemJSON429() *RateLimited {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r DeleteDatahubWarehouseIntegrationResp) GetApplicationproblemJSON500() *InternalServerError {
+	return r.ApplicationproblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteDatahubWarehouseIntegrationResp) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteDatahubWarehouseIntegrationResp) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteDatahubWarehouseIntegrationResp) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteDatahubWarehouseIntegrationResp) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetDatahubWarehouseIntegrationResp200Headers the declared response headers of an HTTP 200 response for GetDatahubWarehouseIntegration
+type GetDatahubWarehouseIntegrationResp200Headers struct {
+	ContentLanguage     *string
+	ETag                *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// GetDatahubWarehouseIntegrationResp400Headers the declared response headers of an HTTP 400 response for GetDatahubWarehouseIntegration
+type GetDatahubWarehouseIntegrationResp400Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// GetDatahubWarehouseIntegrationResp401Headers the declared response headers of an HTTP 401 response for GetDatahubWarehouseIntegration
+type GetDatahubWarehouseIntegrationResp401Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	WWWAuthenticate     *string
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// GetDatahubWarehouseIntegrationResp403Headers the declared response headers of an HTTP 403 response for GetDatahubWarehouseIntegration
+type GetDatahubWarehouseIntegrationResp403Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// GetDatahubWarehouseIntegrationResp404Headers the declared response headers of an HTTP 404 response for GetDatahubWarehouseIntegration
+type GetDatahubWarehouseIntegrationResp404Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// GetDatahubWarehouseIntegrationResp429Headers the declared response headers of an HTTP 429 response for GetDatahubWarehouseIntegration
+type GetDatahubWarehouseIntegrationResp429Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	RetryAfter          *int
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// GetDatahubWarehouseIntegrationResp500Headers the declared response headers of an HTTP 500 response for GetDatahubWarehouseIntegration
+type GetDatahubWarehouseIntegrationResp500Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+type GetDatahubWarehouseIntegrationResp struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WarehouseIntegration
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthorized
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *DatahubForbiddenResponse
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *RateLimited
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *InternalServerError
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetDatahubWarehouseIntegrationResp200Headers
+	// Headers400 the parsed response headers for an HTTP 400 response
+	Headers400 *GetDatahubWarehouseIntegrationResp400Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *GetDatahubWarehouseIntegrationResp401Headers
+	// Headers403 the parsed response headers for an HTTP 403 response
+	Headers403 *GetDatahubWarehouseIntegrationResp403Headers
+	// Headers404 the parsed response headers for an HTTP 404 response
+	Headers404 *GetDatahubWarehouseIntegrationResp404Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *GetDatahubWarehouseIntegrationResp429Headers
+	// Headers500 the parsed response headers for an HTTP 500 response
+	Headers500 *GetDatahubWarehouseIntegrationResp500Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDatahubWarehouseIntegrationResp) GetJSON200() *WarehouseIntegration {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r GetDatahubWarehouseIntegrationResp) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetDatahubWarehouseIntegrationResp) GetApplicationproblemJSON401() *Unauthorized {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetDatahubWarehouseIntegrationResp) GetApplicationproblemJSON403() *DatahubForbiddenResponse {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetDatahubWarehouseIntegrationResp) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r GetDatahubWarehouseIntegrationResp) GetApplicationproblemJSON429() *RateLimited {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r GetDatahubWarehouseIntegrationResp) GetApplicationproblemJSON500() *InternalServerError {
+	return r.ApplicationproblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDatahubWarehouseIntegrationResp) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDatahubWarehouseIntegrationResp) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDatahubWarehouseIntegrationResp) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDatahubWarehouseIntegrationResp) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// UpdateDatahubWarehouseIntegrationResp200Headers the declared response headers of an HTTP 200 response for UpdateDatahubWarehouseIntegration
+type UpdateDatahubWarehouseIntegrationResp200Headers struct {
+	ContentLanguage     *string
+	ETag                *string
+	RequestId           *RequestID
+	XDryRun             *bool
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// UpdateDatahubWarehouseIntegrationResp400Headers the declared response headers of an HTTP 400 response for UpdateDatahubWarehouseIntegration
+type UpdateDatahubWarehouseIntegrationResp400Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// UpdateDatahubWarehouseIntegrationResp401Headers the declared response headers of an HTTP 401 response for UpdateDatahubWarehouseIntegration
+type UpdateDatahubWarehouseIntegrationResp401Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	WWWAuthenticate     *string
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// UpdateDatahubWarehouseIntegrationResp403Headers the declared response headers of an HTTP 403 response for UpdateDatahubWarehouseIntegration
+type UpdateDatahubWarehouseIntegrationResp403Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// UpdateDatahubWarehouseIntegrationResp404Headers the declared response headers of an HTTP 404 response for UpdateDatahubWarehouseIntegration
+type UpdateDatahubWarehouseIntegrationResp404Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// UpdateDatahubWarehouseIntegrationResp409Headers the declared response headers of an HTTP 409 response for UpdateDatahubWarehouseIntegration
+type UpdateDatahubWarehouseIntegrationResp409Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// UpdateDatahubWarehouseIntegrationResp412Headers the declared response headers of an HTTP 412 response for UpdateDatahubWarehouseIntegration
+type UpdateDatahubWarehouseIntegrationResp412Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// UpdateDatahubWarehouseIntegrationResp415Headers the declared response headers of an HTTP 415 response for UpdateDatahubWarehouseIntegration
+type UpdateDatahubWarehouseIntegrationResp415Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// UpdateDatahubWarehouseIntegrationResp422Headers the declared response headers of an HTTP 422 response for UpdateDatahubWarehouseIntegration
+type UpdateDatahubWarehouseIntegrationResp422Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// UpdateDatahubWarehouseIntegrationResp428Headers the declared response headers of an HTTP 428 response for UpdateDatahubWarehouseIntegration
+type UpdateDatahubWarehouseIntegrationResp428Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// UpdateDatahubWarehouseIntegrationResp429Headers the declared response headers of an HTTP 429 response for UpdateDatahubWarehouseIntegration
+type UpdateDatahubWarehouseIntegrationResp429Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	RetryAfter          *int
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// UpdateDatahubWarehouseIntegrationResp500Headers the declared response headers of an HTTP 500 response for UpdateDatahubWarehouseIntegration
+type UpdateDatahubWarehouseIntegrationResp500Headers struct {
+	ContentLanguage     *string
+	RequestId           *RequestID
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+type UpdateDatahubWarehouseIntegrationResp struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WarehouseIntegration
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *DatahubUpdateBadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthorized
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *DatahubForbiddenResponse
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
+	// ApplicationproblemJSON412 the response for an HTTP 412 `application/problem+json` response
+	ApplicationproblemJSON412 *PreconditionFailed
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *UnsupportedMediaType
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *UnprocessableContent
+	// ApplicationproblemJSON428 the response for an HTTP 428 `application/problem+json` response
+	ApplicationproblemJSON428 *PreconditionRequired
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *RateLimited
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *InternalServerError
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *UpdateDatahubWarehouseIntegrationResp200Headers
+	// Headers400 the parsed response headers for an HTTP 400 response
+	Headers400 *UpdateDatahubWarehouseIntegrationResp400Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *UpdateDatahubWarehouseIntegrationResp401Headers
+	// Headers403 the parsed response headers for an HTTP 403 response
+	Headers403 *UpdateDatahubWarehouseIntegrationResp403Headers
+	// Headers404 the parsed response headers for an HTTP 404 response
+	Headers404 *UpdateDatahubWarehouseIntegrationResp404Headers
+	// Headers409 the parsed response headers for an HTTP 409 response
+	Headers409 *UpdateDatahubWarehouseIntegrationResp409Headers
+	// Headers412 the parsed response headers for an HTTP 412 response
+	Headers412 *UpdateDatahubWarehouseIntegrationResp412Headers
+	// Headers415 the parsed response headers for an HTTP 415 response
+	Headers415 *UpdateDatahubWarehouseIntegrationResp415Headers
+	// Headers422 the parsed response headers for an HTTP 422 response
+	Headers422 *UpdateDatahubWarehouseIntegrationResp422Headers
+	// Headers428 the parsed response headers for an HTTP 428 response
+	Headers428 *UpdateDatahubWarehouseIntegrationResp428Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *UpdateDatahubWarehouseIntegrationResp429Headers
+	// Headers500 the parsed response headers for an HTTP 500 response
+	Headers500 *UpdateDatahubWarehouseIntegrationResp500Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateDatahubWarehouseIntegrationResp) GetJSON200() *WarehouseIntegration {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r UpdateDatahubWarehouseIntegrationResp) GetApplicationproblemJSON400() *DatahubUpdateBadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r UpdateDatahubWarehouseIntegrationResp) GetApplicationproblemJSON401() *Unauthorized {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r UpdateDatahubWarehouseIntegrationResp) GetApplicationproblemJSON403() *DatahubForbiddenResponse {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r UpdateDatahubWarehouseIntegrationResp) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r UpdateDatahubWarehouseIntegrationResp) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON412 returns the response for an HTTP 412 `application/problem+json` response
+func (r UpdateDatahubWarehouseIntegrationResp) GetApplicationproblemJSON412() *PreconditionFailed {
+	return r.ApplicationproblemJSON412
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r UpdateDatahubWarehouseIntegrationResp) GetApplicationproblemJSON415() *UnsupportedMediaType {
+	return r.ApplicationproblemJSON415
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r UpdateDatahubWarehouseIntegrationResp) GetApplicationproblemJSON422() *UnprocessableContent {
+	return r.ApplicationproblemJSON422
+}
+
+// GetApplicationproblemJSON428 returns the response for an HTTP 428 `application/problem+json` response
+func (r UpdateDatahubWarehouseIntegrationResp) GetApplicationproblemJSON428() *PreconditionRequired {
+	return r.ApplicationproblemJSON428
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r UpdateDatahubWarehouseIntegrationResp) GetApplicationproblemJSON429() *RateLimited {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r UpdateDatahubWarehouseIntegrationResp) GetApplicationproblemJSON500() *InternalServerError {
+	return r.ApplicationproblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateDatahubWarehouseIntegrationResp) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateDatahubWarehouseIntegrationResp) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateDatahubWarehouseIntegrationResp) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateDatahubWarehouseIntegrationResp) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 // ListAwsBillingAccountsResp200Headers the declared response headers of an HTTP 200 response for ListAwsBillingAccounts
@@ -21642,6 +27414,208 @@ func (r ResolveGcpCloudConnectRequirementsResp) ContentType() string {
 	return ""
 }
 
+// CreateDatahubWarehouseIntegrationWithBodyWithResponse Create a warehouse integration
+//
+// Creates a DataHub warehouse-sourced integration and dispatches an
+// initial scheduled ingestion run asynchronously.
+//
+// **Warehouse credentials prerequisites:**
+//   - **BigQuery (`warehouseType: bigquery`):** Requires a healthy GCP
+//     BigQuery Cloud Connect connection (`scopeKind: gcp_dataset` with
+//     feature `datahub-bigquery`) for the configured `bigquery.projectId`
+//     and `bigquery.dataset`. If `connectionId` is omitted,
+//     `bigquery.connectionId` remains `null` on read and the server resolves
+//     a unique healthy connection for that project and dataset at runtime.
+//   - **Snowflake (`warehouseType: snowflake`):** Requires an onboarded
+//     Snowflake connection owned by the customer matching `snowflake.orgId`
+//     and `snowflake.accountId`.
+//
+// Ambiguous, missing, or unowned credentials return `400` with code
+// `datahub.credential_error`.
+//
+// `lookbackDays` and `runCadenceHours` must satisfy
+// `lookbackDays * 24 > runCadenceHours` (defaults: `lookbackDays=3`,
+// `runCadenceHours=8`).
+//
+// For historical data beyond `lookbackDays`, call
+// `POST /datahub/v2/warehouse-integrations/{id}/actions/backfill`
+// after creation so `POST` -> `GET` remains strictly round-trip equivalent
+// for Terraform state management.
+//
+// With `dryRun=true`, runs every check including warehouse connection
+// ownership and duplicate detection without persisting or dispatching, and
+// returns `200 OK` with `X-Dry-Run: true` and `null` for server-generated
+// fields (`id`, `etag`, `createTime`, `updateTime`).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /datahub/v2/warehouse-integrations (the `CreateDatahubWarehouseIntegration` operationId).
+func (c *ClientWithResponses) CreateDatahubWarehouseIntegrationWithBodyWithResponse(ctx context.Context, params *CreateDatahubWarehouseIntegrationParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateDatahubWarehouseIntegrationResp, error) {
+	rsp, err := c.CreateDatahubWarehouseIntegrationWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateDatahubWarehouseIntegrationResp(rsp)
+}
+
+// CreateDatahubWarehouseIntegrationWithResponse Create a warehouse integration
+//
+// Creates a DataHub warehouse-sourced integration and dispatches an
+// initial scheduled ingestion run asynchronously.
+//
+// **Warehouse credentials prerequisites:**
+//   - **BigQuery (`warehouseType: bigquery`):** Requires a healthy GCP
+//     BigQuery Cloud Connect connection (`scopeKind: gcp_dataset` with
+//     feature `datahub-bigquery`) for the configured `bigquery.projectId`
+//     and `bigquery.dataset`. If `connectionId` is omitted,
+//     `bigquery.connectionId` remains `null` on read and the server resolves
+//     a unique healthy connection for that project and dataset at runtime.
+//   - **Snowflake (`warehouseType: snowflake`):** Requires an onboarded
+//     Snowflake connection owned by the customer matching `snowflake.orgId`
+//     and `snowflake.accountId`.
+//
+// Ambiguous, missing, or unowned credentials return `400` with code
+// `datahub.credential_error`.
+//
+// `lookbackDays` and `runCadenceHours` must satisfy
+// `lookbackDays * 24 > runCadenceHours` (defaults: `lookbackDays=3`,
+// `runCadenceHours=8`).
+//
+// For historical data beyond `lookbackDays`, call
+// `POST /datahub/v2/warehouse-integrations/{id}/actions/backfill`
+// after creation so `POST` -> `GET` remains strictly round-trip equivalent
+// for Terraform state management.
+//
+// With `dryRun=true`, runs every check including warehouse connection
+// ownership and duplicate detection without persisting or dispatching, and
+// returns `200 OK` with `X-Dry-Run: true` and `null` for server-generated
+// fields (`id`, `etag`, `createTime`, `updateTime`).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /datahub/v2/warehouse-integrations (the `CreateDatahubWarehouseIntegration` operationId).
+func (c *ClientWithResponses) CreateDatahubWarehouseIntegrationWithResponse(ctx context.Context, params *CreateDatahubWarehouseIntegrationParams, body CreateDatahubWarehouseIntegrationJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateDatahubWarehouseIntegrationResp, error) {
+	rsp, err := c.CreateDatahubWarehouseIntegration(ctx, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateDatahubWarehouseIntegrationResp(rsp)
+}
+
+// DeleteDatahubWarehouseIntegrationWithResponse Delete a warehouse integration
+//
+// Permanently deletes the warehouse integration configuration. Previously
+// ingested DataHub events are NOT deleted.
+//
+// Requires `If-Match` with the resource's current strong ETag (`428` if
+// missing, `412` on mismatch). Use `dryRun=true` to verify preconditions
+// and authorization without deleting.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /datahub/v2/warehouse-integrations/{id} (the `DeleteDatahubWarehouseIntegration` operationId).
+func (c *ClientWithResponses) DeleteDatahubWarehouseIntegrationWithResponse(ctx context.Context, id WarehouseIntegrationId, params *DeleteDatahubWarehouseIntegrationParams, reqEditors ...RequestEditorFn) (*DeleteDatahubWarehouseIntegrationResp, error) {
+	rsp, err := c.DeleteDatahubWarehouseIntegration(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteDatahubWarehouseIntegrationResp(rsp)
+}
+
+// GetDatahubWarehouseIntegrationWithResponse Get a warehouse integration
+//
+// Returns one DataHub warehouse integration with its normalized
+// configuration, server-applied defaults, and latest ingestion run
+// telemetry.
+//
+// An integration belonging to another tenant returns `404 not_found` so
+// IDs cannot be probed across tenants.
+//
+// Importable into Terraform state by ID alone:
+//
+// ```hcl
+// terraform import doit_datahub_warehouse_integration.business_metrics "Lq3nO9rM5wS2tU0xY4zA"
+// ```
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /datahub/v2/warehouse-integrations/{id} (the `GetDatahubWarehouseIntegration` operationId).
+func (c *ClientWithResponses) GetDatahubWarehouseIntegrationWithResponse(ctx context.Context, id WarehouseIntegrationId, params *GetDatahubWarehouseIntegrationParams, reqEditors ...RequestEditorFn) (*GetDatahubWarehouseIntegrationResp, error) {
+	rsp, err := c.GetDatahubWarehouseIntegration(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDatahubWarehouseIntegrationResp(rsp)
+}
+
+// UpdateDatahubWarehouseIntegrationWithBodyWithResponse Update a warehouse integration
+//
+// Updates mutable scheduling and execution settings using RFC 7396 JSON
+// Merge Patch (`Content-Type: application/merge-patch+json`).
+//
+// Immutable identity fields (`warehouseType`, `dataset`,
+// `bigquery.projectId`, `bigquery.dataset`, `bigquery.view`,
+// `snowflake.orgId`, `snowflake.accountId`, `snowflake.database`,
+// `snowflake.schema`, `snowflake.view`) cannot be changed in place because
+// they determine generated DataHub event IDs — create a new integration
+// instead. Sending an immutable or unknown field returns
+// `400 validation_failed`.
+//
+// **Null semantics:** omitted fields are left unchanged. Explicit `null`
+// clears optional execution overrides (`bigquery.billingProjectId`,
+// `bigquery.connectionId`, `bigquery.location`,
+// `bigquery.maxBytesBilled`) or resets `snowflake.warehouse` to its
+// default (`DOIT_WAREHOUSE`). `lookbackDays` and `runCadenceHours` are not
+// nullable; sending `null` returns `400 validation_failed`.
+//
+// Requires `If-Match` with the resource's current strong ETag (`428` if
+// missing, `412` on mismatch).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /datahub/v2/warehouse-integrations/{id} (the `UpdateDatahubWarehouseIntegration` operationId).
+func (c *ClientWithResponses) UpdateDatahubWarehouseIntegrationWithBodyWithResponse(ctx context.Context, id WarehouseIntegrationId, params *UpdateDatahubWarehouseIntegrationParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateDatahubWarehouseIntegrationResp, error) {
+	rsp, err := c.UpdateDatahubWarehouseIntegrationWithBody(ctx, id, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateDatahubWarehouseIntegrationResp(rsp)
+}
+
+// UpdateDatahubWarehouseIntegrationWithApplicationMergePatchPlusJSONBodyWithResponse Update a warehouse integration
+//
+// Updates mutable scheduling and execution settings using RFC 7396 JSON
+// Merge Patch (`Content-Type: application/merge-patch+json`).
+//
+// Immutable identity fields (`warehouseType`, `dataset`,
+// `bigquery.projectId`, `bigquery.dataset`, `bigquery.view`,
+// `snowflake.orgId`, `snowflake.accountId`, `snowflake.database`,
+// `snowflake.schema`, `snowflake.view`) cannot be changed in place because
+// they determine generated DataHub event IDs — create a new integration
+// instead. Sending an immutable or unknown field returns
+// `400 validation_failed`.
+//
+// **Null semantics:** omitted fields are left unchanged. Explicit `null`
+// clears optional execution overrides (`bigquery.billingProjectId`,
+// `bigquery.connectionId`, `bigquery.location`,
+// `bigquery.maxBytesBilled`) or resets `snowflake.warehouse` to its
+// default (`DOIT_WAREHOUSE`). `lookbackDays` and `runCadenceHours` are not
+// nullable; sending `null` returns `400 validation_failed`.
+//
+// Requires `If-Match` with the resource's current strong ETag (`428` if
+// missing, `412` on mismatch).
+//
+// Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /datahub/v2/warehouse-integrations/{id} (the `UpdateDatahubWarehouseIntegration` operationId).
+func (c *ClientWithResponses) UpdateDatahubWarehouseIntegrationWithApplicationMergePatchPlusJSONBodyWithResponse(ctx context.Context, id WarehouseIntegrationId, params *UpdateDatahubWarehouseIntegrationParams, body UpdateDatahubWarehouseIntegrationApplicationMergePatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateDatahubWarehouseIntegrationResp, error) {
+	rsp, err := c.UpdateDatahubWarehouseIntegrationWithApplicationMergePatchPlusJSONBody(ctx, id, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateDatahubWarehouseIntegrationResp(rsp)
+}
+
 // ListAwsBillingAccountsWithResponse List AWS billing accounts
 //
 // Lists the authenticated customer's AWS billing accounts, onboarding and
@@ -22857,6 +28831,1995 @@ func (c *ClientWithResponses) ResolveGcpCloudConnectRequirementsWithResponse(ctx
 		return nil, err
 	}
 	return ParseResolveGcpCloudConnectRequirementsResp(rsp)
+}
+
+// ParseCreateDatahubWarehouseIntegrationResp parses an HTTP response from a CreateDatahubWarehouseIntegrationWithResponse call
+func ParseCreateDatahubWarehouseIntegrationResp(rsp *http.Response) (*CreateDatahubWarehouseIntegrationResp, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateDatahubWarehouseIntegrationResp{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WarehouseIntegrationCreatePreview
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest WarehouseIntegration
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest DatahubCreateBadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest DatahubForbiddenResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest DatahubCreateConflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest UnsupportedMediaType
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest UnprocessableContent
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimited
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers CreateDatahubWarehouseIntegrationResp200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-Dry-Run"); len(values) > 0 {
+			var value bool
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-Dry-Run", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XDryRun = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 201:
+		var headers CreateDatahubWarehouseIntegrationResp201Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "uri-reference"}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers201 = &headers
+	case rsp.StatusCode == 400:
+		var headers CreateDatahubWarehouseIntegrationResp400Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers400 = &headers
+	case rsp.StatusCode == 401:
+		var headers CreateDatahubWarehouseIntegrationResp401Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 403:
+		var headers CreateDatahubWarehouseIntegrationResp403Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers403 = &headers
+	case rsp.StatusCode == 409:
+		var headers CreateDatahubWarehouseIntegrationResp409Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers409 = &headers
+	case rsp.StatusCode == 415:
+		var headers CreateDatahubWarehouseIntegrationResp415Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers415 = &headers
+	case rsp.StatusCode == 422:
+		var headers CreateDatahubWarehouseIntegrationResp422Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers422 = &headers
+	case rsp.StatusCode == 429:
+		var headers CreateDatahubWarehouseIntegrationResp429Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 500:
+		var headers CreateDatahubWarehouseIntegrationResp500Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers500 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseDeleteDatahubWarehouseIntegrationResp parses an HTTP response from a DeleteDatahubWarehouseIntegrationWithResponse call
+func ParseDeleteDatahubWarehouseIntegrationResp(rsp *http.Response) (*DeleteDatahubWarehouseIntegrationResp, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteDatahubWarehouseIntegrationResp{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest DatahubForbiddenResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 412:
+		var dest PreconditionFailed
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON412 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest UnprocessableContent
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 428:
+		var dest PreconditionRequired
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON428 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimited
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		var headers DeleteDatahubWarehouseIntegrationResp204Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-Dry-Run"); len(values) > 0 {
+			var value bool
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-Dry-Run", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XDryRun = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers204 = &headers
+	case rsp.StatusCode == 400:
+		var headers DeleteDatahubWarehouseIntegrationResp400Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers400 = &headers
+	case rsp.StatusCode == 401:
+		var headers DeleteDatahubWarehouseIntegrationResp401Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 403:
+		var headers DeleteDatahubWarehouseIntegrationResp403Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers403 = &headers
+	case rsp.StatusCode == 404:
+		var headers DeleteDatahubWarehouseIntegrationResp404Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers404 = &headers
+	case rsp.StatusCode == 409:
+		var headers DeleteDatahubWarehouseIntegrationResp409Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers409 = &headers
+	case rsp.StatusCode == 412:
+		var headers DeleteDatahubWarehouseIntegrationResp412Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers412 = &headers
+	case rsp.StatusCode == 422:
+		var headers DeleteDatahubWarehouseIntegrationResp422Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers422 = &headers
+	case rsp.StatusCode == 428:
+		var headers DeleteDatahubWarehouseIntegrationResp428Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers428 = &headers
+	case rsp.StatusCode == 429:
+		var headers DeleteDatahubWarehouseIntegrationResp429Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 500:
+		var headers DeleteDatahubWarehouseIntegrationResp500Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers500 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetDatahubWarehouseIntegrationResp parses an HTTP response from a GetDatahubWarehouseIntegrationWithResponse call
+func ParseGetDatahubWarehouseIntegrationResp(rsp *http.Response) (*GetDatahubWarehouseIntegrationResp, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDatahubWarehouseIntegrationResp{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WarehouseIntegration
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest DatahubForbiddenResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimited
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetDatahubWarehouseIntegrationResp200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 400:
+		var headers GetDatahubWarehouseIntegrationResp400Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers400 = &headers
+	case rsp.StatusCode == 401:
+		var headers GetDatahubWarehouseIntegrationResp401Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 403:
+		var headers GetDatahubWarehouseIntegrationResp403Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers403 = &headers
+	case rsp.StatusCode == 404:
+		var headers GetDatahubWarehouseIntegrationResp404Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers404 = &headers
+	case rsp.StatusCode == 429:
+		var headers GetDatahubWarehouseIntegrationResp429Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 500:
+		var headers GetDatahubWarehouseIntegrationResp500Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers500 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseUpdateDatahubWarehouseIntegrationResp parses an HTTP response from a UpdateDatahubWarehouseIntegrationWithResponse call
+func ParseUpdateDatahubWarehouseIntegrationResp(rsp *http.Response) (*UpdateDatahubWarehouseIntegrationResp, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateDatahubWarehouseIntegrationResp{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WarehouseIntegration
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest DatahubUpdateBadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest DatahubForbiddenResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 412:
+		var dest PreconditionFailed
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON412 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest UnsupportedMediaType
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest UnprocessableContent
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 428:
+		var dest PreconditionRequired
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON428 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimited
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers UpdateDatahubWarehouseIntegrationResp200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-Dry-Run"); len(values) > 0 {
+			var value bool
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-Dry-Run", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XDryRun = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 400:
+		var headers UpdateDatahubWarehouseIntegrationResp400Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers400 = &headers
+	case rsp.StatusCode == 401:
+		var headers UpdateDatahubWarehouseIntegrationResp401Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 403:
+		var headers UpdateDatahubWarehouseIntegrationResp403Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers403 = &headers
+	case rsp.StatusCode == 404:
+		var headers UpdateDatahubWarehouseIntegrationResp404Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers404 = &headers
+	case rsp.StatusCode == 409:
+		var headers UpdateDatahubWarehouseIntegrationResp409Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers409 = &headers
+	case rsp.StatusCode == 412:
+		var headers UpdateDatahubWarehouseIntegrationResp412Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers412 = &headers
+	case rsp.StatusCode == 415:
+		var headers UpdateDatahubWarehouseIntegrationResp415Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers415 = &headers
+	case rsp.StatusCode == 422:
+		var headers UpdateDatahubWarehouseIntegrationResp422Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers422 = &headers
+	case rsp.StatusCode == 428:
+		var headers UpdateDatahubWarehouseIntegrationResp428Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers428 = &headers
+	case rsp.StatusCode == 429:
+		var headers UpdateDatahubWarehouseIntegrationResp429Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 500:
+		var headers UpdateDatahubWarehouseIntegrationResp500Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Request-Id"); len(values) > 0 {
+			var value RequestID
+			if err := runtime.BindStyledParameterWithOptions("simple", "Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RequestId = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers500 = &headers
+	}
+
+	return response, nil
 }
 
 // ParseListAwsBillingAccountsResp parses an HTTP response from a ListAwsBillingAccountsWithResponse call

@@ -302,3 +302,21 @@ func listProbeCount(rowCount nullable.Nullable[int64], items int) (count int, ap
 	}
 	return items, false
 }
+
+// DeleteDatahubWarehouseIntegrationForTest simulates deletion outside Terraform.
+func DeleteDatahubWarehouseIntegrationForTest(ctx context.Context, host, apiToken, customerContext, id, etag string) error {
+	clients, err := newAPIClients(host, apiToken, customerContext, "test", "dev", DefaultRequestTimeout)
+	if err != nil {
+		return err
+	}
+	resp, err := clients.v2.DeleteDatahubWarehouseIntegrationWithResponse(ctx, id, &modelsv2.DeleteDatahubWarehouseIntegrationParams{
+		IfMatch: etag, IdempotencyKey: newIdempotencyKey(),
+	})
+	if err != nil {
+		return err
+	}
+	if resp.StatusCode() != 204 {
+		return fmt.Errorf("deleting DataHub warehouse integration: status %d, body: %s", resp.StatusCode(), resp.Body)
+	}
+	return nil
+}
