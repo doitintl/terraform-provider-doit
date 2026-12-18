@@ -189,6 +189,7 @@ func TestAccAlert_WithEmptyScopes(t *testing.T) {
 						knownvalue.ListExact([]knownvalue.Check{})), // Empty list, not null
 				},
 			},
+			driftStep(testAccAlertWithEmptyScopes(n)),
 		},
 	})
 }
@@ -236,6 +237,7 @@ func TestAccAlert_WithInverseScope(t *testing.T) {
 					),
 				},
 			},
+			driftStep(testAccAlertWithInverseScope(n)),
 		},
 	})
 }
@@ -258,6 +260,7 @@ func TestAccAlert_WithEvaluateForEach(t *testing.T) {
 						knownvalue.StringExact("fixed:service_description")),
 				},
 			},
+			driftStep(testAccAlertWithEvaluateForEach(n)),
 		},
 	})
 }
@@ -284,6 +287,7 @@ func TestAccAlert_PercentageChange(t *testing.T) {
 						knownvalue.Float64Exact(50)),
 				},
 			},
+			driftStep(testAccAlertPercentageChange(n)),
 		},
 	})
 }
@@ -398,6 +402,7 @@ func TestAccAlert_DifferentOperators(t *testing.T) {
 						knownvalue.StringExact("lt")),
 				},
 			},
+			driftStep(testAccAlertWithOperator(n, "lt")),
 		},
 	})
 }
@@ -431,6 +436,7 @@ func TestAccAlert_DifferentTimeIntervals(t *testing.T) {
 						knownvalue.StringExact("week")),
 				},
 			},
+			driftStep(testAccAlertWithTimeInterval(n, "week")),
 		},
 	})
 }
@@ -454,6 +460,7 @@ func TestAccAlert_NoRecipients(t *testing.T) {
 						knownvalue.ListSizeExact(1)),
 				},
 			},
+			driftStep(testAccAlertNoRecipients(n)),
 		},
 	})
 }
@@ -501,6 +508,8 @@ func TestAccAlert_AllConfigAttributes(t *testing.T) {
 					},
 				},
 			},
+			{ResourceName: "doit_alert.this", ImportState: true, ImportStateVerify: true},
+			importGeneratedConfigStep("doit_alert.this"),
 		},
 	})
 }
@@ -971,13 +980,7 @@ func TestAccAlert_WithExplicitRecipient(t *testing.T) {
 		t.Skip("TEST_USER not set")
 	}
 
-	resource.ParallelTest(t, resource.TestCase{
-		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
-		PreCheck:                 testAccPreCheckFunc(t),
-		TerraformVersionChecks:   testAccTFVersionChecks,
-		Steps: []resource.TestStep{
-			{
-				Config: fmt.Sprintf(`
+	cfg := fmt.Sprintf(`
 resource "doit_alert" "test_recipient" {
   name = "test-explicit-recipient-%d"
   config = {
@@ -993,7 +996,15 @@ resource "doit_alert" "test_recipient" {
   }
   recipients = ["%s"]
 }
-`, n, testUser),
+`, n, testUser)
+
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			{
+				Config: cfg,
 				ConfigStateChecks: []statecheck.StateCheck{
 					statecheck.ExpectKnownValue(
 						"doit_alert.test_recipient",
@@ -1001,6 +1012,7 @@ resource "doit_alert" "test_recipient" {
 						knownvalue.ListSizeExact(1)),
 				},
 			},
+			driftStep(cfg),
 		},
 	})
 }
@@ -2000,13 +2012,7 @@ resource "doit_alert" "this" {
 
 func TestAccAlert_CreateOmittedRecipientsExplicitEmptySlack(t *testing.T) {
 	n := acctest.RandInt()
-	resource.ParallelTest(t, resource.TestCase{
-		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
-		PreCheck:                 testAccPreCheckFunc(t),
-		TerraformVersionChecks:   testAccTFVersionChecks,
-		Steps: []resource.TestStep{
-			{
-				Config: fmt.Sprintf(`
+	cfg := fmt.Sprintf(`
 resource "doit_alert" "this" {
   name                      = "test-alert-slack-default-owner-%d"
   recipients_slack_channels = []
@@ -2022,7 +2028,15 @@ resource "doit_alert" "this" {
     operator      = "gt"
   }
 }
-`, n),
+`, n)
+
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			{
+				Config: cfg,
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectNonEmptyPlan(),
@@ -2042,6 +2056,7 @@ resource "doit_alert" "this" {
 					),
 				},
 			},
+			driftStep(cfg),
 		},
 	})
 }
@@ -2275,6 +2290,7 @@ func TestAccAlert_DataSourceDefault(t *testing.T) {
 				ImportState:       true,
 				ImportStateVerify: true,
 			},
+			importGeneratedConfigStep(addr),
 			// Explicit values round-trip in both directions.
 			dataSourceStep(testAccAlertDataSource(n, "billing"), addr, path, knownvalue.StringExact("billing")),
 			driftStep(testAccAlertDataSource(n, "billing")),
@@ -2345,6 +2361,7 @@ resource "doit_alert" "this" {
 			{
 				Config: config,
 			},
+			driftStep(config),
 			importGeneratedConfigStep("doit_alert.this"),
 		},
 	})

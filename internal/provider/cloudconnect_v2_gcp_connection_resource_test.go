@@ -227,6 +227,24 @@ func TestAccCloudconnectV2GcpConnection_FeatureInputs(t *testing.T) {
 				},
 			},
 			{
+				ResourceName:      testAccGcpConnection,
+				ImportState:       true,
+				ImportStateVerify: true,
+				// Background checks and follow-up steps can move on between
+				// create and import.
+				ImportStateVerifyIgnore: []string{
+					"etag", "revision", "baseline_checks", "feature_verification", "follow_ups", "health", "client_user_agent", "timeouts",
+				},
+			},
+			// Configuration generated for the import (an import block with
+			// -generate-config-out) is valid and plans no change.
+			{
+				ResourceName:    testAccGcpConnection,
+				ImportState:     true,
+				ImportStateKind: resource.ImportBlockWithID,
+				GenerateConfig:  true,
+			},
+			{
 				Config: testAccCloudconnectV2GcpOrganizationConnectionConfig(`["core", "bigquery-finops"]`, testAccGcpFeatureInputs("US")),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{

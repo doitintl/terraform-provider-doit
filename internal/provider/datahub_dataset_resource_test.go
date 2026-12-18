@@ -44,6 +44,22 @@ func TestAccDatahubDataset(t *testing.T) {
 					},
 				},
 			},
+			{
+				ResourceName:                         "doit_datahub_dataset.test",
+				ImportState:                          true,
+				ImportStateId:                        rName,
+				ImportStateVerify:                    true,
+				ImportStateVerifyIdentifierAttribute: "name",
+			},
+			// Configuration generated for the import (an import block with
+			// -generate-config-out) is valid and plans no change.
+			{
+				ResourceName:    "doit_datahub_dataset.test",
+				ImportStateId:   rName,
+				ImportState:     true,
+				ImportStateKind: resource.ImportBlockWithID,
+				GenerateConfig:  true,
+			},
 			// Step 3: Set display_name, description, logo_name
 			{
 				Config: testAccDatahubDatasetResourceComplete(rName, "Updated description", "aws", "Initial Display"),
@@ -169,6 +185,7 @@ func TestAccDatahubDataset_NameChangeTriggersReplace(t *testing.T) {
 					resource.TestCheckResourceAttr("doit_datahub_dataset.test", "name", newName),
 				),
 			},
+			driftStep(testAccDatahubDatasetResource(newName, "original")),
 		},
 	})
 }

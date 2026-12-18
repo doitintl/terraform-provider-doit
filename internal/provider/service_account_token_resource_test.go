@@ -190,52 +190,55 @@ func TestAccServiceAccountToken_DisabledOnCreate(t *testing.T) {
 
 func TestAccServiceAccountToken_Import(t *testing.T) {
 	rName := acctest.RandomWithPrefix("tf-acc-sat-imp")
-	cfg := testAccServiceAccountTokenConfig(rName, "", "")
+	importID := func(s *terraform.State) (string, error) {
+		rs, ok := s.RootModule().Resources[testAccServiceAccountTokenAddr]
+		if !ok {
+			return "", fmt.Errorf("resource %s not found in state", testAccServiceAccountTokenAddr)
+		}
+		return rs.Primary.Attributes["service_account_id"] + "/" + rs.Primary.ID, nil
+	}
+	for _, tc := range []struct{ name, extra string }{
+		{"minimal", ""},
+		{"full", `expires_time = "2099-01-01T00:00:00Z"
+  state = "disabled"`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := testAccServiceAccountTokenConfig(rName+"-"+tc.name, "", tc.extra)
 
-	resource.ParallelTest(t, resource.TestCase{
-		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
-		PreCheck:                 testAccPreCheckFunc(t),
-		TerraformVersionChecks:   testAccTFVersionChecks,
-		Steps: []resource.TestStep{
-			{Config: cfg},
-			// access_token is only returned by create, so it is null after import.
-			{
-				ResourceName:            testAccServiceAccountTokenAddr,
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"access_token", "last_used_time"},
-				ImportStateIdFunc: func(s *terraform.State) (string, error) {
-					rs, ok := s.RootModule().Resources[testAccServiceAccountTokenAddr]
-					if !ok {
-						return "", fmt.Errorf("resource %s not found in state", testAccServiceAccountTokenAddr)
-					}
-					return rs.Primary.Attributes["service_account_id"] + "/" + rs.Primary.ID, nil
+			resource.ParallelTest(t, resource.TestCase{
+				ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+				PreCheck:                 testAccPreCheckFunc(t),
+				TerraformVersionChecks:   testAccTFVersionChecks,
+				Steps: []resource.TestStep{
+					{Config: cfg},
+					// access_token is only returned by create, so it is null after import.
+					{
+						ResourceName:            testAccServiceAccountTokenAddr,
+						ImportState:             true,
+						ImportStateVerify:       true,
+						ImportStateVerifyIgnore: []string{"access_token", "last_used_time"},
+						ImportStateIdFunc:       importID,
+					},
+					// Configuration generated for the import (an import block with
+					// -generate-config-out) is valid and plans no change.
+					{
+						ResourceName:      testAccServiceAccountTokenAddr,
+						ImportStateIdFunc: importID,
+						ImportState:       true,
+						ImportStateKind:   resource.ImportBlockWithID,
+						GenerateConfig:    true,
+					},
+					// Drift check after import
+					{
+						Config: cfg,
+						ConfigPlanChecks: resource.ConfigPlanChecks{
+							PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+						},
+					},
 				},
-			},
-			// Configuration generated for the import (an import block with
-			// -generate-config-out) is valid and plans no change.
-			{
-				ResourceName: testAccServiceAccountTokenAddr,
-				ImportStateIdFunc: func(s *terraform.State) (string, error) {
-					rs, ok := s.RootModule().Resources[testAccServiceAccountTokenAddr]
-					if !ok {
-						return "", fmt.Errorf("resource %s not found in state", testAccServiceAccountTokenAddr)
-					}
-					return rs.Primary.Attributes["service_account_id"] + "/" + rs.Primary.ID, nil
-				},
-				ImportState:     true,
-				ImportStateKind: resource.ImportBlockWithID,
-				GenerateConfig:  true,
-			},
-			// Drift check after import
-			{
-				Config: cfg,
-				ConfigPlanChecks: resource.ConfigPlanChecks{
-					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
-				},
-			},
-		},
-	})
+			})
+		})
+	}
 }
 
 // A malformed import ID must fail with a clear error. The failed import step

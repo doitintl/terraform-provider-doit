@@ -234,6 +234,9 @@ func listInt64(t *testing.T, v tftypes.Value) int64 {
 
 func listLen(t *testing.T, v tftypes.Value) int {
 	t.Helper()
+	if v.IsNull() || !v.IsKnown() {
+		t.Fatalf("expected a known collection, got %s", v)
+	}
 	var elems []tftypes.Value
 	if err := v.As(&elems); err != nil {
 		t.Fatal(err)
@@ -395,6 +398,12 @@ func TestListDataSourceRead(t *testing.T) {
 		skip   func(c listDataSourceCase) string
 		expect func(c listDataSourceCase) expectation
 	}{
+		{
+			name:   "empty result is a known empty collection",
+			config: map[string]tftypes.Value{"max_results": tfNumber(2)},
+			pages:  func(listDataSourceCase) []listPage { return []listPage{{items: 0, rowCount: "0"}} },
+			expect: func(listDataSourceCase) expectation { return expectation{requests: 1, items: 0, rowCount: 0} },
+		},
 		{
 			name: "auto mode reads every page, row_count omitted",
 			pages: func(listDataSourceCase) []listPage {

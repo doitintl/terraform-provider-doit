@@ -55,6 +55,15 @@ func TestAccActiveTheme(t *testing.T) {
 // TestAccActiveTheme_Import tests import + drift check.
 func TestAccActiveTheme_Import(t *testing.T) {
 	rName := acctest.RandomWithPrefix("tf-acc-active-theme-imp")
+	const defaults = `resource "doit_active_theme" "this" {}`
+	verify := resource.TestStep{
+		ResourceName:      "doit_active_theme.this",
+		ImportState:       true,
+		ImportStateId:     "active-theme",
+		ImportStateVerify: true,
+	}
+	generate := importGeneratedConfigStep(verify.ResourceName)
+	generate.ImportStateId = verify.ImportStateId
 
 	// Singleton resource — cannot run in parallel with other active theme tests.
 	resource.Test(t, resource.TestCase{ //nolint:paralleltest // singleton resource: parallel tests interfere via shared active theme
@@ -67,21 +76,7 @@ func TestAccActiveTheme_Import(t *testing.T) {
 				Config: testAccActiveThemeConfig(rName),
 			},
 			// Step 2: Import
-			{
-				ResourceName:      "doit_active_theme.this",
-				ImportState:       true,
-				ImportStateId:     "active-theme",
-				ImportStateVerify: true,
-			},
-			// Configuration generated for the import (an import block with
-			// -generate-config-out) is valid and plans no change.
-			{
-				ResourceName:    "doit_active_theme.this",
-				ImportStateId:   "active-theme",
-				ImportState:     true,
-				ImportStateKind: resource.ImportBlockWithID,
-				GenerateConfig:  true,
-			},
+			verify, generate,
 			// Step 3: Drift check
 			{
 				Config: testAccActiveThemeConfig(rName),
@@ -91,6 +86,10 @@ func TestAccActiveTheme_Import(t *testing.T) {
 					},
 				},
 			},
+			// Omit theme_id to restore the built-in default before importing again.
+			{Config: defaults},
+			driftStep(defaults),
+			verify, generate,
 		},
 	})
 }

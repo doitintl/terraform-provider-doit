@@ -266,6 +266,7 @@ func TestAccServiceAccount_ClearOnlyUpdateRefreshesEtag(t *testing.T) {
 				},
 				Check: testAccCheckServiceAccountEtagCurrent(t),
 			},
+			driftStep(testAccServiceAccountMinimalConfig(rName)),
 		},
 	})
 }
@@ -313,6 +314,8 @@ func TestAccServiceAccount_OmittedOptional(t *testing.T) {
 					},
 				},
 			},
+			{ResourceName: "doit_service_account.this", ImportState: true, ImportStateVerify: true, ImportStateVerifyIgnore: []string{"timeouts"}},
+			importGeneratedConfigStep("doit_service_account.this"),
 		},
 	})
 }

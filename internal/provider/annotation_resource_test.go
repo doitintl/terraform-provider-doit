@@ -163,6 +163,7 @@ func TestAccAnnotation_WithReport(t *testing.T) {
 						knownvalue.ListSizeExact(1)),
 				},
 			},
+			driftStep(testAccAnnotationWithReport(n, timestamp)),
 		},
 	})
 }
@@ -225,6 +226,9 @@ func TestAccAnnotation_WithLabelsAndReports(t *testing.T) {
 						knownvalue.ListSizeExact(1)),
 				},
 			},
+			driftStep(testAccAnnotationWithLabelsAndReports(n, timestamp)),
+			{ResourceName: "doit_annotation.with_both", ImportState: true, ImportStateVerify: true},
+			importGeneratedConfigStep("doit_annotation.with_both"),
 		},
 	})
 }
@@ -293,6 +297,7 @@ func TestAccAnnotation_WithMultipleLabelsAndReports(t *testing.T) {
 						knownvalue.ListSizeExact(2)),
 				},
 			},
+			driftStep(testAccAnnotationWithMultipleLabelsAndReports(n, timestamp)),
 		},
 	})
 }
@@ -498,6 +503,7 @@ func TestAccAnnotation_TimezonePreservation(t *testing.T) {
 						knownvalue.StringExact(timestamp)),
 				},
 			},
+			driftStep(testAccAnnotationWithTimezone(n, timestamp)),
 		},
 	})
 }

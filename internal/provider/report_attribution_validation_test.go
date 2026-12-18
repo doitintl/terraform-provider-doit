@@ -99,6 +99,7 @@ resource "doit_report" "test" {
 					},
 				},
 			},
+			driftStep(config("EUR")),
 		},
 	})
 }
@@ -147,6 +148,7 @@ resource "doit_report" "test" {
 					},
 				},
 			},
+			driftStep(config("billing-datahub", "EUR", "lifecycle { ignore_changes = [config.data_source] }")),
 		},
 	})
 }

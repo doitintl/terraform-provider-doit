@@ -111,6 +111,7 @@ func TestAccAllocation_SingleValueExtraction(t *testing.T) {
 				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"update_time"},
 			},
+			importGeneratedConfigStep(res),
 			// Step 7: removing the block clears it (explicit null on the wire).
 			{
 				Config: testAccAllocationSingleValueExtraction(rName, "updated description", ""),

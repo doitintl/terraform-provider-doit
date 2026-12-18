@@ -199,6 +199,14 @@ func TestAccAsset_UpdateQuantity(t *testing.T) {
 					resource.TestCheckResourceAttr("doit_asset.test", "quantity", strconv.Itoa(currentQty)),
 				),
 			},
+			driftStep(testAccAssetResourceConfig(assetID, fmt.Sprintf("quantity = %d", currentQty))),
+			{
+				ResourceName:    "doit_asset.test",
+				ImportState:     true,
+				ImportStateId:   assetID,
+				ImportStateKind: resource.ImportBlockWithID,
+				GenerateConfig:  true,
+			},
 		},
 	})
 }

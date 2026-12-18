@@ -437,3 +437,42 @@ resource "doit_customer_notification" "this" {
 		})
 	}
 }
+
+func TestAccCustomerNotification_EmptyFilters(t *testing.T) {
+	rName := acctest.RandomWithPrefix("tf-acc-customer-filters")
+	empty := testAccCustomerNotificationSettingsConfig(rName, rName, `
+    new_invoices = { billing_profile_ids = [] }
+    new_proforma_invoices = { billing_profile_ids = [] }
+    payment_reminders = { billing_profile_ids = [] }
+    aws_billing_data_import = { billing_profile_ids = [] }
+    insights = { pillars = [], severities = [], providers = [] }
+`)
+	omitted := testAccCustomerNotificationSettingsConfig(rName, rName, `
+    new_invoices = {}
+    new_proforma_invoices = {}
+    payment_reminders = {}
+    aws_billing_data_import = {}
+    insights = {}
+`)
+	checks := []statecheck.StateCheck{
+		statecheck.ExpectKnownValue(testAccCustomerNotificationAddr, testAccCustomerNotificationSettingsPath("new_invoices", "billing_profile_ids"), testAccEmptyList),
+		statecheck.ExpectKnownValue(testAccCustomerNotificationAddr, testAccCustomerNotificationSettingsPath("new_proforma_invoices", "billing_profile_ids"), testAccEmptyList),
+		statecheck.ExpectKnownValue(testAccCustomerNotificationAddr, testAccCustomerNotificationSettingsPath("payment_reminders", "billing_profile_ids"), testAccEmptyList),
+		statecheck.ExpectKnownValue(testAccCustomerNotificationAddr, testAccCustomerNotificationSettingsPath("aws_billing_data_import", "billing_profile_ids"), testAccEmptyList),
+		statecheck.ExpectKnownValue(testAccCustomerNotificationAddr, testAccCustomerNotificationSettingsPath("insights", "pillars"), testAccEmptyList),
+		statecheck.ExpectKnownValue(testAccCustomerNotificationAddr, testAccCustomerNotificationSettingsPath("insights", "providers"), testAccEmptyList),
+		statecheck.ExpectKnownValue(testAccCustomerNotificationAddr, testAccCustomerNotificationSettingsPath("insights", "severities"), testAccEmptyList),
+	}
+	resource.ParallelTest(t, resource.TestCase{
+		CheckDestroy:             testAccCheckCustomerNotificationDestroy(t),
+		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
+		PreCheck:                 testAccPreCheckFunc(t),
+		TerraformVersionChecks:   testAccTFVersionChecks,
+		Steps: []resource.TestStep{
+			{Config: empty, ConfigStateChecks: checks},
+			driftStep(empty),
+			{Config: omitted, ConfigStateChecks: checks},
+			driftStep(omitted),
+		},
+	})
+}

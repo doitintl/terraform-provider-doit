@@ -62,6 +62,7 @@ func TestAccReport_ForecastSettings_Import(t *testing.T) {
 				// config.metric_filter.* out of the prefix match.
 				ImportStateVerifyIgnore: []string{"config.metrics."},
 			},
+			importGeneratedConfigStep("doit_report.forecast_import_test"),
 		},
 	})
 }
@@ -416,6 +417,7 @@ resource "doit_report" "split_targets" {
 			{
 				Config: config,
 			},
+			driftStep(config),
 			importGeneratedConfigStep("doit_report.metric_filter"),
 			importGeneratedConfigStep("doit_report.limit_by_change"),
 			importGeneratedConfigStep("doit_report.split_targets"),

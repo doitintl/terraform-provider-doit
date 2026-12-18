@@ -174,6 +174,8 @@ func TestAccRole_OmittedOptional(t *testing.T) {
 					},
 				},
 			},
+			{ResourceName: roleResourceAddr, ImportState: true, ImportStateVerify: true, ImportStateVerifyIgnore: []string{"timeouts"}},
+			importGeneratedConfigStep(roleResourceAddr),
 		},
 	})
 }

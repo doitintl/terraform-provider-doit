@@ -308,6 +308,8 @@ func TestAccCustomerSubscription_OmittedOptionalComputed(t *testing.T) {
 	steps := []resource.TestStep{
 		{Config: omitted, ConfigStateChecks: []statecheck.StateCheck{defaults}},
 		testAccCustomerSubscriptionDriftCheck(omitted),
+		{ResourceName: testAccCustomerSubscriptionAddr, ImportState: true, ImportStateVerify: true, ImportStateVerifyIgnore: []string{"timeouts"}},
+		importGeneratedConfigStep(testAccCustomerSubscriptionAddr),
 		{
 			Config: otherTime,
 			ConfigPlanChecks: resource.ConfigPlanChecks{
@@ -425,6 +427,7 @@ func TestAccCustomerSubscription_ClearAttachmentsRefreshesEtag(t *testing.T) {
 				},
 				Check: testAccCheckCustomerSubscriptionEtagCurrent(t),
 			},
+			driftStep(without),
 		},
 	})
 }

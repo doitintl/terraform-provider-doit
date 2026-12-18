@@ -143,18 +143,20 @@ resource "doit_label" "this" {
 func TestAccLabel_Lavender(t *testing.T) {
 	rName := acctest.RandomWithPrefix("tf-acc-lavender")
 
+	cfg := fmt.Sprintf(`
+resource "doit_label" "lavender_test" {
+  name  = %q
+  color = "lavender"
+}
+`, rName)
+
 	resource.ParallelTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck:                 testAccPreCheckFunc(t),
 		TerraformVersionChecks:   testAccTFVersionChecks,
 		Steps: []resource.TestStep{
 			{
-				Config: fmt.Sprintf(`
-resource "doit_label" "lavender_test" {
-  name  = %q
-  color = "lavender"
-}
-`, rName),
+				Config: cfg,
 				ConfigStateChecks: []statecheck.StateCheck{
 					statecheck.ExpectKnownValue(
 						"doit_label.lavender_test",
@@ -162,6 +164,7 @@ resource "doit_label" "lavender_test" {
 						knownvalue.StringExact("lavender")),
 				},
 			},
+			driftStep(cfg),
 		},
 	})
 }

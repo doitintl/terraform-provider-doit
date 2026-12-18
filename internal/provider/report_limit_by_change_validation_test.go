@@ -392,6 +392,7 @@ func TestAccReport_LimitByChange_ClearedCountUpdatesInPlace(t *testing.T) {
 					},
 				},
 			},
+			driftStep(switchedAgg.report(n)),
 		},
 	})
 }
@@ -410,6 +411,7 @@ func TestAccReport_LimitByChange_OmittedMetricsKeepsStored(t *testing.T) {
 		Steps: []resource.TestStep{
 			{Config: before.report(n)},
 			{Config: after.report(n)},
+			driftStep(after.report(n)),
 		},
 	})
 }
@@ -458,6 +460,7 @@ func TestAccReport_LimitByChange_RemovedWithItsMetric(t *testing.T) {
 					},
 				},
 			},
+			driftStep(after.report(n)),
 		},
 	})
 }

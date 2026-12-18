@@ -90,7 +90,7 @@ func TestAccFolder_Import(t *testing.T) {
 		TerraformVersionChecks:   testAccTFVersionChecks,
 		Steps: []resource.TestStep{
 			{
-				Config: testAccFolderBasic(rName),
+				Config: testAccFolderUpdated(rName),
 			},
 			{
 				ResourceName:      "doit_folder.this",
@@ -107,7 +107,7 @@ func TestAccFolder_Import(t *testing.T) {
 			},
 			// Step 3: Drift check — re-apply config after import, expect no changes.
 			{
-				Config: testAccFolderBasic(rName),
+				Config: testAccFolderUpdated(rName),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectEmptyPlan(),
@@ -150,6 +150,8 @@ func TestAccFolder_OmittedOptionalComputed(t *testing.T) {
 					},
 				},
 			},
+			{ResourceName: "doit_folder.this", ImportState: true, ImportStateVerify: true},
+			importGeneratedConfigStep("doit_folder.this"),
 		},
 	})
 }
