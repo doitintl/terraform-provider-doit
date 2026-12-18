@@ -30,6 +30,7 @@ import (
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_azure_management_groups"
 	ds "github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_azure_requirements"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_gcp_connections"
+	gcpds "github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_gcp_requirements"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_commitment"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_commitments"
 	"github.com/doitintl/terraform-provider-doit/internal/provider/datasource_custom_metric"
@@ -301,22 +302,38 @@ func TestConvertGeneratedList(t *testing.T) {
 	}
 }
 
-// TestDataSourceSchemasMatchResource pins the Terraform types that
-// convertGeneratedModel and convertGeneratedList rely on. The test accounts for fields
-// that an adapter explicitly adds or removes. The source may be a resource,
-// a singular data source or a shared nested object.
-func TestDataSourceSchemasMatchResource(t *testing.T) {
-	t.Parallel()
+type schemaParityCase struct {
+	source          map[string]attr.Type
+	singular        map[string]attr.Type
+	items           attr.Type // nil when the list is absent or returns summaries
+	extraItems      map[string]attr.Type
+	withoutSingular []string
+	withoutItems    []string
+	nested          map[string]attr.Type // only the fields converted individually
+}
+
+func schemaParityCases(t *testing.T) map[string]schemaParityCase {
+	t.Helper()
 	ctx := t.Context()
 
-	tests := map[string]struct {
-		source          map[string]attr.Type
-		singular        map[string]attr.Type
-		items           attr.Type // nil when the list is absent or returns summaries
-		extraItems      map[string]attr.Type
-		withoutSingular []string
-		withoutItems    []string
-	}{
+	// Cloud Connect maps shared objects with the AWS constructors first.
+	aws := schemaAttrTypes(awsds.CloudconnectV2AwsRequirementsDataSourceSchema(ctx).Attributes)
+	// AWS exposes these lists inside features. Azure and GCP also expose
+	// the same objects at the top level.
+	features := awsds.FeaturesValue{}.AttributeTypes(ctx)
+	aws["roles"] = features["roles"]
+	aws["additional_scopes"] = features["additional_scopes"]
+	shared := func(target map[string]attr.Type, extra string) schemaParityCase {
+		nested := make(map[string]attr.Type)
+		for _, field := range []string{"features", "artifacts", "follow_ups", "identity", "preconditions", extra} {
+			nested[field] = target[field]
+		}
+		return schemaParityCase{source: aws, nested: nested}
+	}
+
+	return map[string]schemaParityCase{
+		"cloudconnect_v2_azure_requirements": shared(schemaAttrTypes(ds.CloudconnectV2AzureRequirementsDataSourceSchema(ctx).Attributes), "roles"),
+		"cloudconnect_v2_gcp_requirements":   shared(schemaAttrTypes(gcpds.CloudconnectV2GcpRequirementsDataSourceSchema(ctx).Attributes), "additional_scopes"),
 		"cloudconnect_v2_aws_account": {
 			source:   cloudconnectV2AwsAccountAttrTypes(ctx),
 			singular: cloudconnectV2AwsAccountDataSourceObjectType(ctx).AttrTypes,
@@ -520,13 +537,21 @@ func TestDataSourceSchemasMatchResource(t *testing.T) {
 		"budget": {
 			source:   budgetAttrTypes(ctx),
 			singular: schemaAttrTypes(datasource_budget.BudgetDataSourceSchema(ctx).Attributes),
+			nested:   map[string]attr.Type{"scopes": datasource_budgets.BudgetsValue{}.AttributeTypes(ctx)["scopes"]},
 		},
 		"report": {
 			source:   reportAttrTypes(ctx),
 			singular: schemaAttrTypes(datasource_report.ReportDataSourceSchema(ctx).Attributes),
 		},
 	}
-	for name, tt := range tests {
+}
+
+// TestDataSourceSchemasMatchResource pins the Terraform types used by shared
+// mappers, including explicit projections and individual nested conversions.
+func TestDataSourceSchemasMatchResource(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	for name, tt := range schemaParityCases(t) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			check := func(label string, got attr.Type, without []string, extra map[string]attr.Type) {
@@ -554,24 +579,21 @@ func TestDataSourceSchemasMatchResource(t *testing.T) {
 			if tt.singular != nil {
 				check("singular", types.ObjectType{AttrTypes: tt.singular}, tt.withoutSingular, nil)
 			}
-			if tt.singular == nil && tt.items == nil {
+			for field, target := range tt.nested {
+				source := tt.source[field]
+				if source == nil || target == nil {
+					t.Errorf("missing nested attribute %s (source %v, target %v)", field, source, target)
+				} else if want, got := source.TerraformType(ctx), target.TerraformType(ctx); !got.Equal(want) {
+					t.Errorf("%s has type %s, want %s", field, got, want)
+				}
+			}
+			if tt.singular == nil && tt.items == nil && len(tt.nested) == 0 {
 				t.Fatal("missing target schema")
 			}
 			if tt.items != nil {
 				check("list items", tt.items, tt.withoutItems, tt.extraItems)
 			}
 		})
-	}
-}
-
-// Budget summaries reuse only the scopes of the full budget.
-func TestBudgetListScopesMatchResource(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	want := budgetAttrTypes(ctx)["scopes"].TerraformType(ctx)
-	got := datasource_budgets.BudgetsValue{}.AttributeTypes(ctx)["scopes"].TerraformType(ctx)
-	if !got.Equal(want) {
-		t.Errorf("list scopes have type %s, want %s", got, want)
 	}
 }
 

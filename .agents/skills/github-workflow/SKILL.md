@@ -64,10 +64,10 @@ gh api repos/<OWNER>/<REPO>/pulls/<PR>/reviews/${REVIEW_ID}/comments \
 Always check `.gitignore` before committing:
 
 ```bash
-git check-ignore -v path/to/file
+git check-ignore -v .envrc.local
 ```
 
-Some files (like `OpenAPI/api_endpoint_analysis.md`, `OpenAPI/issues/`) are local documentation and should NOT be committed.
+Keep local credentials in the ignored files `.envrc.local` and `.envrc.onboarding`. Commit only the variable names and examples in `.envrc.example`.
 
 ## Commit Hygiene
 

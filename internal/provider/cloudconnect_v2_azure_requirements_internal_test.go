@@ -7,8 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	awsds "github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_aws_requirements"
-	ds "github.com/doitintl/terraform-provider-doit/internal/provider/datasource_cloudconnect_v2_azure_requirements"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/datasource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
@@ -443,28 +441,5 @@ func TestCloudconnectV2AzureRequirementsSchema_Inputs(t *testing.T) {
 	}
 	if _, ok := s.Attributes["dry_run"]; ok {
 		t.Error("dry_run must not be an attribute")
-	}
-}
-
-// TestCloudconnectV2AzureRequirementsSharedShapes checks that every nested
-// object the Azure data source converts from the AWS data source's types has
-// the same Terraform type in both schemas. A generator change that makes them
-// differ fails here, not only in a read.
-func TestCloudconnectV2AzureRequirementsSharedShapes(t *testing.T) {
-	ctx := t.Context()
-	for _, tc := range []struct {
-		name     string
-		aws, azr attr.Type
-	}{
-		{"features", awsds.FeaturesValue{}.Type(ctx), ds.FeaturesValue{}.Type(ctx)},
-		{"artifacts", awsds.ArtifactsValue{}.Type(ctx), ds.ArtifactsValue{}.Type(ctx)},
-		{"follow_ups", awsds.FollowUpsValue{}.Type(ctx), ds.FollowUpsValue{}.Type(ctx)},
-		{"roles", awsds.RolesValue{}.Type(ctx), ds.RolesValue{}.Type(ctx)},
-		{"identity", awsds.IdentityValue{}.Type(ctx), ds.IdentityValue{}.Type(ctx)},
-		{"preconditions", awsds.PreconditionsValue{}.Type(ctx), ds.PreconditionsValue{}.Type(ctx)},
-	} {
-		if aws, azr := tc.aws.TerraformType(ctx), tc.azr.TerraformType(ctx); !aws.Equal(azr) {
-			t.Errorf("%s: AWS type %s, Azure type %s", tc.name, aws, azr)
-		}
 	}
 }
