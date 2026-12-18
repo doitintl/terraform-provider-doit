@@ -477,7 +477,7 @@ type apiClients struct {
 //
 // The provider itself uses newAPIClients, which builds the v2 client next to
 // this one. NewClient stays for callers that only need v1, such as the
-// acceptance test sweepers.
+// acceptance test helpers.
 func NewClient(host, apiToken, customerContext, terraformVersion, providerVersion string, requestTimeout time.Duration) (*models.ClientWithResponses, error) {
 	return newClientWithHTTPClient(host, apiToken, customerContext, terraformVersion, providerVersion, &http.Client{
 		Timeout: requestTimeout,

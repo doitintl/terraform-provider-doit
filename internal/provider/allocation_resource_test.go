@@ -14,7 +14,6 @@ import (
 )
 
 // testAllocPrefix is the namespace prefix for all test allocation names.
-// The sweep function deletes every allocation owned by TEST_USER.
 const testAllocPrefix = "tfacc"
 
 func TestAccAllocation(t *testing.T) {
@@ -385,9 +384,10 @@ func TestAccAllocation_Disappears(t *testing.T) {
 }
 
 // testAccCheckAllocationDestroy returns a CheckDestroy function that verifies
-// Terraform-managed allocations have been deleted. It does NOT sweep orphaned
-// allocations — that is handled once by TestMain after all tests complete,
-// to avoid deleting allocations that belong to other parallel tests.
+// Terraform-managed allocations have been deleted. The members a group creates
+// with action "create" are not doit_allocation resources, so this check does
+// not see them; allocation_group_member_cleanup_test.go checks that the
+// provider deletes them with the group.
 func testAccCheckAllocationDestroy(t *testing.T) resource.TestCheckFunc {
 	return func(s *terraform.State) error {
 		client := getAPIClient(t)

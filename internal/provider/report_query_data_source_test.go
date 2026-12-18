@@ -61,8 +61,10 @@ const manyReportsInOneConfigCount = 8
 // TestAccReportQueryDataSource_ManyReportsInOneConfig reads more distinct
 // reports in one configuration than the API lets a user run at once, with the
 // default read timeout and no help from other tests: it takes the whole report
-// cap for itself (testAccExclusiveReportPreCheckFunc), so the provider's own
-// queue is what keeps the reports within the cap.
+// cap of its test binary (testAccExclusiveReportPreCheckFunc), so the provider's
+// own queue is what keeps the reports within the cap. Report tests of another
+// CI run's parallel job can still hold operations; the provider waits out the
+// API's 429 for them.
 //
 // The acceptance suite cannot see a 429 the retry client absorbed, so this
 // proves the configuration works end to end, and TestRunAsyncReport_OneClientNeverExceedsTheCap
@@ -77,7 +79,7 @@ func TestAccReportQueryDataSource_ManyReportsInOneConfig(t *testing.T) {
 		)
 	}
 
-	resource.ParallelTest(t, resource.TestCase{
+	resource.Test(t, resource.TestCase{ //nolint:paralleltest // sequential: takes the whole report cap; in CI only report tests of other runs' parallel jobs can still delay it
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck:                 testAccExclusiveReportPreCheckFunc(t),
 		TerraformVersionChecks:   testAccTFVersionChecks,

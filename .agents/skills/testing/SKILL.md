@@ -36,7 +36,7 @@ Do NOT use `go test` directly.
 - **`mode=none`:** docs, examples, `tools/`, `*_internal_test.go`, comment-only edits, unused helpers/models, or onboarding-only declarations (`billing_v2_*`, `onboarding_*`, onboarding-only types in `models/v2/models_gen.go`). Main acceptance tests are skipped (`make testacc-affected` exits `0` without loading `.envrc.local`).
 - **`mode=subset`:** emits an anchored `-run` regex covering only affected entity prefixes (`^(TestAccFoo|TestAccBarDataSource)(_|$)`). When a resource entity (`TestAcc<Entity>`) is affected, the selector also selects its companion singular data source (`TestAcc<Entity>DataSource`, when registered), because those tests typically provision the resource in HCL. Unrelated test files that embed another resource only as an HCL fixture (for example, `doit_allocation` referenced across many test configs) are intentionally not linked so routine PRs do not fan out across unrelated suites; `push` to `main` and the daily full run act as the backstop.
 - **`mode=full` (`^TestAcc`):** core plumbing files (`provider.go`, `provider_data.go`, `client.go`, `timeouts.go`, `api_error.go`, `api_problem.go`, `request_timeout_validator.go`, `provider_test.go`, `main.go`, `go.mod`, `go.sum`, `GNUmakefile`, `.github/workflows/tests.yml`), core `models` client symbols, unmapped/ambiguous diffs, or when >50% of the main suite is affected.
-- **CI triggers (`.github/workflows/tests.yml`):** `pull_request` runs the selector in the `changes` job and publishes the dependency trace rationale to `$GITHUB_STEP_SUMMARY`; `push` to `main` and the daily `schedule` always run the full `^TestAcc` suite; `workflow_dispatch` accepts an optional `test_filter` regex (default `^TestAcc`).
+- **CI triggers (`.github/workflows/tests.yml`):** the `changes` job runs the selector for every event: on `pull_request` against the base (publishing the dependency trace rationale to `$GITHUB_STEP_SUMMARY`), on `push` to `main` and the daily `schedule` with `-full`, on `workflow_dispatch` with `-filter` and the optional `test_filter` regex (default `^TestAcc`). It splits the selection into serial tests and the rest (see [Parallel Execution](#parallel-execution)); `serial_regex`, `serial_count`, `parallel_count` and `parallel_skip` are in its output, and `go run ./tools/select-acc-tests -full -format text` lists the serial tests.
 
 The targets run tests through [`gotestsum`](https://github.com/gotestyourself/gotestsum),
 which **automatically reruns failed tests** (up to 2 extra attempts) to absorb
@@ -96,7 +96,6 @@ See `.envrc.example` for the full list. Key variables:
 | Variable           | Description                             |
 | ------------------ | --------------------------------------- |
 | `TF_ACC`           | Set to `1` to enable acceptance tests   |
-| `TF_ACC_SWEEP`     | Set to `1` to sweep `TEST_USER`'s allocations after the run; set by `make testacc`, `make testacc-run`, `make testacc-affected` when it runs tests, and the CI acceptance job |
 | `DOIT_API_TOKEN`   | Your DoiT API token                     |
 | `DOIT_HOST`        | API host (e.g., `https://api.doit.com`) |
 | `TEST_USER`        | Email for test budget collaborators     |
@@ -110,7 +109,7 @@ Tests of the onboarding resources and data sources (`doit_billing_*`, `doit_clou
 - **File names:** onboarding resources and data sources use `<product>_v2_<cloud>_...` (`billing_v2_aws_account.go`; the generator names the generated package after the resource) and must not hold helpers referenced by other clouds. Code shared across clouds of an onboarding product lives in `<product>_v2.go` (`billing_v2.go`, `cloudconnect_v2.go`) or `cloudconnect_v2_requirements.go`, and shared onboarding test code starts with `onboarding_`. General provider helpers used by onboarding (`generated_value_convert.go`, `acc_knownvalue_test.go`, `acc_list_pagination_test.go`, `planmodifier_requires_replace_unless_case_only.go`) keep general provider filenames. `v2` alone does not mean onboarding. When introducing a new onboarding product beyond `Billing` and `Cloudconnect`, register its product name in `onboardingTestRe` and `onboardingSnakeRe` in `tools/select-acc-tests/graph.go` (as well as `onboardingTestPattern` in `tools/linters/testaccnaming/analyzer.go`); otherwise its tests will be counted in the main suite and its clouds will not be selected.
 - **PreCheck:** `testAccOnboardingPreCheck(t, "<Cloud>", "TEST_..._VAR", ...)` (`onboarding_acc_test.go`), not `testAccPreCheckFunc`. It skips unless `TEST_ONBOARDING` is set (the make target and the workflow set it), fails if the test name does not follow the prefix, and skips on a missing variable locally but fails in CI (`CI=true`). The make target clears every `TEST_AWS_*`, `TEST_AZURE_*` and `TEST_GCP_*` variable that `.envrc.local` or the shell defines before it reads `.envrc.onboarding`, so a variable missing there skips the test and never runs it against the main suite's fixture.
 - **Variables:** read from `.envrc.onboarding` locally (see `.envrc.example`) and from the `billing-onboarding` GitHub environment in CI. The environment holds `ONBOARDING_API_TOKEN` (secret) and `ONBOARDING_HOST` (variable), which the workflow passes to the tests as `DOIT_API_TOKEN` and `DOIT_HOST`, so they need no second provider configuration. The GCP job uses `ONBOARDING_GCP_API_TOKEN` instead of `ONBOARDING_API_TOKEN`: its fixture lives in another tenant (see the top of the workflow). They are not named `DOIT_API_TOKEN`/`DOIT_HOST` because a secret that the environment lacks resolves to the repository's of that name, the main tenant's, and the tests would run against the wrong tenant. A cloud's variables are also added to the `Run Onboarding Acceptance Tests` step in `.github/workflows/onboarding-acceptance.yml`. A variable whose name the repository also defines (`TEST_AZURE_*` belong to the main suite's data source tests) is stored in the environment as `ONBOARDING_<name>` (`ONBOARDING_AZURE_TENANT_ID`) and mapped in that step: an environment that lacks a variable resolves to the repository's of the same name, which would be the wrong fixture.
-- **No sweeper:** the target leaves `TF_ACC_SWEEP` unset, because the sweeper deletes allocations of `TEST_USER` on the main tenant. Reruns are limited to one (`--rerun-fails=1`) because a rerun of a long test is expensive.
+- **Reruns:** limited to one (`--rerun-fails=1`) because a rerun of a long test is expensive.
 - **When it runs in CI:** on `pull_request` or `push` to `main`, `.github/workflows/onboarding-acceptance.yml` runs `tools/select-acc-tests` and triggers only the cloud(s) in `onboarding_clouds` (tracing through resources/data sources, shared helpers, `provider_registry.go`, and `models/v2/models_gen.go`); it also runs weekly for all clouds and on demand (`gh workflow run onboarding-acceptance.yml -f cloud=aws`, possible once the workflow is on `main`). Core plumbing (`provider.go`, `client.go`, `timeouts.go`, `api_error.go`, `api_problem.go`, `go.mod`) deliberately does not trigger onboarding runs on PRs; the weekly run covers it. The runs are not a required check, because a skipped cloud matrix job would leave a required check pending. A PR from a fork gets no secrets: the `changes` job fails at once with an explanation (before the test job can take its concurrency group, where it would wait behind a running job and cancel an older waiting one), and a maintainer runs the tests from a branch in this repository after reading the code.
 
 ---
@@ -130,13 +129,11 @@ make test          # full credential-free unit suite (clears TF_ACC and DOIT_* e
 
 Targeted unit tests (which need no API env) may use `go test` directly — the
 "use Makefile targets" rule exists for acceptance tests that load `.envrc.local`.
-Direct `go test` runs the post-run allocation sweep only if `TF_ACC_SWEEP` is set
-(the acceptance targets set it; it is not part of `.envrc.example`). If your shell
-exports `TF_ACC` or `TF_ACC_SWEEP` together with live credentials, unset both so no
-acceptance test runs and nothing is swept on the tenant:
+If your shell exports `TF_ACC` together with live credentials, unset it so no
+acceptance test runs against the tenant:
 
 ```bash
-env -u TF_ACC -u TF_ACC_SWEEP go test ./internal/provider/ -run 'TestReportTimestampValidator|TestToExternalConfig'
+env -u TF_ACC go test ./internal/provider/ -run 'TestReportTimestampValidator|TestToExternalConfig'
 ```
 
 ### Gotcha: adding a field to a generated nested object breaks `NewXxxValue` callers
@@ -358,7 +355,7 @@ must report an error and preserve prior state. Delete must accept 200, 204 and
   the shared status cases.
 
 Run the guard and contract locally with
-`env -u TF_ACC -u TF_ACC_SWEEP go test ./internal/provider -run '^TestResourceLifecycle'`.
+`env -u TF_ACC go test ./internal/provider -run '^TestResourceLifecycle'`.
 
 ## Data Source Contract Test
 
@@ -416,7 +413,7 @@ Keep specialized tests for nested unknowns, mapping, invalid responses,
 specific diagnostic wording and Terraform Core planning behavior.
 
 Run both suites locally with
-`env -u TF_ACC -u TF_ACC_SWEEP go test ./internal/provider -run '^(TestDataSourceContract|TestListDataSource)'`.
+`env -u TF_ACC go test ./internal/provider -run '^(TestDataSourceContract|TestListDataSource)'`.
 
 ## List Data Sources
 
@@ -693,18 +690,44 @@ Acceptance test names and files follow one unambiguous naming convention (guarde
 
 ### Parallel Execution
 
-**All acceptance tests MUST use `resource.ParallelTest()`** instead of `resource.Test()`:
+**Acceptance tests use `resource.ParallelTest()`** unless they touch shared state:
 
 ```go
-// REQUIRED
 func TestAccResource_Basic(t *testing.T) {
     resource.ParallelTest(t, resource.TestCase{...})
 }
 ```
 
-Why it's safe: all tests use unique resource names.
+A `ParallelTest` must be safe to overlap with **any** other test, including the
+serial tests of another run: other PRs and pushes to `main` run their acceptance
+tests at the same time on the same tenant. Unique resource names make that safe.
+Never rely on Go running sequential tests before parallel ones; that holds inside
+one test binary, not across CI runs.
 
-> **Linter:** `paralleltest` — flags `resource.Test()` usage.
+**Serial tests.** A test that changes a singleton or a shared fixture (the
+customer, the active theme, `TEST_INVITE_EMAIL`, the shared support ticket, the
+connection of `TEST_AWS_ACCOUNT_ID` or the GCP service account, the quantity of
+`TEST_ASSET_ID`), or that asserts on state such a test changes, uses `resource.Test`
+with the reason in the nolint comment:
+
+```go
+resource.Test(t, resource.TestCase{ //nolint:paralleltest // sequential: shares TEST_INVITE_EMAIL
+```
+
+`tools/select-acc-tests` treats every main `TestAcc*` function that calls
+`resource.Test` as serial (call it directly in the test: a helper that wraps it is
+an error). CI runs serial tests in the `Run Serial Acceptance Tests` job, which
+holds the concurrency group `acceptance-tests-serial` across all runs, and every
+other selected test in `Run Acceptance Tests`, whose group is per ref and which
+passes the serial tests to `-skip`. Neither job cancels a running job: an
+interrupted test leaves the objects it created on the tenant.
+Keep the serial set small: each serial test makes every run that selects it wait
+for the others.
+
+There is no allocation sweeper: a test must clean up what it creates, and a run
+must never delete objects it did not create, because another run may be using them.
+
+> **Linter:** `paralleltest` — flags `resource.Test()` usage; serial tests suppress it with the reason.
 
 ### Caching Expensive Helpers
 

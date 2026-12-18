@@ -21,6 +21,8 @@ const (
 	ModeSubset SelectionMode = "subset"
 	// ModeFull means the entire main acceptance suite (^TestAcc) must run.
 	ModeFull SelectionMode = "full"
+	// ModeFilter means the main tests matching a caller-supplied -run regex (workflow_dispatch).
+	ModeFilter SelectionMode = "filter"
 )
 
 // SelectOptions configures acceptance test selection thresholds.
@@ -45,6 +47,23 @@ type SelectionResult struct {
 	FullReasons      []string         `json:"full_reasons,omitempty"`
 	Traces           []SelectionTrace `json:"traces,omitempty"`
 	IgnoredFiles     []string         `json:"ignored_files,omitempty"`
+
+	// SerialTests are the selected main tests that call resource.Test. CI runs them in a
+	// separate job that holds one concurrency group across all runs.
+	SerialTests []string `json:"serial_tests"`
+	// SerialRegex is the -run filter of the serial job: exactly SerialTests, and in
+	// filter mode also the subtest levels of the original filter ("" when there are
+	// no serial tests).
+	SerialRegex string `json:"serial_regex"`
+	SerialCount int    `json:"serial_count"`
+	// ParallelCount is the number of selected main tests that may overlap other runs.
+	ParallelCount int `json:"parallel_count"`
+	// ParallelSkip matches every serial main test, selected or not, so that the parallel
+	// job can pass it to go test -skip next to Regex.
+	ParallelSkip string `json:"parallel_skip"`
+
+	// filterMatches holds the main tests a ModeFilter selection matched.
+	filterMatches []string
 }
 
 var (
@@ -112,7 +131,7 @@ var ignoredRootFiles = map[string]bool{
 
 func selectDiffOrFallback(g *RepoGraph, diffs []FileDiff, diffErr error, opts SelectOptions) *SelectionResult {
 	if diffErr != nil {
-		return &SelectionResult{
+		res := &SelectionResult{
 			Mode:             ModeFull,
 			Regex:            "^TestAcc",
 			Count:            g.TotalMainTests,
@@ -126,8 +145,182 @@ func selectDiffOrFallback(g *RepoGraph, diffs []FileDiff, diffErr error, opts Se
 				{Target: "onboarding:gcp", Path: []string{"diff parsing/loading failed"}},
 			},
 		}
+		g.applySerialSplit(res)
+		return res
 	}
 	return selectAcceptanceTests(g, diffs, opts)
+}
+
+// selectFull selects the whole main suite without looking at a diff (push to main,
+// the daily schedule).
+func selectFull(g *RepoGraph, reason string) *SelectionResult {
+	res := &SelectionResult{
+		Mode:             ModeFull,
+		Regex:            "^TestAcc",
+		Count:            g.TotalMainTests,
+		Total:            g.TotalMainTests,
+		AffectedPrefixes: []string{},
+		OnboardingClouds: []string{},
+		FullReasons:      []string{reason},
+	}
+	g.applySerialSplit(res)
+	return res
+}
+
+// selectByFilter selects the main tests that go test -run filter would run, at the
+// top level. Like go test, it rejects a filter with an invalid regexp at any level.
+func selectByFilter(g *RepoGraph, filter string) (*SelectionResult, error) {
+	alternatives := splitRunFilter(filter)
+	var topLevel []*regexp.Regexp
+	for _, levels := range alternatives {
+		for i, level := range levels {
+			re, err := regexp.Compile(level)
+			if err != nil {
+				return nil, fmt.Errorf("compiling element %d (%q) of -filter %q: %w", i, level, filter, err)
+			}
+			if i == 0 {
+				topLevel = append(topLevel, re)
+			}
+		}
+	}
+	sel := &SelectionResult{
+		Mode:             ModeFilter,
+		Regex:            filter,
+		Total:            g.TotalMainTests,
+		AffectedPrefixes: []string{},
+		OnboardingClouds: []string{},
+	}
+	for _, name := range g.allMainTests() {
+		if slices.ContainsFunc(topLevel, func(re *regexp.Regexp) bool { return re.MatchString(name) }) {
+			sel.filterMatches = append(sel.filterMatches, name)
+		}
+	}
+	sel.Count = len(sel.filterMatches)
+	if sel.Count == 0 {
+		sel.Mode = ModeNone
+		sel.Regex = ""
+	}
+	g.applySerialSplit(sel)
+	sel.SerialRegex = serialRunFilter(alternatives, sel.SerialTests)
+	return sel, nil
+}
+
+// splitRunFilter splits a go test -run filter the way splitRegexp in the testing
+// package does: at every "|" outside brackets and parentheses into alternatives,
+// and each alternative at every "/" outside them into levels (level 0 matches
+// top-level tests, level 1 their subtests, ...). A backslash escapes the next byte.
+// A test runs when every level of one alternative matches it.
+func splitRunFilter(filter string) [][]string {
+	var alternatives [][]string
+	var levels []string
+	brackets, parens := 0, 0
+	start := 0
+	for i := 0; i < len(filter); i++ {
+		switch filter[i] {
+		case '[':
+			brackets++
+		case ']':
+			if brackets--; brackets < 0 { // An unmatched ']' is a literal.
+				brackets = 0
+			}
+		case '(':
+			if brackets == 0 {
+				parens++
+			}
+		case ')':
+			if brackets == 0 {
+				parens--
+			}
+		case '\\':
+			i++
+		case '/', '|':
+			if brackets != 0 || parens != 0 {
+				continue
+			}
+			levels = append(levels, filter[start:i])
+			start = i + 1
+			if filter[i] == '|' {
+				alternatives = append(alternatives, levels)
+				levels = nil
+			}
+		}
+	}
+	return append(alternatives, append(levels, filter[start:]))
+}
+
+// serialRunFilter is the -run filter of the serial job in filter mode: each
+// alternative of the original filter with its top level replaced by the serial
+// tests it matches, so that its subtest levels still apply. Alternatives that
+// match no serial test are dropped.
+func serialRunFilter(alternatives [][]string, serial []string) string {
+	var out []string
+	for _, levels := range alternatives {
+		top := regexp.MustCompile(levels[0]) // compiled before in selectByFilter
+		var names []string
+		for _, name := range serial {
+			if top.MatchString(name) {
+				names = append(names, name)
+			}
+		}
+		if len(names) == 0 {
+			continue
+		}
+		out = append(out, strings.Join(append([]string{exactTestNamesRegex(names)}, levels[1:]...), "/"))
+	}
+	return strings.Join(out, "|")
+}
+
+// allMainTests returns every main TestAcc* function, sorted.
+func (g *RepoGraph) allMainTests() []string {
+	var names []string
+	for _, list := range g.MainTestsByPrefix {
+		names = append(names, list...)
+	}
+	slices.Sort(names)
+	return names
+}
+
+// applySerialSplit divides the selected main tests between the serial and the parallel
+// CI job.
+func (g *RepoGraph) applySerialSplit(res *SelectionResult) {
+	var selected []string
+	switch res.Mode {
+	case ModeFull:
+		selected = g.allMainTests()
+	case ModeSubset:
+		for _, prefix := range res.AffectedPrefixes {
+			selected = append(selected, g.MainTestsByPrefix[prefix]...)
+		}
+	case ModeFilter:
+		selected = res.filterMatches
+	case ModeNone:
+	}
+
+	res.SerialTests = []string{}
+	for _, name := range selected {
+		if g.SerialMainTests[name] {
+			res.SerialTests = append(res.SerialTests, name)
+		}
+	}
+	slices.Sort(res.SerialTests)
+	res.SerialCount = len(res.SerialTests)
+	res.SerialRegex = exactTestNamesRegex(res.SerialTests)
+	res.ParallelCount = res.Count - res.SerialCount
+
+	allSerial := make([]string, 0, len(g.SerialMainTests))
+	for name := range g.SerialMainTests {
+		allSerial = append(allSerial, name)
+	}
+	slices.Sort(allSerial)
+	res.ParallelSkip = exactTestNamesRegex(allSerial)
+}
+
+// exactTestNamesRegex matches exactly the given top-level test names.
+func exactTestNamesRegex(names []string) string {
+	if len(names) == 0 {
+		return ""
+	}
+	return "^(" + strings.Join(names, "|") + ")$"
 }
 
 func selectAcceptanceTests(g *RepoGraph, diffs []FileDiff, opts SelectOptions) *SelectionResult {
@@ -141,6 +334,8 @@ func selectAcceptanceTests(g *RepoGraph, diffs []FileDiff, opts SelectOptions) *
 		AffectedPrefixes: []string{},
 		OnboardingClouds: []string{},
 	}
+	// Every return below hands back res; split it once the mode is final.
+	defer g.applySerialSplit(res)
 
 	if len(diffs) == 0 {
 		return res
@@ -1236,6 +1431,12 @@ func formatMarkdownSummary(res *SelectionResult) string {
 		fmt.Fprintf(&b, "- **Onboarding clouds:** `%s`\n", strings.Join(res.OnboardingClouds, "`, `"))
 	} else {
 		b.WriteString("- **Onboarding clouds:** none\n")
+	}
+	fmt.Fprintf(&b, "- **Parallel-safe tests:** `%d`\n", res.ParallelCount)
+	if res.SerialCount > 0 {
+		fmt.Fprintf(&b, "- **Serial tests** (`resource.Test`, one run at a time across CI): `%s`\n", strings.Join(res.SerialTests, "`, `"))
+	} else {
+		b.WriteString("- **Serial tests:** none\n")
 	}
 
 	if len(res.FullReasons) > 0 {

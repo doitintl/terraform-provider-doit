@@ -14,9 +14,10 @@ import (
 )
 
 // These tests read the tenant's existing AWS connections and do not assert
-// their contents. They are parallel: Go starts parallel tests only after
-// every sequential one has finished, so they do not overlap the tests that
-// create and delete the connection of TEST_AWS_ACCOUNT_ID.
+// their contents. The connection of TEST_AWS_ACCOUNT_ID, which other tests
+// create and delete, is one of them, so the list can change while they run.
+// They use resource.Test, so they never overlap those tests: in one process Go
+// runs sequential tests one at a time, and CI runs them all in the serial job.
 
 type cloudconnectV2AwsAccountsProbe struct {
 	count    int
@@ -48,7 +49,7 @@ func getCloudconnectV2AwsAccountsProbe(t *testing.T) cloudconnectV2AwsAccountsPr
 // TestAccCloudconnectV2AwsAccountsDataSource_All reads every page.
 func TestAccCloudconnectV2AwsAccountsDataSource_All(t *testing.T) {
 	const addr = "data.doit_cloudconnect_v2_aws_accounts.all"
-	resource.ParallelTest(t, resource.TestCase{
+	resource.Test(t, resource.TestCase{ //nolint:paralleltest // sequential: reads the connection of TEST_AWS_ACCOUNT_ID that serial tests create and delete
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck:                 testAccPreCheckFunc(t),
 		TerraformVersionChecks:   testAccTFVersionChecks,
@@ -79,7 +80,7 @@ func TestAccCloudconnectV2AwsAccountsDataSource_Pagination(t *testing.T) {
 		next  = "data.doit_cloudconnect_v2_aws_accounts.from_token"
 	)
 
-	resource.ParallelTest(t, resource.TestCase{
+	resource.Test(t, resource.TestCase{ //nolint:paralleltest // sequential: reads the connection of TEST_AWS_ACCOUNT_ID that serial tests create and delete
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck:                 testAccPreCheckFunc(t),
 		TerraformVersionChecks:   testAccTFVersionChecks,

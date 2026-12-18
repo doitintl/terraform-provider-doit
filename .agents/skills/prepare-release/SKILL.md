@@ -58,7 +58,7 @@ Verify the build compiles successfully, and run the analyzer tests (CI runs them
 
 ```bash
 go build ./...
-(cd tools/linters && go build ./... && env -u TF_ACC -u TF_ACC_SWEEP go test ./...)
+(cd tools/linters && go build ./... && env -u TF_ACC go test ./...)
 ```
 
 ### Review Release Notes for Breaking Changes

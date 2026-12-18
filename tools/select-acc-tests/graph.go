@@ -23,6 +23,7 @@ const (
 	modelsV2RelPath     = "internal/provider/models/v2/models_gen.go"
 	registryRelPath     = "internal/provider/provider_registry.go"
 	providerFallbackRel = "internal/provider/provider.go"
+	tfResourceTestPath  = "github.com/hashicorp/terraform-plugin-testing/helper/resource"
 )
 
 var (
@@ -166,6 +167,10 @@ type RepoGraph struct {
 	inheritedConstEdges [][2]string
 	// TotalMainTests is the total number of non-onboarding TestAcc* functions in internal/provider.
 	TotalMainTests int
+	// SerialMainTests holds the main TestAcc* functions that call resource.Test instead of
+	// resource.ParallelTest. They use fixtures or singletons shared by every run, so CI runs
+	// them in a job that holds one concurrency group across all runs.
+	SerialMainTests map[string]bool
 
 	// DeclaredSymbols maps package name ("provider", "models", "models/v2", "provider_test") -> set of declared symbol/method names.
 	DeclaredSymbols map[string]map[string]bool
@@ -195,6 +200,7 @@ func buildRepoGraph(repoDir string) (*RepoGraph, error) {
 		OnboardingTestFiles:       make(map[string]onboardingTestFile),
 		InitNodes:                 make(map[string]bool),
 		ExecVarNodes:              make(map[string]bool),
+		SerialMainTests:           make(map[string]bool),
 		DeclaredSymbols: map[string]map[string]bool{
 			"models":        make(map[string]bool),
 			"models/v2":     make(map[string]bool),
@@ -286,6 +292,9 @@ func buildRepoGraph(repoDir string) (*RepoGraph, error) {
 
 	// Pass 3: Index all TestAcc* functions and onboarding entity->cloud mappings.
 	g.indexTestsAndOnboardingClouds(files)
+	if err := g.indexSerialTests(files); err != nil {
+		return nil, err
+	}
 
 	// Pass 4: Build reverse dependency edges.
 	g.buildEdges(files, decls, knownStructs, structClientFields)
@@ -1108,6 +1117,68 @@ func (g *RepoGraph) indexTestsAndOnboardingClouds(files []*parsedFile) {
 			g.OnboardingCloudsByEntity[ctorNodeID][cloud] = true
 		}
 	}
+}
+
+// indexSerialTests records the main TestAcc* functions that reference resource.Test
+// (terraform-plugin-testing's sequential runner). A reference anywhere else, such as a
+// helper that wraps resource.Test, is an error: the test that calls the helper would run
+// in the parallel CI job although it must not overlap other runs.
+func (g *RepoGraph) indexSerialTests(files []*parsedFile) error {
+	var outside []string
+	for _, pf := range files {
+		if !strings.HasSuffix(pf.relPath, "_test.go") || (pf.pkg != "provider_test" && pf.pkg != "provider") {
+			continue
+		}
+		alias := ""
+		for _, imp := range pf.file.Imports {
+			if strings.Trim(imp.Path.Value, `"`) != tfResourceTestPath {
+				continue
+			}
+			alias = "resource"
+			if imp.Name != nil {
+				alias = imp.Name.Name
+			}
+		}
+		if alias == "" || alias == "_" || alias == "." {
+			continue
+		}
+		for _, decl := range pf.file.Decls {
+			refs := resourceTestRefs(decl, alias)
+			if len(refs) == 0 {
+				continue
+			}
+			if fn, ok := decl.(*ast.FuncDecl); ok && fn.Recv == nil && strings.HasPrefix(fn.Name.Name, "TestAcc") {
+				if _, isMain := g.TestNodeToMainPrefix[pf.pkg+":"+fn.Name.Name]; isMain {
+					g.SerialMainTests[fn.Name.Name] = true
+				}
+				continue
+			}
+			for _, pos := range refs {
+				outside = append(outside, fmt.Sprintf("%s:%d", pf.relPath, pf.fset.Position(pos).Line))
+			}
+		}
+	}
+	if len(outside) > 0 {
+		slices.Sort(outside)
+		return fmt.Errorf("resource.Test referenced outside a TestAcc function (%s): call it directly in the test so the selector can route the test to the serial job", strings.Join(outside, ", "))
+	}
+	return nil
+}
+
+// resourceTestRefs returns the positions of every alias.Test selector in node.
+func resourceTestRefs(node ast.Node, alias string) []token.Pos {
+	var refs []token.Pos
+	ast.Inspect(node, func(n ast.Node) bool {
+		sel, ok := n.(*ast.SelectorExpr)
+		if !ok || sel.Sel.Name != "Test" {
+			return true
+		}
+		if id, ok := sel.X.(*ast.Ident); ok && id.Name == alias {
+			refs = append(refs, sel.Pos())
+		}
+		return true
+	})
+	return refs
 }
 
 func matchesOnboardingTestFile(base, srcStr, snake string, isResource bool) bool {
