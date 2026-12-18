@@ -67,9 +67,9 @@ func (r *datahubWarehouseIntegrationResource) Schema(ctx context.Context, _ reso
 
 	// Only a configured change to an API-defaulted source name replaces the integration.
 	if b, ok := s.Attributes["bigquery"].(schema.SingleNestedAttribute); ok {
+		validateWarehouseSourceStrings(b.Attributes)
 		if project, ok := b.Attributes["project_id"].(schema.StringAttribute); ok {
 			project.PlanModifiers = append(project.PlanModifiers, stringplanmodifier.RequiresReplace())
-			project.Validators = append(project.Validators, trimmedStringValidator{})
 			b.Attributes["project_id"] = project
 		}
 		for _, name := range []string{"dataset", "view"} {
@@ -96,10 +96,10 @@ func (r *datahubWarehouseIntegrationResource) Schema(ctx context.Context, _ reso
 		s.Attributes["bigquery"] = b
 	}
 	if sf, ok := s.Attributes["snowflake"].(schema.SingleNestedAttribute); ok {
+		validateWarehouseSourceStrings(sf.Attributes)
 		for _, name := range []string{"org_id", "account_id"} {
 			if a, ok := sf.Attributes[name].(schema.StringAttribute); ok {
 				a.PlanModifiers = append(a.PlanModifiers, stringplanmodifier.RequiresReplace())
-				a.Validators = append(a.Validators, trimmedStringValidator{})
 				sf.Attributes[name] = a
 			}
 		}
@@ -119,6 +119,7 @@ func (r *datahubWarehouseIntegrationResource) Schema(ctx context.Context, _ reso
 
 	acknowledgeNotClearable(s, "bigquery.dataset", "bigquery.view", "snowflake.database", "snowflake.schema", "snowflake.view", "snowflake.warehouse")
 	s.Description = "Manages scheduled ingestion from a BigQuery or Snowflake view into a DataHub dataset using the beta v2 API.\n\n" +
+		"String values in `bigquery` and `snowflake` must have no leading or trailing whitespace.\n\n" +
 		"Choose one source matching `warehouse_type`. BigQuery requires a healthy Cloud Connect connection for the source project and dataset with the `datahub-bigquery` feature. Snowflake requires a connected organization and account. Changing the source identity or target dataset replaces the integration. Omitted source names use the API defaults on creation and keep their stored values on update.\n\n" +
 		"Creation starts the first run asynchronously. Check `last_run_status` and `last_error` after refresh to see whether ingestion succeeded. Destroying the integration leaves previously ingested events in DataHub.\n\n" +
 		"If the source and target are already connected, find the integration ID with `GET /datahub/v2/warehouse-integrations` using the `dataset` filter and import it."
@@ -135,6 +136,16 @@ func (r *datahubWarehouseIntegrationResource) Schema(ctx context.Context, _ reso
 	s.Attributes["timeouts"] = timeouts.Attributes(ctx, timeouts.Opts{Create: true, Read: true, Update: true, Delete: true})
 	rejectNullCollectionElements(s.Attributes)
 	resp.Schema = s
+}
+
+// The API trims every source string on write, which would cause drift on refresh.
+func validateWarehouseSourceStrings(attrs map[string]schema.Attribute) {
+	for name, attr := range attrs {
+		if a, ok := attr.(schema.StringAttribute); ok {
+			a.Validators = append(a.Validators, trimmedStringValidator{})
+			attrs[name] = a
+		}
+	}
 }
 
 func (r *datahubWarehouseIntegrationResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {

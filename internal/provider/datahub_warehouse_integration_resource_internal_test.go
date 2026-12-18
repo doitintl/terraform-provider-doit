@@ -164,12 +164,21 @@ provider "doit" {
 resource "doit_datahub_warehouse_integration" "this" {
  dataset = "Metrics"
 `
+	const bigquery = "warehouse_type = \"bigquery\"\n bigquery = "
+	const snowflake = "warehouse_type = \"snowflake\"\n snowflake = "
+	configs := []string{
+		bigquery + `{project_id = " project"}`,
+		snowflake + `{org_id = " Org", account_id = "Account"}`,
+		snowflake + `{org_id = "Org", account_id = "Account "}`,
+	}
+	for _, name := range []string{"dataset", "view", "billing_project_id", "connection_id", "location"} {
+		configs = append(configs, bigquery+`{project_id = "project", `+name+` = " value"}`)
+	}
+	for _, name := range []string{"database", "schema", "view", "warehouse"} {
+		configs = append(configs, snowflake+`{org_id = "Org", account_id = "Account", `+name+` = "value "}`)
+	}
 	var steps []resource.TestStep
-	for _, config := range []string{
-		"warehouse_type = \"bigquery\"\n bigquery = {project_id = \" project\"}",
-		"warehouse_type = \"snowflake\"\n snowflake = {org_id=\" Org\",account_id=\"Account\"}",
-		"warehouse_type = \"snowflake\"\n snowflake = {org_id=\"Org\",account_id=\"Account \"}",
-	} {
+	for _, config := range configs {
 		steps = append(steps, resource.TestStep{Config: prefix + config + "\n}", PlanOnly: true, ExpectError: regexp.MustCompile(`leading\s+or\s+trailing\s+whitespace`)})
 	}
 	resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testUnitProvidersProtoV6Factories, Steps: steps})

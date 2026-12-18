@@ -4,6 +4,7 @@ page_title: "doit_datahub_warehouse_integration Resource - terraform-provider-do
 subcategory: ""
 description: |-
   Manages scheduled ingestion from a BigQuery or Snowflake view into a DataHub dataset using the beta v2 API.
+  String values in bigquery and snowflake must have no leading or trailing whitespace.
   Choose one source matching warehouse_type. BigQuery requires a healthy Cloud Connect connection for the source project and dataset with the datahub-bigquery feature. Snowflake requires a connected organization and account. Changing the source identity or target dataset replaces the integration. Omitted source names use the API defaults on creation and keep their stored values on update.
   Creation starts the first run asynchronously. Check last_run_status and last_error after refresh to see whether ingestion succeeded. Destroying the integration leaves previously ingested events in DataHub.
   If the source and target are already connected, find the integration ID with GET /datahub/v2/warehouse-integrations using the dataset filter and import it.
@@ -12,6 +13,8 @@ description: |-
 # doit_datahub_warehouse_integration (Resource)
 
 Manages scheduled ingestion from a BigQuery or Snowflake view into a DataHub dataset using the beta v2 API.
+
+String values in `bigquery` and `snowflake` must have no leading or trailing whitespace.
 
 Choose one source matching `warehouse_type`. BigQuery requires a healthy Cloud Connect connection for the source project and dataset with the `datahub-bigquery` feature. Snowflake requires a connected organization and account. Changing the source identity or target dataset replaces the integration. Omitted source names use the API defaults on creation and keep their stored values on update.
 
