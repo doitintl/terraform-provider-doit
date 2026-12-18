@@ -114,10 +114,11 @@ func TestAccBudget_ListAttributes_AlertsAndRecipients(t *testing.T) {
 	emptyRecipients := testAccBudgetLifecycleConfig(name, `  amount = 100
   recipients = []`)
 	omitted := testAccBudgetLifecycleConfig(name, "  amount = 100")
-	checks := func(alerts knownvalue.Check) []statecheck.StateCheck {
+	explicitRecipients := knownvalue.ListExact([]knownvalue.Check{knownvalue.StringExact(testUser())})
+	checks := func(alerts, recipients knownvalue.Check) []statecheck.StateCheck {
 		return []statecheck.StateCheck{
 			statecheck.ExpectKnownValue("doit_budget.this", tfjsonpath.New("alerts"), alerts),
-			statecheck.ExpectKnownValue("doit_budget.this", tfjsonpath.New("recipients"), knownvalue.ListExact([]knownvalue.Check{knownvalue.StringExact(testUser())})),
+			statecheck.ExpectKnownValue("doit_budget.this", tfjsonpath.New("recipients"), recipients),
 		}
 	}
 	resource.ParallelTest(t, resource.TestCase{
@@ -128,13 +129,13 @@ func TestAccBudget_ListAttributes_AlertsAndRecipients(t *testing.T) {
 		Steps: []resource.TestStep{
 			// Validate before create so destroy always uses a valid configuration.
 			{Config: emptyRecipients, PlanOnly: true, ExpectError: regexp.MustCompile("Invalid Recipients Configuration")},
-			// On create the API supplies the creator as the default recipient.
-			{Config: omitted, ConfigStateChecks: checks(testAccEmptyList)},
+			// The API defaults to the token owner, who may differ from TEST_USER.
+			{Config: omitted, ConfigStateChecks: checks(testAccEmptyList, knownvalue.ListSizeExact(1))},
 			driftStep(omitted),
-			{Config: explicit, ConfigStateChecks: checks(knownvalue.ListSizeExact(2))},
+			{Config: explicit, ConfigStateChecks: checks(knownvalue.ListSizeExact(2), explicitRecipients)},
 			driftStep(explicit),
 			// Empty alerts must apply independently of the invalid recipients case.
-			{Config: emptyAlerts, ConfigStateChecks: checks(testAccEmptyList)},
+			{Config: emptyAlerts, ConfigStateChecks: checks(testAccEmptyList, explicitRecipients)},
 			driftStep(emptyAlerts),
 		},
 	})

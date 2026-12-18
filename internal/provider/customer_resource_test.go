@@ -231,7 +231,9 @@ func TestAccCustomer_Lifecycle(t *testing.T) {
 					},
 				},
 			},
-			// Step 4: Set mfa_required = false
+			// Import while contact emails and invite domains are still populated.
+			generate,
+			// Step 4: Set mfa_required = false and clear both lists by omission.
 			{
 				Config: mfaFalseConfig,
 				Check: resource.ComposeAggregateTestCheckFunc(
@@ -265,8 +267,7 @@ func TestAccCustomer_Lifecycle(t *testing.T) {
 					},
 				},
 			},
-			generate,
-			// Step 8: Clear by omitting contact and settings blocks (Category A cleared, Category B mfa_required preserved)
+			// Step 8: Omit both blocks and verify the lists stay cleared and MFA stays enabled.
 			{
 				Config: omittedConfig,
 				Check: resource.ComposeAggregateTestCheckFunc(
