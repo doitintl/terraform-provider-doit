@@ -284,6 +284,15 @@ resource "doit_report" "test" {
 				Config:           config("two"),
 				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}},
 			},
+			{
+				ResourceName:      resourceName,
+				ImportState:       true,
+				ImportStateVerify: true,
+				// With no prior state, import reads the API's default metric
+				// instead of preserving the empty mirror from creation.
+				ImportStateVerifyIgnore: []string{"config.metrics."},
+			},
+			importGeneratedConfigStep(resourceName),
 		},
 	})
 }

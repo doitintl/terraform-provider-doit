@@ -134,6 +134,7 @@ func TestAccAllocation_GroupValueExtraction_UseFallback(t *testing.T) {
 					"rules",
 				},
 			},
+			importGeneratedConfigStep("doit_allocation.group"),
 		},
 	})
 }

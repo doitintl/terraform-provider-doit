@@ -176,6 +176,7 @@ func TestAccBudget_OmittedCollaborators_Import(t *testing.T) {
 				ImportState:       true,
 				ImportStateVerify: true,
 			},
+			importGeneratedConfigStep("doit_budget.this"),
 			{
 				Config: testAccBudgetOmittedCollaborators(n, "import"),
 				ConfigPlanChecks: resource.ConfigPlanChecks{

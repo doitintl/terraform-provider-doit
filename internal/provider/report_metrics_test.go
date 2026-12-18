@@ -184,6 +184,7 @@ func TestAccReport_MetricFilterOperand(t *testing.T) {
 				// config.metric_filter.* out of the prefix match.
 				ImportStateVerifyIgnore: []string{"config.metrics."},
 			},
+			importGeneratedConfigStep("doit_report.operand"),
 			// Step 4: omit operand -> resolves to the schema default single_value (Update).
 			{
 				Config: testAccReportOperand(n, ``),

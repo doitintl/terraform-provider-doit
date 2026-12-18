@@ -2290,6 +2290,7 @@ func TestAccAlert_DataSourceDefault(t *testing.T) {
 				ImportState:       true,
 				ImportStateVerify: true,
 			},
+			importGeneratedConfigStep(addr),
 			// Explicit values round-trip in both directions.
 			dataSourceStep(testAccAlertDataSource(n, "billing"), addr, path, knownvalue.StringExact("billing")),
 			driftStep(testAccAlertDataSource(n, "billing")),

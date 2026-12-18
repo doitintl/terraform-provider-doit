@@ -201,6 +201,7 @@ func TestAccAllocation_SingleRuleValidityPeriods(t *testing.T) {
 					"update_time",
 				},
 			},
+			importGeneratedConfigStep("doit_allocation.this"),
 			// Step 10: Explicit empty list validity_periods = [].
 			{
 				Config: testAccAllocationSingleValidityPeriods(rName, &emptyPeriods),
@@ -749,6 +750,7 @@ func TestAccAllocation_Group_SelectMemberWithValidityPeriods_NoDrift(t *testing.
 					"rules",
 				},
 			},
+			importGeneratedConfigStep("doit_allocation.group_select"),
 		},
 	})
 }

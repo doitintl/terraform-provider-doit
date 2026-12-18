@@ -134,6 +134,7 @@ func TestAccAllocation_AnomalyDetectionLifecycle(t *testing.T) {
 					"update_time", // Computed field that changes on each modification
 				},
 			},
+			importGeneratedConfigStep("doit_allocation.anomaly"),
 		},
 	})
 }

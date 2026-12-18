@@ -349,6 +349,7 @@ func TestAccAllocation_InverseLifecycle(t *testing.T) {
 					"update_time", // Computed field that changes on each modification
 				},
 			},
+			importGeneratedConfigStep("doit_allocation.inv_lifecycle"),
 			// Step 8: Drift check after import.
 			{
 				Config: testAccAllocationInverseLifecycle(rName, true),

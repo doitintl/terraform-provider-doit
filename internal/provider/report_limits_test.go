@@ -52,6 +52,7 @@ func TestAccReport_LimitAggregation(t *testing.T) {
 				// config.metric_filter.* out of the prefix match.
 				ImportStateVerifyIgnore: []string{"config.metrics."},
 			},
+			importGeneratedConfigStep("doit_report.limitagg"),
 			// Step 4: update to none.
 			{
 				Config: testAccReportLimitAggregation(n, `limit_aggregation = "none"`),
@@ -152,6 +153,7 @@ func TestAccReport_LimitByChange(t *testing.T) {
 				// config.metric_filter.* out of the prefix match.
 				ImportStateVerifyIgnore: []string{"config.metrics."},
 			},
+			importGeneratedConfigStep("doit_report.lbc"),
 			// Step 4: update to absolute/b/[10,90], include_incomplete_data = true.
 			{
 				Config: testAccReportLimitByChange(n, "absolute", "b", "[10, 90]", "true"),

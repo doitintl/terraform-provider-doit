@@ -95,6 +95,7 @@ func TestAccBudget_DataSourceDefault(t *testing.T) {
 				ImportState:       true,
 				ImportStateVerify: true,
 			},
+			importGeneratedConfigStep(addr),
 			dataSourceStep(testAccBudgetDataSource(n, "billing"), addr, path, knownvalue.StringExact("billing")),
 			driftStep(testAccBudgetDataSource(n, "billing")),
 			dataSourceStep(testAccBudgetDataSource(n, "billing-datahub"), addr, path, knownvalue.StringExact("billing-datahub")),

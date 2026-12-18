@@ -436,6 +436,7 @@ func TestAccAllocation_GroupImportActionPreservation(t *testing.T) {
 					"rules",       // API doesn't return the 'action' field
 				},
 			},
+			importGeneratedConfigStep("doit_allocation.group"),
 			// Step 3: After import, re-apply original config. This verifies
 			// that the imported state doesn't cause unnecessary updates.
 			{
