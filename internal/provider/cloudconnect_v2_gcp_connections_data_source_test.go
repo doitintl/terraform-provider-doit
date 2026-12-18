@@ -14,7 +14,11 @@ import (
 )
 
 // These tests read the main CI tenant's existing Google Cloud connections and
-// do not assert their contents.
+// do not assert their contents. The connections of the TEST_GCP_*_SERVICE_ACCOUNT
+// tests, which other tests create and delete, are among them, so the total can
+// change between two reads. They use resource.Test, so they never overlap those
+// tests: in one process Go runs sequential tests one at a time, and CI runs
+// them all in the serial job.
 
 type cloudconnectV2GcpConnectionsProbe struct {
 	count    int
@@ -46,7 +50,7 @@ func getCloudconnectV2GcpConnectionsProbe(t *testing.T) cloudconnectV2GcpConnect
 // TestAccCloudconnectV2GcpConnectionsDataSource_All reads every page.
 func TestAccCloudconnectV2GcpConnectionsDataSource_All(t *testing.T) {
 	const addr = "data.doit_cloudconnect_v2_gcp_connections.all"
-	resource.ParallelTest(t, resource.TestCase{
+	resource.Test(t, resource.TestCase{ //nolint:paralleltest // sequential: the GCP connection tests change the total it asserts
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck:                 testAccPreCheckFunc(t),
 		TerraformVersionChecks:   testAccTFVersionChecks,
@@ -77,7 +81,7 @@ func TestAccCloudconnectV2GcpConnectionsDataSource_Pagination(t *testing.T) {
 		next  = "data.doit_cloudconnect_v2_gcp_connections.from_token"
 	)
 
-	resource.ParallelTest(t, resource.TestCase{
+	resource.Test(t, resource.TestCase{ //nolint:paralleltest // sequential: the GCP connection tests change the total it asserts
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck:                 testAccPreCheckFunc(t),
 		TerraformVersionChecks:   testAccTFVersionChecks,
