@@ -19,7 +19,7 @@
 
 ### INTERNAL
 
-- Acceptance tests that change a singleton or a shared fixture (`resource.Test`) run in their own CI job, which takes one concurrency group across all runs. All other acceptance tests no longer wait for other pull requests or for a push to `main`. Removed the allocation sweeper, which deleted every allocation of `TEST_USER` after a run, including those of other runs still in progress.
+- Acceptance tests that change a singleton or a shared fixture (`resource.Test`) run in their own CI job, which takes one concurrency group across all runs. All other acceptance tests no longer wait for other pull requests or for a push to `main`. Removed the allocation sweeper, which deleted every allocation of `TEST_USER` after a run, including those of other runs still in progress ([#645](https://github.com/doitintl/terraform-provider-doit/pull/645)).
 - Upgraded the DoiT forks of `terraform-plugin-codegen-openapi` and `terraform-plugin-codegen-framework`, which now generate element validators for constrained array items, float64 bounds and `Possible values` for list enums. Removed the hand-written validators they replace in `doit_custom_theme`, `doit_customer_notification`, `doit_user_notification`, `doit_customer_subscription` and `data.doit_service_quotas` ([#641](https://github.com/doitintl/terraform-provider-doit/pull/641))
 
 ## v1.14.0 (2026-12-15)
