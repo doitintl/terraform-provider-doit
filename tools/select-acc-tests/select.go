@@ -165,15 +165,21 @@ func selectFull(g *RepoGraph, reason string) *SelectionResult {
 	return res
 }
 
-// selectByFilter selects the main tests whose names match filter, as go test -run would
-// at the top level (the part before the first "/").
+// selectByFilter selects the main tests whose names match filter at the top level, as
+// go test -run does (see topLevelRunPatterns).
 func selectByFilter(g *RepoGraph, filter string) (*SelectionResult, error) {
-	top, _, _ := strings.Cut(filter, "/")
-	re, err := regexp.Compile(top)
-	if err != nil {
-		return nil, fmt.Errorf("compiling -filter %q: %w", filter, err)
+	var res []*regexp.Regexp
+	for _, p := range topLevelRunPatterns(filter) {
+		re, err := regexp.Compile(p)
+		if err != nil {
+			return nil, fmt.Errorf("compiling -filter %q: %w", filter, err)
+		}
+		res = append(res, re)
 	}
-	res := &SelectionResult{
+	matches := func(name string) bool {
+		return slices.ContainsFunc(res, func(re *regexp.Regexp) bool { return re.MatchString(name) })
+	}
+	sel := &SelectionResult{
 		Mode:             ModeFilter,
 		Regex:            filter,
 		Total:            g.TotalMainTests,
@@ -181,17 +187,62 @@ func selectByFilter(g *RepoGraph, filter string) (*SelectionResult, error) {
 		OnboardingClouds: []string{},
 	}
 	for _, name := range g.allMainTests() {
-		if re.MatchString(name) {
-			res.filterMatches = append(res.filterMatches, name)
+		if matches(name) {
+			sel.filterMatches = append(sel.filterMatches, name)
 		}
 	}
-	res.Count = len(res.filterMatches)
-	if res.Count == 0 {
-		res.Mode = ModeNone
-		res.Regex = ""
+	sel.Count = len(sel.filterMatches)
+	if sel.Count == 0 {
+		sel.Mode = ModeNone
+		sel.Regex = ""
 	}
-	g.applySerialSplit(res)
-	return res, nil
+	g.applySerialSplit(sel)
+	return sel, nil
+}
+
+// topLevelRunPatterns returns the patterns go test -run applies to top-level test
+// names. Like splitRegexp in the testing package, it splits filter at every "|"
+// and "/" outside brackets and parentheses (a backslash escapes the next byte)
+// into alternatives of "/"-separated levels. A top-level test matches when the
+// first level of any alternative matches it.
+func topLevelRunPatterns(filter string) []string {
+	var patterns []string
+	brackets, parens := 0, 0
+	start := 0         // start of the current level
+	firstLevel := true // the current level is the first of its alternative
+	for i := 0; i < len(filter); i++ {
+		switch filter[i] {
+		case '[':
+			brackets++
+		case ']':
+			if brackets--; brackets < 0 { // An unmatched ']' is a literal.
+				brackets = 0
+			}
+		case '(':
+			if brackets == 0 {
+				parens++
+			}
+		case ')':
+			if brackets == 0 {
+				parens--
+			}
+		case '\\':
+			i++
+		case '/', '|':
+			if brackets != 0 || parens != 0 {
+				continue
+			}
+			if firstLevel {
+				patterns = append(patterns, filter[start:i])
+			}
+			firstLevel = filter[i] == '|'
+			start = i + 1
+		}
+	}
+	if firstLevel {
+		patterns = append(patterns, filter[start:])
+	}
+	return patterns
 }
 
 // allMainTests returns every main TestAcc* function, sorted.

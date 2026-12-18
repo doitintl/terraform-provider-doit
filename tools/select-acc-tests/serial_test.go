@@ -2,6 +2,8 @@ package main
 
 import (
 	"os"
+	"os/exec"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -382,5 +384,79 @@ func createHunk(t *testing.T, files map[string]string, rel, needle string) FileD
 		Path:   rel,
 		Status: StatusModified,
 		Hunks:  []DiffHunk{{NewStart: lineContaining(t, files[rel], needle), NewCount: 1}},
+	}
+}
+
+func TestTopLevelRunPatterns(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string][]string{
+		"^TestAccAlert":                        {"^TestAccAlert"},
+		"^TestAccAlert$/step":                  {"^TestAccAlert$"},
+		"^TestAccCustomer[_/]Import$":          {"^TestAccCustomer[_/]Import$"},
+		`^TestAccCustomer\/Import$`:            {`^TestAccCustomer\/Import$`},
+		"^TestAcc(Alert/x|Budget)$":            {"^TestAcc(Alert/x|Budget)$"},
+		"^TestAccA$/x|^TestAccB$":              {"^TestAccA$", "^TestAccB$"},
+		"^TestAccA$/x/y|^TestAccB$/z|TestAccC": {"^TestAccA$", "^TestAccB$", "TestAccC"},
+		"a]b/c":                                {"a]b"},
+		"":                                     {""},
+	}
+	for filter, want := range cases {
+		if got := topLevelRunPatterns(filter); !slices.Equal(got, want) {
+			t.Errorf("topLevelRunPatterns(%q) = %q, want %q", filter, got, want)
+		}
+	}
+}
+
+// TestSelectByFilterMatchesGoTest runs go test -run on a package of empty tests and
+// compares the top-level tests it ran with the ones selectByFilter selects.
+func TestSelectByFilterMatchesGoTest(t *testing.T) {
+	t.Parallel()
+
+	names := []string{"TestAccAlert_Basic", "TestAccAlert_Update", "TestAccBudget", "TestAccCustomer_Import", "TestAccCustomer_Lifecycle"}
+	var src strings.Builder
+	src.WriteString("package p\n\nimport \"testing\"\n\n")
+	for _, n := range names {
+		src.WriteString("func " + n + "(t *testing.T) {}\n")
+	}
+	dir := writeTestRepoFiles(t, map[string]string{
+		"go.mod":    "module example.com/p\n\ngo 1.27.4\n",
+		"p_test.go": src.String(),
+	})
+
+	filters := []string{
+		"^TestAccCustomer[_/]Import$",
+		`^TestAccCustomer_Import$/x|^TestAccCustomer_Lifecycle$`,
+		"^TestAccAlert_(Basic|Update)$/step",
+		"Budget|_Basic$",
+		"^TestAcc(Alert/x|Budget)",
+	}
+	for _, filter := range filters {
+		cmd := exec.CommandContext(t.Context(), "go", "test", "-count=1", "-v", "-run", filter, ".")
+		cmd.Dir = dir
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("go test -run %q: %v\n%s", filter, err, out)
+		}
+		var ran []string
+		for line := range strings.SplitSeq(string(out), "\n") {
+			if name, ok := strings.CutPrefix(line, "=== RUN   "); ok && !strings.Contains(name, "/") {
+				ran = append(ran, name)
+			}
+		}
+		slices.Sort(ran)
+
+		var selected []string
+		for _, n := range names {
+			for _, p := range topLevelRunPatterns(filter) {
+				if regexp.MustCompile(p).MatchString(n) {
+					selected = append(selected, n)
+					break
+				}
+			}
+		}
+		if !slices.Equal(selected, ran) {
+			t.Errorf("filter %q: selector picks %v, go test runs %v", filter, selected, ran)
+		}
 	}
 }
