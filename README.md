@@ -80,6 +80,7 @@ provider "doit" {
 | `doit_customer_notification`                  | Organization-wide notification settings                                  |
 | `doit_customer_subscription`                  | Scheduled delivery of dashboards, reports and commitments                |
 | `doit_datahub_dataset`                        | DataHub dataset management                                               |
+| `doit_datahub_warehouse_integration`          | Scheduled ingestion from BigQuery or Snowflake into DataHub              |
 | `doit_folder`                                 | Cloud Analytics folders for organizing reports and allocations           |
 | `doit_label`                                  | Labels for categorizing annotations                                      |
 | `doit_label_assignments`                      | Assign labels to resources                                               |
@@ -308,6 +309,8 @@ The `make testacc` targets automatically source `.envrc.local`. If you use [dire
 | `TEST_AWS_S3_BUCKET_REGION`                  | S3 bucket region for CloudConnect resource tests                                                    |
 | `TEST_BILLING_EXPLAINER_INVOICE_MONTH`       | Invoice month and year for the billing explainer data source                                        |
 | `TEST_DATAHUB_DATASET`                       | DataHub dataset name for report query alias tests                                                   |
+| `TEST_DATAHUB_BIGQUERY_PROJECT_ID`           | Project of an existing BigQuery Cloud Connect connection with the `datahub-bigquery` feature        |
+| `TEST_DATAHUB_BIGQUERY_DATASET_ID`           | Source dataset of that connection for the DataHub warehouse integration tests                       |
 | `TEST_GCP_PROJECT_ID`                        | Google Cloud project for Cloud Connect v2 connection tests                                          |
 | `TEST_GCP_PROJECT_SERVICE_ACCOUNT_EMAIL`     | Service account in `TEST_GCP_PROJECT_ID` with the core features' permissions (see `.envrc.example`) |
 | `TEST_GCP_PROJECT_SERVICE_ACCOUNT_UNIQUE_ID` | Unique ID of that service account                                                                   |

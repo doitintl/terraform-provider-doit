@@ -1,13 +1,11 @@
 package provider
 
 import (
-	"context"
 	"fmt"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
-	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -59,32 +57,5 @@ func validateDestinationLists(basePath path.Path, lists []destinationList, noneD
 
 	if !anyEntry {
 		diags.AddAttributeError(basePath, "No Destinations", noneDetail)
-	}
-}
-
-// customerNotificationTrimmedValidator rejects values with leading or trailing
-// whitespace: the API trims them, which would otherwise differ from the config.
-type customerNotificationTrimmedValidator struct{}
-
-var _ validator.String = customerNotificationTrimmedValidator{}
-
-func (v customerNotificationTrimmedValidator) Description(_ context.Context) string {
-	return "value must not have leading or trailing whitespace"
-}
-
-func (v customerNotificationTrimmedValidator) MarkdownDescription(ctx context.Context) string {
-	return v.Description(ctx)
-}
-
-func (v customerNotificationTrimmedValidator) ValidateString(_ context.Context, req validator.StringRequest, resp *validator.StringResponse) {
-	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
-		return
-	}
-	if value := req.ConfigValue.ValueString(); value != strings.TrimSpace(value) {
-		resp.Diagnostics.AddAttributeError(
-			req.Path,
-			"Invalid Value",
-			fmt.Sprintf("Attribute %s must not have leading or trailing whitespace, got: %q", req.Path, value),
-		)
 	}
 }

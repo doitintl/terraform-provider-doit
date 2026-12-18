@@ -2038,6 +2038,494 @@
 				"description": "Resolve prerequisites and manage Google Cloud organization, project, and dataset Cloud Connect access.",
 				"markdown_description": "Resolve prerequisites and manage Google Cloud organization, project, and dataset Cloud Connect access."
 			}
+		},
+		{
+			"name": "datahub_warehouse_integration",
+			"schema": {
+				"attributes": [
+					{
+						"name": "bigquery",
+						"single_nested": {
+							"computed_optional_required": "computed_optional",
+							"attributes": [
+								{
+									"name": "billing_project_id",
+									"string": {
+										"computed_optional_required": "computed_optional",
+										"description": "Optional GCP project ID billed for query jobs. Omit or pass `null` to bill `projectId`.",
+										"validators": [
+											{
+												"custom": {
+													"imports": [
+														{
+															"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+														}
+													],
+													"schema_definition": "stringvalidator.UTF8LengthBetween(1, 128)"
+												}
+											}
+										]
+									}
+								},
+								{
+									"name": "connection_id",
+									"string": {
+										"computed_optional_required": "computed_optional",
+										"description": "Optional GCP Cloud Connect connection ID (`gcp_dataset`, `datahub-bigquery`). Omit or pass `null` for automatic unique lookup by `projectId` and `dataset`.",
+										"validators": [
+											{
+												"custom": {
+													"imports": [
+														{
+															"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+														}
+													],
+													"schema_definition": "stringvalidator.UTF8LengthBetween(1, 256)"
+												}
+											}
+										]
+									}
+								},
+								{
+									"name": "dataset",
+									"string": {
+										"computed_optional_required": "computed_optional",
+										"description": "Case-sensitive BigQuery dataset name. Defaults to `doit_datahub` when omitted.",
+										"validators": [
+											{
+												"custom": {
+													"imports": [
+														{
+															"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+														}
+													],
+													"schema_definition": "stringvalidator.UTF8LengthBetween(1, 1024)"
+												}
+											}
+										]
+									}
+								},
+								{
+									"name": "location",
+									"string": {
+										"computed_optional_required": "computed_optional",
+										"description": "Optional BigQuery job location (for example `US` or `EU`).",
+										"validators": [
+											{
+												"custom": {
+													"imports": [
+														{
+															"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+														}
+													],
+													"schema_definition": "stringvalidator.UTF8LengthBetween(1, 64)"
+												}
+											}
+										]
+									}
+								},
+								{
+									"name": "max_bytes_billed",
+									"int64": {
+										"computed_optional_required": "computed_optional",
+										"description": "Optional maximum bytes billed per query job.",
+										"validators": [
+											{
+												"custom": {
+													"imports": [
+														{
+															"path": "github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
+														}
+													],
+													"schema_definition": "int64validator.AtLeast(1)"
+												}
+											}
+										]
+									}
+								},
+								{
+									"name": "project_id",
+									"string": {
+										"computed_optional_required": "required",
+										"description": "GCP project ID hosting the BigQuery dataset and view. Trimmed on write.",
+										"validators": [
+											{
+												"custom": {
+													"imports": [
+														{
+															"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+														}
+													],
+													"schema_definition": "stringvalidator.UTF8LengthBetween(2, 128)"
+												}
+											}
+										]
+									}
+								},
+								{
+									"name": "view",
+									"string": {
+										"computed_optional_required": "computed_optional",
+										"description": "Case-sensitive BigQuery view name. Defaults to `datahub_metrics` when omitted.",
+										"validators": [
+											{
+												"custom": {
+													"imports": [
+														{
+															"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+														}
+													],
+													"schema_definition": "stringvalidator.UTF8LengthBetween(1, 1024)"
+												}
+											}
+										]
+									}
+								}
+							],
+							"description": "Required when `warehouseType` is `bigquery`; omit or pass `null` for `snowflake`."
+						}
+					},
+					{
+						"name": "dataset",
+						"string": {
+							"computed_optional_required": "required",
+							"description": "Target DataHub dataset name. Letters, digits, underscores, hyphens, and single spaces between tokens. Reserved cloud provider and system dataset names are rejected with `400 datahub.reserved_dataset`.",
+							"validators": [
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+											}
+										],
+										"schema_definition": "stringvalidator.UTF8LengthBetween(1, 128)"
+									}
+								},
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "regexp"
+											},
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+											}
+										],
+										"schema_definition": "stringvalidator.RegexMatches(regexp.MustCompile(\"^[a-zA-Z0-9_-]+( [a-zA-Z0-9_-]+)*$\"), \"\")"
+									}
+								}
+							]
+						}
+					},
+					{
+						"name": "lookback_days",
+						"int64": {
+							"computed_optional_required": "computed_optional",
+							"default": {
+								"static": 3
+							},
+							"description": "Maximum UTC days before today scanned on each scheduled run. Must satisfy `lookbackDays * 24 \u003e runCadenceHours`. Defaults to `3`.",
+							"validators": [
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
+											}
+										],
+										"schema_definition": "int64validator.Between(1, 60)"
+									}
+								}
+							]
+						}
+					},
+					{
+						"name": "run_cadence_hours",
+						"int64": {
+							"computed_optional_required": "computed_optional",
+							"default": {
+								"static": 8
+							},
+							"description": "Minimum hours between scheduled dispatches. Must satisfy `lookbackDays * 24 \u003e runCadenceHours`. Defaults to `8`.",
+							"validators": [
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
+											}
+										],
+										"schema_definition": "int64validator.Between(1, 168)"
+									}
+								}
+							]
+						}
+					},
+					{
+						"name": "snowflake",
+						"single_nested": {
+							"computed_optional_required": "computed_optional",
+							"attributes": [
+								{
+									"name": "account_id",
+									"string": {
+										"computed_optional_required": "required",
+										"description": "Snowflake account identifier matching an onboarded DoiT Snowflake connection. Trimmed on write.",
+										"validators": [
+											{
+												"custom": {
+													"imports": [
+														{
+															"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+														}
+													],
+													"schema_definition": "stringvalidator.UTF8LengthBetween(1, 255)"
+												}
+											}
+										]
+									}
+								},
+								{
+									"name": "database",
+									"string": {
+										"computed_optional_required": "computed_optional",
+										"description": "Snowflake database name. Defaults to `DOIT_DATAHUB` when omitted.",
+										"validators": [
+											{
+												"custom": {
+													"imports": [
+														{
+															"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+														}
+													],
+													"schema_definition": "stringvalidator.UTF8LengthBetween(1, 255)"
+												}
+											}
+										]
+									}
+								},
+								{
+									"name": "org_id",
+									"string": {
+										"computed_optional_required": "required",
+										"description": "Snowflake organization identifier matching an onboarded DoiT Snowflake connection. Trimmed on write.",
+										"validators": [
+											{
+												"custom": {
+													"imports": [
+														{
+															"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+														}
+													],
+													"schema_definition": "stringvalidator.UTF8LengthBetween(1, 255)"
+												}
+											}
+										]
+									}
+								},
+								{
+									"name": "schema",
+									"string": {
+										"computed_optional_required": "computed_optional",
+										"description": "Snowflake schema name. Defaults to `PUBLIC` when omitted.",
+										"validators": [
+											{
+												"custom": {
+													"imports": [
+														{
+															"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+														}
+													],
+													"schema_definition": "stringvalidator.UTF8LengthBetween(1, 255)"
+												}
+											}
+										]
+									}
+								},
+								{
+									"name": "view",
+									"string": {
+										"computed_optional_required": "computed_optional",
+										"description": "Snowflake view name. Defaults to `DATAHUB_METRICS` when omitted.",
+										"validators": [
+											{
+												"custom": {
+													"imports": [
+														{
+															"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+														}
+													],
+													"schema_definition": "stringvalidator.UTF8LengthBetween(1, 255)"
+												}
+											}
+										]
+									}
+								},
+								{
+									"name": "warehouse",
+									"string": {
+										"computed_optional_required": "computed_optional",
+										"description": "Snowflake virtual warehouse name. Defaults to `DOIT_WAREHOUSE` when omitted.",
+										"validators": [
+											{
+												"custom": {
+													"imports": [
+														{
+															"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+														}
+													],
+													"schema_definition": "stringvalidator.UTF8LengthBetween(1, 255)"
+												}
+											}
+										]
+									}
+								}
+							],
+							"description": "Required when `warehouseType` is `snowflake`; omit or pass `null` for `bigquery`."
+						}
+					},
+					{
+						"name": "warehouse_type",
+						"string": {
+							"computed_optional_required": "required",
+							"description": "Data warehouse engine backing this integration (`bigquery` or `snowflake`).",
+							"validators": [
+								{
+									"custom": {
+										"imports": [
+											{
+												"path": "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+											}
+										],
+										"schema_definition": "stringvalidator.OneOf(\n\"bigquery\",\n\"snowflake\",\n)"
+									}
+								}
+							]
+						}
+					},
+					{
+						"name": "create_time",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "When the integration was created (RFC 3339 UTC)."
+						}
+					},
+					{
+						"name": "created_by",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Identifier or email of the caller who created the integration, or `null` when unknown."
+						}
+					},
+					{
+						"name": "etag",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Strong entity tag representing the current resource version (matches the `ETag` response header)."
+						}
+					},
+					{
+						"name": "id",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Opaque stable integration ID."
+						}
+					},
+					{
+						"name": "last_batch_id",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "DataHub batch ID stamped on events from the most recent run, or `null`."
+						}
+					},
+					{
+						"name": "last_dispatch_time",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "When a scheduled or initial run was last dispatched (RFC 3339 UTC), or `null` if never dispatched."
+						}
+					},
+					{
+						"name": "last_error",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Error message from the most recent failed run, or `null` when the latest run succeeded or has not run."
+						}
+					},
+					{
+						"name": "last_error_code",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Machine-readable classification of the most recent failure (for example `credential_error`, `view_not_found`, `query_error`), or `null`."
+						}
+					},
+					{
+						"name": "last_rows_duplicate",
+						"int64": {
+							"computed_optional_required": "computed",
+							"description": "Number of duplicate rows dropped in the most recent run."
+						}
+					},
+					{
+						"name": "last_rows_ingested",
+						"int64": {
+							"computed_optional_required": "computed",
+							"description": "Number of DataHub events ingested in the most recent run."
+						}
+					},
+					{
+						"name": "last_rows_skipped",
+						"int64": {
+							"computed_optional_required": "computed",
+							"description": "Number of rows skipped in the most recent run (null/NaN/infinite metric values, invalid timestamps, or oversized `EVENT_ID`)."
+						}
+					},
+					{
+						"name": "last_run_status",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Outcome of the most recent scheduled or manual run, or `null` if never run."
+						}
+					},
+					{
+						"name": "last_run_time",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "When the most recent scheduled or manual run started (RFC 3339 UTC), or `null` if never run."
+						}
+					},
+					{
+						"name": "last_success_time",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "When the most recent scheduled or manual run succeeded (RFC 3339 UTC), anchoring the next run's lookback window."
+						}
+					},
+					{
+						"name": "latest_data_time",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Run timestamp of the newest run that ingested at least one row (RFC 3339 UTC), or `null` if no rows have been ingested."
+						}
+					},
+					{
+						"name": "status",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "Lifecycle state (`active`, `paused`, or `disabled`). Mutated via `actions/pause` and `actions/resume`."
+						}
+					},
+					{
+						"name": "update_time",
+						"string": {
+							"computed_optional_required": "computed",
+							"description": "When the integration configuration or status was last modified (RFC 3339 UTC)."
+						}
+					}
+				],
+				"description": "Create, inspect, update, pause, resume, run, backfill, and delete DataHub warehouse-sourced integrations.",
+				"markdown_description": "Create, inspect, update, pause, resume, run, backfill, and delete DataHub warehouse-sourced integrations."
+			}
 		}
 	],
 	"version": "0.1"

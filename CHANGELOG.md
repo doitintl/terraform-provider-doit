@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### FEATURES
+
+- **resource/doit_datahub_warehouse_integration** adds scheduled ingestion from a BigQuery or Snowflake view into a DataHub dataset through the beta v2 API. Changing the source identity or target dataset replaces the integration. Schedule and execution settings can change in place. Import an existing integration by its ID ([#624](https://github.com/doitintl/terraform-provider-doit/issues/624)).
+
 ### BREAKING CHANGES
 
 - **data-source/doit_allocation**: Allocation rule components of the legacy type `attribution` are now returned as `allocation_rule`, in `rule.components[*].type` and `rules[*].components[*].type`, as the report, budget and alert data sources already do. The output no longer depends on which spelling the API returns, which changes during the migration to the new names, and a value read from the data source can be used in a `doit_allocation` configuration, which rejects `attribution`. Configurations that compare these attributes with `"attribution"` must compare with `"allocation_rule"`. A group rule's `name` and `description` now fall back to those of the rule's single allocation when the group response leaves them out ([#629](https://github.com/doitintl/terraform-provider-doit/issues/629))

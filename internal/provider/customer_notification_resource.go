@@ -70,7 +70,7 @@ func (r *customerNotificationResource) Schema(ctx context.Context, _ resource.Sc
 
 	// The API trims the name, so reject padding instead of drifting from it.
 	if attr, ok := s.Attributes["name"].(schema.StringAttribute); ok {
-		attr.Validators = append(attr.Validators, customerNotificationTrimmedValidator{})
+		attr.Validators = append(attr.Validators, trimmedStringValidator{})
 		s.Attributes["name"] = attr
 	}
 
@@ -575,16 +575,16 @@ func (r *customerNotificationResource) currentEtag(ctx context.Context, id strin
 func customizeCustomerNotificationDestinationsSchema(destinations schema.SingleNestedAttribute) schema.SingleNestedAttribute {
 	if emails, ok := destinations.Attributes["emails"].(schema.ListAttribute); ok {
 		emails.Validators = append(emails.Validators, listvalidator.ValueStringsAre(
-			customerNotificationTrimmedValidator{},
+			trimmedStringValidator{},
 		))
 		destinations.Attributes["emails"] = emails
 	}
 	if slack, ok := destinations.Attributes["slack_channels"].(schema.ListAttribute); ok {
-		slack.Validators = append(slack.Validators, listvalidator.ValueStringsAre(customerNotificationTrimmedValidator{}))
+		slack.Validators = append(slack.Validators, listvalidator.ValueStringsAre(trimmedStringValidator{}))
 		destinations.Attributes["slack_channels"] = slack
 	}
 	if teams, ok := destinations.Attributes["teams_channels"].(schema.ListAttribute); ok {
-		teams.Validators = append(teams.Validators, listvalidator.ValueStringsAre(customerNotificationTrimmedValidator{}))
+		teams.Validators = append(teams.Validators, listvalidator.ValueStringsAre(trimmedStringValidator{}))
 		destinations.Attributes["teams_channels"] = teams
 	}
 

@@ -27,7 +27,148 @@ tags:
     description: Resolve prerequisites and manage Google Cloud billing account connections.
   - name: GCP Cloud Connect
     description: Resolve prerequisites and manage Google Cloud organization, project, and dataset Cloud Connect access.
+  - name: Warehouse Integrations
+    description: Create, inspect, update, pause, resume, run, backfill, and delete DataHub warehouse-sourced integrations.
+  - name: DataHub Operations
+    description: Inspect the status of asynchronous DataHub warehouse ingestion runs and backfill operations.
 paths:
+  /datahub/v2/warehouse-integrations:
+    post:
+      tags:
+        - Warehouse Integrations
+      summary: Create a warehouse integration
+      operationId: createDatahubWarehouseIntegration
+      x-stability-level: beta
+      description: |-
+        Creates a DataHub warehouse-sourced integration and dispatches an
+        initial scheduled ingestion run asynchronously.
+
+        **Warehouse credentials prerequisites:**
+        - **BigQuery (`warehouseType: bigquery`):** Requires a healthy GCP
+          BigQuery Cloud Connect connection (`scopeKind: gcp_dataset` with
+          feature `datahub-bigquery`) for the configured `bigquery.projectId`
+          and `bigquery.dataset`. If `connectionId` is omitted,
+          `bigquery.connectionId` remains `null` on read and the server resolves
+          a unique healthy connection for that project and dataset at runtime.
+        - **Snowflake (`warehouseType: snowflake`):** Requires an onboarded
+          Snowflake connection owned by the customer matching `snowflake.orgId`
+          and `snowflake.accountId`.
+
+        Ambiguous, missing, or unowned credentials return `400` with code
+        `datahub.credential_error`.
+
+        `lookbackDays` and `runCadenceHours` must satisfy
+        `lookbackDays * 24 > runCadenceHours` (defaults: `lookbackDays=3`,
+        `runCadenceHours=8`).
+
+        For historical data beyond `lookbackDays`, call
+        `POST /datahub/v2/warehouse-integrations/{id}/actions/backfill`
+        after creation so `POST` -> `GET` remains strictly round-trip equivalent
+        for Terraform state management.
+
+        With `dryRun=true`, runs every check including warehouse connection
+        ownership and duplicate detection without persisting or dispatching, and
+        returns `200 OK` with `X-Dry-Run: true` and `null` for server-generated
+        fields (`id`, `etag`, `createTime`, `updateTime`).
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/DryRun"
+      requestBody:
+        required: true
+        description: The warehouse integration configuration to create.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WarehouseIntegrationCreate"
+            examples:
+              bigqueryDefaultView:
+                summary: BigQuery integration reading the default view location
+                value:
+                  warehouseType: bigquery
+                  dataset: business-metrics
+                  bigquery:
+                    projectId: example-analytics-prod
+              bigqueryCustomView:
+                summary: BigQuery integration with custom view, cadence, and billing project
+                value:
+                  warehouseType: bigquery
+                  dataset: unit-economics
+                  lookbackDays: 7
+                  runCadenceHours: 12
+                  bigquery:
+                    projectId: example-analytics-prod
+                    dataset: finops_views
+                    view: unit_metrics_v1
+                    billingProjectId: example-query-runner
+                    location: US
+                    maxBytesBilled: 10737418240
+              snowflakeDefaultView:
+                summary: Snowflake integration reading the default view location
+                value:
+                  warehouseType: snowflake
+                  dataset: business-metrics
+                  snowflake:
+                    orgId: ACMEORG
+                    accountId: PROD1
+      responses:
+        "200":
+          description: >-
+            OK - Dry run only (`dryRun=true`). Every validation and ownership check passed; nothing was persisted or dispatched.
+          headers:
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WarehouseIntegrationCreatePreview"
+        "201":
+          description: Created - The warehouse integration was created.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WarehouseIntegration"
+        "400":
+          $ref: "#/components/responses/DatahubCreateBadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/DatahubForbiddenResponse"
+        "409":
+          $ref: "#/components/responses/DatahubCreateConflict"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
   /onboarding/v2/cloud-connect/aws/requirements:
     post:
       operationId: resolveAwsCloudConnectRequirements
@@ -361,6 +502,213 @@ paths:
           $ref: "#/components/responses/InternalServerError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  "/datahub/v2/warehouse-integrations/{id}":
+    get:
+      tags:
+        - Warehouse Integrations
+      summary: Get a warehouse integration
+      operationId: getDatahubWarehouseIntegration
+      x-stability-level: beta
+      description: |-
+        Returns one DataHub warehouse integration with its normalized
+        configuration, server-applied defaults, and latest ingestion run
+        telemetry.
+
+        An integration belonging to another tenant returns `404 not_found` so
+        IDs cannot be probed across tenants.
+
+        Importable into Terraform state by ID alone:
+
+        ```hcl
+        terraform import doit_datahub_warehouse_integration.business_metrics "Lq3nO9rM5wS2tU0xY4zA"
+        ```
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/warehouseIntegrationId"
+      responses:
+        "200":
+          description: OK - The warehouse integration.
+          headers:
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WarehouseIntegration"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/DatahubForbiddenResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    patch:
+      tags:
+        - Warehouse Integrations
+      summary: Update a warehouse integration
+      operationId: updateDatahubWarehouseIntegration
+      x-stability-level: beta
+      description: |-
+        Updates mutable scheduling and execution settings using RFC 7396 JSON
+        Merge Patch (`Content-Type: application/merge-patch+json`).
+
+        Immutable identity fields (`warehouseType`, `dataset`,
+        `bigquery.projectId`, `bigquery.dataset`, `bigquery.view`,
+        `snowflake.orgId`, `snowflake.accountId`, `snowflake.database`,
+        `snowflake.schema`, `snowflake.view`) cannot be changed in place because
+        they determine generated DataHub event IDs — create a new integration
+        instead. Sending an immutable or unknown field returns
+        `400 validation_failed`.
+
+        **Null semantics:** omitted fields are left unchanged. Explicit `null`
+        clears optional execution overrides (`bigquery.billingProjectId`,
+        `bigquery.connectionId`, `bigquery.location`,
+        `bigquery.maxBytesBilled`) or resets `snowflake.warehouse` to its
+        default (`DOIT_WAREHOUSE`). `lookbackDays` and `runCadenceHours` are not
+        nullable; sending `null` returns `400 validation_failed`.
+
+        Requires `If-Match` with the resource's current strong ETag (`428` if
+        missing, `412` on mismatch).
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/warehouseIntegrationId"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/IfMatchRequired"
+        - $ref: "#/components/parameters/DryRun"
+      requestBody:
+        required: true
+        description: Merge-patch payload containing fields to update.
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/WarehouseIntegrationUpdate"
+            examples:
+              updateSchedule:
+                summary: Adjust lookback window and run cadence
+                value:
+                  lookbackDays: 14
+                  runCadenceHours: 24
+              clearMaxBytesBilled:
+                summary: Remove the query byte cap while keeping other fields intact
+                value:
+                  bigquery:
+                    maxBytesBilled: null
+      responses:
+        "200":
+          description: >-
+            OK - The updated warehouse integration. With `dryRun=true` nothing was persisted and `X-Dry-Run: true` is set.
+          headers:
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WarehouseIntegration"
+        "400":
+          $ref: "#/components/responses/DatahubUpdateBadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/DatahubForbiddenResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    delete:
+      tags:
+        - Warehouse Integrations
+      summary: Delete a warehouse integration
+      operationId: deleteDatahubWarehouseIntegration
+      x-stability-level: beta
+      description: |-
+        Permanently deletes the warehouse integration configuration. Previously
+        ingested DataHub events are NOT deleted.
+
+        Requires `If-Match` with the resource's current strong ETag (`428` if
+        missing, `412` on mismatch). Use `dryRun=true` to verify preconditions
+        and authorization without deleting.
+      parameters:
+        - $ref: "#/components/parameters/XTenantIDOptional"
+        - $ref: "#/components/parameters/warehouseIntegrationId"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/IfMatchRequired"
+        - $ref: "#/components/parameters/DryRun"
+      responses:
+        "204":
+          description: >-
+            No Content - The warehouse integration was deleted. With `dryRun=true`, nothing was deleted and `X-Dry-Run: true` is set.
+          headers:
+            X-Dry-Run:
+              $ref: "#/components/headers/XDryRun"
+            Request-Id:
+              $ref: "#/components/headers/RequestID"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/XRateLimitReset"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/DatahubForbiddenResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
   /onboarding/v2/cloud-connect/aws/accounts/{id}:
     parameters:
       - $ref: "#/components/parameters/ResourceId"
@@ -6801,6 +7149,184 @@ components:
           format: date-time
           examples:
             - "2026-11-23T12:00:00Z"
+    BigQueryConfig:
+      type: object
+      additionalProperties: false
+      x-doit-confidentiality: customer-data
+      description: >-
+        BigQuery view location and execution settings (normalized with server defaults populated on read).
+      required:
+        - projectId
+        - dataset
+        - view
+        - billingProjectId
+        - connectionId
+        - location
+        - maxBytesBilled
+      properties:
+        projectId:
+          type: string
+          minLength: 2
+          maxLength: 128
+          description: GCP project ID hosting the BigQuery dataset and view. Immutable after creation.
+          examples:
+            - example-analytics-prod
+        dataset:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          description: Case-sensitive BigQuery dataset name containing the view. Defaults to `doit_datahub`. Immutable after creation.
+          examples:
+            - doit_datahub
+        view:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          description: Case-sensitive BigQuery view or table name adhering to the DataHub view contract (`EVENT_TIME`, `METRIC_TYPE`, `METRIC_VALUE`, plus optional `EVENT_ID`, `LABELS`, `PROJECT_LABELS`, `SYSTEM_LABELS`, `FIXED_DIMENSIONS`). Defaults to `datahub_metrics`. Immutable after creation.
+          examples:
+            - datahub_metrics
+        billingProjectId:
+          type:
+            - string
+            - "null"
+          minLength: 1
+          maxLength: 128
+          description: Optional GCP project ID billed for BigQuery query jobs (must grant `roles/bigquery.jobUser` to the Cloud Connect service account). `null` bills `projectId`.
+          examples:
+            - null
+        connectionId:
+          type:
+            - string
+            - "null"
+          minLength: 1
+          maxLength: 256
+          description: Optional GCP Cloud Connect connection ID (`gcp_dataset` with `datahub-bigquery`). Remains `null` on read when omitted on create or cleared via `PATCH`; when `null`, the server resolves the unique healthy connection matching `projectId` and `dataset` at runtime.
+          examples:
+            - null
+        location:
+          type:
+            - string
+            - "null"
+          minLength: 1
+          maxLength: 64
+          description: Optional BigQuery processing location (for example `US` or `EU`). `null` uses BigQuery's default dataset location resolution.
+          examples:
+            - US
+        maxBytesBilled:
+          type:
+            - integer
+            - "null"
+          format: int64
+          minimum: 1
+          description: Optional query safety cap in bytes (`maximumBytesBilled`). `null` applies no client-side byte cap.
+          examples:
+            - 10737418240
+    BigQueryConfigCreate:
+      type: object
+      additionalProperties: false
+      description: BigQuery view location and optional execution overrides for create.
+      required:
+        - projectId
+      properties:
+        projectId:
+          type: string
+          minLength: 2
+          maxLength: 128
+          description: GCP project ID hosting the BigQuery dataset and view. Trimmed on write.
+          examples:
+            - example-analytics-prod
+        dataset:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          description: Case-sensitive BigQuery dataset name. Defaults to `doit_datahub` when omitted.
+          examples:
+            - doit_datahub
+        view:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          description: Case-sensitive BigQuery view name. Defaults to `datahub_metrics` when omitted.
+          examples:
+            - datahub_metrics
+        billingProjectId:
+          type:
+            - string
+            - "null"
+          minLength: 1
+          maxLength: 128
+          description: Optional GCP project ID billed for query jobs. Omit or pass `null` to bill `projectId`.
+          examples:
+            - null
+        connectionId:
+          type:
+            - string
+            - "null"
+          minLength: 1
+          maxLength: 256
+          description: Optional GCP Cloud Connect connection ID (`gcp_dataset`, `datahub-bigquery`). Omit or pass `null` for automatic unique lookup by `projectId` and `dataset`.
+          examples:
+            - null
+        location:
+          type:
+            - string
+            - "null"
+          minLength: 1
+          maxLength: 64
+          description: Optional BigQuery job location (for example `US` or `EU`).
+          examples:
+            - US
+        maxBytesBilled:
+          type:
+            - integer
+            - "null"
+          format: int64
+          minimum: 1
+          description: Optional maximum bytes billed per query job.
+          examples:
+            - 10737418240
+    BigQueryConfigUpdate:
+      type: object
+      additionalProperties: false
+      description: >-
+        Mutable BigQuery execution overrides for RFC 7396 merge patch. Pass `null` to clear an optional override; omit to leave unchanged. `projectId`, `dataset`, and `view` are immutable and rejected if sent.
+      properties:
+        billingProjectId:
+          type:
+            - string
+            - "null"
+          minLength: 1
+          maxLength: 128
+          description: GCP project ID billed for query jobs, or `null` to reset to `projectId`.
+          examples:
+            - example-query-runner
+        connectionId:
+          type:
+            - string
+            - "null"
+          minLength: 1
+          maxLength: 256
+          description: Cloud Connect connection ID, or `null` to use automatic unique lookup.
+          examples:
+            - null
+        location:
+          type:
+            - string
+            - "null"
+          minLength: 1
+          maxLength: 64
+          description: BigQuery processing location, or `null` to clear.
+          examples:
+            - US
+        maxBytesBilled:
+          type:
+            - integer
+            - "null"
+          format: int64
+          minimum: 1
+          description: Maximum bytes billed per query job, or `null` to remove the cap.
+          examples:
+            - null
     CleanupResource:
       type: object
       additionalProperties: false
@@ -6910,6 +7436,1025 @@ components:
             - - ExpertAdvice
         stackSet:
           $ref: '#/components/schemas/CloudFormationStackSetUpdate'
+    DatahubConflictError:
+      description: Request conflicts with the current resource state.
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - detail
+        - instance
+        - code
+        - retryable
+      properties:
+        type:
+          description: |
+            Per RFC 9457 §3.1. Dereferenceable URI identifying the problem class.
+            DoiT convention is `https://developer.doit.com/errors/<code>` — for
+            service-specific codes the dotted code is a single path segment,
+            e.g. `https://developer.doit.com/errors/cloudflow.execution_deadlock`.
+          type: string
+          format: uri
+          examples:
+            - https://developer.doit.com/errors/validation_failed
+        title:
+          description: |
+            Short, human-readable summary of the problem class. Stable enough for
+            docs, but consumers must not branch on it — branch on `code` instead.
+          type: string
+          examples:
+            - The request body or parameters failed validation
+        status:
+          description: |
+            The HTTP status code originally generated by the origin server for
+            this occurrence of the problem. Matches the response's HTTP status.
+          type: integer
+          minimum: 100
+          maximum: 599
+          examples:
+            - 400
+        detail:
+          description: |
+            Human-readable explanation specific to this occurrence. English,
+            present tense, complete sentence.
+          type: string
+          examples:
+            - sortBy must be one of [create_time, update_time, name, status]; got 'foo'
+        instance:
+          description: |
+            Per RFC 9457 §3.1 with a DoiT-specific shape: a URI of the form
+            `https://api.doit.com/requests/{requestId}`. The trailing path
+            segment is the DoiT request ID (`req_<ULID>`) and MUST equal the
+            Request-Id response header — the request ID is derived from
+            `instance`, never duplicated in a separate payload field. Not
+            guaranteed to be dereferenceable by external clients.
+          type: string
+          format: uri
+          examples:
+            - https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+        code:
+          type: string
+          const: conflict
+        retryable:
+          type: boolean
+          const: false
+        details:
+          description: |
+            DoiT extension. Optional structured breakdown when the top-level `detail`
+            needs field-level context. Strongly recommended on 400/422 responses;
+            clients SHOULD treat as advisory. Every diagnostic object carries a
+            stable snake_case `issue` identifier; objects describing a specific
+            request field also carry a `field` JSON pointer or dotted path.
+            Additional properties beyond `issue` and `field` are open so each error
+            code can attach its own structured context (the unsupported key, the
+            conflicting blockers, the rejected value).
+          type: array
+          items:
+            $ref: '#/components/schemas/ProblemDetailsDetailsItem'
+        docsUrl:
+          description: |
+            DoiT extension. Human-facing documentation page explaining causes and
+            remedies; MAY be more specific than `type` for context-specific
+            guidance.
+          type:
+            - string
+            - "null"
+          format: uri
+          examples:
+            - https://developer.doit.com/docs/errors/validation_failed
+      additionalProperties: true
+      examples:
+        - type: https://developer.doit.com/errors/validation_failed
+          title: The request body or parameters failed validation
+          status: 400
+          detail: "sortBy: field not sortable on this endpoint"
+          instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+          code: validation_failed
+          retryable: false
+          details:
+            - issue: value_not_in_enum
+              field: sortBy
+              allowed: [create_time, update_time, name, status]
+          docsUrl: https://developer.doit.com/docs/errors/validation_failed
+    DatahubCredentialError:
+      description: Warehouse connection credentials are missing, ambiguous, or not owned by the tenant.
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - detail
+        - instance
+        - code
+        - retryable
+      properties:
+        type:
+          description: |
+            Per RFC 9457 §3.1. Dereferenceable URI identifying the problem class.
+            DoiT convention is `https://developer.doit.com/errors/<code>` — for
+            service-specific codes the dotted code is a single path segment,
+            e.g. `https://developer.doit.com/errors/cloudflow.execution_deadlock`.
+          type: string
+          format: uri
+          examples:
+            - https://developer.doit.com/errors/validation_failed
+        title:
+          description: |
+            Short, human-readable summary of the problem class. Stable enough for
+            docs, but consumers must not branch on it — branch on `code` instead.
+          type: string
+          examples:
+            - The request body or parameters failed validation
+        status:
+          description: |
+            The HTTP status code originally generated by the origin server for
+            this occurrence of the problem. Matches the response's HTTP status.
+          type: integer
+          minimum: 100
+          maximum: 599
+          examples:
+            - 400
+        detail:
+          description: |
+            Human-readable explanation specific to this occurrence. English,
+            present tense, complete sentence.
+          type: string
+          examples:
+            - sortBy must be one of [create_time, update_time, name, status]; got 'foo'
+        instance:
+          description: |
+            Per RFC 9457 §3.1 with a DoiT-specific shape: a URI of the form
+            `https://api.doit.com/requests/{requestId}`. The trailing path
+            segment is the DoiT request ID (`req_<ULID>`) and MUST equal the
+            Request-Id response header — the request ID is derived from
+            `instance`, never duplicated in a separate payload field. Not
+            guaranteed to be dereferenceable by external clients.
+          type: string
+          format: uri
+          examples:
+            - https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+        code:
+          type: string
+          const: datahub.credential_error
+        retryable:
+          type: boolean
+          const: false
+        details:
+          description: |
+            DoiT extension. Optional structured breakdown when the top-level `detail`
+            needs field-level context. Strongly recommended on 400/422 responses;
+            clients SHOULD treat as advisory. Every diagnostic object carries a
+            stable snake_case `issue` identifier; objects describing a specific
+            request field also carry a `field` JSON pointer or dotted path.
+            Additional properties beyond `issue` and `field` are open so each error
+            code can attach its own structured context (the unsupported key, the
+            conflicting blockers, the rejected value).
+          type: array
+          items:
+            $ref: '#/components/schemas/ProblemDetailsDetailsItem'
+        docsUrl:
+          description: |
+            DoiT extension. Human-facing documentation page explaining causes and
+            remedies; MAY be more specific than `type` for context-specific
+            guidance.
+          type:
+            - string
+            - "null"
+          format: uri
+          examples:
+            - https://developer.doit.com/docs/errors/validation_failed
+      additionalProperties: true
+      examples:
+        - type: https://developer.doit.com/errors/validation_failed
+          title: The request body or parameters failed validation
+          status: 400
+          detail: "sortBy: field not sortable on this endpoint"
+          instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+          code: validation_failed
+          retryable: false
+          details:
+            - issue: value_not_in_enum
+              field: sortBy
+              allowed: [create_time, update_time, name, status]
+          docsUrl: https://developer.doit.com/docs/errors/validation_failed
+    DatahubDuplicateIntegrationError:
+      description: A warehouse integration already exists for the same dataset and warehouse source.
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - detail
+        - instance
+        - code
+        - retryable
+      properties:
+        type:
+          description: |
+            Per RFC 9457 §3.1. Dereferenceable URI identifying the problem class.
+            DoiT convention is `https://developer.doit.com/errors/<code>` — for
+            service-specific codes the dotted code is a single path segment,
+            e.g. `https://developer.doit.com/errors/cloudflow.execution_deadlock`.
+          type: string
+          format: uri
+          examples:
+            - https://developer.doit.com/errors/validation_failed
+        title:
+          description: |
+            Short, human-readable summary of the problem class. Stable enough for
+            docs, but consumers must not branch on it — branch on `code` instead.
+          type: string
+          examples:
+            - The request body or parameters failed validation
+        status:
+          description: |
+            The HTTP status code originally generated by the origin server for
+            this occurrence of the problem. Matches the response's HTTP status.
+          type: integer
+          minimum: 100
+          maximum: 599
+          examples:
+            - 400
+        detail:
+          description: |
+            Human-readable explanation specific to this occurrence. English,
+            present tense, complete sentence.
+          type: string
+          examples:
+            - sortBy must be one of [create_time, update_time, name, status]; got 'foo'
+        instance:
+          description: |
+            Per RFC 9457 §3.1 with a DoiT-specific shape: a URI of the form
+            `https://api.doit.com/requests/{requestId}`. The trailing path
+            segment is the DoiT request ID (`req_<ULID>`) and MUST equal the
+            Request-Id response header — the request ID is derived from
+            `instance`, never duplicated in a separate payload field. Not
+            guaranteed to be dereferenceable by external clients.
+          type: string
+          format: uri
+          examples:
+            - https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+        code:
+          type: string
+          const: datahub.duplicate_integration
+        retryable:
+          type: boolean
+          const: false
+        details:
+          description: |
+            DoiT extension. Optional structured breakdown when the top-level `detail`
+            needs field-level context. Strongly recommended on 400/422 responses;
+            clients SHOULD treat as advisory. Every diagnostic object carries a
+            stable snake_case `issue` identifier; objects describing a specific
+            request field also carry a `field` JSON pointer or dotted path.
+            Additional properties beyond `issue` and `field` are open so each error
+            code can attach its own structured context (the unsupported key, the
+            conflicting blockers, the rejected value).
+          type: array
+          items:
+            $ref: '#/components/schemas/ProblemDetailsDetailsItem'
+        docsUrl:
+          description: |
+            DoiT extension. Human-facing documentation page explaining causes and
+            remedies; MAY be more specific than `type` for context-specific
+            guidance.
+          type:
+            - string
+            - "null"
+          format: uri
+          examples:
+            - https://developer.doit.com/docs/errors/validation_failed
+      additionalProperties: true
+      examples:
+        - type: https://developer.doit.com/errors/validation_failed
+          title: The request body or parameters failed validation
+          status: 400
+          detail: "sortBy: field not sortable on this endpoint"
+          instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+          code: validation_failed
+          retryable: false
+          details:
+            - issue: value_not_in_enum
+              field: sortBy
+              allowed: [create_time, update_time, name, status]
+          docsUrl: https://developer.doit.com/docs/errors/validation_failed
+    DatahubFeatureNotEntitledError:
+      description: Customer subscription does not include the DataHub entitlement.
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - detail
+        - instance
+        - code
+        - retryable
+      properties:
+        type:
+          description: |
+            Per RFC 9457 §3.1. Dereferenceable URI identifying the problem class.
+            DoiT convention is `https://developer.doit.com/errors/<code>` — for
+            service-specific codes the dotted code is a single path segment,
+            e.g. `https://developer.doit.com/errors/cloudflow.execution_deadlock`.
+          type: string
+          format: uri
+          examples:
+            - https://developer.doit.com/errors/validation_failed
+        title:
+          description: |
+            Short, human-readable summary of the problem class. Stable enough for
+            docs, but consumers must not branch on it — branch on `code` instead.
+          type: string
+          examples:
+            - The request body or parameters failed validation
+        status:
+          description: |
+            The HTTP status code originally generated by the origin server for
+            this occurrence of the problem. Matches the response's HTTP status.
+          type: integer
+          minimum: 100
+          maximum: 599
+          examples:
+            - 400
+        detail:
+          description: |
+            Human-readable explanation specific to this occurrence. English,
+            present tense, complete sentence.
+          type: string
+          examples:
+            - sortBy must be one of [create_time, update_time, name, status]; got 'foo'
+        instance:
+          description: |
+            Per RFC 9457 §3.1 with a DoiT-specific shape: a URI of the form
+            `https://api.doit.com/requests/{requestId}`. The trailing path
+            segment is the DoiT request ID (`req_<ULID>`) and MUST equal the
+            Request-Id response header — the request ID is derived from
+            `instance`, never duplicated in a separate payload field. Not
+            guaranteed to be dereferenceable by external clients.
+          type: string
+          format: uri
+          examples:
+            - https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+        code:
+          type: string
+          const: datahub.feature_not_entitled
+        retryable:
+          type: boolean
+          const: false
+        details:
+          description: |
+            DoiT extension. Optional structured breakdown when the top-level `detail`
+            needs field-level context. Strongly recommended on 400/422 responses;
+            clients SHOULD treat as advisory. Every diagnostic object carries a
+            stable snake_case `issue` identifier; objects describing a specific
+            request field also carry a `field` JSON pointer or dotted path.
+            Additional properties beyond `issue` and `field` are open so each error
+            code can attach its own structured context (the unsupported key, the
+            conflicting blockers, the rejected value).
+          type: array
+          items:
+            $ref: '#/components/schemas/ProblemDetailsDetailsItem'
+        docsUrl:
+          description: |
+            DoiT extension. Human-facing documentation page explaining causes and
+            remedies; MAY be more specific than `type` for context-specific
+            guidance.
+          type:
+            - string
+            - "null"
+          format: uri
+          examples:
+            - https://developer.doit.com/docs/errors/validation_failed
+      additionalProperties: true
+      examples:
+        - type: https://developer.doit.com/errors/validation_failed
+          title: The request body or parameters failed validation
+          status: 400
+          detail: "sortBy: field not sortable on this endpoint"
+          instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+          code: validation_failed
+          retryable: false
+          details:
+            - issue: value_not_in_enum
+              field: sortBy
+              allowed: [create_time, update_time, name, status]
+          docsUrl: https://developer.doit.com/docs/errors/validation_failed
+    DatahubForbiddenError:
+      description: Caller lacks the required DataHub Admin permission.
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - detail
+        - instance
+        - code
+        - retryable
+      properties:
+        type:
+          description: |
+            Per RFC 9457 §3.1. Dereferenceable URI identifying the problem class.
+            DoiT convention is `https://developer.doit.com/errors/<code>` — for
+            service-specific codes the dotted code is a single path segment,
+            e.g. `https://developer.doit.com/errors/cloudflow.execution_deadlock`.
+          type: string
+          format: uri
+          examples:
+            - https://developer.doit.com/errors/validation_failed
+        title:
+          description: |
+            Short, human-readable summary of the problem class. Stable enough for
+            docs, but consumers must not branch on it — branch on `code` instead.
+          type: string
+          examples:
+            - The request body or parameters failed validation
+        status:
+          description: |
+            The HTTP status code originally generated by the origin server for
+            this occurrence of the problem. Matches the response's HTTP status.
+          type: integer
+          minimum: 100
+          maximum: 599
+          examples:
+            - 400
+        detail:
+          description: |
+            Human-readable explanation specific to this occurrence. English,
+            present tense, complete sentence.
+          type: string
+          examples:
+            - sortBy must be one of [create_time, update_time, name, status]; got 'foo'
+        instance:
+          description: |
+            Per RFC 9457 §3.1 with a DoiT-specific shape: a URI of the form
+            `https://api.doit.com/requests/{requestId}`. The trailing path
+            segment is the DoiT request ID (`req_<ULID>`) and MUST equal the
+            Request-Id response header — the request ID is derived from
+            `instance`, never duplicated in a separate payload field. Not
+            guaranteed to be dereferenceable by external clients.
+          type: string
+          format: uri
+          examples:
+            - https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+        code:
+          type: string
+          const: forbidden
+        retryable:
+          type: boolean
+          const: false
+        details:
+          description: |
+            DoiT extension. Optional structured breakdown when the top-level `detail`
+            needs field-level context. Strongly recommended on 400/422 responses;
+            clients SHOULD treat as advisory. Every diagnostic object carries a
+            stable snake_case `issue` identifier; objects describing a specific
+            request field also carry a `field` JSON pointer or dotted path.
+            Additional properties beyond `issue` and `field` are open so each error
+            code can attach its own structured context (the unsupported key, the
+            conflicting blockers, the rejected value).
+          type: array
+          items:
+            $ref: '#/components/schemas/ProblemDetailsDetailsItem'
+        docsUrl:
+          description: |
+            DoiT extension. Human-facing documentation page explaining causes and
+            remedies; MAY be more specific than `type` for context-specific
+            guidance.
+          type:
+            - string
+            - "null"
+          format: uri
+          examples:
+            - https://developer.doit.com/docs/errors/validation_failed
+      additionalProperties: true
+      examples:
+        - type: https://developer.doit.com/errors/validation_failed
+          title: The request body or parameters failed validation
+          status: 400
+          detail: "sortBy: field not sortable on this endpoint"
+          instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+          code: validation_failed
+          retryable: false
+          details:
+            - issue: value_not_in_enum
+              field: sortBy
+              allowed: [create_time, update_time, name, status]
+          docsUrl: https://developer.doit.com/docs/errors/validation_failed
+    DatahubIdempotencyInProgressError:
+      description: Another request with the same Idempotency-Key is still in flight.
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - detail
+        - instance
+        - code
+        - retryable
+      properties:
+        type:
+          description: |
+            Per RFC 9457 §3.1. Dereferenceable URI identifying the problem class.
+            DoiT convention is `https://developer.doit.com/errors/<code>` — for
+            service-specific codes the dotted code is a single path segment,
+            e.g. `https://developer.doit.com/errors/cloudflow.execution_deadlock`.
+          type: string
+          format: uri
+          examples:
+            - https://developer.doit.com/errors/validation_failed
+        title:
+          description: |
+            Short, human-readable summary of the problem class. Stable enough for
+            docs, but consumers must not branch on it — branch on `code` instead.
+          type: string
+          examples:
+            - The request body or parameters failed validation
+        status:
+          description: |
+            The HTTP status code originally generated by the origin server for
+            this occurrence of the problem. Matches the response's HTTP status.
+          type: integer
+          minimum: 100
+          maximum: 599
+          examples:
+            - 400
+        detail:
+          description: |
+            Human-readable explanation specific to this occurrence. English,
+            present tense, complete sentence.
+          type: string
+          examples:
+            - sortBy must be one of [create_time, update_time, name, status]; got 'foo'
+        instance:
+          description: |
+            Per RFC 9457 §3.1 with a DoiT-specific shape: a URI of the form
+            `https://api.doit.com/requests/{requestId}`. The trailing path
+            segment is the DoiT request ID (`req_<ULID>`) and MUST equal the
+            Request-Id response header — the request ID is derived from
+            `instance`, never duplicated in a separate payload field. Not
+            guaranteed to be dereferenceable by external clients.
+          type: string
+          format: uri
+          examples:
+            - https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+        code:
+          type: string
+          const: idempotency_request_in_progress
+        retryable:
+          type: boolean
+          const: true
+        details:
+          description: |
+            DoiT extension. Optional structured breakdown when the top-level `detail`
+            needs field-level context. Strongly recommended on 400/422 responses;
+            clients SHOULD treat as advisory. Every diagnostic object carries a
+            stable snake_case `issue` identifier; objects describing a specific
+            request field also carry a `field` JSON pointer or dotted path.
+            Additional properties beyond `issue` and `field` are open so each error
+            code can attach its own structured context (the unsupported key, the
+            conflicting blockers, the rejected value).
+          type: array
+          items:
+            $ref: '#/components/schemas/ProblemDetailsDetailsItem'
+        docsUrl:
+          description: |
+            DoiT extension. Human-facing documentation page explaining causes and
+            remedies; MAY be more specific than `type` for context-specific
+            guidance.
+          type:
+            - string
+            - "null"
+          format: uri
+          examples:
+            - https://developer.doit.com/docs/errors/validation_failed
+      additionalProperties: true
+      examples:
+        - type: https://developer.doit.com/errors/validation_failed
+          title: The request body or parameters failed validation
+          status: 400
+          detail: "sortBy: field not sortable on this endpoint"
+          instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+          code: validation_failed
+          retryable: false
+          details:
+            - issue: value_not_in_enum
+              field: sortBy
+              allowed: [create_time, update_time, name, status]
+          docsUrl: https://developer.doit.com/docs/errors/validation_failed
+    DatahubIdempotencyKeyRequiredError:
+      description: Required Idempotency-Key header is missing.
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - detail
+        - instance
+        - code
+        - retryable
+      properties:
+        type:
+          description: |
+            Per RFC 9457 §3.1. Dereferenceable URI identifying the problem class.
+            DoiT convention is `https://developer.doit.com/errors/<code>` — for
+            service-specific codes the dotted code is a single path segment,
+            e.g. `https://developer.doit.com/errors/cloudflow.execution_deadlock`.
+          type: string
+          format: uri
+          examples:
+            - https://developer.doit.com/errors/validation_failed
+        title:
+          description: |
+            Short, human-readable summary of the problem class. Stable enough for
+            docs, but consumers must not branch on it — branch on `code` instead.
+          type: string
+          examples:
+            - The request body or parameters failed validation
+        status:
+          description: |
+            The HTTP status code originally generated by the origin server for
+            this occurrence of the problem. Matches the response's HTTP status.
+          type: integer
+          minimum: 100
+          maximum: 599
+          examples:
+            - 400
+        detail:
+          description: |
+            Human-readable explanation specific to this occurrence. English,
+            present tense, complete sentence.
+          type: string
+          examples:
+            - sortBy must be one of [create_time, update_time, name, status]; got 'foo'
+        instance:
+          description: |
+            Per RFC 9457 §3.1 with a DoiT-specific shape: a URI of the form
+            `https://api.doit.com/requests/{requestId}`. The trailing path
+            segment is the DoiT request ID (`req_<ULID>`) and MUST equal the
+            Request-Id response header — the request ID is derived from
+            `instance`, never duplicated in a separate payload field. Not
+            guaranteed to be dereferenceable by external clients.
+          type: string
+          format: uri
+          examples:
+            - https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+        code:
+          type: string
+          const: idempotency_key_required
+        retryable:
+          type: boolean
+          const: false
+        details:
+          description: |
+            DoiT extension. Optional structured breakdown when the top-level `detail`
+            needs field-level context. Strongly recommended on 400/422 responses;
+            clients SHOULD treat as advisory. Every diagnostic object carries a
+            stable snake_case `issue` identifier; objects describing a specific
+            request field also carry a `field` JSON pointer or dotted path.
+            Additional properties beyond `issue` and `field` are open so each error
+            code can attach its own structured context (the unsupported key, the
+            conflicting blockers, the rejected value).
+          type: array
+          items:
+            $ref: '#/components/schemas/ProblemDetailsDetailsItem'
+        docsUrl:
+          description: |
+            DoiT extension. Human-facing documentation page explaining causes and
+            remedies; MAY be more specific than `type` for context-specific
+            guidance.
+          type:
+            - string
+            - "null"
+          format: uri
+          examples:
+            - https://developer.doit.com/docs/errors/validation_failed
+      additionalProperties: true
+      examples:
+        - type: https://developer.doit.com/errors/validation_failed
+          title: The request body or parameters failed validation
+          status: 400
+          detail: "sortBy: field not sortable on this endpoint"
+          instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+          code: validation_failed
+          retryable: false
+          details:
+            - issue: value_not_in_enum
+              field: sortBy
+              allowed: [create_time, update_time, name, status]
+          docsUrl: https://developer.doit.com/docs/errors/validation_failed
+    DatahubReservedDatasetError:
+      description: Dataset name matches a built-in cloud provider name.
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - detail
+        - instance
+        - code
+        - retryable
+      properties:
+        type:
+          description: |
+            Per RFC 9457 §3.1. Dereferenceable URI identifying the problem class.
+            DoiT convention is `https://developer.doit.com/errors/<code>` — for
+            service-specific codes the dotted code is a single path segment,
+            e.g. `https://developer.doit.com/errors/cloudflow.execution_deadlock`.
+          type: string
+          format: uri
+          examples:
+            - https://developer.doit.com/errors/validation_failed
+        title:
+          description: |
+            Short, human-readable summary of the problem class. Stable enough for
+            docs, but consumers must not branch on it — branch on `code` instead.
+          type: string
+          examples:
+            - The request body or parameters failed validation
+        status:
+          description: |
+            The HTTP status code originally generated by the origin server for
+            this occurrence of the problem. Matches the response's HTTP status.
+          type: integer
+          minimum: 100
+          maximum: 599
+          examples:
+            - 400
+        detail:
+          description: |
+            Human-readable explanation specific to this occurrence. English,
+            present tense, complete sentence.
+          type: string
+          examples:
+            - sortBy must be one of [create_time, update_time, name, status]; got 'foo'
+        instance:
+          description: |
+            Per RFC 9457 §3.1 with a DoiT-specific shape: a URI of the form
+            `https://api.doit.com/requests/{requestId}`. The trailing path
+            segment is the DoiT request ID (`req_<ULID>`) and MUST equal the
+            Request-Id response header — the request ID is derived from
+            `instance`, never duplicated in a separate payload field. Not
+            guaranteed to be dereferenceable by external clients.
+          type: string
+          format: uri
+          examples:
+            - https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+        code:
+          type: string
+          const: datahub.reserved_dataset
+        retryable:
+          type: boolean
+          const: false
+        details:
+          description: |
+            DoiT extension. Optional structured breakdown when the top-level `detail`
+            needs field-level context. Strongly recommended on 400/422 responses;
+            clients SHOULD treat as advisory. Every diagnostic object carries a
+            stable snake_case `issue` identifier; objects describing a specific
+            request field also carry a `field` JSON pointer or dotted path.
+            Additional properties beyond `issue` and `field` are open so each error
+            code can attach its own structured context (the unsupported key, the
+            conflicting blockers, the rejected value).
+          type: array
+          items:
+            $ref: '#/components/schemas/ProblemDetailsDetailsItem'
+        docsUrl:
+          description: |
+            DoiT extension. Human-facing documentation page explaining causes and
+            remedies; MAY be more specific than `type` for context-specific
+            guidance.
+          type:
+            - string
+            - "null"
+          format: uri
+          examples:
+            - https://developer.doit.com/docs/errors/validation_failed
+      additionalProperties: true
+      examples:
+        - type: https://developer.doit.com/errors/validation_failed
+          title: The request body or parameters failed validation
+          status: 400
+          detail: "sortBy: field not sortable on this endpoint"
+          instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+          code: validation_failed
+          retryable: false
+          details:
+            - issue: value_not_in_enum
+              field: sortBy
+              allowed: [create_time, update_time, name, status]
+          docsUrl: https://developer.doit.com/docs/errors/validation_failed
+    DatahubTenantIdRequiredError:
+      description: Required X-Tenant-Id header is missing for a multi-tenant caller.
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - detail
+        - instance
+        - code
+        - retryable
+      properties:
+        type:
+          description: |
+            Per RFC 9457 §3.1. Dereferenceable URI identifying the problem class.
+            DoiT convention is `https://developer.doit.com/errors/<code>` — for
+            service-specific codes the dotted code is a single path segment,
+            e.g. `https://developer.doit.com/errors/cloudflow.execution_deadlock`.
+          type: string
+          format: uri
+          examples:
+            - https://developer.doit.com/errors/validation_failed
+        title:
+          description: |
+            Short, human-readable summary of the problem class. Stable enough for
+            docs, but consumers must not branch on it — branch on `code` instead.
+          type: string
+          examples:
+            - The request body or parameters failed validation
+        status:
+          description: |
+            The HTTP status code originally generated by the origin server for
+            this occurrence of the problem. Matches the response's HTTP status.
+          type: integer
+          minimum: 100
+          maximum: 599
+          examples:
+            - 400
+        detail:
+          description: |
+            Human-readable explanation specific to this occurrence. English,
+            present tense, complete sentence.
+          type: string
+          examples:
+            - sortBy must be one of [create_time, update_time, name, status]; got 'foo'
+        instance:
+          description: |
+            Per RFC 9457 §3.1 with a DoiT-specific shape: a URI of the form
+            `https://api.doit.com/requests/{requestId}`. The trailing path
+            segment is the DoiT request ID (`req_<ULID>`) and MUST equal the
+            Request-Id response header — the request ID is derived from
+            `instance`, never duplicated in a separate payload field. Not
+            guaranteed to be dereferenceable by external clients.
+          type: string
+          format: uri
+          examples:
+            - https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+        code:
+          type: string
+          const: tenant_id_required
+        retryable:
+          type: boolean
+          const: false
+        details:
+          description: |
+            DoiT extension. Optional structured breakdown when the top-level `detail`
+            needs field-level context. Strongly recommended on 400/422 responses;
+            clients SHOULD treat as advisory. Every diagnostic object carries a
+            stable snake_case `issue` identifier; objects describing a specific
+            request field also carry a `field` JSON pointer or dotted path.
+            Additional properties beyond `issue` and `field` are open so each error
+            code can attach its own structured context (the unsupported key, the
+            conflicting blockers, the rejected value).
+          type: array
+          items:
+            $ref: '#/components/schemas/ProblemDetailsDetailsItem'
+        docsUrl:
+          description: |
+            DoiT extension. Human-facing documentation page explaining causes and
+            remedies; MAY be more specific than `type` for context-specific
+            guidance.
+          type:
+            - string
+            - "null"
+          format: uri
+          examples:
+            - https://developer.doit.com/docs/errors/validation_failed
+      additionalProperties: true
+      examples:
+        - type: https://developer.doit.com/errors/validation_failed
+          title: The request body or parameters failed validation
+          status: 400
+          detail: "sortBy: field not sortable on this endpoint"
+          instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+          code: validation_failed
+          retryable: false
+          details:
+            - issue: value_not_in_enum
+              field: sortBy
+              allowed: [create_time, update_time, name, status]
+          docsUrl: https://developer.doit.com/docs/errors/validation_failed
+    DatahubValidationFailedError:
+      description: Request body or parameters failed validation.
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - detail
+        - instance
+        - code
+        - retryable
+      properties:
+        type:
+          description: |
+            Per RFC 9457 §3.1. Dereferenceable URI identifying the problem class.
+            DoiT convention is `https://developer.doit.com/errors/<code>` — for
+            service-specific codes the dotted code is a single path segment,
+            e.g. `https://developer.doit.com/errors/cloudflow.execution_deadlock`.
+          type: string
+          format: uri
+          examples:
+            - https://developer.doit.com/errors/validation_failed
+        title:
+          description: |
+            Short, human-readable summary of the problem class. Stable enough for
+            docs, but consumers must not branch on it — branch on `code` instead.
+          type: string
+          examples:
+            - The request body or parameters failed validation
+        status:
+          description: |
+            The HTTP status code originally generated by the origin server for
+            this occurrence of the problem. Matches the response's HTTP status.
+          type: integer
+          minimum: 100
+          maximum: 599
+          examples:
+            - 400
+        detail:
+          description: |
+            Human-readable explanation specific to this occurrence. English,
+            present tense, complete sentence.
+          type: string
+          examples:
+            - sortBy must be one of [create_time, update_time, name, status]; got 'foo'
+        instance:
+          description: |
+            Per RFC 9457 §3.1 with a DoiT-specific shape: a URI of the form
+            `https://api.doit.com/requests/{requestId}`. The trailing path
+            segment is the DoiT request ID (`req_<ULID>`) and MUST equal the
+            Request-Id response header — the request ID is derived from
+            `instance`, never duplicated in a separate payload field. Not
+            guaranteed to be dereferenceable by external clients.
+          type: string
+          format: uri
+          examples:
+            - https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+        code:
+          type: string
+          const: validation_failed
+        retryable:
+          type: boolean
+          const: false
+        details:
+          description: |
+            DoiT extension. Optional structured breakdown when the top-level `detail`
+            needs field-level context. Strongly recommended on 400/422 responses;
+            clients SHOULD treat as advisory. Every diagnostic object carries a
+            stable snake_case `issue` identifier; objects describing a specific
+            request field also carry a `field` JSON pointer or dotted path.
+            Additional properties beyond `issue` and `field` are open so each error
+            code can attach its own structured context (the unsupported key, the
+            conflicting blockers, the rejected value).
+          type: array
+          items:
+            $ref: '#/components/schemas/ProblemDetailsDetailsItem'
+        docsUrl:
+          description: |
+            DoiT extension. Human-facing documentation page explaining causes and
+            remedies; MAY be more specific than `type` for context-specific
+            guidance.
+          type:
+            - string
+            - "null"
+          format: uri
+          examples:
+            - https://developer.doit.com/docs/errors/validation_failed
+      additionalProperties: true
+      examples:
+        - type: https://developer.doit.com/errors/validation_failed
+          title: The request body or parameters failed validation
+          status: 400
+          detail: "sortBy: field not sortable on this endpoint"
+          instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+          code: validation_failed
+          retryable: false
+          details:
+            - issue: value_not_in_enum
+              field: sortBy
+              allowed: [create_time, update_time, name, status]
+          docsUrl: https://developer.doit.com/docs/errors/validation_failed
+    DatasetName:
+      type: string
+      description: >-
+        Target DataHub dataset name. Letters, digits, underscores, hyphens, and single spaces between tokens. Reserved cloud provider and system dataset names are rejected with `400 datahub.reserved_dataset`.
+      minLength: 1
+      maxLength: 128
+      pattern: "^[a-zA-Z0-9_-]+( [a-zA-Z0-9_-]+)*$"
+      examples:
+        - business-metrics
     FeatureVerificationDetail:
       type: object
       additionalProperties: false
@@ -8847,6 +10392,127 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/OnboardingFinding"
+    SnowflakeConfig:
+      type: object
+      additionalProperties: false
+      x-doit-confidentiality: customer-data
+      description: >-
+        Snowflake account, view location, and compute warehouse settings (normalized with server defaults populated on read).
+      required:
+        - orgId
+        - accountId
+        - database
+        - schema
+        - view
+        - warehouse
+      properties:
+        orgId:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Snowflake organization identifier (`^[A-Za-z0-9_]{1,255}$`). Immutable after creation.
+          examples:
+            - ACMEORG
+        accountId:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Snowflake account identifier (`^[A-Za-z0-9_]{1,255}$`). Immutable after creation.
+          examples:
+            - PROD1
+        database:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Snowflake database containing the metrics view. Defaults to `DOIT_DATAHUB`. Immutable after creation.
+          examples:
+            - DOIT_DATAHUB
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Snowflake schema containing the metrics view. Defaults to `PUBLIC`. Immutable after creation.
+          examples:
+            - PUBLIC
+        view:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Snowflake view or table name adhering to the DataHub view contract. Defaults to `DATAHUB_METRICS`. Immutable after creation.
+          examples:
+            - DATAHUB_METRICS
+        warehouse:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Snowflake virtual warehouse used to run ingestion queries. Defaults to `DOIT_WAREHOUSE`.
+          examples:
+            - DOIT_WAREHOUSE
+    SnowflakeConfigCreate:
+      type: object
+      additionalProperties: false
+      description: Snowflake account, view location, and optional compute warehouse overrides for create.
+      required:
+        - orgId
+        - accountId
+      properties:
+        orgId:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Snowflake organization identifier matching an onboarded DoiT Snowflake connection. Trimmed on write.
+          examples:
+            - ACMEORG
+        accountId:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Snowflake account identifier matching an onboarded DoiT Snowflake connection. Trimmed on write.
+          examples:
+            - PROD1
+        database:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Snowflake database name. Defaults to `DOIT_DATAHUB` when omitted.
+          examples:
+            - DOIT_DATAHUB
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Snowflake schema name. Defaults to `PUBLIC` when omitted.
+          examples:
+            - PUBLIC
+        view:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Snowflake view name. Defaults to `DATAHUB_METRICS` when omitted.
+          examples:
+            - DATAHUB_METRICS
+        warehouse:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Snowflake virtual warehouse name. Defaults to `DOIT_WAREHOUSE` when omitted.
+          examples:
+            - DOIT_WAREHOUSE
+    SnowflakeConfigUpdate:
+      type: object
+      additionalProperties: false
+      description: >-
+        Mutable Snowflake execution overrides for RFC 7396 merge patch. Pass `null` to reset `warehouse` to the default (`DOIT_WAREHOUSE`); omit to leave unchanged. `orgId`, `accountId`, `database`, `schema`, and `view` are immutable and rejected if sent.
+      properties:
+        warehouse:
+          type:
+            - string
+            - "null"
+          minLength: 1
+          maxLength: 255
+          description: Snowflake virtual warehouse name, or `null` to reset to `DOIT_WAREHOUSE`.
+          examples:
+            - ANALYTICS_WH
     StepError:
       type: object
       additionalProperties: false
@@ -8907,6 +10573,416 @@ components:
           items:
             $ref: '#/components/schemas/FeatureVerificationDetail'
           description: One cached entry per selected binding and feature, rather than individual live probe kinds.
+    WarehouseIntegration:
+      type: object
+      additionalProperties: false
+      x-doit-terraform-resource: true
+      x-doit-confidentiality: customer-data
+      description: >-
+        Canonical representation of a DataHub warehouse-sourced integration. All configurable fields round-trip with server defaults populated and explicit `null` for unset optional fields.
+      required:
+        - id
+        - warehouseType
+        - status
+        - dataset
+        - lookbackDays
+        - runCadenceHours
+        - bigquery
+        - snowflake
+        - createTime
+        - updateTime
+        - createdBy
+        - lastDispatchTime
+        - lastRunTime
+        - lastSuccessTime
+        - latestDataTime
+        - lastRunStatus
+        - lastError
+        - lastErrorCode
+        - lastRowsIngested
+        - lastRowsSkipped
+        - lastRowsDuplicate
+        - lastBatchId
+        - etag
+      properties:
+        id:
+          type: string
+          readOnly: true
+          x-terraform-computed: true
+          description: Opaque stable integration ID.
+          examples:
+            - Lq3nO9rM5wS2tU0xY4zA
+        warehouseType:
+          $ref: "#/components/schemas/WarehouseType"
+        status:
+          allOf:
+            - $ref: "#/components/schemas/WarehouseIntegrationStatus"
+          readOnly: true
+          x-terraform-computed: true
+          description: Lifecycle state (`active`, `paused`, or `disabled`). Mutated via `actions/pause` and `actions/resume`.
+        dataset:
+          $ref: "#/components/schemas/DatasetName"
+        lookbackDays:
+          type: integer
+          minimum: 1
+          maximum: 60
+          description: >-
+            Maximum UTC days before today scanned on a scheduled run. Must satisfy `lookbackDays * 24 > runCadenceHours`. Defaults to `3`.
+          examples:
+            - 3
+        runCadenceHours:
+          type: integer
+          minimum: 1
+          maximum: 168
+          description: >-
+            Minimum hours between scheduled dispatches (scheduler runs on 4-hour ticks). Must satisfy `lookbackDays * 24 > runCadenceHours`. Defaults to `8`.
+          examples:
+            - 8
+        bigquery:
+          description: BigQuery view and execution configuration when `warehouseType` is `bigquery`; `null` otherwise.
+          oneOf:
+            - $ref: "#/components/schemas/BigQueryConfig"
+            - type: "null"
+        snowflake:
+          description: Snowflake account and view configuration when `warehouseType` is `snowflake`; `null` otherwise.
+          oneOf:
+            - $ref: "#/components/schemas/SnowflakeConfig"
+            - type: "null"
+        createTime:
+          type: string
+          format: date-time
+          readOnly: true
+          x-terraform-computed: true
+          description: When the integration was created (RFC 3339 UTC).
+          examples:
+            - "2026-12-01T08:00:00Z"
+        updateTime:
+          type: string
+          format: date-time
+          readOnly: true
+          x-terraform-computed: true
+          description: When the integration configuration or status was last modified (RFC 3339 UTC).
+          examples:
+            - "2026-12-01T08:00:00Z"
+        createdBy:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          x-terraform-computed: true
+          x-doit-pii: true
+          description: Identifier or email of the caller who created the integration, or `null` when unknown.
+          examples:
+            - jane.doe@example.com
+        lastDispatchTime:
+          type:
+            - string
+            - "null"
+          format: date-time
+          readOnly: true
+          x-terraform-computed: true
+          description: When a scheduled or initial run was last dispatched (RFC 3339 UTC), or `null` if never dispatched.
+          examples:
+            - "2026-12-01T08:00:02Z"
+        lastRunTime:
+          type:
+            - string
+            - "null"
+          format: date-time
+          readOnly: true
+          x-terraform-computed: true
+          description: When the most recent scheduled or manual run started (RFC 3339 UTC), or `null` if never run.
+          examples:
+            - "2026-12-01T08:00:05Z"
+        lastSuccessTime:
+          type:
+            - string
+            - "null"
+          format: date-time
+          readOnly: true
+          x-terraform-computed: true
+          description: When the most recent scheduled or manual run succeeded (RFC 3339 UTC), anchoring the next run's lookback window.
+          examples:
+            - "2026-12-01T08:00:19Z"
+        latestDataTime:
+          type:
+            - string
+            - "null"
+          format: date-time
+          readOnly: true
+          x-terraform-computed: true
+          description: Run timestamp of the newest run that ingested at least one row (RFC 3339 UTC), or `null` if no rows have been ingested.
+          examples:
+            - "2026-12-01T08:00:19Z"
+        lastRunStatus:
+          readOnly: true
+          x-terraform-computed: true
+          description: Outcome of the most recent scheduled or manual run, or `null` if never run.
+          oneOf:
+            - $ref: "#/components/schemas/WarehouseRunStatus"
+            - type: "null"
+        lastError:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          x-terraform-computed: true
+          description: Error message from the most recent failed run, or `null` when the latest run succeeded or has not run.
+          examples:
+            - null
+        lastErrorCode:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          x-terraform-computed: true
+          description: Machine-readable classification of the most recent failure (for example `credential_error`, `view_not_found`, `query_error`), or `null`.
+          examples:
+            - null
+        lastRowsIngested:
+          type: integer
+          minimum: 0
+          readOnly: true
+          x-terraform-computed: true
+          description: Number of DataHub events ingested in the most recent run.
+          examples:
+            - 1420
+        lastRowsSkipped:
+          type: integer
+          minimum: 0
+          readOnly: true
+          x-terraform-computed: true
+          description: Number of rows skipped in the most recent run (null/NaN/infinite metric values, invalid timestamps, or oversized `EVENT_ID`).
+          examples:
+            - 0
+        lastRowsDuplicate:
+          type: integer
+          minimum: 0
+          readOnly: true
+          x-terraform-computed: true
+          description: Number of duplicate rows dropped in the most recent run.
+          examples:
+            - 0
+        lastBatchId:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          x-terraform-computed: true
+          description: DataHub batch ID stamped on events from the most recent run, or `null`.
+          examples:
+            - wsi-Lq3nO9rM5wS2tU0xY4zA-1764576005
+        etag:
+          type: string
+          readOnly: true
+          x-terraform-computed: true
+          pattern: ^"[!-~]+"$
+          description: Strong entity tag representing the current resource version (matches the `ETag` response header).
+          examples:
+            - '"7b1c8ff2a3e5"'
+    WarehouseIntegrationCreate:
+      type: object
+      additionalProperties: false
+      description: >-
+        Request body to create a DataHub warehouse integration. Provide `bigquery` when `warehouseType` is `bigquery`, or `snowflake` when `warehouseType` is `snowflake` (never both).
+      required:
+        - warehouseType
+        - dataset
+      properties:
+        warehouseType:
+          $ref: "#/components/schemas/WarehouseType"
+        dataset:
+          $ref: "#/components/schemas/DatasetName"
+        lookbackDays:
+          type: integer
+          minimum: 1
+          maximum: 60
+          default: 3
+          description: >-
+            Maximum UTC days before today scanned on each scheduled run. Must satisfy `lookbackDays * 24 > runCadenceHours`. Defaults to `3`.
+          examples:
+            - 3
+        runCadenceHours:
+          type: integer
+          minimum: 1
+          maximum: 168
+          default: 8
+          description: >-
+            Minimum hours between scheduled dispatches. Must satisfy `lookbackDays * 24 > runCadenceHours`. Defaults to `8`.
+          examples:
+            - 8
+        bigquery:
+          description: Required when `warehouseType` is `bigquery`; omit or pass `null` for `snowflake`.
+          oneOf:
+            - $ref: "#/components/schemas/BigQueryConfigCreate"
+            - type: "null"
+        snowflake:
+          description: Required when `warehouseType` is `snowflake`; omit or pass `null` for `bigquery`.
+          oneOf:
+            - $ref: "#/components/schemas/SnowflakeConfigCreate"
+            - type: "null"
+    WarehouseIntegrationCreatePreview:
+      type: object
+      additionalProperties: false
+      description: >-
+        Dry-run preview returned by `createDatahubWarehouseIntegration` when `dryRun=true`. Generated persistence fields (`id`, `etag`, `createTime`, `updateTime`) are explicitly `null`.
+      required:
+        - id
+        - warehouseType
+        - status
+        - dataset
+        - lookbackDays
+        - runCadenceHours
+        - bigquery
+        - snowflake
+        - createTime
+        - updateTime
+        - createdBy
+        - lastDispatchTime
+        - lastRunTime
+        - lastSuccessTime
+        - latestDataTime
+        - lastRunStatus
+        - lastError
+        - lastErrorCode
+        - lastRowsIngested
+        - lastRowsSkipped
+        - lastRowsDuplicate
+        - lastBatchId
+        - etag
+      properties:
+        id:
+          type:
+            - string
+            - "null"
+          readOnly: true
+        warehouseType:
+          $ref: "#/components/schemas/WarehouseType"
+        status:
+          $ref: "#/components/schemas/WarehouseIntegrationStatus"
+        dataset:
+          $ref: "#/components/schemas/DatasetName"
+        lookbackDays:
+          type: integer
+          minimum: 1
+          maximum: 60
+        runCadenceHours:
+          type: integer
+          minimum: 1
+          maximum: 168
+        bigquery:
+          oneOf:
+            - $ref: "#/components/schemas/BigQueryConfig"
+            - type: "null"
+        snowflake:
+          oneOf:
+            - $ref: "#/components/schemas/SnowflakeConfig"
+            - type: "null"
+        createTime:
+          type:
+            - string
+            - "null"
+          format: date-time
+          readOnly: true
+        updateTime:
+          type:
+            - string
+            - "null"
+          format: date-time
+          readOnly: true
+        createdBy:
+          type:
+            - string
+            - "null"
+          x-doit-pii: true
+        lastDispatchTime:
+          type: "null"
+        lastRunTime:
+          type: "null"
+        lastSuccessTime:
+          type: "null"
+        latestDataTime:
+          type: "null"
+        lastRunStatus:
+          type: "null"
+        lastError:
+          type: "null"
+        lastErrorCode:
+          type: "null"
+        lastRowsIngested:
+          type: integer
+          minimum: 0
+        lastRowsSkipped:
+          type: integer
+          minimum: 0
+        lastRowsDuplicate:
+          type: integer
+          minimum: 0
+        lastBatchId:
+          type:
+            - string
+            - "null"
+          readOnly: true
+        etag:
+          type:
+            - string
+            - "null"
+          readOnly: true
+    WarehouseIntegrationStatus:
+      type: string
+      description: >-
+        Lifecycle state of the integration: - `active` — eligible for scheduled dispatches, manual runs, and backfills. - `paused` — temporarily paused via `actions/pause`; resume via `actions/resume`. - `disabled` — disabled by an operator; cannot be paused, resumed, or run.
+      enum:
+        - active
+        - paused
+        - disabled
+      examples:
+        - active
+    WarehouseIntegrationUpdate:
+      type: object
+      additionalProperties: false
+      description: >-
+        RFC 7396 merge-patch body for updating mutable scheduling and execution fields. Omitted fields remain unchanged; explicit `null` clears nullable BigQuery or Snowflake execution overrides.
+      properties:
+        lookbackDays:
+          type: integer
+          minimum: 1
+          maximum: 60
+          description: >-
+            Maximum UTC days before today scanned on each scheduled run. Must satisfy `lookbackDays * 24 > runCadenceHours`.
+          examples:
+            - 14
+        runCadenceHours:
+          type: integer
+          minimum: 1
+          maximum: 168
+          description: >-
+            Minimum hours between scheduled dispatches. Must satisfy `lookbackDays * 24 > runCadenceHours`.
+          examples:
+            - 24
+        bigquery:
+          $ref: "#/components/schemas/BigQueryConfigUpdate"
+        snowflake:
+          $ref: "#/components/schemas/SnowflakeConfigUpdate"
+    WarehouseRunStatus:
+      type: string
+      description: Outcome of the most recent scheduled or manual ingestion run.
+      enum:
+        - running
+        - succeeded
+        - failed
+        - skipped
+      examples:
+        - succeeded
+    WarehouseType:
+      type: string
+      description: >-
+        Data warehouse engine backing this integration (`bigquery` or `snowflake`).
+      enum:
+        - bigquery
+        - snowflake
+      examples:
+        - bigquery
   responses:
     BadRequest:
       description: |
@@ -9462,6 +11538,190 @@ components:
                 code: precondition_required
                 retryable: false
                 docsUrl: https://developer.doit.com/docs/errors/precondition_required
+    DatahubForbiddenResponse:
+      description: |-
+        Forbidden. Branch on `code`:
+
+        - `forbidden`: caller lacks the required DataHub Admin permission.
+        - `datahub.feature_not_entitled`: customer subscription does not include DataHub.
+      headers:
+        Request-Id:
+          $ref: "#/components/headers/RequestID"
+        Content-Language:
+          $ref: "#/components/headers/ContentLanguage"
+        X-RateLimit-Limit:
+          $ref: "#/components/headers/XRateLimitLimit"
+        X-RateLimit-Remaining:
+          $ref: "#/components/headers/XRateLimitRemaining"
+        X-RateLimit-Reset:
+          $ref: "#/components/headers/XRateLimitReset"
+      content:
+        application/problem+json:
+          schema:
+            oneOf:
+              - $ref: "#/components/schemas/DatahubForbiddenError"
+              - $ref: "#/components/schemas/DatahubFeatureNotEntitledError"
+            discriminator:
+              propertyName: code
+              mapping:
+                forbidden: "#/components/schemas/DatahubForbiddenError"
+                datahub.feature_not_entitled: "#/components/schemas/DatahubFeatureNotEntitledError"
+          examples:
+            featureNotEntitled:
+              summary: Customer subscription does not include DataHub
+              value:
+                type: https://developer.doit.com/errors/datahub.feature_not_entitled
+                title: DataHub is not enabled for this customer
+                status: 403
+                detail: The customer subscription does not include the DataHub entitlement.
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: datahub.feature_not_entitled
+                retryable: false
+    DatahubCreateBadRequest:
+      description: |-
+        Bad Request. Branch on `code`:
+
+        - `validation_failed`: request body or parameter failed validation.
+        - `idempotency_key_required`: required `Idempotency-Key` header is missing.
+        - `tenant_id_required`: required `X-Tenant-Id` header is missing for a multi-tenant caller.
+        - `datahub.reserved_dataset`: `dataset` matches a built-in cloud provider name.
+        - `datahub.credential_error`: missing, ambiguous, or unowned warehouse connection credentials.
+      headers:
+        Request-Id:
+          $ref: "#/components/headers/RequestID"
+        Content-Language:
+          $ref: "#/components/headers/ContentLanguage"
+        X-RateLimit-Limit:
+          $ref: "#/components/headers/XRateLimitLimit"
+        X-RateLimit-Remaining:
+          $ref: "#/components/headers/XRateLimitRemaining"
+        X-RateLimit-Reset:
+          $ref: "#/components/headers/XRateLimitReset"
+      content:
+        application/problem+json:
+          schema:
+            oneOf:
+              - $ref: "#/components/schemas/DatahubValidationFailedError"
+              - $ref: "#/components/schemas/DatahubIdempotencyKeyRequiredError"
+              - $ref: "#/components/schemas/DatahubTenantIdRequiredError"
+              - $ref: "#/components/schemas/DatahubReservedDatasetError"
+              - $ref: "#/components/schemas/DatahubCredentialError"
+            discriminator:
+              propertyName: code
+              mapping:
+                validation_failed: "#/components/schemas/DatahubValidationFailedError"
+                idempotency_key_required: "#/components/schemas/DatahubIdempotencyKeyRequiredError"
+                tenant_id_required: "#/components/schemas/DatahubTenantIdRequiredError"
+                datahub.reserved_dataset: "#/components/schemas/DatahubReservedDatasetError"
+                datahub.credential_error: "#/components/schemas/DatahubCredentialError"
+          examples:
+            reservedDataset:
+              summary: Dataset name conflicts with a built-in cloud provider
+              value:
+                type: https://developer.doit.com/errors/datahub.reserved_dataset
+                title: Reserved DataHub dataset name
+                status: 400
+                detail: Dataset name 'google-cloud' is reserved for a built-in cloud provider.
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: datahub.reserved_dataset
+                retryable: false
+            credentialError:
+              summary: Missing or ambiguous warehouse connection
+              value:
+                type: https://developer.doit.com/errors/datahub.credential_error
+                title: Warehouse credentials could not be resolved
+                status: 400
+                detail: No healthy gcp_dataset Cloud Connect connection with datahub-bigquery was found for the configured project and dataset.
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRT
+                code: datahub.credential_error
+                retryable: false
+    DatahubCreateConflict:
+      description: |-
+        Conflict. Branch on `code`:
+
+        - `conflict`: generic resource state conflict.
+        - `idempotency_request_in_progress`: another request with the same `Idempotency-Key` is still in flight.
+        - `datahub.duplicate_integration`: an integration for the same dataset and warehouse source already exists.
+      headers:
+        Request-Id:
+          $ref: "#/components/headers/RequestID"
+        Content-Language:
+          $ref: "#/components/headers/ContentLanguage"
+        X-RateLimit-Limit:
+          $ref: "#/components/headers/XRateLimitLimit"
+        X-RateLimit-Remaining:
+          $ref: "#/components/headers/XRateLimitRemaining"
+        X-RateLimit-Reset:
+          $ref: "#/components/headers/XRateLimitReset"
+      content:
+        application/problem+json:
+          schema:
+            oneOf:
+              - $ref: "#/components/schemas/DatahubConflictError"
+              - $ref: "#/components/schemas/DatahubIdempotencyInProgressError"
+              - $ref: "#/components/schemas/DatahubDuplicateIntegrationError"
+            discriminator:
+              propertyName: code
+              mapping:
+                conflict: "#/components/schemas/DatahubConflictError"
+                idempotency_request_in_progress: "#/components/schemas/DatahubIdempotencyInProgressError"
+                datahub.duplicate_integration: "#/components/schemas/DatahubDuplicateIntegrationError"
+          examples:
+            duplicateIntegration:
+              summary: Integration already exists for this dataset and warehouse view
+              value:
+                type: https://developer.doit.com/errors/datahub.duplicate_integration
+                title: Duplicate warehouse integration
+                status: 409
+                detail: A warehouse integration already exists for dataset 'business-metrics' and this source view.
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRW
+                code: datahub.duplicate_integration
+                retryable: false
+    DatahubUpdateBadRequest:
+      description: |-
+        Bad Request. Branch on `code`:
+
+        - `validation_failed`: invalid patch field, immutable field, or schedule invariant violation.
+        - `idempotency_key_required`: required `Idempotency-Key` header is missing.
+        - `tenant_id_required`: required `X-Tenant-Id` header is missing for a multi-tenant caller.
+        - `datahub.credential_error`: updated `bigquery.connectionId` or credentials are invalid or unowned.
+      headers:
+        Request-Id:
+          $ref: "#/components/headers/RequestID"
+        Content-Language:
+          $ref: "#/components/headers/ContentLanguage"
+        X-RateLimit-Limit:
+          $ref: "#/components/headers/XRateLimitLimit"
+        X-RateLimit-Remaining:
+          $ref: "#/components/headers/XRateLimitRemaining"
+        X-RateLimit-Reset:
+          $ref: "#/components/headers/XRateLimitReset"
+      content:
+        application/problem+json:
+          schema:
+            oneOf:
+              - $ref: "#/components/schemas/DatahubValidationFailedError"
+              - $ref: "#/components/schemas/DatahubIdempotencyKeyRequiredError"
+              - $ref: "#/components/schemas/DatahubTenantIdRequiredError"
+              - $ref: "#/components/schemas/DatahubCredentialError"
+            discriminator:
+              propertyName: code
+              mapping:
+                validation_failed: "#/components/schemas/DatahubValidationFailedError"
+                idempotency_key_required: "#/components/schemas/DatahubIdempotencyKeyRequiredError"
+                tenant_id_required: "#/components/schemas/DatahubTenantIdRequiredError"
+                datahub.credential_error: "#/components/schemas/DatahubCredentialError"
+          examples:
+            credentialError:
+              summary: Updated connection ID is invalid or unowned
+              value:
+                type: https://developer.doit.com/errors/datahub.credential_error
+                title: Warehouse credentials could not be resolved
+                status: 400
+                detail: The specified connectionId does not match a healthy gcp_dataset connection for this project and dataset.
+                instance: https://api.doit.com/requests/req_01H5X8Z2AB3CDEFGHJKMNP0QRS
+                code: datahub.credential_error
+                retryable: false
     RequestTooLarge:
       description: Request payload exceeds the 256 KiB limit.
       headers:
@@ -9775,6 +12035,16 @@ components:
         type: string
         examples:
           - "status:active,pending|owner:alice"
+    warehouseIntegrationId:
+      name: id
+      in: path
+      required: true
+      description: >-
+        Opaque warehouse integration ID returned by `createDatahubWarehouseIntegration` or `listDatahubWarehouseIntegrations`.
+      schema:
+        type: string
+        examples:
+          - Lq3nO9rM5wS2tU0xY4zA
     IfCatalogVersion:
       name: If-Catalog-Version
       in: header

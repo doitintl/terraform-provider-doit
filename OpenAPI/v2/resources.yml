@@ -82,3 +82,16 @@ resources:
     delete:
       path: /onboarding/v2/billing/gcp/accounts/{id}
       method: DELETE
+  datahub_warehouse_integration:
+    create:
+      path: /datahub/v2/warehouse-integrations
+      method: POST
+    read:
+      path: /datahub/v2/warehouse-integrations/{id}
+      method: GET
+    update:
+      path: /datahub/v2/warehouse-integrations/{id}
+      method: PATCH
+    delete:
+      path: /datahub/v2/warehouse-integrations/{id}
+      method: DELETE

@@ -527,6 +527,45 @@ func TestAccOnboardingGcpBillingAccount_Lifecycle(t *testing.T) {
 		assertResult(t, res, ModeNone, "", 0, []string{}, []string{"aws"})
 	})
 
+	t.Run("models_v2_datahub_main_suite", func(t *testing.T) {
+		t.Parallel()
+		files := baseFiles()
+		registry := "internal/provider/provider_registry.go"
+		files[registry] = strings.Replace(files[registry], "NewRoleResource,", "NewRoleResource, NewDatahubWarehouseIntegrationResource,", 1)
+		files[modelsV2RelPath] += `
+type WarehouseIntegration struct {
+	WarehouseType string
+}
+func (c *ClientWithResponses) GetDatahubWarehouseIntegrationWithResponse(id string) (*WarehouseIntegration, error) {
+	return &WarehouseIntegration{}, nil
+}
+`
+		files["internal/provider/datahub_warehouse_integration_resource.go"] = `package provider
+
+import modelsv2 "github.com/doitintl/terraform-provider-doit/internal/provider/models/v2"
+
+type datahubWarehouseIntegrationResource struct{ client *modelsv2.ClientWithResponses }
+func NewDatahubWarehouseIntegrationResource() any { return &datahubWarehouseIntegrationResource{} }
+func (r *datahubWarehouseIntegrationResource) Read() {
+	_, _ = r.client.GetDatahubWarehouseIntegrationWithResponse("id")
+}
+`
+		files["internal/provider/datahub_warehouse_integration_resource_test.go"] = `package provider_test
+
+import "testing"
+
+func TestAccDatahubWarehouseIntegration_Basic(t *testing.T) {}
+`
+		for _, marker := range []string{"WarehouseType string", "return &WarehouseIntegration{}"} {
+			line := lineContaining(t, files[modelsV2RelPath], marker)
+			res := runCase(t, files, []FileDiff{{
+				Path: modelsV2RelPath, Status: StatusModified,
+				Hunks: []DiffHunk{{NewStart: line, NewCount: 1}},
+			}}, 0.50)
+			assertResult(t, res, ModeSubset, "^TestAccDatahubWarehouseIntegration(_|$)", 1, []string{"TestAccDatahubWarehouseIntegration"}, []string{})
+		}
+	})
+
 	t.Run("8_models_v2_overlapping_method_disambiguation", func(t *testing.T) {
 		t.Parallel()
 		files := baseFiles()
