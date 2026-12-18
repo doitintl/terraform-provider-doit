@@ -76,7 +76,7 @@ fmt:
 # explicitly cleared so unit tests execute in a cleanroom environment even if
 # .envrc.local is loaded in the developer's shell.
 test:
-	TF_ACC= TF_ACC_SWEEP= DOIT_API_TOKEN= DOIT_HOST= DOIT_CUSTOMER_CONTEXT= DOIT_REQUEST_TIMEOUT= \
+	TF_ACC= DOIT_API_TOKEN= DOIT_HOST= DOIT_CUSTOMER_CONTEXT= DOIT_REQUEST_TIMEOUT= \
 	go test -v -cover -timeout=120s -parallel=10 -count=3 -shuffle=on ./...
 
 # gotestsum wraps `go test` and automatically reruns individual failed tests,
@@ -98,12 +98,16 @@ LOAD_ACC_ENV := \
 	fi
 
 # Run acceptance tests (loads environment from .envrc.local)
+# Local targets run serial (resource.Test) and parallel tests in one process, where Go
+# runs the sequential tests first. CI splits them into two jobs. A local run does not
+# take CI's serial concurrency group, so its serial tests can collide with a running
+# "Run Serial Acceptance Tests" job; its parallel tests are safe at any time.
 # --rerun-fails retries each failed test up to N times; --rerun-fails-max-failures
 # is a circuit breaker that skips reruns entirely if the initial run has many
 # failures (i.e. a systemic break rather than flakiness).
 testacc:
 	@$(LOAD_ACC_ENV); \
-	TF_ACC=1 TF_ACC_SWEEP=1 $(GOTESTSUM) \
+	TF_ACC=1 $(GOTESTSUM) \
 		--format standard-verbose \
 		--rerun-fails=2 \
 		--rerun-fails-max-failures=5 \
@@ -118,7 +122,7 @@ testacc:
 # ($(value TEST) keeps the pattern literal; $(TEST) would let make eat the "$".)
 testacc-run:
 	@$(LOAD_ACC_ENV); \
-	TF_ACC=1 TF_ACC_SWEEP=1 $(GOTESTSUM) \
+	TF_ACC=1 $(GOTESTSUM) \
 		--format standard-verbose \
 		--rerun-fails=2 \
 		--rerun-fails-max-failures=5 \
@@ -140,7 +144,7 @@ testacc-affected:
 		exit 0; \
 	fi; \
 	$(LOAD_ACC_ENV); \
-	TF_ACC=1 TF_ACC_SWEEP=1 $(GOTESTSUM) \
+	TF_ACC=1 $(GOTESTSUM) \
 		--format standard-verbose \
 		--rerun-fails=2 \
 		--rerun-fails-max-failures=5 \
@@ -167,8 +171,7 @@ testacc-affected:
 # DOIT_API_TOKEN. CLOUD=all
 # runs every cloud with DOIT_API_TOKEN, so the GCP tests need CLOUD=gcp.
 # In CI (CI=true) the workflow passes the credentials as environment variables.
-# TF_ACC_SWEEP stays unset: the sweeper deletes allocations of TEST_USER on the
-# main tenant. --rerun-fails=1 because a rerun of a long test is expensive.
+# --rerun-fails=1 because a rerun of a long test is expensive.
 CLOUD ?= all
 LOAD_ONBOARDING_ENV := \
 	if [ -n "$$main_git_dir" ] && [ "$$main_git_dir" != "$$repo_root/.git" ] && [ -f "$$main_git_dir/../.envrc.onboarding" ]; then \
@@ -198,7 +201,7 @@ testacc-onboarding:
 		echo "Error: DOIT_API_TOKEN and DOIT_HOST of the onboarding tenant must be set; copy the .envrc.onboarding section of .envrc.example to .envrc.onboarding"; \
 		exit 1; \
 	fi; \
-	TF_ACC=1 TF_ACC_SWEEP= TEST_ONBOARDING=1 $(GOTESTSUM) \
+	TF_ACC=1 TEST_ONBOARDING=1 $(GOTESTSUM) \
 		--format standard-verbose \
 		--rerun-fails=1 \
 		--rerun-fails-max-failures=5 \

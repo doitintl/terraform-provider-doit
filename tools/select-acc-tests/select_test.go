@@ -1860,7 +1860,8 @@ func TestAlertHelper(t *testing.T) {}
 	if err != nil {
 		t.Fatalf("read output: %v", err)
 	}
-	wantOut := "mode=subset\nregex=^TestAccAlert(_|$)\ncount=1\ntotal=3\nonboarding_clouds=[]\n"
+	wantOut := "mode=subset\nregex=^TestAccAlert(_|$)\ncount=1\ntotal=3\nonboarding_clouds=[]\n" +
+		"serial_regex=\nserial_count=0\nparallel_count=1\nparallel_skip=\n"
 	if string(gotOut) != wantOut {
 		t.Fatalf("github-output mismatch:\ngot:\n%s\nwant:\n%s", string(gotOut), wantOut)
 	}

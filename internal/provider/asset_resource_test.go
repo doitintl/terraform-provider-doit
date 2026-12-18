@@ -157,7 +157,7 @@ func TestAccAsset_UpdateQuantity(t *testing.T) {
 	currentQty := testAccGetAssetQuantity(t, assetID)
 	updatedQty := currentQty + 1
 
-	resource.ParallelTest(t, resource.TestCase{
+	resource.Test(t, resource.TestCase{ //nolint:paralleltest // sequential: changes the quantity of the shared TEST_ASSET_ID and restores it
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck:                 testAccPreCheckFunc(t),
 		TerraformVersionChecks:   testAccTFVersionChecks,

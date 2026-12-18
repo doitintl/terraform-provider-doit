@@ -42,7 +42,7 @@ data "doit_cloudconnect_v2_aws_requirements" "this" {
 // test account, which is associated with the tenant.
 func TestAccCloudconnectV2AwsRequirementsDataSource_Core(t *testing.T) {
 	accountID := os.Getenv("TEST_AWS_ACCOUNT_ID")
-	resource.ParallelTest(t, resource.TestCase{
+	resource.Test(t, resource.TestCase{ //nolint:paralleltest // sequential: asserts the preconditions of TEST_AWS_ACCOUNT_ID, whose connection serial tests create and delete
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck:                 func() { testAccCloudconnectV2AwsRequirements_preCheckAccount(t) },
 		TerraformVersionChecks:   testAccTFVersionChecks,
@@ -90,7 +90,7 @@ func TestAccCloudconnectV2AwsRequirementsDataSource_Core(t *testing.T) {
 // TestAccCloudconnectV2AwsRequirementsDataSource_RealTimeData resolves real-time-data
 // with its bucket inputs.
 func TestAccCloudconnectV2AwsRequirementsDataSource_RealTimeData(t *testing.T) {
-	resource.ParallelTest(t, resource.TestCase{
+	resource.Test(t, resource.TestCase{ //nolint:paralleltest // sequential: asserts the preconditions of TEST_AWS_ACCOUNT_ID, whose connection serial tests create and delete
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck: func() {
 			testAccCloudconnectV2AwsRequirements_preCheckAccount(t)
