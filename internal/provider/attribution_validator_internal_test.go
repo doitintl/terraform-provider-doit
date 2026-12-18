@@ -31,7 +31,10 @@ func validateStringValue(ctx context.Context, validators []validator.String, att
 	return diags
 }
 
-var attributionTierTypes = []string{"attribution_tier_1", "attribution_tier_2", "attribution_tier_3"}
+var (
+	attributionTierTypes      = []string{"attribution_tier_1", "attribution_tier_2", "attribution_tier_3"}
+	attributionQueryOnlyTypes = []string{"attribution_tier_1", "attribution_tier_2", "attribution_tier_3", "attribution_mapping"}
+)
 
 // The generated enums of doit_report, doit_alert and doit_budget leave out the
 // Attribute values, which only an ad-hoc query can use, and the schema notes
@@ -58,7 +61,7 @@ func TestAttributionValuesRejectedByGeneratedSchemas(t *testing.T) {
 			s := resourceSchemaForTest(ctx, test.resource)
 			for _, attributePath := range test.typePaths {
 				attribute := resourceStringAttributeAtPath(t, s.Attributes, attributePath)
-				for _, value := range attributionTierTypes {
+				for _, value := range attributionQueryOnlyTypes {
 					if !validateStringValue(ctx, attribute.Validators, path.Root("type"), value).HasError() {
 						t.Errorf("%s: %q is accepted, want an error", attributePath, value)
 					}
@@ -109,7 +112,7 @@ func TestReportQueryAcceptsAttributionValues(t *testing.T) {
 		t.Fatalf("building report query schema: %v", response.Diagnostics.Errors())
 	}
 
-	for _, attributePath := range reportDimensionsTypeAttributePaths {
+	for _, attributePath := range reportQueryMappingDimensionsTypeAttributePaths {
 		attribute := dataSourceStringAttributeAtPath(t, response.Schema.Attributes, attributePath)
 		for _, value := range reportQueryDimensionsTypes {
 			if diags := validateStringValue(ctx, attribute.Validators, path.Root("type"), value); diags.HasError() {
@@ -125,6 +128,33 @@ func TestReportQueryAcceptsAttributionValues(t *testing.T) {
 		}
 		if !strings.Contains(attribute.MarkdownDescription, attributionQueryTierTypeNote) {
 			t.Errorf("%s: markdown description lacks the query tier note", attributePath)
+		}
+		for _, value := range attributionQueryOnlyTypes {
+			if !strings.Contains(attribute.Description, "`"+value+"`") {
+				t.Errorf("%s: description does not list %q", attributePath, value)
+			}
+		}
+	}
+
+	for _, attributePath := range reportQueryColumnDimensionsTypeAttributePaths {
+		attribute := dataSourceStringAttributeAtPath(t, response.Schema.Attributes, attributePath)
+		for _, value := range reportQueryColumnDimensionsTypes {
+			if diags := validateStringValue(ctx, attribute.Validators, path.Root("type"), value); diags.HasError() {
+				t.Errorf("%s: %q is rejected: %v", attributePath, value, diags)
+			}
+		}
+		if !validateStringValue(ctx, attribute.Validators, path.Root("type"), attributionMappingType).HasError() {
+			t.Errorf("%s: %q is accepted in dimensions, want an error", attributePath, attributionMappingType)
+		}
+		if !validateStringValue(ctx, attribute.Validators, path.Root("type"), "not_a_type").HasError() {
+			t.Errorf("%s: an unknown type is accepted", attributePath)
+		}
+		assertHasDeprecatedDimensionsTypeValidator(t, attribute.Validators, true)
+		if strings.Contains(attribute.MarkdownDescription, attributionTierTypeNote) {
+			t.Errorf("%s: carries the resource-only tier note", attributePath)
+		}
+		if !strings.Contains(attribute.MarkdownDescription, attributionQueryColumnTierTypeNote) {
+			t.Errorf("%s: markdown description lacks the query column tier note", attributePath)
 		}
 		for _, value := range attributionTierTypes {
 			if !strings.Contains(attribute.Description, "`"+value+"`") {
@@ -199,7 +229,8 @@ func TestReportQueryAttributionValuesExtendReportResource(t *testing.T) {
 		extras []string
 	}{
 		{name: "data source", paths: []string{"config.data_source"}, want: reportQueryDataSources, extras: []string{attributionReportDataSource}},
-		{name: "dimension types", paths: reportDimensionsTypeAttributePaths, want: reportQueryDimensionsTypes, extras: attributionTierTypes},
+		{name: "group and filter dimension types", paths: reportQueryMappingDimensionsTypeAttributePaths, want: reportQueryDimensionsTypes, extras: attributionQueryOnlyTypes},
+		{name: "column dimension types", paths: reportQueryColumnDimensionsTypeAttributePaths, want: reportQueryColumnDimensionsTypes, extras: attributionTierTypes},
 	}
 
 	for _, test := range tests {
@@ -237,13 +268,16 @@ func TestAttributionTierNotRejectedForDimensionDataSource(t *testing.T) {
 	if !ok {
 		t.Fatalf("type has type %T, want schema.StringAttribute", response.Schema.Attributes["type"])
 	}
-	for _, value := range attributionTierTypes {
+	for _, value := range attributionQueryOnlyTypes {
 		if diags := validateStringValue(t.Context(), attribute.Validators, path.Root("type"), value); diags.HasError() {
 			t.Errorf("%q is rejected: %v", value, diags)
 		}
 	}
 	if !strings.Contains(attribute.MarkdownDescription, attributionTierDimensionNote) {
 		t.Error("markdown description lacks the tier note")
+	}
+	if !strings.Contains(attribute.Description, attributionTierDimensionPlainNote) {
+		t.Error("description lacks the tier plain note")
 	}
 }
 
@@ -305,6 +339,10 @@ type attributionDim struct {
 
 func tierDim(id string) attributionDim {
 	return attributionDim{id: types.StringValue(id), dimType: types.StringValue("attribution_tier_1")}
+}
+
+func mappingDim(id string) attributionDim {
+	return attributionDim{id: types.StringValue(id), dimType: types.StringValue("attribution_mapping")}
 }
 
 func plainDim(id, dimType string) attributionDim {
@@ -370,6 +408,7 @@ func TestValidateReportAttributionQuery(t *testing.T) {
 	configPath := path.Root("config")
 	groupType := func(i int) path.Path { return configPath.AtName("group").AtListIndex(i).AtName("type") }
 	groupID := func(i int) path.Path { return configPath.AtName("group").AtListIndex(i).AtName("id") }
+	filterType := func(i int) path.Path { return configPath.AtName("filters").AtListIndex(i).AtName("type") }
 	attribution := types.StringValue("attribution")
 
 	nullGroup := types.ListNull(resource_report.GroupValue{}.Type(ctx))
@@ -393,6 +432,8 @@ func TestValidateReportAttributionQuery(t *testing.T) {
 		{name: "attribution with tier in group", dataSource: attribution, lists: withGroup(tierDim("set_a"))},
 		{name: "attribution with tier in dimensions", dataSource: attribution, lists: lists{nullGroup, attributionDimensionsList(ctx, t, tierDim("set_a")), nullFilters}},
 		{name: "attribution with tier in filters", dataSource: attribution, lists: lists{nullGroup, nullDimensions, attributionFiltersList(ctx, t, tierDim("set_a"))}},
+		{name: "attribution with tier and mapping in group", dataSource: attribution, lists: withGroup(tierDim("set_a"), mappingDim("owner"))},
+		{name: "attribution with tier in group and mapping in filters", dataSource: attribution, lists: lists{attributionGroupList(ctx, t, tierDim("set_a")), nullDimensions, attributionFiltersList(ctx, t, mappingDim("owner"))}},
 		{name: "attribution with tier and datetime dimensions", dataSource: attribution, lists: lists{attributionGroupList(ctx, t, tierDim("set_a")), attributionDimensionsList(ctx, t, plainDim("year", "datetime")), nullFilters}},
 		{name: "same attribution across lists", dataSource: attribution, lists: lists{attributionGroupList(ctx, t, tierDim("set_a")), nullDimensions, attributionFiltersList(ctx, t, attributionDim{id: types.StringValue("set_a"), dimType: types.StringValue("attribution_tier_2")})}},
 		{name: "deprecated attribution dimension type is not a tier", dataSource: types.StringValue("billing"), lists: withGroup(plainDim("rule_id", "attribution"))},
@@ -400,15 +441,21 @@ func TestValidateReportAttributionQuery(t *testing.T) {
 
 		// Deferral.
 		{name: "unknown data source with tier", dataSource: types.StringUnknown(), lists: withGroup(tierDim("set_a"))},
+		{name: "unknown data source with mapping", dataSource: types.StringUnknown(), lists: withGroup(mappingDim("owner"))},
 		{name: "attribution with unknown group list", dataSource: attribution, lists: lists{types.ListUnknown(resource_report.GroupValue{}.Type(ctx)), nullDimensions, nullFilters}},
 		{name: "attribution with unknown group element", dataSource: attribution, lists: withGroup(attributionDim{unknown: true})},
+		{name: "attribution with mapping and unknown group element", dataSource: attribution, lists: withGroup(mappingDim("owner"), attributionDim{unknown: true})},
 		{name: "attribution with unknown element type", dataSource: attribution, lists: withGroup(attributionDim{id: types.StringValue("set_a"), dimType: types.StringUnknown()})},
 		{name: "unknown id does not mismatch", dataSource: attribution, lists: withGroup(tierDim("set_a"), attributionDim{id: types.StringUnknown(), dimType: types.StringValue("attribution_tier_2")})},
 
 		// Invalid configurations.
 		{name: "attribution without tier", dataSource: attribution, lists: none, wantPaths: []path.Path{configPath.AtName("data_source")}},
+		{name: "attribution with only mapping in group", dataSource: attribution, lists: withGroup(mappingDim("owner")), wantPaths: []path.Path{configPath.AtName("data_source")}},
 		{name: "attribution with only plain dimensions", dataSource: attribution, lists: withGroup(plainDim("service_description", "fixed")), wantPaths: []path.Path{configPath.AtName("data_source")}},
 		{name: "tier with null data source", dataSource: types.StringNull(), lists: withGroup(tierDim("set_a")), wantPaths: []path.Path{groupType(0)}},
+		{name: "mapping in group with null data source", dataSource: types.StringNull(), lists: withGroup(mappingDim("owner")), wantPaths: []path.Path{groupType(0)}},
+		{name: "mapping in filters with billing data source", dataSource: types.StringValue("billing"), lists: lists{nullGroup, nullDimensions, attributionFiltersList(ctx, t, mappingDim("owner"))}, wantPaths: []path.Path{filterType(0)}},
+		{name: "tier and mapping with billing data source", dataSource: types.StringValue("billing"), lists: withGroup(tierDim("set_a"), mappingDim("owner")), wantPaths: []path.Path{groupType(0), groupType(1)}},
 		{name: "tier with billing data source", dataSource: types.StringValue("billing"), lists: withGroup(plainDim("year", "datetime"), tierDim("set_a")), wantPaths: []path.Path{groupType(1)}},
 		{name: "mismatched attribution ids", dataSource: attribution, lists: withGroup(tierDim("set_a"), tierDim("set_b"), tierDim("set_c")), wantPaths: []path.Path{groupID(1), groupID(2)}},
 		// An empty id is still an id: the comparison must not depend on its position.
@@ -416,8 +463,11 @@ func TestValidateReportAttributionQuery(t *testing.T) {
 		{name: "empty id after another id", dataSource: attribution, lists: withGroup(tierDim("set_a"), tierDim("")), wantPaths: []path.Path{groupID(1)}},
 		{name: "empty id between other ids", dataSource: attribution, lists: withGroup(tierDim("set_a"), tierDim(""), tierDim("set_b")), wantPaths: []path.Path{groupID(1), groupID(2)}},
 		{name: "mismatched ids reported despite unknown data source", dataSource: types.StringUnknown(), lists: withGroup(tierDim("set_a"), tierDim("set_b")), wantPaths: []path.Path{groupID(1)}},
+		{name: "mismatched tier ids with mapping reported despite unknown data source", dataSource: types.StringUnknown(), lists: withGroup(tierDim("set_a"), mappingDim("owner"), tierDim("set_b")), wantPaths: []path.Path{groupID(2)}},
 		{name: "known-invalid tier after unknown element", dataSource: types.StringValue("billing"), lists: withGroup(attributionDim{unknown: true}, tierDim("set_a")), wantPaths: []path.Path{groupType(1)}},
 		{name: "known-invalid tier before unknown element", dataSource: types.StringValue("billing"), lists: withGroup(tierDim("set_a"), attributionDim{unknown: true}), wantPaths: []path.Path{groupType(0)}},
+		{name: "known-invalid mapping after unknown element", dataSource: types.StringValue("billing"), lists: withGroup(attributionDim{unknown: true}, mappingDim("owner")), wantPaths: []path.Path{groupType(1)}},
+		{name: "known-invalid mapping before unknown element", dataSource: types.StringValue("billing"), lists: withGroup(mappingDim("owner"), attributionDim{unknown: true}), wantPaths: []path.Path{groupType(0)}},
 	}
 
 	for _, test := range tests {

@@ -51,11 +51,18 @@ func TestAccReport_AttributionTierRejected(t *testing.T) {
 		ProtoV6ProviderFactories: testAccProvidersProtoV6Factories,
 		PreCheck:                 testAccPreCheckFunc(t),
 		TerraformVersionChecks:   testAccTFVersionChecks,
-		Steps: []resource.TestStep{{
-			Config:      fmt.Sprintf(attributionTestReportConfig, "billing", "attribution_tier_1"),
-			PlanOnly:    true,
-			ExpectError: regexp.MustCompile(`(?s)Invalid Attribute Value Match.*got:\s+"attribution_tier_1"`),
-		}},
+		Steps: []resource.TestStep{
+			{
+				Config:      fmt.Sprintf(attributionTestReportConfig, "billing", "attribution_tier_1"),
+				PlanOnly:    true,
+				ExpectError: regexp.MustCompile(`(?s)Invalid Attribute Value Match.*got:\s+"attribution_tier_1"`),
+			},
+			{
+				Config:      fmt.Sprintf(attributionTestReportConfig, "billing", "attribution_mapping"),
+				PlanOnly:    true,
+				ExpectError: regexp.MustCompile(`(?s)Invalid Attribute Value Match.*got:\s+"attribution_mapping"`),
+			},
+		},
 	})
 }
 

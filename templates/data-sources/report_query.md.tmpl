@@ -35,7 +35,7 @@ The API allows each user at most 3 pending or running report operations and each
 
 ## Querying Attribute attributions
 
-With a DoiT Attribute subscription, `data_source = "attribution"` queries the cost of one Attribute attribution. The query needs at least one `attribution_tier_1`, `attribution_tier_2` or `attribution_tier_3` dimension in `group`, `dimensions` or `filters`, and every tier dimension must use the same `id`: the attribution set ID with `-` replaced by `_`.
+With a DoiT Attribute subscription, `data_source = "attribution"` queries the cost of one Attribute attribution. The query needs at least one `attribution_tier_1`, `attribution_tier_2` or `attribution_tier_3` dimension in `group`, `dimensions` or `filters`, and every tier dimension must use the same `id`: the attribution set ID with `-` replaced by `_`. You can also use `attribution_mapping` in `group` and `filters` (with `id` set to the mapping field name) to group or filter by a field of the customer's Attribute attribution mapping joined on tier 1.
 
 ```terraform
 data "doit_report_query" "team_costs" {
